@@ -7,7 +7,7 @@
 -- What it adds, all signing in with OTP 123456 (supabase/config.toml):
 --   +923001110000  platform admin (no clinic)
 --   +923005556666  junior doctor at Khan Skin Clinic, assigned two patients
---   Dr. Ayesha Khan (+923001234567) also owns a second branch, DHA
+--   Khan Skin Clinic gets a second branch, DHA (owner: Dr. Ayesha Khan)
 --   A queue at both branches for today, in mixed states
 --
 -- Local only: never run this against a hosted database.
@@ -45,22 +45,27 @@ insert into public.platform_admins (id)
 select id from auth.users where phone = '923001110000'
 on conflict do nothing;
 
--- ---- a second branch, so the clinic sidebar's branch switcher has a choice ----
-insert into public.clinics (
-  id, slug, owner_practitioner_id, name, city, area, address, phone
+-- ---- a second branch of Khan Skin Clinic, for the branch switcher ----
+insert into public.branches (
+  id, organisation_id, slug, name, city, area, address, phone
 ) values (
   'cccccccc-0000-0000-0000-0000000000d5',
+  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   'khan-skin-clinic-dha',
-  '11111111-1111-1111-1111-111111111111',
   'Khan Skin Clinic DHA', 'Lahore', 'DHA Phase 5', '12 Y Block, DHA Phase 5, Lahore',
   '+924235987654'
 )
 on conflict (id) do update set
-  owner_practitioner_id = excluded.owner_practitioner_id,
+  organisation_id = excluded.organisation_id,
   name = excluded.name, area = excluded.area, address = excluded.address;
+-- Before this file knew about organisations, DHA was its own clinic, which
+-- 0027_organisations.sql turned into its own organisation. It's now empty.
+delete from public.organisations o
+where o.id = 'cccccccc-0000-0000-0000-0000000000d5'
+  and not exists (select 1 from public.branches b where b.organisation_id = o.id);
 
 insert into public.practitioner_clinic (
-  practitioner_id, clinic_id, consultation_fee, slot_length_minutes,
+  practitioner_id, branch_id, consultation_fee, slot_length_minutes,
   daily_patient_cap, timings, is_active, cancellation_window_hours
 )
 select
@@ -68,19 +73,19 @@ select
   3000, 20, 30, timings, true, 1
 from public.practitioner_clinic
 where practitioner_id = '11111111-1111-1111-1111-111111111111'
-  and clinic_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
-on conflict (practitioner_id, clinic_id) do nothing;
+  and branch_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+on conflict (practitioner_id, branch_id) do nothing;
 
-insert into public.clinic_staff (clinic_id, user_id, role, status)
+insert into public.branch_staff (branch_id, user_id, role, status)
 values ('cccccccc-0000-0000-0000-0000000000d5', '11111111-1111-1111-1111-111111111111', 'owner', 'active')
-on conflict (clinic_id, user_id) do update set role = 'owner', status = 'active';
+on conflict (branch_id, user_id) do update set role = 'owner', status = 'active';
 
 -- ---- a junior doctor at Khan Skin Clinic (Gulberg) ----
 -- (The old 'assistant' role was folded into junior_doctor; see schema.ts.)
-insert into public.clinic_staff (clinic_id, user_id, role, status)
+insert into public.branch_staff (branch_id, user_id, role, status)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', id, 'junior_doctor', 'active'
 from auth.users where phone = '923005556666'
-on conflict (clinic_id, user_id) do update set role = 'junior_doctor', status = 'active';
+on conflict (branch_id, user_id) do update set role = 'junior_doctor', status = 'active';
 
 -- ---- demo patients (no sign-in of their own; they only appear in clinic queues) ----
 insert into public.patients (id, full_name, gender, dob, preferred_language) values
@@ -91,14 +96,14 @@ insert into public.patients (id, full_name, gender, dob, preferred_language) val
   ('dddddddd-0000-0000-0000-000000000005', 'Sana Malik', 'female', '1987-05-27', 'en')
 on conflict (id) do nothing;
 
-insert into public.patient_assignments (clinic_id, junior_doctor_user_id, patient_id)
+insert into public.patient_assignments (branch_id, junior_doctor_user_id, patient_id)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', u.id, p.id
 from auth.users u
 cross join (values ('dddddddd-0000-0000-0000-000000000001'::uuid), ('dddddddd-0000-0000-0000-000000000002'::uuid)) as p(id)
 where u.phone = '923005556666'
   and not exists (
     select 1 from public.patient_assignments a
-    where a.clinic_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and a.junior_doctor_user_id = u.id and a.patient_id = p.id
+    where a.branch_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and a.junior_doctor_user_id = u.id and a.patient_id = p.id
   );
 
 -- ---- today's queue, re-created around the current time ----
@@ -111,7 +116,7 @@ with slot as (
     day_start
   from (select (date_trunc('day', now() at time zone 'Asia/Karachi') at time zone 'Asia/Karachi') as day_start) d
 ),
-demo (id, patient_id, clinic_id, minutes, status) as (values
+demo (id, patient_id, branch_id, minutes, status) as (values
   ('eeeeeeee-0000-0000-0000-000000000001'::uuid, 'dddddddd-0000-0000-0000-000000000003'::uuid, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'::uuid, -100, 'completed'),
   ('eeeeeeee-0000-0000-0000-000000000002', 'dddddddd-0000-0000-0000-000000000001', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', -40, 'checked_in'),
   ('eeeeeeee-0000-0000-0000-000000000003', 'dddddddd-0000-0000-0000-000000000002', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', -20, 'checked_in'),
@@ -122,10 +127,10 @@ demo (id, patient_id, clinic_id, minutes, status) as (values
   ('eeeeeeee-0000-0000-0000-000000000008', 'dddddddd-0000-0000-0000-000000000005', 'cccccccc-0000-0000-0000-0000000000d5', 40, 'booked')
 )
 insert into public.appointments (
-  id, patient_id, practitioner_id, clinic_id, scheduled_start, scheduled_end, status, booked_by_user_id
+  id, patient_id, practitioner_id, branch_id, scheduled_start, scheduled_end, status, booked_by_user_id
 )
 select
-  demo.id, demo.patient_id, '11111111-1111-1111-1111-111111111111', demo.clinic_id,
+  demo.id, demo.patient_id, '11111111-1111-1111-1111-111111111111', demo.branch_id,
   start_at, start_at + interval '20 minutes', demo.status::public.appointment_status,
   '11111111-1111-1111-1111-111111111111'
 from demo, slot,

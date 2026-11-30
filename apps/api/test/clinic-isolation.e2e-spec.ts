@@ -4,6 +4,7 @@ import {
   clinicalNotes,
   clinics,
   clinicStaff,
+  organisations,
   patientAssignments,
   patientRecords,
   waitlistEntries,
@@ -48,7 +49,17 @@ describe('Clinic data isolation (e2e)', () => {
   });
   afterAll(async () => {
     await releaseAppointments(t, [patient.id]);
-    await t.db.delete(clinics).where(eq(clinics.id, clinicB));
+    // Remove clinic B's whole practice (its organisation), not just the
+    // branch, so no empty organisation is left behind.
+    const [b] = await t.db
+      .select({ organisationId: clinics.organisationId })
+      .from(clinics)
+      .where(eq(clinics.id, clinicB));
+    if (b) {
+      await t.db
+        .delete(organisations)
+        .where(eq(organisations.id, b.organisationId));
+    }
     await t.close();
   });
 

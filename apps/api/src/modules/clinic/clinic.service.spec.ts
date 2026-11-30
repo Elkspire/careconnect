@@ -21,7 +21,7 @@ function setup(
       return Promise.resolve({ rows: [['user-1']] });
     }
     const asksAboutCaller =
-      sql.startsWith('select "id" from "clinic_staff"') &&
+      sql.startsWith('select "id" from "branch_staff"') &&
       params.includes(caller);
     return Promise.resolve({ rows: asksAboutCaller ? [['staff-row']] : [] });
   });
@@ -111,7 +111,7 @@ describe('ClinicService', () => {
       deniedPermissions: [],
     };
     const inserts = (queries: Array<{ sql: string }>) =>
-      queries.filter((q) => q.sql.startsWith('insert into "clinic_staff"'));
+      queries.filter((q) => q.sql.startsWith('insert into "branch_staff"'));
 
     it('an invitation waits for its message to be sent', async () => {
       let finish = () => {};
@@ -155,7 +155,7 @@ describe('ClinicService', () => {
       await expect(
         service.revokeStaff('clinic-1', 'staff-row'),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(queries[0]!.sql).toContain('"clinic_staff"."role" <> ');
+      expect(queries[0]!.sql).toContain('"branch_staff"."role" <> ');
       expect(queries[0]!.params).toContain('owner');
     });
   });
