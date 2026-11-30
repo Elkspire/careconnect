@@ -355,14 +355,51 @@ export const practitionerSpecialties = pgTable(
   (t) => [primaryKey({ columns: [t.practitionerId, t.specialtyId] })],
 );
 
-export const clinics = pgTable(
-  'clinics',
+// Who runs a practice, lab, pharmacy or the platform itself; each has
+// branches (physical locations). See 0027_organisations.sql.
+export const organisationTypeEnum = pgEnum('organisation_type', [
+  'clinic',
+  'lab',
+  'pharmacy',
+  'platform',
+]);
+
+export const organisations = pgTable(
+  'organisations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    type: organisationTypeEnum('type').notNull(),
+    name: text('name').notNull(),
     slug: text('slug').notNull().unique(),
-    ownerPractitionerId: uuid('owner_practitioner_id')
+    /** Required for a clinic practice; labs, pharmacies and the platform have none. */
+    ownerPractitionerId: uuid('owner_practitioner_id').references(
+      () => practitioners.id,
+      { onDelete: 'cascade' },
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
-      .references(() => practitioners.id, { onDelete: 'cascade' }),
+      .defaultNow(),
+  },
+  (t) => [
+    index('organisations_owner_idx').on(t.ownerPractitionerId),
+    index('organisations_type_idx').on(t.type),
+  ],
+);
+
+/**
+ * A branch: one physical location of an organisation. The API serves only
+ * clinic organisations so far, so it keeps calling a branch a "clinic"
+ * (`clinics`, `clinicId`, `clinicStaff`) while the tables and columns are
+ * `branches`, `branch_id` and `branch_staff`.
+ */
+export const clinics = pgTable(
+  'branches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull().unique(),
     name: text('name').notNull(),
     city: text('city').notNull(),
     area: text('area').notNull(),
@@ -375,10 +412,11 @@ export const clinics = pgTable(
       .defaultNow(),
   },
   (t) => [
-    index('clinics_owner_idx').on(t.ownerPractitionerId),
-    index('clinics_city_area_idx').on(t.city, t.area),
+    index('branches_organisation_idx').on(t.organisationId),
+    index('branches_city_area_idx').on(t.city, t.area),
   ],
 );
+export const branches = clinics;
 
 export const practitionerClinic = pgTable(
   'practitioner_clinic',
@@ -387,7 +425,7 @@ export const practitionerClinic = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     consultationFee: numeric('consultation_fee', {
@@ -420,7 +458,7 @@ export const practitionerLeave = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id').references(() => clinics.id, {
+    clinicId: uuid('branch_id').references(() => clinics.id, {
       onDelete: 'cascade',
     }),
     startsOn: date('starts_on').notNull(),
@@ -451,7 +489,7 @@ export const appointments = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     scheduledStart: timestamp('scheduled_start', {
@@ -506,7 +544,7 @@ export const waitlistEntries = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     requestedDate: date('requested_date').notNull(),
@@ -592,11 +630,12 @@ export const prescriptionItems = pgTable(
 
 // ---- clinic RBAC ----
 
+/** Staff at a branch (table branch_staff); see `clinics` on the naming. */
 export const clinicStaff = pgTable(
-  'clinic_staff',
+  'branch_staff',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     userId: uuid('user_id')
@@ -638,7 +677,7 @@ export const patientAssignments = pgTable(
   'patient_assignments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     juniorDoctorUserId: uuid('junior_doctor_user_id')
@@ -865,7 +904,7 @@ export const auditLog = pgTable(
     action: auditActionEnum('action').notNull(),
     resourceType: text('resource_type').notNull(),
     resourceId: uuid('resource_id'),
-    clinicId: uuid('clinic_id').references(() => clinics.id, {
+    clinicId: uuid('branch_id').references(() => clinics.id, {
       onDelete: 'set null',
     }),
     patientId: uuid('patient_id').references(() => patients.id, {

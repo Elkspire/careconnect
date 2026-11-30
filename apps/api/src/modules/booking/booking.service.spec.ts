@@ -76,7 +76,7 @@ function setup(world: World = {}) {
     if (sql.startsWith('update "appointments"')) {
       return world.lostRace ? [] : [appointment()];
     }
-    if (sql.includes('from "clinic_staff"')) {
+    if (sql.includes('from "branch_staff"')) {
       return world.staff
         ? [[world.staff.role, `{${(world.staff.revoked ?? []).join(',')}}`]]
         : [];
@@ -398,7 +398,7 @@ describe('BookingService', () => {
       await expect(act(t, change)).rejects.toBeInstanceOf(ForbiddenException);
       expect(t.wrote()).toBe(false);
       const lookup = t.queries.find((q) =>
-        q.sql.includes('from "clinic_staff"'),
+        q.sql.includes('from "branch_staff"'),
       )!;
       expect(lookup.params.slice(0, 5)).toEqual([
         'clinic-1',

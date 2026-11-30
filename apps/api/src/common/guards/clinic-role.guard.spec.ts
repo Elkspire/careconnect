@@ -122,10 +122,10 @@ describe('ClinicRoleGuard', () => {
     expect(queries).toHaveLength(1);
     const { sql, params } = queries[0]!;
     const where = sql.slice(sql.indexOf(' where '));
-    expect(where).toContain('"clinic_staff"."clinic_id" = $1');
-    expect(where).toContain('"clinic_staff"."user_id" = $2');
-    expect(where).toContain('"clinic_staff"."status" = $3');
-    expect(where).toContain('"clinic_staff"."role" in ($4, $5)');
+    expect(where).toContain('"branch_staff"."branch_id" = $1');
+    expect(where).toContain('"branch_staff"."user_id" = $2');
+    expect(where).toContain('"branch_staff"."status" = $3');
+    expect(where).toContain('"branch_staff"."role" in ($4, $5)');
     expect(where).not.toContain(' or ');
     expect(params.slice(0, 5)).toEqual([
       'clinic-a',

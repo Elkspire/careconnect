@@ -48,6 +48,7 @@ import {
   practitioners,
   vitals,
   waitlistEntries,
+  organisations,
 } from '../../common/database/schema';
 import {
   EVENT_PATIENT_CHECKED_IN,
@@ -214,16 +215,28 @@ export class ClinicService {
   }
 
   /**
-   * Also seats the owner as clinic_staff — every /clinic/:clinicSlug/* page
-   * and endpoint gates on a clinic_staff row (see resolveClinicStaffBySlug),
-   * not on clinics.ownerPractitionerId, so without this an owner could
-   * create a clinic and then immediately fail to reach its own dashboard.
+   * A new practice: a clinic organisation owned by this practitioner, with
+   * this clinic as its first branch.
+   *
+   * Also seats the owner as staff — every /clinic/:clinicSlug/* page and
+   * endpoint gates on a branch_staff row (see resolveClinicStaffBySlug),
+   * not on organisations.ownerPractitionerId, so without this an owner
+   * could create a clinic and then immediately fail to reach its own
+   * dashboard.
    */
   async createClinic(ownerPractitionerId: string, input: CreateClinicInput) {
     return this.db.transaction(async (tx) => {
+      const slug = slugify(input.name);
+      const [organisation] = await tx
+        .insert(organisations)
+        .values({ type: 'clinic', name: input.name, slug, ownerPractitionerId })
+        .returning({ id: organisations.id });
+      if (!organisation) {
+        throw new Error('Organisation insert returned no row');
+      }
       const [row] = await tx
         .insert(clinics)
-        .values({ ownerPractitionerId, slug: slugify(input.name), ...input })
+        .values({ organisationId: organisation.id, slug, ...input })
         .returning();
       if (!row) {
         throw new Error('Clinic insert returned no row');
@@ -238,11 +251,14 @@ export class ClinicService {
     });
   }
 
-  listMyClinics(ownerPractitionerId: string) {
-    return this.db
-      .select()
+  /** Every branch of the practices this practitioner owns. */
+  async listMyClinics(ownerPractitionerId: string) {
+    const rows = await this.db
+      .select({ clinic: clinics })
       .from(clinics)
-      .where(eq(clinics.ownerPractitionerId, ownerPractitionerId));
+      .innerJoin(organisations, eq(organisations.id, clinics.organisationId))
+      .where(eq(organisations.ownerPractitionerId, ownerPractitionerId));
+    return rows.map((r) => r.clinic);
   }
 
   /**

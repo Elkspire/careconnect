@@ -9,10 +9,11 @@ import type {
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
 
+/** A branch of a clinic organisation (see supabase 0027_organisations.sql). */
 export interface Clinic {
   id: string;
   slug: string;
-  ownerPractitionerId: string;
+  organisationId: string;
   name: string;
   city: string;
   area: string;

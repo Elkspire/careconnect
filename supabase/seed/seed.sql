@@ -89,19 +89,28 @@ values (
 )
 on conflict do nothing;
 
-insert into public.clinics (
-  id, slug, owner_practitioner_id, name, city, area, address, phone
+-- The practice (organisation) and its first branch. Same id for both, as
+-- 0027_organisations.sql does for clinics that existed before organisations.
+insert into public.organisations (id, type, name, slug, owner_practitioner_id)
+values (
+  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'clinic', 'Khan Skin Clinic',
+  'khan-skin-clinic', '11111111-1111-1111-1111-111111111111'
+)
+on conflict (id) do nothing;
+
+insert into public.branches (
+  id, organisation_id, slug, name, city, area, address, phone
 ) values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   'khan-skin-clinic-gulberg',
-  '11111111-1111-1111-1111-111111111111',
   'Khan Skin Clinic', 'Lahore', 'Gulberg', '12 Main Boulevard, Gulberg III, Lahore',
   '+924235123456'
 )
 on conflict (id) do nothing;
 
 insert into public.practitioner_clinic (
-  practitioner_id, clinic_id, consultation_fee, slot_length_minutes,
+  practitioner_id, branch_id, consultation_fee, slot_length_minutes,
   daily_patient_cap, timings, is_active, cancellation_window_hours
 ) values (
   '11111111-1111-1111-1111-111111111111',
@@ -129,20 +138,20 @@ insert into public.practitioner_clinic (
   -- change to the real default or to booking.service.ts's enforcement.
   1
 )
-on conflict (practitioner_id, clinic_id) do nothing;
+on conflict (practitioner_id, branch_id) do nothing;
 
-insert into public.clinic_staff (clinic_id, user_id, role, status)
+insert into public.branch_staff (branch_id, user_id, role, status)
 values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   '11111111-1111-1111-1111-111111111111',
   'owner', 'active'
 )
-on conflict (clinic_id, user_id) do nothing;
+on conflict (branch_id, user_id) do nothing;
 
-insert into public.clinic_staff (clinic_id, user_id, role, status)
+insert into public.branch_staff (branch_id, user_id, role, status)
 values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   '33333333-3333-3333-3333-333333333333',
   'receptionist', 'active'
 )
-on conflict (clinic_id, user_id) do nothing;
+on conflict (branch_id, user_id) do nothing;
