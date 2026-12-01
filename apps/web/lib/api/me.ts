@@ -17,6 +17,8 @@ export interface MeResponse {
     permissions: StaffPermissionKey[];
     /** Sign out after 10 idle minutes at this branch (the owner's Security settings). */
     autoLockIdle: boolean;
+    /** The branch asks for an authenticator code on new devices, and this device hasn't given one. */
+    secondStepRequired: boolean;
   }>;
 }
 
@@ -39,4 +41,40 @@ export async function resolveClinicStaffBySlug(
   return (
     me.clinicStaff.find((s) => s.clinicSlug === clinicSlug && s.status === "active") ?? null
   );
+}
+
+/** Puts this sign-in on the audit trail of each branch the user works at. */
+export async function recordSignIn(): Promise<void> {
+  const res = await authedFetch("/me/sign-ins", { method: "POST" });
+  await parseJsonOrThrow(res, "Record sign-in");
+}
+
+/** Whether the user has set up their authenticator app (the second sign-in step). */
+export async function getAuthenticatorStatus(): Promise<{ enrolled: boolean }> {
+  const res = await authedFetch("/me/authenticator");
+  return parseJsonOrThrow(res, "Get authenticator status");
+}
+
+/** A new authenticator secret, and the otpauth:// link for its QR code. */
+export async function startAuthenticatorSetup(): Promise<{ secret: string; otpauthUrl: string }> {
+  const res = await authedFetch("/me/authenticator", { method: "POST" });
+  return parseJsonOrThrow(res, "Start authenticator set-up");
+}
+
+/**
+ * Checks a code from the app. Right: a token that lets this device skip the
+ * second step for a while. Wrong, or too many wrong: says which.
+ */
+export async function verifyAuthenticatorCode(
+  code: string,
+): Promise<{ token: string; expiresAt: string } | { refused: "wrong_code" | "locked" }> {
+  const res = await authedFetch("/me/authenticator/verify", {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
+  if (res.status === 400 || res.status === 429) {
+    const body = (await res.json().catch(() => ({}))) as { code?: string };
+    return { refused: body.code === "locked" ? "locked" : "wrong_code" };
+  }
+  return parseJsonOrThrow(res, "Verify authenticator code");
 }

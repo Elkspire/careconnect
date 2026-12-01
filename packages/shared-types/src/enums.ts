@@ -228,6 +228,32 @@ export type AuditAction = (typeof AUDIT_ACTION)[number];
 export const AUDIT_FAILURE = ["audit_view_refused", "audit_change_saved"] as const;
 export type AuditFailure = (typeof AUDIT_FAILURE)[number];
 
+/** The audit trail screen's filters (All is no filter). */
+export const AUDIT_CATEGORY = ["views", "edits", "exports", "security"] as const;
+export type AuditCategory = (typeof AUDIT_CATEGORY)[number];
+
+/**
+ * Audit entries about access rather than patient data: sign-ins, verified
+ * devices, staff changes, security settings. The Security filter.
+ */
+export const SECURITY_AUDIT_RESOURCES = [
+  "session",
+  "trusted_device",
+  "second_step",
+  "staff",
+  "security_settings",
+] as const;
+
+/**
+ * `code` on the API's 403 when the organisation requires the second sign-in
+ * step and this device hasn't passed it; the web app sends staff to verify.
+ */
+export const SECOND_STEP_REQUIRED = "second_step_required";
+/** Header the web app sends with the remembered-device token (cookie cc-device). */
+export const DEVICE_TOKEN_HEADER = "x-cc-device";
+/** How long a device that passed the second step is remembered. */
+export const TRUSTED_DEVICE_DAYS = 30;
+
 export const NOTIFICATION_CHANNEL = ["sms", "whatsapp", "push", "in_app", "email"] as const;
 export type NotificationChannel = (typeof NOTIFICATION_CHANNEL)[number];
 

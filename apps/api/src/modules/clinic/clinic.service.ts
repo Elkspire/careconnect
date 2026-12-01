@@ -42,6 +42,8 @@ import {
   appointments,
   authUsers,
   clinicStaff,
+  staffAuthenticators,
+  trustedDevices,
   clinics,
   familyMembers,
   patientAssignments,
@@ -472,7 +474,7 @@ export class ClinicService {
       .where(eq(clinicStaff.clinicId, clinicId));
   }
 
-  async revokeStaff(clinicId: string, staffId: string): Promise<void> {
+  async revokeStaff(clinicId: string, staffId: string) {
     const [row] = await this.db
       .update(clinicStaff)
       .set({ status: 'revoked' })
@@ -484,10 +486,56 @@ export class ClinicService {
           ne(clinicStaff.role, 'owner'),
         ),
       )
-      .returning({ id: clinicStaff.id });
+      .returning({
+        id: clinicStaff.id,
+        userId: clinicStaff.userId,
+        role: clinicStaff.role,
+        fullName: clinicStaff.fullName,
+      });
     if (!row) {
       throw new NotFoundException('Staff member not found at this clinic');
     }
+    return row;
+  }
+
+  /**
+   * The owner's way back in for a staff member who lost their authenticator
+   * (a new phone, a reinstalled app): removes their authenticator and
+   * forgets every device they verified, so their next sign-in sets up the
+   * second step again. Not for the owner's own account.
+   */
+  async resetSecondStep(clinicId: string, staffId: string) {
+    // Named as on the Staff page, so the audit trail says who it was.
+    const [member] = await this.db
+      .select({
+        id: clinicStaff.id,
+        userId: clinicStaff.userId,
+        role: clinicStaff.role,
+        fullName: sql<
+          string | null
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.phone})`,
+      })
+      .from(clinicStaff)
+      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
+      .leftJoin(authUsers, eq(authUsers.id, clinicStaff.userId))
+      .where(
+        and(
+          eq(clinicStaff.id, staffId),
+          eq(clinicStaff.clinicId, clinicId),
+          ne(clinicStaff.role, 'owner'),
+        ),
+      )
+      .limit(1);
+    if (!member) {
+      throw new NotFoundException('Staff member not found at this clinic');
+    }
+    await this.db
+      .delete(staffAuthenticators)
+      .where(eq(staffAuthenticators.userId, member.userId));
+    await this.db
+      .delete(trustedDevices)
+      .where(eq(trustedDevices.userId, member.userId));
+    return member;
   }
 
   /**

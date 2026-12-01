@@ -1,4 +1,5 @@
 import { LayoutGrid, Stethoscope, Users } from "lucide-react";
+import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
 import { AppShell } from "@/components/shell/app-shell";
@@ -34,6 +35,9 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
     );
   }
 
+  if (staffCtx.secondStepRequired) {
+    redirect("/verify-device");
+  }
   const base = `/desk/${clinicSlug}`;
   return (
     <AppShell

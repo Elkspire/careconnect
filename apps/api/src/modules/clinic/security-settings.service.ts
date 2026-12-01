@@ -13,6 +13,7 @@ export interface SecuritySettings {
   maskPatientIdentifiers: boolean;
   autoLockIdle: boolean;
   recordingConsentPrompt: boolean;
+  requireSecondStep: boolean;
 }
 
 /** The plan's defaults, used until the owner saves the Security page once. */
@@ -20,6 +21,9 @@ export const DEFAULT_SECURITY_SETTINGS: SecuritySettings = {
   maskPatientIdentifiers: true,
   autoLockIdle: true,
   recordingConsentPrompt: true,
+  // Off until the owner chooses it: it sends every staff member to set up
+  // an authenticator app.
+  requireSecondStep: false,
 };
 
 /**
@@ -50,6 +54,7 @@ export class SecuritySettingsService {
         maskPatientIdentifiers: organisationSettings.maskPatientIdentifiers,
         autoLockIdle: organisationSettings.autoLockIdle,
         recordingConsentPrompt: organisationSettings.recordingConsentPrompt,
+        requireSecondStep: organisationSettings.requireSecondStep,
       })
       .from(organisationSettings)
       .where(eq(organisationSettings.organisationId, organisationId))
@@ -57,11 +62,16 @@ export class SecuritySettingsService {
     return row ?? DEFAULT_SECURITY_SETTINGS;
   }
 
+  /** Saves the switches; returns them, and the ones that changed (for the audit trail). */
   async update(
     clinicId: string,
     userId: string,
     input: UpdateSecuritySettingsInput,
-  ): Promise<SecuritySettings> {
+  ): Promise<{
+    settings: SecuritySettings;
+    changed: Partial<SecuritySettings>;
+  }> {
+    const before = await this.get(clinicId);
     const organisationId = await this.organisationOf(clinicId);
     const values = { ...input, updatedBy: userId, updatedAt: new Date() };
     await this.db
@@ -71,7 +81,13 @@ export class SecuritySettingsService {
         target: organisationSettings.organisationId,
         set: values,
       });
-    return this.get(clinicId);
+    const settings = await this.get(clinicId);
+    const changed = Object.fromEntries(
+      (Object.keys(settings) as (keyof SecuritySettings)[])
+        .filter((key) => settings[key] !== before[key])
+        .map((key) => [key, settings[key]]),
+    );
+    return { settings, changed };
   }
 
   /**

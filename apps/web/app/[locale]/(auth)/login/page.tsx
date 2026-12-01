@@ -8,6 +8,7 @@ import { normalizePhone } from "@careconnect/validation";
 import { createClient } from "@/lib/supabase/client";
 import { checkRoleEligibility, type LoginRole } from "@/lib/api/auth";
 import { FormField } from "@/components/ui/form-field";
+import { recordSignInAction } from "../actions";
 import { Alert } from "@/components/ui/alert";
 
 type Role = LoginRole;
@@ -88,11 +89,13 @@ export default function LoginPage() {
       token: code,
       type: "sms",
     });
-    setPending(false);
     if (verifyError) {
+      setPending(false);
       setError(t("invalidCode"));
       return;
     }
+    // On the clinics' audit trails (for staff); never holds up the sign-in.
+    await recordSignInAction();
     // A hard navigation, not next-intl's client-side router.push: a soft
     // transition can replay a route segment Next.js prefetched *before*
     // sign-in (e.g. hovering "Book at this clinic" while logged out), which

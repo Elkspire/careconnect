@@ -22,6 +22,7 @@ import {
   getClinicRecordSignedUrl,
   inviteStaff,
   recordVitals,
+  resetSecondStep,
   revokeStaff,
   unassignPatient,
   updateSecuritySettings,
@@ -218,6 +219,17 @@ export async function revokeStaffAction(
   return { status: "success", message: (await getTranslations("clinic"))("staffRevoked") };
 }
 
+export async function resetSecondStepAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  await resetSecondStep(clinicId, String(formData.get("staffId")));
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
+  return { status: "success", message: (await getTranslations("clinic"))("secondStepReset") };
+}
+
 export async function assignPatientAction(
   locale: string,
   clinicSlug: string,
@@ -373,6 +385,7 @@ export async function saveSecuritySettingsAction(
     maskPatientIdentifiers: formData.get("maskPatientIdentifiers") === "on",
     autoLockIdle: formData.get("autoLockIdle") === "on",
     recordingConsentPrompt: formData.get("recordingConsentPrompt") === "on",
+    requireSecondStep: formData.get("requireSecondStep") === "on",
   });
   const path = `/clinic/${clinicSlug}/security`;
   revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");

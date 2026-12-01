@@ -52,6 +52,10 @@ function run({
         user,
         clinicRole,
         params,
+        headers: {
+          'x-client-ip': '39.40.12.7',
+          'x-client-user-agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/131',
+        },
       }),
     }),
   } as unknown as ExecutionContext;
@@ -78,6 +82,9 @@ describe('AuditLogInterceptor', () => {
       patientId: 'patient-1',
       patientOf: { appointmentId: 'appointment-1' },
       metadata: undefined,
+      // Passed on by the web app's server from its visitor.
+      ipAddress: '39.40.12.7',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/131',
     });
   });
 

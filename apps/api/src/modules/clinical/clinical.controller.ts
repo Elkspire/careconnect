@@ -117,7 +117,7 @@ export class ClinicalController {
 
   @Post(':appointmentId/prescription')
   @RequireStaffPermission('writePrescriptions')
-  @Audit('update', 'clinical_note', undefined, ['allergyWarnings'])
+  @Audit('update', 'prescription', undefined, ['allergyWarnings'])
   savePrescription(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -135,7 +135,7 @@ export class ClinicalController {
   /** Only the owner co-signs ("Junior doctors can prescribe only with your co-sign"). */
   @Post(':appointmentId/prescription/cosign')
   @RequireClinicRole('owner')
-  @Audit('update', 'clinical_note')
+  @Audit('update', 'prescription_cosign')
   cosignPrescription(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,

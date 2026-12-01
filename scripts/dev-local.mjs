@@ -11,7 +11,7 @@
 //
 // See docs/local-testing.md.
 import { execSync, spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,7 +23,8 @@ const API_PORT = Number(process.env.API_PORT ?? 3001);
 // The newest test number in supabase/config.toml: if Supabase doesn't
 // accept it, it was started before that file changed.
 const NEWEST_TEST_PHONE = "+923004440000";
-const DB_CONTAINER = `supabase_db_${/^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))[1]}`;
+const PROJECT_ID = /^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))[1];
+const DB_CONTAINER = `supabase_db_${PROJECT_ID}`;
 
 const step = (msg) => console.log(`\n\x1b[36m▸ ${msg}\x1b[0m`);
 const fail = (msg) => {
@@ -77,8 +78,18 @@ if (!sb) {
 }
 if (!sb) fail("Local Supabase started but `supabase status` reports no API URL.");
 
-// A stack started before the demo admin's number was added to config.toml
-// won't know its test OTP; restarting picks the config up (data is kept).
+// Supabase reads supabase/config.toml only when it starts: a stack started
+// before the file last changed (new test numbers, authenticator sign-in)
+// is restarted to pick it up. Your data is kept.
+const authStartedAt = () => {
+  const out = quiet(`docker inspect -f {{.State.StartedAt}} supabase_auth_${PROJECT_ID}`);
+  const at = out ? Date.parse(out.trim()) : NaN;
+  return Number.isNaN(at) ? null : at;
+};
+const configChanged = () => {
+  const started = authStartedAt();
+  return started !== null && statSync(resolve(root, "supabase/config.toml")).mtimeMs > started;
+};
 const otpWorks = async (phone) => {
   const r = await fetch(`${sb.url}/auth/v1/otp`, {
     method: "POST",
@@ -87,8 +98,8 @@ const otpWorks = async (phone) => {
   }).catch(() => null);
   return r?.ok ?? false;
 };
-if (!(await otpWorks(NEWEST_TEST_PHONE))) {
-  step("Restarting Supabase to load the test sign-in numbers from supabase/config.toml (your data is kept)");
+if (configChanged() || !(await otpWorks(NEWEST_TEST_PHONE))) {
+  step("Restarting Supabase to load supabase/config.toml, which changed since it started (your data is kept)");
   run("supabase stop");
   if (run("supabase start").status !== 0) fail("supabase start failed (see above).");
   sb = status();

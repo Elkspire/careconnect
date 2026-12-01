@@ -12,11 +12,24 @@ import type { Request } from 'express';
 import {
   CLINIC_STAFF_ROLE,
   type ClinicStaffRole,
+  DEVICE_TOKEN_HEADER,
+  SECOND_STEP_REQUIRED,
   type StaffPermissionKey,
   staffPermissions,
 } from '@careconnect/shared-types';
 import { DRIZZLE, type Database } from '../database/database.module';
 import { clinicStaff } from '../database/schema';
+import {
+  branchRequiresSecondStep,
+  hasPassedSecondStep,
+} from '../security/second-step';
+
+/** The remembered-device token the web app forwards from its cookie. */
+export function deviceToken(request: Request): string | undefined {
+  const value = request.headers?.[DEVICE_TOKEN_HEADER];
+  return (Array.isArray(value) ? value[0] : value) || undefined;
+}
+
 import {
   CLINIC_PERMISSION_KEY,
   CLINIC_ROLES_KEY,
@@ -119,6 +132,25 @@ export class ClinicRoleGuard implements CanActivate {
       throw new ForbiddenException(
         'This permission has been revoked for you at this clinic',
       );
+    }
+
+    // The organisation's "second sign-in step on new devices" (Security
+    // settings): checked here, not only in the web app, so calling the API
+    // directly with a fresh SMS sign-in doesn't get round it.
+    if (
+      (await branchRequiresSecondStep(this.db, clinicId)) &&
+      !(await hasPassedSecondStep(
+        this.db,
+        request.user.id,
+        deviceToken(request),
+      ))
+    ) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: SECOND_STEP_REQUIRED,
+        message:
+          'This clinic asks for an authenticator code on new devices. Verify this device first.',
+      });
     }
 
     request.clinicRole = membership.role;

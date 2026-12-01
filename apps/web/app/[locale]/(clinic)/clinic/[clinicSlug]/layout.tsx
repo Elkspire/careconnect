@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Clock,
   LockKeyhole,
+  ScrollText,
   MonitorCheck,
   ShieldCheck,
   Star,
@@ -11,6 +12,7 @@ import {
   UserX,
   Users,
 } from "lucide-react";
+import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
 import { Link } from "@/i18n/navigation";
@@ -36,6 +38,10 @@ export default async function ClinicLayout(
   // also feeds the branch switcher below.
   const activeClinics = me.clinicStaff.filter((s) => s.status === "active");
   const staffCtx = activeClinics.find((s) => s.clinicSlug === clinicSlug) ?? null;
+  // The clinic asks for an authenticator code on new devices (Security settings).
+  if (staffCtx?.secondStepRequired) {
+    redirect("/verify-device");
+  }
   const role = staffCtx?.role;
   const base = `/clinic/${clinicSlug}`;
   // No membership here: show everything; each page says it has no access.
@@ -57,6 +63,7 @@ export default async function ClinicLayout(
           { href: `${base}/analytics`, label: t("nav.analytics"), icon: <BarChart3 aria-hidden className={icon} /> },
           { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
           { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
+          { href: `${base}/audit`, label: t("nav.audit"), icon: <ScrollText aria-hidden className={icon} /> },
         ]
       : []),
     // Practitioners (owner, doctor, junior doctor) have their own

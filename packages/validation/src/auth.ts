@@ -39,3 +39,9 @@ export const checkRoleEligibilitySchema = z.object({
   role: z.enum(["patient", "practitioner", "staff"]),
 });
 export type CheckRoleEligibilityQuery = z.infer<typeof checkRoleEligibilitySchema>;
+
+/** A code from the staff member's authenticator app (the second sign-in step). */
+export const verifyAuthenticatorSchema = z.object({
+  code: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/, "Enter the 6-digit code"),
+});
+export type VerifyAuthenticatorInput = z.infer<typeof verifyAuthenticatorSchema>;

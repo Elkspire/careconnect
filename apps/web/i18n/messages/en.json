@@ -304,7 +304,8 @@
       "verification": "Verification",
       "notifications": "Notifications",
       "frontDesk": "Front desk",
-      "security": "Security"
+      "security": "Security",
+      "audit": "Audit trail"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -401,6 +402,10 @@
       "recordingConsentPrompt": {
         "label": "Recording consent prompt",
         "description": "Ask the patient before a video consult is recorded. Takes effect when video consults launch."
+      },
+      "requireSecondStep": {
+        "label": "Second sign-in step on new devices",
+        "description": "Staff enter a code from an authenticator app the first time they sign in on a device, then every 30 days. You'll set yours up straight after saving."
       }
     },
     "cosign": {
@@ -415,7 +420,73 @@
       "queuePrompt": "Patients don't get these until you co-sign them.",
       "queueMeta": "By {name} · visit on {date}",
       "review": "Review"
-    }
+    },
+    "audit": {
+      "heading": "Audit trail",
+      "prompt": "Every view, change and export of patient records at this branch, and every sign-in and staff or security change. Nobody can edit or delete these entries.",
+      "filtersLabel": "Show",
+      "categories": {
+        "all": "All",
+        "views": "Views",
+        "edits": "Edits",
+        "exports": "Exports",
+        "security": "Security"
+      },
+      "personLabel": "Person",
+      "everyone": "Everyone",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "apply": "Apply",
+      "clear": "Clear",
+      "columns": {
+        "time": "Time",
+        "user": "User",
+        "action": "Action",
+        "record": "Record",
+        "device": "Device · IP"
+      },
+      "empty": "Nothing recorded for these filters.",
+      "unknownUser": "Unknown user",
+      "otherRole": "Other",
+      "on": "on",
+      "off": "off",
+      "newest": "Back to newest",
+      "older": "Older entries",
+      "actions": {
+        "viewed": "Viewed",
+        "exported": "Exported",
+        "prescribed": "Prescribed",
+        "cosigned": "Co-signed",
+        "wroteNote": "Wrote note",
+        "uploaded": "Uploaded",
+        "signedIn": "Signed in",
+        "deviceVerified": "Device verified",
+        "authenticatorReset": "Authenticator reset",
+        "staffInvited": "Staff invited",
+        "staffRemoved": "Staff removed",
+        "settingsChanged": "Security change",
+        "deleted": "Deleted",
+        "added": "Added",
+        "edited": "Edited"
+      },
+      "records": {
+        "session": "SMS code",
+        "trustedDevice": "Authenticator code · remembered for 30 days",
+        "setting": "{name}: {state}"
+      },
+      "resources": {
+        "patient_record": "records",
+        "medical_summary": "medical summary",
+        "vitals": "vitals",
+        "clinical_note": "clinical note",
+        "prescription": "prescription",
+        "prescription_cosign": "prescription"
+      }
+    },
+    "resetSecondStep": "Reset authenticator",
+    "resetSecondStepTitle": "Reset {name}'s authenticator?",
+    "resetSecondStepBody": "For a lost or new phone. Their devices are forgotten, and they set up an authenticator app again the next time they sign in.",
+    "secondStepReset": "Authenticator reset."
   },
   "notifications": {
     "heading": "Notifications",
@@ -692,5 +763,22 @@
     "labItems": "Incoming test orders · Sample collection and status · Upload results to the patient's record",
     "pharmacyTitle": "Pharmacies",
     "pharmacyItems": "Incoming prescriptions · Stock substitutions · Dispatch and delivery status"
+  },
+  "verifyDevice": {
+    "setUpHeading": "Set up your authenticator",
+    "setUpPrompt": "Your clinic asks for a second step when you sign in on a new device. Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator or similar), then enter the 6-digit code it shows.",
+    "verifyHeading": "Verify this device",
+    "verifyPrompt": "Your clinic asks for a second step on new devices. Enter the 6-digit code from your authenticator app.",
+    "loading": "Loading",
+    "unavailable": "The second step isn't available right now. Try again in a moment, or ask your clinic owner.",
+    "qrAlt": "QR code for your authenticator app",
+    "manualKey": "Can't scan? Enter this key in the app instead:",
+    "codeLabel": "6-digit code",
+    "rememberNote": "This device is remembered for 30 days.",
+    "submit": "Verify",
+    "wrongCode": "That code didn't work. Check the time on your phone and try the newest code.",
+    "lostDevice": "Lost your phone? Ask your clinic owner to reset your authenticator from the Staff page.",
+    "signOut": "Sign out",
+    "locked": "Too many wrong codes. Try again in 15 minutes, or ask your clinic owner to reset your authenticator."
   }
 }

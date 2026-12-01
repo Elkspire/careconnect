@@ -268,6 +268,7 @@ describe('Co-sign and security settings (e2e)', () => {
         maskPatientIdentifiers: true,
         autoLockIdle: true,
         recordingConsentPrompt: true,
+        requireSecondStep: false,
       });
     });
 
@@ -293,6 +294,7 @@ describe('Co-sign and security settings (e2e)', () => {
         maskPatientIdentifiers: false,
         autoLockIdle: false,
         recordingConsentPrompt: true,
+        requireSecondStep: false,
       };
       const res = await call('put', 'doctor', settings, off).expect(200);
       expect(res.body).toEqual(off);
@@ -321,6 +323,7 @@ describe('Co-sign and security settings (e2e)', () => {
           maskPatientIdentifiers: false,
           autoLockIdle: false,
           recordingConsentPrompt: false,
+          requireSecondStep: false,
         }).expect(403);
       }
     });

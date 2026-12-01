@@ -7,10 +7,13 @@ import {
   Param,
   Post,
   Put,
+  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import type { AuditAction } from '@careconnect/shared-types';
+import type { Request } from 'express';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
@@ -34,6 +37,8 @@ import {
 } from './clinic.dto';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
+import { AuditLogService } from '../audit/audit.service';
+import { requestOrigin } from '../../common/util/request-origin';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
@@ -41,7 +46,29 @@ export class ClinicController {
   constructor(
     private readonly clinicService: ClinicService,
     private readonly securitySettings: SecuritySettingsService,
+    private readonly auditLog: AuditLogService,
   ) {}
+
+  /** Puts a change to who can get in (staff, security) on the branch's audit trail. */
+  private recordAccessChange(
+    request: Request & { clinicRole?: string },
+    clinicId: string,
+    action: AuditAction,
+    resourceType: string,
+    resourceId: string | undefined,
+    metadata: Record<string, unknown>,
+  ) {
+    return this.auditLog.record({
+      ...requestOrigin(request),
+      actorUserId: request.user!.id,
+      actorRole: request.clinicRole ?? 'owner',
+      action,
+      resourceType,
+      resourceId,
+      clinicId,
+      metadata,
+    });
+  }
 
   @Post()
   createClinic(
@@ -65,12 +92,28 @@ export class ClinicController {
 
   @Put(':clinicId/security-settings')
   @RequireClinicRole('owner')
-  updateSecuritySettings(
+  async updateSecuritySettings(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Body() body: UpdateSecuritySettingsDto,
   ) {
-    return this.securitySettings.update(clinicId, user.id, body);
+    const { settings, changed } = await this.securitySettings.update(
+      clinicId,
+      user.id,
+      body,
+    );
+    if (Object.keys(changed).length > 0) {
+      await this.recordAccessChange(
+        request,
+        clinicId,
+        'update',
+        'security_settings',
+        undefined,
+        { changed },
+      );
+    }
+    return settings;
   }
 
   /** The caller's own working hours / booking settings at this clinic, or null if never set. */
@@ -104,12 +147,26 @@ export class ClinicController {
 
   @Post(':clinicId/staff')
   @RequireStaffPermission('manageTeam')
-  inviteStaff(
+  async inviteStaff(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Body() body: InviteStaffDto,
   ) {
-    return this.clinicService.inviteStaff(clinicId, user.id, body);
+    const row = await this.clinicService.inviteStaff(clinicId, user.id, body);
+    await this.recordAccessChange(
+      request,
+      clinicId,
+      'create',
+      'staff',
+      row?.id,
+      {
+        fullName: body.fullName,
+        role: body.role,
+        revokedPermissions: row?.revokedPermissions,
+      },
+    );
+    return row;
   }
 
   @Get(':clinicId/staff')
@@ -120,11 +177,42 @@ export class ClinicController {
 
   @Delete(':clinicId/staff/:staffId')
   @RequireStaffPermission('manageTeam')
-  revokeStaff(
+  async revokeStaff(
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Param('staffId') staffId: string,
   ) {
-    return this.clinicService.revokeStaff(clinicId, staffId);
+    const member = await this.clinicService.revokeStaff(clinicId, staffId);
+    await this.recordAccessChange(
+      request,
+      clinicId,
+      'delete',
+      'staff',
+      staffId,
+      {
+        fullName: member.fullName,
+        role: member.role,
+      },
+    );
+  }
+
+  /** For a staff member who lost their authenticator: they set it up again at next sign-in. */
+  @Delete(':clinicId/staff/:staffId/second-step')
+  @RequireStaffPermission('manageTeam')
+  async resetSecondStep(
+    @Req() request: Request,
+    @Param('clinicId') clinicId: string,
+    @Param('staffId') staffId: string,
+  ) {
+    const member = await this.clinicService.resetSecondStep(clinicId, staffId);
+    await this.recordAccessChange(
+      request,
+      clinicId,
+      'delete',
+      'second_step',
+      staffId,
+      { fullName: member.fullName, role: member.role },
+    );
   }
 
   /** Non-clinical: name, phone, last visit only. See ClinicService.listPatients. */

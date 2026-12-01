@@ -311,6 +311,14 @@ export async function revokeStaff(clinicId: string, staffId: string): Promise<vo
   }
 }
 
+/** For a staff member who lost their authenticator: they set it up again at next sign-in. */
+export async function resetSecondStep(clinicId: string, staffId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/staff/${staffId}/second-step`, {
+    method: "DELETE",
+  });
+  await parseJsonOrThrow(res, "Reset authenticator");
+}
+
 export async function listPatientAssignments(clinicId: string): Promise<PatientAssignment[]> {
   const res = await authedFetch(`/clinics/${clinicId}/patient-assignments`);
   return parseJsonOrThrow(res, "List patient assignments");

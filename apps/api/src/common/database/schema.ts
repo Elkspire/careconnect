@@ -9,6 +9,7 @@
  * and diff the result against this file before trusting it further.
  */
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -400,6 +401,8 @@ export const organisationSettings = pgTable('organisation_settings', {
   recordingConsentPrompt: boolean('recording_consent_prompt')
     .notNull()
     .default(true),
+  /** Staff need an authenticator code on devices they haven't verified in 30 days. */
+  requireSecondStep: boolean('require_second_step').notNull().default(false),
   updatedBy: uuid('updated_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),
@@ -948,6 +951,9 @@ export const auditLog = pgTable(
       onDelete: 'set null',
     }),
     metadata: jsonb('metadata').notNull().default({}),
+    /** Where the request came from, as the web app reports it (see requestOrigin). */
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -955,8 +961,52 @@ export const auditLog = pgTable(
   (t) => [
     index('audit_log_actor_idx').on(t.actorUserId),
     index('audit_log_resource_idx').on(t.resourceType, t.resourceId),
+    index('audit_log_branch_time_idx').on(t.clinicId, t.createdAt),
   ],
 );
+
+/**
+ * A device a staff member passed the second sign-in step on: it skips the
+ * step until expiresAt. The device holds the token; only its hash is here.
+ */
+export const trustedDevices = pgTable(
+  'trusted_devices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    userAgent: text('user_agent'),
+    ipAddress: text('ip_address'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('trusted_devices_user_idx').on(t.userId)],
+);
+
+/**
+ * A staff member's authenticator app (TOTP) for the second sign-in step.
+ * Only the API reads it; see SecondStepService.
+ */
+export const staffAuthenticators = pgTable('staff_authenticators', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  /** Null until the first code is entered: set up but not yet proven. */
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  /** The 30-second step of the last code accepted; a code works once. */
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---- notifications ----
 
