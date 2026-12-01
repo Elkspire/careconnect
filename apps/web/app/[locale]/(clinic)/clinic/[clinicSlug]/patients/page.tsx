@@ -9,6 +9,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import { DataTable } from "@/components/ui/data-table";
 import { EmptyState } from "@/components/ui/empty-state";
+import { can } from "@/lib/staff-access";
+import { Alert } from "@/components/ui/alert";
 
 export default async function ClinicPatientsPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/patients">,
@@ -22,6 +24,13 @@ export default async function ClinicPatientsPage(
     notFound();
   }
 
+  if (!can(staffCtx, "viewRecords") && !can(staffCtx, "manageSchedule")) {
+    return (
+      <div className="max-w-xl">
+        <Alert tone="warning" title={t("accessDenied")} />
+      </div>
+    );
+  }
   const patients = await listClinicPatients(staffCtx.clinicId);
 
   return (

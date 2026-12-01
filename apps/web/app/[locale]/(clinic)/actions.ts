@@ -7,6 +7,7 @@ import { getTranslations } from "next-intl/server";
 import { normalizePhone, WEEKDAY_KEYS, type WeeklyTimings } from "@careconnect/validation";
 import {
   BLOOD_GROUP,
+  ASSIGNABLE_STAFF_ROLES,
   STAFF_PERMISSION_KEY,
   type AssignableStaffRole,
   type BloodGroup,
@@ -137,7 +138,9 @@ export async function inviteStaffAction(
   formData: FormData,
 ): Promise<FormResult> {
   const roleRaw = formData.get("role");
-  const role: AssignableStaffRole = roleRaw === "junior_doctor" ? roleRaw : "receptionist";
+  const role: AssignableStaffRole = (ASSIGNABLE_STAFF_ROLES as readonly unknown[]).includes(roleRaw)
+    ? (roleRaw as AssignableStaffRole)
+    : "receptionist";
   // Same normalization the login page applies, so "0300 1234567" here
   // finds the account created by logging in as +923001234567.
   const phone = normalizePhone(String(formData.get("phone") ?? ""));

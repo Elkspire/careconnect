@@ -15,7 +15,10 @@ import type {
   UpsertMedicalSummaryInput,
   UpsertPractitionerClinicInput,
 } from '@careconnect/validation';
-import type { RecordType } from '@careconnect/shared-types';
+import {
+  ROLE_PERMISSION_OFF_BY_DEFAULT,
+  type RecordType,
+} from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -349,13 +352,14 @@ export class ClinicService {
       );
     }
 
-    // A junior doctor co-authors clinical notes under this clinic (see
-    // ClinicalService), which requires a real practitioner profile — catch
+    // A doctor or junior doctor writes notes and prescriptions under this
+    // clinic (see ClinicalService), which requires a real practitioner
+    // profile — catch
     // the mismatch here with a clear message instead of a raw FK error
     // later when they try to write their first note. Checked before any
     // account creation below: a brand-new account can never have a
     // practitioner profile, so creating one would only leave an orphan.
-    if (input.role === 'junior_doctor') {
+    if (input.role === 'junior_doctor' || input.role === 'doctor') {
       const [practitioner] = user
         ? await this.db
             .select({ id: practitioners.id })
@@ -365,10 +369,15 @@ export class ClinicService {
         : [];
       if (!practitioner) {
         throw new BadRequestException(
-          `No practitioner profile found for ${input.phone} — a junior doctor must register as a practitioner first, using this same phone number`,
+          `No practitioner profile found for ${input.phone} — a doctor must register as a practitioner first, using this same phone number`,
         );
       }
     }
+
+    const revokedPermissions =
+      input.deniedPermissions ??
+      ROLE_PERMISSION_OFF_BY_DEFAULT[input.role] ??
+      [];
 
     if (!user) {
       // phone_confirm: true — they're trusted by the inviting clinic owner,
@@ -396,7 +405,7 @@ export class ClinicService {
         status: 'active',
         invitedBy,
         fullName: input.fullName,
-        revokedPermissions: input.deniedPermissions,
+        revokedPermissions,
       })
       .onConflictDoUpdate({
         target: [clinicStaff.clinicId, clinicStaff.userId],
@@ -404,7 +413,7 @@ export class ClinicService {
           role: input.role,
           status: 'active',
           fullName: input.fullName,
-          revokedPermissions: input.deniedPermissions,
+          revokedPermissions,
         },
       })
       .returning();

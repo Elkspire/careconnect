@@ -17,16 +17,16 @@ export const inviteStaffSchema = z
     role: z.enum(CLINIC_STAFF_ROLE).refine((r) => r !== "owner", {
       message: "Cannot invite a second owner; owner is set at clinic creation",
     }),
-    // Permissions the doctor has explicitly toggled off for this staff
-    // member, narrowing them below their role's default ceiling — never
-    // widening it (see ROLE_PERMISSION_CEILING). Defaults to none, i.e.
-    // the role's full default permission set.
-    deniedPermissions: z.array(z.enum(STAFF_PERMISSION_KEY)).default([]),
+    // Permissions the owner has toggled off for this staff member,
+    // narrowing them below their role's ceiling — never widening it (see
+    // ROLE_PERMISSION_CEILING). Left out, the role's defaults apply: its
+    // ceiling minus ROLE_PERMISSION_OFF_BY_DEFAULT.
+    deniedPermissions: z.array(z.enum(STAFF_PERMISSION_KEY)).optional(),
   })
   .refine(
     (input) => {
       const ceiling = ROLE_PERMISSION_CEILING[input.role as AssignableStaffRole] ?? [];
-      return input.deniedPermissions.every((p) => ceiling.includes(p));
+      return (input.deniedPermissions ?? []).every((p) => ceiling.includes(p));
     },
     {
       message: "Cannot deny a permission this role wasn't granted in the first place",

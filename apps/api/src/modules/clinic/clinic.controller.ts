@@ -81,7 +81,7 @@ export class ClinicController {
   }
 
   @Post(':clinicId/staff')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   inviteStaff(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -91,13 +91,13 @@ export class ClinicController {
   }
 
   @Get(':clinicId/staff')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   listStaff(@Param('clinicId') clinicId: string) {
     return this.clinicService.listStaff(clinicId);
   }
 
   @Delete(':clinicId/staff/:staffId')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   revokeStaff(
     @Param('clinicId') clinicId: string,
     @Param('staffId') staffId: string,
@@ -107,8 +107,7 @@ export class ClinicController {
 
   /** Non-clinical: name, phone, last visit only. See ClinicService.listPatients. */
   @Get(':clinicId/patients')
-  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
-  @RequireStaffPermission('viewPatientList')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
   listPatients(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -117,8 +116,7 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId')
-  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
-  @RequireStaffPermission('viewPatientList')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
   getPatientDetail(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -128,8 +126,7 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId')
-  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
-  @RequireStaffPermission('viewPatientList')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
   getFamilyMemberDetail(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -151,7 +148,6 @@ export class ClinicController {
    * visibility on this clinic's patients.
    */
   @Get(':clinicId/patients/:patientId/records')
-  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'patient_record')
   getPatientRecords(
@@ -163,7 +159,6 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId/records')
-  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'patient_record')
   getFamilyMemberRecords(
@@ -181,7 +176,6 @@ export class ClinicController {
   }
 
   @Get(':clinicId/records/:recordId/signed-url')
-  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'patient_record')
   getRecordSignedUrl(
@@ -193,7 +187,6 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/medical-summary')
-  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'medical_summary')
   getPatientMedicalSummary(
@@ -209,8 +202,7 @@ export class ClinicController {
   }
 
   @Put(':clinicId/patients/:patientId/medical-summary')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('clinicalNotes')
+  @RequireStaffPermission('editRecords')
   @Audit('update', 'medical_summary')
   upsertPatientMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
@@ -227,7 +219,6 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId/medical-summary')
-  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'medical_summary')
   getFamilyMemberMedicalSummary(
@@ -245,8 +236,7 @@ export class ClinicController {
   }
 
   @Put(':clinicId/patients/:patientId/family/:familyMemberId/medical-summary')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('clinicalNotes')
+  @RequireStaffPermission('editRecords')
   @Audit('update', 'medical_summary')
   upsertFamilyMemberMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
@@ -265,10 +255,9 @@ export class ClinicController {
   }
 
   /**
-   * Owner-only, deliberately no @RequireStaffPermission ceiling to narrow
-   * it by — visit counts and estimated revenue are practice-level
-   * business data, not something any staff permission grants a
-   * receptionist/junior_doctor access to.
+   * Owner-only, deliberately not a permission — visit counts and
+   * estimated revenue are practice-level business data that no staff
+   * permission grants.
    */
   @Get(':clinicId/analytics')
   @RequireClinicRole('owner')
@@ -278,8 +267,7 @@ export class ClinicController {
 
   /** Default landing screen for the clinic dashboard. */
   @Get(':clinicId/today')
-  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
-  @RequireStaffPermission('viewTodayQueue')
+  @RequireStaffPermission('manageSchedule')
   listToday(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -288,8 +276,7 @@ export class ClinicController {
   }
 
   @Get(':clinicId/waitlist')
-  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
-  @RequireStaffPermission('viewTodayQueue')
+  @RequireStaffPermission('manageSchedule')
   listWaitlist(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -298,8 +285,7 @@ export class ClinicController {
   }
 
   @Post(':clinicId/check-in')
-  @RequireClinicRole('owner', 'receptionist')
-  @RequireStaffPermission('checkInPatients')
+  @RequireStaffPermission('manageSchedule')
   checkIn(
     @Param('clinicId') clinicId: string,
     @Body() body: CheckInAppointmentDto,
@@ -312,13 +298,13 @@ export class ClinicController {
    * practice" — owner-only, same trust level as staff invite/revoke above.
    */
   @Get(':clinicId/patient-assignments')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   listPatientAssignments(@Param('clinicId') clinicId: string) {
     return this.clinicService.listPatientAssignments(clinicId);
   }
 
   @Post(':clinicId/patient-assignments')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   assignPatient(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -334,7 +320,7 @@ export class ClinicController {
   }
 
   @Delete(':clinicId/patient-assignments/:assignmentId')
-  @RequireClinicRole('owner')
+  @RequireStaffPermission('manageTeam')
   unassignPatient(
     @Param('clinicId') clinicId: string,
     @Param('assignmentId') assignmentId: string,
@@ -349,8 +335,7 @@ export class ClinicController {
    * ClinicService.recordVitals.
    */
   @Put(':clinicId/appointments/:appointmentId/vitals')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('recordVitals')
+  @RequireStaffPermission('editRecords')
   @Audit('update', 'vitals')
   recordVitals(
     @CurrentUser() user: AuthenticatedUser,
@@ -367,8 +352,7 @@ export class ClinicController {
   }
 
   @Get(':clinicId/appointments/:appointmentId/vitals')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('recordVitals')
+  @RequireStaffPermission('viewRecords')
   @Audit('view', 'vitals')
   getVitals(
     @CurrentUser() user: AuthenticatedUser,
@@ -383,8 +367,7 @@ export class ClinicController {
    * search box, so staff match a report to "the pending order."
    */
   @Get(':clinicId/appointments/recent')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('attachRecords')
+  @RequireStaffPermission('editRecords')
   listAppointmentsForAttach(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -398,8 +381,7 @@ export class ClinicController {
    * patient.
    */
   @Post(':clinicId/records')
-  @RequireClinicRole('owner', 'junior_doctor')
-  @RequireStaffPermission('attachRecords')
+  @RequireStaffPermission('editRecords')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
   )

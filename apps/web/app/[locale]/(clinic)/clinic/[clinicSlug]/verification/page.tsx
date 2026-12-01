@@ -17,6 +17,7 @@ import { Alert } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { PractitionerSetupSteps } from "@/components/practitioner-setup-steps";
+import { PRACTITIONER_ROLES } from "@/lib/staff-access";
 
 const DOCUMENT_TYPES = ["cnic", "degree", "council_registration", "other"] as const;
 
@@ -34,9 +35,9 @@ export default async function ClinicVerificationPage(
   }
 
   // Every practitioner has their own verification status independent of
-  // any one clinic — owner and junior_doctor both qualify (both are
-  // practitioners), receptionist isn't.
-  if (!me.practitioner || (staffCtx.role !== "owner" && staffCtx.role !== "junior_doctor")) {
+  // any one clinic — owner, doctor and junior doctor; other staff aren't
+  // practitioners.
+  if (!me.practitioner || !PRACTITIONER_ROLES.includes(staffCtx.role)) {
     return (
       <div className="max-w-xl">
         <Alert tone="warning" title={t("accessDenied")} />

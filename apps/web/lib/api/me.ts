@@ -1,3 +1,4 @@
+import type { ClinicStaffRole, StaffPermissionKey } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 
 export interface MeResponse {
@@ -10,8 +11,10 @@ export interface MeResponse {
     clinicId: string;
     clinicSlug: string;
     clinicName: string;
-    role: string;
+    role: ClinicStaffRole;
     status: string;
+    /** What they can do at this branch (role ceiling minus what's revoked). */
+    permissions: StaffPermissionKey[];
   }>;
 }
 

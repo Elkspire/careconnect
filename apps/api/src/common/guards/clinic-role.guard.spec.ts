@@ -19,17 +19,21 @@ class Routes {
   @RequireClinicRole('owner', 'receptionist')
   byRole() {}
 
-  @RequireClinicRole('owner', 'receptionist')
-  @RequireStaffPermission('viewPatientList')
+  @RequireStaffPermission('manageSchedule')
   byPermission() {}
+
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  byEitherPermission() {}
+
+  @RequireStaffPermission('writePrescriptions')
+  prescribe() {}
 }
 
-@RequireClinicRole('owner')
-@RequireStaffPermission('clinicalNotes')
+@RequireStaffPermission('editRecords')
 class ClassLevelRoutes {
   inherits() {}
 
-  @RequireClinicRole('receptionist')
+  @RequireStaffPermission('billingPayments')
   overrides() {}
 }
 
@@ -142,43 +146,100 @@ describe('ClinicRoleGuard', () => {
     expect(queries[0]!.params[0]).toBe('clinic-b');
   });
 
-  describe('permission overrides', () => {
+  describe('permissions', () => {
+    it('lets in every role whose ceiling holds the permission, and no other', async () => {
+      const { check, queries } = setup(staff('nurse'));
+      await check(Routes, 'byPermission');
+      expect(queries[0]!.params.slice(3, -1)).toEqual([
+        'owner',
+        'doctor',
+        'junior_doctor',
+        'nurse',
+        'receptionist',
+      ]);
+    });
+
     it('refuses staff whose permission was revoked', async () => {
-      const { check } = setup(staff('receptionist', 'viewPatientList'));
+      const { check } = setup(staff('receptionist', 'manageSchedule'));
       await expect(check(Routes, 'byPermission')).rejects.toBeInstanceOf(
         ForbiddenException,
       );
     });
 
     it('ignores other revoked permissions', async () => {
-      const { check } = setup(staff('receptionist', 'checkInPatients'));
+      const { check } = setup(staff('receptionist', 'billingPayments'));
       await expect(check(Routes, 'byPermission')).resolves.toBe(true);
+    });
+
+    it('accepts any one of several permissions', async () => {
+      // Clinical records off (the default), schedule on.
+      const { check } = setup(staff('receptionist', 'viewRecords'));
+      await expect(check(Routes, 'byEitherPermission')).resolves.toBe(true);
+    });
+
+    it('refuses when every one of them was revoked', async () => {
+      const { check } = setup(
+        staff('receptionist', 'viewRecords', 'manageSchedule'),
+      );
+      await expect(check(Routes, 'byEitherPermission')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+    });
+
+    it('refuses a role whose ceiling lacks it, twice over', async () => {
+      // Even if the database handed back a nurse, the permission check
+      // still refuses; the role list it sends keeps a real nurse out.
+      const { check, queries } = setup(staff('nurse'));
+      await expect(check(Routes, 'prescribe')).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(queries[0]!.params.slice(3, -1)).toEqual([
+        'owner',
+        'doctor',
+        'junior_doctor',
+      ]);
     });
 
     it('never narrows an owner', async () => {
-      const { check } = setup(staff('owner', 'viewPatientList'));
-      await expect(check(Routes, 'byPermission')).resolves.toBe(true);
+      const { check } = setup(staff('owner'));
+      await expect(check(Routes, 'prescribe')).resolves.toBe(true);
     });
 
     it('does not apply to routes that need no permission', async () => {
-      const { check } = setup(staff('receptionist', 'viewPatientList'));
+      const { check } = setup(staff('receptionist', 'manageSchedule'));
       await expect(check(Routes, 'byRole')).resolves.toBe(true);
     });
   });
 
   describe('class-level rules', () => {
     it('apply to every handler', async () => {
-      const { check, queries } = setup(staff('junior_doctor', 'clinicalNotes'));
+      const { check } = setup(staff('junior_doctor', 'editRecords'));
       await expect(check(ClassLevelRoutes, 'inherits')).rejects.toBeInstanceOf(
         ForbiddenException,
       );
-      expect(queries[0]!.params[3]).toBe('owner');
     });
 
-    it('give way to a role set on the handler', async () => {
-      const { check, queries } = setup(staff('receptionist'));
-      await check(ClassLevelRoutes, 'overrides');
-      expect(queries[0]!.params[3]).toBe('receptionist');
+    it('give way to a permission set on the handler', async () => {
+      const { check, queries } = setup(staff('billing'));
+      await expect(check(ClassLevelRoutes, 'overrides')).resolves.toBe(true);
+      expect(queries[0]!.params.slice(3, -1)).toEqual([
+        'owner',
+        'receptionist',
+        'billing',
+      ]);
+    });
+
+    it('refuse outright when no role could ever pass', async () => {
+      const { check, queries } = setup(staff('owner'));
+      class NobodyRoutes {
+        @RequireClinicRole('billing')
+        @RequireStaffPermission('editRecords')
+        nobody() {}
+      }
+      await expect(
+        check(NobodyRoutes as unknown as typeof Routes, 'nobody'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(queries).toEqual([]);
     });
   });
 });

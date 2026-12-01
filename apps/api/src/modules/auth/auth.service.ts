@@ -1,3 +1,7 @@
+import {
+  staffPermissions,
+  type StaffPermissionKey,
+} from '@careconnect/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
@@ -27,6 +31,8 @@ export interface MeResponse {
     clinicName: string;
     role: string;
     status: string;
+    /** What they can do there: their role's ceiling minus what's revoked. */
+    permissions: StaffPermissionKey[];
   }>;
 }
 
@@ -65,13 +71,21 @@ export class AuthService {
           clinicName: clinics.name,
           role: clinicStaff.role,
           status: clinicStaff.status,
+          revokedPermissions: clinicStaff.revokedPermissions,
         })
         .from(clinicStaff)
         .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
         .where(eq(clinicStaff.userId, userId)),
     ]);
 
-    return { patient, practitioner, clinicStaff: staffRows };
+    return {
+      patient,
+      practitioner,
+      clinicStaff: staffRows.map(({ revokedPermissions, ...row }) => ({
+        ...row,
+        permissions: staffPermissions(row.role, revokedPermissions),
+      })),
+    };
   }
 
   /**

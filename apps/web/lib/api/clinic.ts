@@ -6,6 +6,7 @@ import type {
   UpsertPractitionerClinicInput,
   WeeklyTimings,
 } from "@careconnect/validation";
+import type { ClinicStaffRole } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
 
@@ -65,7 +66,7 @@ export interface ClinicStaffMember {
   id: string;
   clinicId: string;
   userId: string;
-  role: string;
+  role: ClinicStaffRole;
   status: string;
   revokedPermissions: string[];
   fullName: string | null;

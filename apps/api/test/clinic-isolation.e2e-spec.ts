@@ -382,6 +382,8 @@ describe('Clinic data isolation (e2e)', () => {
           userId: ownerB.id,
           role: 'receptionist',
           status: 'active',
+          // As invited: clinical records off (ROLE_PERMISSION_OFF_BY_DEFAULT).
+          revokedPermissions: ['viewRecords'],
         })
         .returning();
       try {

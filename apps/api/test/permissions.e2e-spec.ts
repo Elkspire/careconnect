@@ -1,4 +1,5 @@
-import { and, eq } from 'drizzle-orm';
+import { ROLE_PERMISSION_OFF_BY_DEFAULT } from '@careconnect/shared-types';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   appointments,
   clinicalNotes,
@@ -23,10 +24,15 @@ import {
 } from './support/app';
 
 const CLINIC = `/clinics/${SEED.clinicId}`;
+/** The seeded receptionist's starting point: clinical records off. */
+const RECEPTIONIST_DEFAULT = ROLE_PERMISSION_OFF_BY_DEFAULT.receptionist!;
 
 describe('Permissions (e2e)', () => {
   let t: TestApp;
   let juniorDoctor: TestUser;
+  let staffDoctor: TestUser;
+  let nurse: TestUser;
+  let billing: TestUser;
   let patient: TestUser;
   let appointmentId: string;
   const as: Record<string, () => string> = { ...tokens };
@@ -43,6 +49,34 @@ describe('Permissions (e2e)', () => {
     });
     as.juniorDoctor = () => juniorDoctor.token;
 
+    // The plan's other roles. ('doctor' in `as` is the seeded owner.)
+    staffDoctor = await createPractitioner(t, 'Dr Staff');
+    nurse = await createUser();
+    billing = await createUser();
+    await t.db.insert(clinicStaff).values([
+      {
+        clinicId: SEED.clinicId,
+        userId: staffDoctor.id,
+        role: 'doctor',
+        status: 'active',
+      },
+      {
+        clinicId: SEED.clinicId,
+        userId: nurse.id,
+        role: 'nurse',
+        status: 'active',
+      },
+      {
+        clinicId: SEED.clinicId,
+        userId: billing.id,
+        role: 'billing',
+        status: 'active',
+      },
+    ]);
+    as.staffDoctor = () => staffDoctor.token;
+    as.nurse = () => nurse.token;
+    as.billing = () => billing.token;
+
     // A patient this clinic has treated, so patient-scoped routes resolve.
     patient = await createPatient(t, 'Treated Patient');
     ({ appointmentId } = await bookFirstSlot(t, patient, daysAhead(9)));
@@ -51,7 +85,14 @@ describe('Permissions (e2e)', () => {
     await releaseAppointments(t, [patient.id]);
     await t.db
       .delete(clinicStaff)
-      .where(eq(clinicStaff.userId, juniorDoctor.id));
+      .where(
+        inArray(clinicStaff.userId, [
+          juniorDoctor.id,
+          staffDoctor.id,
+          nurse.id,
+          billing.id,
+        ]),
+      );
     await t.close();
   });
 
@@ -62,17 +103,25 @@ describe('Permissions (e2e)', () => {
     t.http().get(`${CLINIC}/today`).expect(401));
 
   describe('role matrix at the seeded clinic', () => {
+    // Everyone holding manageSchedule. ('doctor' is the seeded owner.)
+    const SCHEDULERS = [
+      'doctor',
+      'staffDoctor',
+      'juniorDoctor',
+      'nurse',
+      'receptionist',
+    ];
     // [route, roles allowed]. Everyone else gets 403.
     const routes: Array<[string, string[]]> = [
       ['/staff', ['doctor']],
       ['/analytics', ['doctor']],
       ['/patient-assignments', ['doctor']],
       ['/practitioner-config', ['doctor']],
-      ['/today', ['doctor', 'receptionist', 'juniorDoctor']],
-      ['/waitlist', ['doctor', 'receptionist', 'juniorDoctor']],
-      ['/patients', ['doctor', 'receptionist', 'juniorDoctor']],
+      ['/today', SCHEDULERS],
+      ['/waitlist', SCHEDULERS],
+      ['/patients', SCHEDULERS],
     ];
-    const everyone = ['doctor', 'receptionist', 'juniorDoctor', 'patient'];
+    const everyone = [...SCHEDULERS, 'billing', 'patient'];
 
     for (const [route, allowed] of routes) {
       for (const who of everyone) {
@@ -82,21 +131,41 @@ describe('Permissions (e2e)', () => {
       }
     }
 
-    it.each(['receptionist', 'patient'])(
+    // A receptionist's clinical records start switched off.
+    it.each(['receptionist', 'billing', 'patient'])(
       '%s cannot read clinical records',
       (who) => get(who, `${CLINIC}/patients/${patient.id}/records`).expect(403),
     );
 
-    it.each(['receptionist', 'patient'])(
+    it.each(['receptionist', 'billing', 'patient'])(
       '%s cannot read clinical notes',
       (who) =>
         get(who, `${CLINIC}/clinical-notes/${appointmentId}`).expect(403),
     );
 
-    it('the owner can read clinical records', () =>
-      get('doctor', `${CLINIC}/patients/${patient.id}/records`).expect(200));
+    it.each(['doctor', 'staffDoctor', 'nurse'])(
+      '%s can read clinical records',
+      (who) => get(who, `${CLINIC}/patients/${patient.id}/records`).expect(200),
+    );
 
-    it.each(['juniorDoctor', 'patient'])('%s cannot check patients in', (who) =>
+    it('a nurse cannot prescribe', () =>
+      t
+        .http()
+        .post(`${CLINIC}/clinical-notes/${appointmentId}/prescription`)
+        .auth(nurse.token, { type: 'bearer' })
+        .send({})
+        .expect(403));
+
+    it('a doctor gets past the permission check to prescribe', () =>
+      // An empty body: refused by validation, after the guard let them in.
+      t
+        .http()
+        .post(`${CLINIC}/clinical-notes/${appointmentId}/prescription`)
+        .auth(staffDoctor.token, { type: 'bearer' })
+        .send({})
+        .expect(400));
+
+    it.each(['billing', 'patient'])('%s cannot check patients in', (who) =>
       t
         .http()
         .post(`${CLINIC}/check-in`)
@@ -105,15 +174,20 @@ describe('Permissions (e2e)', () => {
         .expect(403),
     );
 
-    it.each(['receptionist', 'juniorDoctor', 'patient'])(
-      '%s cannot invite staff',
-      (who) =>
-        t
-          .http()
-          .post(`${CLINIC}/staff`)
-          .auth(as[who]!(), { type: 'bearer' })
-          .send({ phone: '+923330000002', role: 'receptionist' })
-          .expect(403),
+    it.each([
+      'staffDoctor',
+      'nurse',
+      'receptionist',
+      'juniorDoctor',
+      'billing',
+      'patient',
+    ])('%s cannot invite staff', (who) =>
+      t
+        .http()
+        .post(`${CLINIC}/staff`)
+        .auth(as[who]!(), { type: 'bearer' })
+        .send({ phone: '+923330000002', role: 'receptionist' })
+        .expect(403),
     );
 
     it.each(['doctor', 'receptionist', 'patient'])(
@@ -130,17 +204,36 @@ describe('Permissions (e2e)', () => {
     afterEach(async () => {
       await t.db
         .update(clinicStaff)
-        .set({ revokedPermissions: [], status: 'active' })
+        .set({ revokedPermissions: RECEPTIONIST_DEFAULT, status: 'active' })
         .where(receptionistRow);
     });
 
     it('a revoked permission blocks only that permission', async () => {
       await t.db
         .update(clinicStaff)
-        .set({ revokedPermissions: ['viewPatientList'] })
+        .set({ revokedPermissions: ['manageSchedule'] })
+        .where(receptionistRow);
+      await get('receptionist', `${CLINIC}/today`).expect(403);
+      // The patient list also opens with viewRecords, which is now on.
+      await get('receptionist', `${CLINIC}/patients`).expect(200);
+    });
+
+    it('the owner can let a receptionist read clinical records', async () => {
+      const records = `${CLINIC}/patients/${patient.id}/records`;
+      await get('receptionist', records).expect(403);
+      await t.db
+        .update(clinicStaff)
+        .set({ revokedPermissions: [] })
+        .where(receptionistRow);
+      await get('receptionist', records).expect(200);
+    });
+
+    it('without either permission, the patient list is closed', async () => {
+      await t.db
+        .update(clinicStaff)
+        .set({ revokedPermissions: ['viewRecords', 'manageSchedule'] })
         .where(receptionistRow);
       await get('receptionist', `${CLINIC}/patients`).expect(403);
-      await get('receptionist', `${CLINIC}/today`).expect(200);
     });
 
     it('revoked staff lose access entirely', async () => {
@@ -321,19 +414,19 @@ describe('Permissions (e2e)', () => {
       eq(clinicStaff.userId, SEED.receptionistId),
     );
 
-    it('is not for junior doctors', () => cancel('juniorDoctor').expect(403));
+    it('is not for billing staff', () => cancel('billing').expect(403));
 
-    it('is not for a receptionist who may not check patients in', async () => {
+    it('is not for a receptionist who may not manage the schedule', async () => {
       await t.db
         .update(clinicStaff)
-        .set({ revokedPermissions: ['checkInPatients'] })
+        .set({ revokedPermissions: ['manageSchedule'] })
         .where(receptionistRow);
       try {
         await cancel('receptionist').expect(403);
       } finally {
         await t.db
           .update(clinicStaff)
-          .set({ revokedPermissions: [] })
+          .set({ revokedPermissions: RECEPTIONIST_DEFAULT })
           .where(receptionistRow);
       }
     });

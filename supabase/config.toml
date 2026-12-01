@@ -273,8 +273,12 @@ max_frequency = "5s"
 923009876543 = "123456"
 923005556666 = "123456"
 923006667777 = "123456"
-# Platform admin from supabase/seed/demo.sql (pnpm dev:local).
+# Demo accounts from supabase/seed/demo.sql (pnpm dev:local): platform
+# admin, then a doctor, a nurse and billing staff at Khan Skin Clinic.
 923001110000 = "123456"
+923002220000 = "123456"
+923003330000 = "123456"
+923004440000 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]

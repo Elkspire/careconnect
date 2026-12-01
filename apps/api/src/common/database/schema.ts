@@ -103,18 +103,17 @@ export const waitlistStatusEnum = pgEnum('waitlist_status', [
   'expired',
   'cancelled',
 ]);
-// See packages/shared-types CLINIC_STAFF_ROLE for the permission summary —
-// keep this list in sync with it and 0010_junior_doctor_role.sql. 'assistant'
-// was retired at the application level (folded into junior_doctor) but the
-// Postgres enum type still has that value from 0016_assistant_role.sql —
-// Postgres can't cheaply drop an enum value, and nothing ever assigns it
-// anymore, so it stays here unused rather than forcing a type-recreation
-// migration for zero benefit.
+// Same values as packages/shared-types CLINIC_STAFF_ROLE. The Postgres enum
+// also still has 'assistant' (0016_assistant_role.sql; Postgres can't
+// cheaply drop an enum value), but 0029_staff_roles_permissions.sql moved
+// every assistant to nurse and nothing assigns it any more.
 export const clinicStaffRoleEnum = pgEnum('clinic_staff_role', [
   'owner',
-  'receptionist',
+  'doctor',
   'junior_doctor',
-  'assistant',
+  'nurse',
+  'receptionist',
+  'billing',
 ]);
 export const clinicStaffStatusEnum = pgEnum('clinic_staff_status', [
   'invited',

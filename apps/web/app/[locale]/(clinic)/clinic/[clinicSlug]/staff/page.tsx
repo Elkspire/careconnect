@@ -20,6 +20,8 @@ import { FormField } from "@/components/ui/form-field";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { can } from "@/lib/staff-access";
+import { differencesFromDefault } from "@/lib/staff-permissions";
 
 const inputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -44,11 +46,11 @@ export default async function ClinicStaffPage(
   }
   const clinicId = staffCtx.clinicId;
 
-  // Staff management is owner-only — the API already enforces this
-  // (ClinicController requires 'owner' on every /staff route), this is a
-  // second, independent check so a receptionist/junior doctor's page never
-  // even attempts the now-403'd fetch. Same pattern as clinical-notes.
-  if (staffCtx.role !== "owner") {
+  // Managing the team is the owner's alone (manageTeam is in no other
+  // role's ceiling) — the API enforces this on every /staff route; this is
+  // a second, independent check so nobody else's page even attempts the
+  // fetch. Same pattern as clinical-notes.
+  if (!can(staffCtx, "manageTeam")) {
     return (
       <div className="max-w-xl">
         <Alert tone="warning" title={t("accessDenied")} />
@@ -70,7 +72,7 @@ export default async function ClinicStaffPage(
   );
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-5xl">
       <PageHeader
         icon={UserCog}
         kicker="CareConnect"
@@ -126,15 +128,26 @@ export default async function ClinicStaffPage(
             name: (
               <>
                 <b className="font-semibold">{nameOf(member)}</b>
-                {member.revokedPermissions.length > 0 && (
-                  <span className="mt-0.5 block text-xs text-text-faint">
-                    {t("customPermissionsNote", {
-                      permissions: member.revokedPermissions
-                        .map((p) => t(`permissions.${p}` as "permissions.viewPatientList"))
-                        .join(", "),
-                    })}
-                  </span>
-                )}
+                {(() => {
+                  // Only what differs from the role's defaults.
+                  const { turnedOff, turnedOn } = differencesFromDefault(member.role, member.revokedPermissions);
+                  const list = (keys: string[]) =>
+                    keys.map((p) => t(`permissions.${p}` as "permissions.viewRecords")).join(", ");
+                  return (
+                    <>
+                      {turnedOff.length > 0 && (
+                        <span className="mt-0.5 block text-xs text-text-faint">
+                          {t("customPermissionsNote", { permissions: list(turnedOff) })}
+                        </span>
+                      )}
+                      {turnedOn.length > 0 && (
+                        <span className="mt-0.5 block text-xs text-text-faint">
+                          {t("extraPermissionsNote", { permissions: list(turnedOn) })}
+                        </span>
+                      )}
+                    </>
+                  );
+                })()}
               </>
             ),
             role: t(`roles.${member.role}` as "roles.owner"),

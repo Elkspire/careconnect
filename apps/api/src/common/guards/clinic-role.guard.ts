@@ -9,9 +9,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Request } from 'express';
-import type {
-  ClinicStaffRole,
-  StaffPermissionKey,
+import {
+  CLINIC_STAFF_ROLE,
+  type ClinicStaffRole,
+  type StaffPermissionKey,
+  staffPermissions,
 } from '@careconnect/shared-types';
 import { DRIZZLE, type Database } from '../database/database.module';
 import { clinicStaff } from '../database/schema';
@@ -21,8 +23,10 @@ import {
 } from '../decorators/require-clinic-role.decorator';
 
 /**
- * Enforces per-clinic RBAC: the caller must be `active` clinic_staff at the
- * clinic this request targets, with one of the roles the route requires.
+ * Enforces per-branch RBAC: the caller must be `active` staff at the clinic
+ * branch this request targets, with one of the roles the route requires
+ * (RequireClinicRole) and/or holding one of the permissions it requires
+ * (RequireStaffPermission: in the role's ceiling, not revoked for them).
  * Must be applied after SupabaseAuthGuard (needs request.user).
  *
  * Resolves the target clinic from `request.params.clinicId` by default. A
@@ -38,16 +42,28 @@ export class ClinicRoleGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredRoles = this.reflector.getAllAndOverride<ClinicStaffRole[]>(
-      CLINIC_ROLES_KEY,
-      [context.getHandler(), context.getClass()],
-    );
-    if (!requiredRoles || requiredRoles.length === 0) {
+    const requiredRoles =
+      this.reflector.getAllAndOverride<ClinicStaffRole[] | undefined>(
+        CLINIC_ROLES_KEY,
+        [context.getHandler(), context.getClass()],
+      ) ?? [];
+    const requiredPermissions =
+      this.reflector.getAllAndOverride<StaffPermissionKey[] | undefined>(
+        CLINIC_PERMISSION_KEY,
+        [context.getHandler(), context.getClass()],
+      ) ?? [];
+    if (requiredRoles.length === 0 && requiredPermissions.length === 0) {
       return true;
     }
-    const requiredPermission = this.reflector.getAllAndOverride<
-      StaffPermissionKey | undefined
-    >(CLINIC_PERMISSION_KEY, [context.getHandler(), context.getClass()]);
+    // Roles that could pass at all: the listed ones, or those whose
+    // ceiling holds one of the permissions. Revocations are checked below.
+    const eligibleRoles = (
+      requiredRoles.length > 0 ? requiredRoles : CLINIC_STAFF_ROLE
+    ).filter(
+      (role) =>
+        requiredPermissions.length === 0 ||
+        staffPermissions(role).some((p) => requiredPermissions.includes(p)),
+    );
 
     const request = context
       .switchToHttp()
@@ -56,6 +72,12 @@ export class ClinicRoleGuard implements CanActivate {
       >();
     if (!request.user) {
       throw new UnauthorizedException('No authenticated user on request');
+    }
+
+    if (eligibleRoles.length === 0) {
+      throw new ForbiddenException(
+        'You do not have the required role at this clinic',
+      );
     }
 
     const rawClinicId = request.resolvedClinicId ?? request.params.clinicId;
@@ -77,7 +99,7 @@ export class ClinicRoleGuard implements CanActivate {
           eq(clinicStaff.clinicId, clinicId),
           eq(clinicStaff.userId, request.user.id),
           eq(clinicStaff.status, 'active'),
-          inArray(clinicStaff.role, requiredRoles),
+          inArray(clinicStaff.role, eligibleRoles),
         ),
       )
       .limit(1);
@@ -89,12 +111,13 @@ export class ClinicRoleGuard implements CanActivate {
     }
 
     if (
-      requiredPermission &&
-      membership.role !== 'owner' &&
-      membership.revokedPermissions.includes(requiredPermission)
+      requiredPermissions.length > 0 &&
+      !staffPermissions(membership.role, membership.revokedPermissions).some(
+        (p) => requiredPermissions.includes(p),
+      )
     ) {
       throw new ForbiddenException(
-        'This permission has been revoked for your role at this clinic',
+        'This permission has been revoked for you at this clinic',
       );
     }
 

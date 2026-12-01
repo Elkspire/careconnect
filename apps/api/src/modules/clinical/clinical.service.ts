@@ -26,18 +26,20 @@ import { MedicalSummaryService } from '../medical-summary/medical-summary.servic
 
 /**
  * Physically isolated: this is the only module that ever touches
- * clinical_notes. Access is granted to exactly two people: the appointment's
- * treating practitioner (`practitioner_id`, mirroring the clinical_notes RLS
- * policy in supabase/migrations/0001_init.sql exactly — no clinic_staff
- * reference there at all), or an active `junior_doctor` clinic_staff member
- * of the clinic the appointment belongs to (a co-author, per product doc
- * section 3.5 — "owner co-signs if the clinic requires it"). A note always
- * keeps `practitionerId` as the treating doctor regardless of who wrote it;
- * `createdBy` records the actual author, so the owner always sees notes
- * written by their junior doctors as part of their own patients' records.
- * ClinicRoleGuard already restricts the route to owner/junior_doctor before
- * any of this runs — this is defense-in-depth so a misconfigured guard
- * could never leak another clinic's or practitioner's notes.
+ * clinical_notes. Who may read or write a note is decided in two layers:
+ *
+ * - ClinicRoleGuard checks the permission for the route (viewRecords to
+ *   read, editRecords to write a note, writePrescriptions to prescribe)
+ *   against the caller's role and any permissions the owner revoked.
+ * - This service then checks the patient: the caller must be the
+ *   appointment's treating practitioner, or active staff at the branch the
+ *   appointment belongs to. A junior doctor only reaches patients assigned
+ *   to them (patient_assignments).
+ *
+ * A note always keeps `practitionerId` as the treating doctor regardless of
+ * who wrote it; `createdBy` records the actual author (a doctor, junior
+ * doctor or nurse), so the owner always sees notes written by their staff
+ * as part of their own patients' records.
  */
 @Injectable()
 export class ClinicalService {
@@ -47,34 +49,34 @@ export class ClinicalService {
   ) {}
 
   /**
-   * "A junior doctor sees the patients assigned to them, not the whole
-   * practice" applies here too, not just the non-clinical patient list in
-   * ClinicService — otherwise any active junior doctor at the clinic could
-   * co-author/read notes and prescriptions for a patient they were never
-   * assigned, which is a bigger exposure than the patient-list gap it would
-   * leave inconsistent with. Mirrors patient_assignments the same way
-   * ClinicService.assertClinicHasTreated does.
+   * Whether this staff member may see or work on this patient's notes at
+   * this branch: any active staff member the guard let through, except
+   * that a junior doctor only reaches patients assigned to them ("a junior
+   * doctor sees the patients assigned to them, not the whole practice").
+   * Mirrors ClinicService's assignment check.
    */
-  private async isAssignedJuniorDoctor(
+  private async isBranchClinicianFor(
     callerId: string,
     clinicId: string,
     patientId: string,
     familyMemberId?: string | null,
   ): Promise<boolean> {
     const [staffRow] = await this.db
-      .select({ id: clinicStaff.id })
+      .select({ role: clinicStaff.role })
       .from(clinicStaff)
       .where(
         and(
           eq(clinicStaff.clinicId, clinicId),
           eq(clinicStaff.userId, callerId),
-          eq(clinicStaff.role, 'junior_doctor'),
           eq(clinicStaff.status, 'active'),
         ),
       )
       .limit(1);
     if (!staffRow) {
       return false;
+    }
+    if (staffRow.role !== 'junior_doctor') {
+      return true;
     }
     const [assignmentRow] = await this.db
       .select({ id: patientAssignments.id })
@@ -119,7 +121,7 @@ export class ClinicalService {
     const isTreatingPractitioner = appointment.practitionerId === callerId;
     if (
       !isTreatingPractitioner &&
-      !(await this.isAssignedJuniorDoctor(
+      !(await this.isBranchClinicianFor(
         callerId,
         clinicId,
         appointment.patientId,
@@ -127,7 +129,7 @@ export class ClinicalService {
       ))
     ) {
       throw new ForbiddenException(
-        'You are not the treating practitioner for this appointment',
+        'You are not treating this patient at this clinic',
       );
     }
 
@@ -161,7 +163,7 @@ export class ClinicalService {
     }
     if (
       row.note.practitionerId !== callerId &&
-      !(await this.isAssignedJuniorDoctor(
+      !(await this.isBranchClinicianFor(
         callerId,
         clinicId,
         row.note.patientId,
@@ -195,7 +197,7 @@ export class ClinicalService {
     }
     if (
       existing.practitionerId !== callerId &&
-      !(await this.isAssignedJuniorDoctor(
+      !(await this.isBranchClinicianFor(
         callerId,
         clinicId,
         existing.patientId,
@@ -332,7 +334,7 @@ export class ClinicalService {
     }
     if (
       appt.practitionerId !== callerId &&
-      !(await this.isAssignedJuniorDoctor(
+      !(await this.isBranchClinicianFor(
         callerId,
         clinicId,
         appt.patientId,
@@ -340,7 +342,7 @@ export class ClinicalService {
       ))
     ) {
       throw new ForbiddenException(
-        'You are not the treating practitioner for this appointment',
+        'You are not treating this patient at this clinic',
       );
     }
 
@@ -374,7 +376,7 @@ export class ClinicalService {
     }
     if (
       row.note.practitionerId !== callerId &&
-      !(await this.isAssignedJuniorDoctor(
+      !(await this.isBranchClinicianFor(
         callerId,
         clinicId,
         row.note.patientId,

@@ -148,10 +148,12 @@ values (
 )
 on conflict (branch_id, user_id) do nothing;
 
-insert into public.branch_staff (branch_id, user_id, role, status)
+-- Clinical records start switched off for a receptionist
+-- (ROLE_PERMISSION_OFF_BY_DEFAULT); the owner can turn them on.
+insert into public.branch_staff (branch_id, user_id, role, status, revoked_permissions)
 values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   '33333333-3333-3333-3333-333333333333',
-  'receptionist', 'active'
+  'receptionist', 'active', '{viewRecords}'
 )
 on conflict (branch_id, user_id) do nothing;

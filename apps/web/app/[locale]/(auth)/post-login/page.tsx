@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getMe, type MeResponse } from "@/lib/api/me";
+import { staffHome } from "@/lib/staff-access";
 
 type ClinicStaffRow = MeResponse["clinicStaff"][number];
 
@@ -17,8 +18,9 @@ type ClinicStaffRow = MeResponse["clinicStaff"][number];
  * The login page already rejects a card the number doesn't hold (see
  * AuthService.checkRoleEligibility), so the hint is trustworthy here. With
  * no hint — a deep link's `next`, or a session that skipped the cards — it
- * falls back to the account's "most senior" role: doctor clinic, then
- * receptionist clinic, then patient, then onboarding for a brand-new
+ * falls back to the account's "most senior" role: a clinic where they're
+ * a doctor (owner, doctor, junior doctor), then one where they're other
+ * staff (receptionist, nurse, billing), then patient, then onboarding for a brand-new
  * account.
  */
 export default async function PostLoginPage(props: PageProps<"/[locale]/post-login">) {
@@ -27,13 +29,14 @@ export default async function PostLoginPage(props: PageProps<"/[locale]/post-log
   const me = await getMe();
 
   const active = me.clinicStaff.filter((s) => s.status === "active");
-  // Owner before junior doctor, so a doctor who owns a clinic and also
-  // helps out at another lands on their own.
-  const doctorClinic =
-    active.find((s) => s.role === "owner") ?? active.find((s) => s.role === "junior_doctor");
-  const receptionistClinic = active.find((s) => s.role === "receptionist");
+  // Most senior first, so a doctor who owns a clinic and also helps out at
+  // another lands on their own.
+  const firstWithRole = (...roles: string[]) =>
+    roles.map((r) => active.find((s) => s.role === r)).find(Boolean);
+  const doctorClinic = firstWithRole("owner", "doctor", "junior_doctor");
+  const receptionistClinic = firstWithRole("receptionist", "nurse", "billing");
 
-  const toClinic = (s: ClinicStaffRow) => redirect(`/clinic/${s.clinicSlug}/today`);
+  const toClinic = (s: ClinicStaffRow) => redirect(staffHome(s));
 
   if (roleHint === "staff" && receptionistClinic) {
     toClinic(receptionistClinic);
