@@ -118,7 +118,7 @@ const banner = `
     0300 1234567   Dr. Ayesha Khan: owner of two branches (Gulberg, DHA)
     0300 9876543   Receptionist at Gulberg: front desk at /desk/khan-skin-clinic-gulberg
     0300 2220000   Dr. Hina Shah: doctor at Gulberg (all patients, prescribes)
-    0300 5556666   Junior doctor at Gulberg (sees assigned patients only)
+    0300 5556666   Dr. Usman Tariq: junior doctor at Gulberg (assigned patients, co-signed prescriptions)
     0300 3330000   Nurse at Gulberg (records and vitals, no prescriptions)
     0300 4440000   Billing at Gulberg (nothing to do until billing exists)
     0300 1110000   Platform admin: /admin/practitioners

@@ -1,11 +1,14 @@
 import { toNotificationLocale, type NotificationLocale } from './templates';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
+  appointments,
   authUsers,
+  clinicStaff,
   clinics,
+  familyMembers,
   patients,
   practitioners,
 } from '../../common/database/schema';
@@ -23,7 +26,9 @@ import {
   EVENT_PATIENT_CHECKED_IN,
   EVENT_WAITLIST_OFFERED,
   EVENT_STAFF_INVITED,
+  EVENT_PRESCRIPTION_AWAITING_COSIGN,
   PatientCheckedInEvent,
+  PrescriptionAwaitingCosignEvent,
   StaffInvitedEvent,
   WaitlistOfferedEvent,
 } from './events';
@@ -232,6 +237,78 @@ export class NotificationListenerService {
       },
       locale: 'en',
     });
+  }
+
+  /**
+   * Tells the branch's owner a prescription is waiting for their co-sign.
+   * In the app only (no SMS or WhatsApp): it's a work item, and the owner
+   * acts on it from the clinic dashboard.
+   */
+  @OnEvent(EVENT_PRESCRIPTION_AWAITING_COSIGN)
+  async onPrescriptionAwaitingCosign(
+    event: PrescriptionAwaitingCosignEvent,
+  ): Promise<void> {
+    const [visit] = await this.db
+      .select({
+        clinicName: clinics.name,
+        patientName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+      })
+      .from(appointments)
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .where(eq(appointments.id, event.appointmentId))
+      .limit(1);
+    if (!visit) return;
+    const [prescriber] = await this.db
+      .select({
+        name: sql<
+          string | null
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName})`,
+      })
+      .from(clinicStaff)
+      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
+      .where(
+        and(
+          eq(clinicStaff.clinicId, event.clinicId),
+          eq(clinicStaff.userId, event.prescribedBy),
+        ),
+      )
+      .limit(1);
+    const owners = await this.db
+      .select({
+        userId: clinicStaff.userId,
+        languages: practitioners.languages,
+      })
+      .from(clinicStaff)
+      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
+      .where(
+        and(
+          eq(clinicStaff.clinicId, event.clinicId),
+          eq(clinicStaff.role, 'owner'),
+          eq(clinicStaff.status, 'active'),
+        ),
+      );
+
+    await Promise.all(
+      owners.map((owner) =>
+        this.dispatcher.dispatch({
+          eventType: EVENT_PRESCRIPTION_AWAITING_COSIGN,
+          templateKey: 'prescription_awaiting_cosign',
+          recipient: { userId: owner.userId },
+          payload: {
+            prescriberName: prescriber?.name ?? 'A junior doctor',
+            patientName: visit.patientName,
+            clinicName: visit.clinicName,
+          },
+          locale: toNotificationLocale(owner.languages?.[0]),
+          relatedAppointmentId: event.appointmentId,
+        }),
+      ),
+    );
   }
 
   private async loadContext(appointment: {

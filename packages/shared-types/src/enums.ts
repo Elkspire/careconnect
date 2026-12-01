@@ -182,6 +182,17 @@ export function staffPermissions(
   return ROLE_PERMISSION_CEILING[role].filter((p) => !revoked.includes(p));
 }
 
+/**
+ * The roles held by practitioners (owner, doctor, junior doctor). They see
+ * patients' full phone numbers when the clinic masks them for other staff
+ * ("show full values only to doctors").
+ */
+export const PRACTITIONER_STAFF_ROLES: readonly ClinicStaffRole[] = [
+  "owner",
+  "doctor",
+  "junior_doctor",
+];
+
 export const BLOOD_GROUP = [
   "A+",
   "A-",

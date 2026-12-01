@@ -44,7 +44,7 @@ Sign in with the phone number; the code is always **123456**.
 | 0300 1234567 | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 9876543 | Receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
 | 0300 2220000 | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 5556666 | Junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
+| 0300 5556666 | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 3330000 | Nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 4440000 | Billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
 | 0300 1110000 | Platform admin | /admin/practitioners |
@@ -74,6 +74,16 @@ Supabase picks them up.
 - The receptionist can't open clinical records until you invite them with "View patient records" switched on
 - The nurse can read and write notes and vitals, but the prescription form is read-only
 - Billing staff see only Notifications
+
+**Co-sign** (junior doctor, then owner)
+- As the junior doctor, open Ayesha Siddiqui's visit from Today, save a note, then a prescription: it says it's waiting for the owner's co-sign
+- As the owner, Today shows "1 prescription waiting for your co-sign"; Review → "Co-sign and send to patient"
+- The owner gets an in-app notification when it's written
+
+**Security** (owner, Security in the sidebar)
+- Mask numbers: the receptionist sees patients' numbers as 92300••••321; the owner and doctors see them in full
+- Auto-lock: staff are signed out after 10 idle minutes and land on sign-in with a note saying why
+- Recording consent is saved, marked "Not live yet" until video consults exist
 
 **Front desk** (receptionist, or owner via "Front desk" in the sidebar)
 - Narrow icon rail: Queue, Patients, Clinic

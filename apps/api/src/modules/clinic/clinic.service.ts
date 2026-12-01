@@ -37,6 +37,7 @@ import {
 } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import { SUPABASE_ADMIN } from '../../common/supabase/supabase-admin.module';
+import { maskPhone } from '../../common/util/mask';
 import {
   appointments,
   authUsers,
@@ -61,6 +62,7 @@ import {
 } from '../notifications/events';
 import { slugify } from '../../common/util/slug';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
+import { SecuritySettingsService } from './security-settings.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
 @Injectable()
@@ -71,7 +73,18 @@ export class ClinicService {
     private readonly eventEmitter: EventEmitter2,
     private readonly vaultService: VaultService,
     private readonly medicalSummaryService: MedicalSummaryService,
+    private readonly securitySettings: SecuritySettingsService,
   ) {}
+
+  /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
+  private async phoneFor(
+    clinicId: string,
+    callerId: string,
+  ): Promise<(phone: string | null) => string | null> {
+    return (await this.securitySettings.masksFor(clinicId, callerId))
+      ? maskPhone
+      : (phone) => phone;
+  }
 
   private async isOwner(clinicId: string, userId: string): Promise<boolean> {
     const [row] = await this.db
@@ -538,6 +551,7 @@ export class ClinicService {
       );
     }
 
+    const phone = await this.phoneFor(clinicId, callerId);
     return rows
       .filter(
         (row) =>
@@ -549,7 +563,7 @@ export class ClinicService {
         familyMemberId: row.familyMemberId,
         fullName: row.familyMemberFullName ?? row.guardianFullName,
         guardianFullName: row.familyMemberId ? row.guardianFullName : null,
-        phone: row.phone,
+        phone: phone(row.phone),
         lastVisit: row.lastVisit,
       }));
   }
@@ -623,8 +637,9 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
+    const phone = await this.phoneFor(clinicId, callerId);
     return {
-      patient,
+      patient: { ...patient, phone: phone(patient.phone) },
       appointments: history,
       familyMembers: familyMembersAtClinic,
     };
@@ -696,7 +711,14 @@ export class ClinicService {
       )
       .orderBy(desc(appointments.scheduledStart));
 
-    return { familyMember, appointments: history };
+    const phone = await this.phoneFor(clinicId, callerId);
+    return {
+      familyMember: {
+        ...familyMember,
+        guardianPhone: phone(familyMember.guardianPhone),
+      },
+      appointments: history,
+    };
   }
 
   /**
@@ -885,7 +907,8 @@ export class ClinicService {
     const startOfToday = sql<Date>`date_trunc('day', now())`;
     const startOfTomorrow = sql<Date>`date_trunc('day', now()) + interval '1 day'`;
 
-    return this.db
+    const phone = await this.phoneFor(clinicId, callerId);
+    const rows = await this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
@@ -907,6 +930,10 @@ export class ClinicService {
         ),
       )
       .orderBy(appointments.scheduledStart);
+    return rows.map((row) => ({
+      ...row,
+      patientPhone: phone(row.patientPhone),
+    }));
   }
 
   /**
@@ -922,7 +949,8 @@ export class ClinicService {
       callerId,
       waitlistEntries,
     );
-    return this.db
+    const phone = await this.phoneFor(clinicId, callerId);
+    const rows = await this.db
       .select({
         id: waitlistEntries.id,
         practitionerId: waitlistEntries.practitionerId,
@@ -955,6 +983,10 @@ export class ClinicService {
         ),
       )
       .orderBy(waitlistEntries.requestedDate, waitlistEntries.createdAt);
+    return rows.map((row) => ({
+      ...row,
+      patientPhone: phone(row.patientPhone),
+    }));
   }
 
   async checkIn(clinicId: string, input: CheckInAppointmentInput) {

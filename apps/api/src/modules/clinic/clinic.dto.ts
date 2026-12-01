@@ -6,6 +6,7 @@ import {
   createPractitionerLeaveSchema,
   inviteStaffSchema,
   recordVitalsSchema,
+  updateSecuritySettingsSchema,
   upsertMedicalSummarySchema,
   upsertPractitionerClinicSchema,
 } from '@careconnect/validation';
@@ -26,6 +27,9 @@ export class UpsertMedicalSummaryDto extends createZodDto(
   upsertMedicalSummarySchema,
 ) {}
 export class AssignPatientDto extends createZodDto(assignPatientSchema) {}
+export class UpdateSecuritySettingsDto extends createZodDto(
+  updateSecuritySettingsSchema,
+) {}
 export class RecordVitalsDto extends createZodDto(recordVitalsSchema) {}
 // fileName/mimeType come from the uploaded file itself (multer), not a
 // separately-typed form field — see ClinicController.attachRecord and

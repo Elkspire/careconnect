@@ -13,6 +13,12 @@ export interface ClinicalNote {
   practitionerId: string;
   notes: string;
   diagnosis: string | null;
+  /** Who saved the current prescription, and their name at this branch. */
+  prescribedBy: string | null;
+  prescribedByName?: string | null;
+  /** Saved without "Sign without co-sign": the patient can't see it until the owner co-signs. */
+  prescriptionAwaitingCosign: boolean;
+  prescriptionCosignedAt: string | null;
 }
 
 export async function getClinicalNote(
@@ -67,6 +73,8 @@ export interface MyClinicalHistoryEntry {
   practitionerFullName: string;
   clinicName: string;
   scheduledStart: string;
+  /** Written, but waiting for the clinic owner's co-sign; the items come once it has gone out. */
+  prescriptionAwaitingCosign: boolean;
   prescriptionItems: PrescriptionItem[];
 }
 
@@ -114,4 +122,34 @@ export async function savePrescription(
     (body) => ({ allergyWarnings: (body.allergyWarnings as string[] | undefined) ?? [] }),
   );
   return { allergyWarnings: result.allergyWarnings, recorded };
+}
+
+/** The owner approves a prescription that was waiting for them; the patient gets it now. */
+export async function cosignPrescription(
+  clinicId: string,
+  appointmentId: string,
+): Promise<{ recorded: boolean }> {
+  const res = await authedFetch(
+    `/clinics/${clinicId}/clinical-notes/${appointmentId}/prescription/cosign`,
+    { method: "POST" },
+  );
+  const { recorded } = await savedEitherWay(
+    parseJsonOrThrow<unknown>(res, "Co-sign prescription"),
+    () => ({}),
+  );
+  return { recorded };
+}
+
+export interface AwaitingCosign {
+  appointmentId: string;
+  scheduledStart: string;
+  patientFullName: string;
+  prescribedByName: string | null;
+  updatedAt: string;
+}
+
+/** The owner's queue of prescriptions waiting for their co-sign at this branch. */
+export async function listAwaitingCosign(clinicId: string): Promise<AwaitingCosign[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/awaiting-cosign`);
+  return parseJsonOrThrow(res, "List prescriptions awaiting co-sign");
 }

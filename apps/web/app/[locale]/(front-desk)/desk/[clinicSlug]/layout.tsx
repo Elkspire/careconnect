@@ -4,6 +4,7 @@ import { getMe } from "@/lib/api/me";
 import { AppShell } from "@/components/shell/app-shell";
 import { SiteHeader } from "@/components/site-header";
 import { Alert } from "@/components/ui/alert";
+import { IdleSignOut } from "@/components/idle-sign-out";
 
 const icon = "size-5 shrink-0";
 
@@ -56,6 +57,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
         },
       ]}
     >
+      {staffCtx.autoLockIdle && <IdleSignOut />}
       {props.children}
     </AppShell>
   );

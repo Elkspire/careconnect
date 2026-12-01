@@ -23,7 +23,6 @@ export type { AssignableStaffRole, StaffPermissionKey };
  * role from the start, but nothing uses them, so the Staff page says so.
  */
 export const NOT_LIVE_YET: ReadonlySet<StaffPermissionKey> = new Set([
-  "signWithoutCosign",
   "acceptAppointmentRequests",
   "messagePatients",
   "billingPayments",

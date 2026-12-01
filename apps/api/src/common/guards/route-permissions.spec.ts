@@ -141,6 +141,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`PUT ${C}/practitioner-config`]: OWNER_ONLY,
   [`POST ${C}/leave`]: OWNER_ONLY,
   [`GET ${C}/analytics`]: OWNER_ONLY,
+  [`GET ${C}/security-settings`]: OWNER_ONLY,
+  [`PUT ${C}/security-settings`]: OWNER_ONLY,
 
   [`GET ${C}/staff`]: 'manageTeam',
   [`POST ${C}/staff`]: 'manageTeam',
@@ -176,6 +178,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${NOTE}/allergies`]: VIEW,
   [`GET ${NOTE}/prescription`]: VIEW,
   [`POST ${NOTE}/prescription`]: 'writePrescriptions',
+  // Co-signing junior doctors' prescriptions is the owner's.
+  [`GET ${C}/clinical-notes/awaiting-cosign`]: OWNER_ONLY,
+  [`POST ${NOTE}/prescription/cosign`]: OWNER_ONLY,
 };
 
 const isClinicRoute = (r: Route) =>
@@ -206,6 +211,7 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${NOTE}/allergies`]: 'view clinical_note',
   [`GET ${NOTE}/prescription`]: 'view clinical_note',
   [`POST ${NOTE}/prescription`]: 'update clinical_note',
+  [`POST ${NOTE}/prescription/cosign`]: 'update clinical_note',
 
   'POST /vault/records': 'create patient_record',
   'GET /vault/records/:id/signed-url': 'view patient_record',

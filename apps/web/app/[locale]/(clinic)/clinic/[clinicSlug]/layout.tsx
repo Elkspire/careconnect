@@ -3,6 +3,7 @@ import {
   Bell,
   CalendarDays,
   Clock,
+  LockKeyhole,
   MonitorCheck,
   ShieldCheck,
   Star,
@@ -15,6 +16,7 @@ import { getMe } from "@/lib/api/me";
 import { Link } from "@/i18n/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
+import { IdleSignOut } from "@/components/idle-sign-out";
 import type { StaffPermissionKey } from "@careconnect/shared-types";
 import { can, PRACTITIONER_ROLES, staffHome } from "@/lib/staff-access";
 
@@ -54,6 +56,7 @@ export default async function ClinicLayout(
           { href: `${base}/staff`, label: t("nav.staff"), icon: <UserCog aria-hidden className={icon} /> },
           { href: `${base}/analytics`, label: t("nav.analytics"), icon: <BarChart3 aria-hidden className={icon} /> },
           { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
+          { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
         ]
       : []),
     // Practitioners (owner, doctor, junior doctor) have their own
@@ -102,6 +105,7 @@ export default async function ClinicLayout(
         </div>
       }
     >
+      {staffCtx?.autoLockIdle && <IdleSignOut />}
       {props.children}
     </AppShell>
   );

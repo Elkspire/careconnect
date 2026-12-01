@@ -3,12 +3,13 @@ import {
   type StaffPermissionKey,
 } from '@careconnect/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   authUsers,
   clinicStaff,
   clinics,
+  organisationSettings,
   patients,
   practitioners,
 } from '../../common/database/schema';
@@ -33,6 +34,8 @@ export interface MeResponse {
     status: string;
     /** What they can do there: their role's ceiling minus what's revoked. */
     permissions: StaffPermissionKey[];
+    /** The organisation signs staff out after 10 idle minutes (Security settings). */
+    autoLockIdle: boolean;
   }>;
 }
 
@@ -72,9 +75,15 @@ export class AuthService {
           role: clinicStaff.role,
           status: clinicStaff.status,
           revokedPermissions: clinicStaff.revokedPermissions,
+          // No settings row yet: the default, on.
+          autoLockIdle: sql<boolean>`coalesce(${organisationSettings.autoLockIdle}, true)`,
         })
         .from(clinicStaff)
         .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
+        .leftJoin(
+          organisationSettings,
+          eq(organisationSettings.organisationId, clinics.organisationId),
+        )
         .where(eq(clinicStaff.userId, userId)),
     ]);
 
