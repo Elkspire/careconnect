@@ -18,6 +18,7 @@ import { upsertClinicMedicalSummaryAction, viewClinicRecordAction } from "../../
 import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
+import { PatientCareCard } from "@/components/patient-care-card";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
@@ -88,7 +89,21 @@ export default async function ClinicPatientDetailPage(
       {notice === "saved" && <AuditNotice kind="saved" />}
       {(refused || notice === "refused") && <AuditNotice kind="refused" />}
 
-      <Card className="-mt-2">
+      <PatientCareCard
+        locale={locale}
+        clinicSlug={clinicSlug}
+        clinicId={clinicId}
+        patientId={patientId}
+        subjectName={patient.fullName}
+        mrn={patient.mrn}
+        nationalId={patient.nationalId}
+        dob={patient.dob}
+        care={detail.care}
+        canEditCare={canEditClinical}
+        canEditIdentity={canEditClinical || can(staffCtx, "manageSchedule")}
+      />
+
+      <Card>
         <ListRow title={t("phoneLabel")} meta={patient.phone ?? "—"} />
         {patient.email && <ListRow title={t("emailLabel")} meta={patient.email} />}
         {patient.gender && <ListRow title={t("genderLabel")} meta={patient.gender} />}

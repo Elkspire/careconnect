@@ -12,6 +12,7 @@ import type {
   CreatePractitionerLeaveInput,
   InviteStaffInput,
   RecordVitalsInput,
+  UpdatePatientCareInput,
   UpsertMedicalSummaryInput,
   UpsertPractitionerClinicInput,
 } from '@careconnect/validation';
@@ -37,7 +38,7 @@ import {
 } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import { SUPABASE_ADMIN } from '../../common/supabase/supabase-admin.module';
-import { maskPhone } from '../../common/util/mask';
+import { maskNationalId, maskPhone } from '../../common/util/mask';
 import {
   appointments,
   authUsers,
@@ -65,6 +66,7 @@ import {
 import { slugify } from '../../common/util/slug';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
+import { careKey, PatientCareService } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
 @Injectable()
@@ -76,6 +78,7 @@ export class ClinicService {
     private readonly vaultService: VaultService,
     private readonly medicalSummaryService: MedicalSummaryService,
     private readonly securitySettings: SecuritySettingsService,
+    private readonly patientCare: PatientCareService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -86,6 +89,16 @@ export class ClinicService {
     return (await this.securitySettings.masksFor(clinicId, callerId))
       ? maskPhone
       : (phone) => phone;
+  }
+
+  /** Same rule for CNIC / B-Form numbers. */
+  private async nationalIdFor(
+    clinicId: string,
+    callerId: string,
+  ): Promise<(nationalId: string | null) => string | null> {
+    return (await this.securitySettings.masksFor(clinicId, callerId))
+      ? maskNationalId
+      : (nationalId) => nationalId;
   }
 
   private async isOwner(clinicId: string, userId: string): Promise<boolean> {
@@ -548,14 +561,22 @@ export class ClinicService {
    * the patient's own visits) rather than being folded into the patient's
    * own row, so a family member shows up as a distinct patient to staff.
    */
-  async listPatients(clinicId: string, callerId: string) {
+  async listPatients(clinicId: string, callerId: string, query?: string) {
     const rows = await this.db
       .select({
         patientId: patients.id,
         guardianFullName: patients.fullName,
         phone: authUsers.phone,
+        patientMrn: patients.mrn,
+        patientNationalId: patients.nationalId,
+        patientDob: patients.dob,
+        patientGender: patients.gender,
         familyMemberId: appointments.familyMemberId,
         familyMemberFullName: familyMembers.fullName,
+        familyMemberMrn: familyMembers.mrn,
+        familyMemberNationalId: familyMembers.nationalId,
+        familyMemberDob: familyMembers.dob,
+        familyMemberGender: familyMembers.gender,
         lastVisit: max(appointments.scheduledStart),
       })
       .from(appointments)
@@ -571,7 +592,7 @@ export class ClinicService {
         patients.fullName,
         authUsers.phone,
         appointments.familyMemberId,
-        familyMembers.fullName,
+        familyMembers.id,
       )
       .orderBy(desc(max(appointments.scheduledStart)));
 
@@ -599,21 +620,115 @@ export class ClinicService {
       );
     }
 
-    const phone = await this.phoneFor(clinicId, callerId);
-    return rows
+    const [phone, nationalId] = await Promise.all([
+      this.phoneFor(clinicId, callerId),
+      this.nationalIdFor(clinicId, callerId),
+    ]);
+    const visible = rows
       .filter(
         (row) =>
           !assignedKeys ||
           assignedKeys.has(`${row.patientId}:${row.familyMemberId ?? ''}`),
       )
-      .map((row) => ({
+      .map((row) => {
+        const own = row.familyMemberId
+          ? {
+              fullName: row.familyMemberFullName ?? row.guardianFullName,
+              // Always set for a family member; the join just can't say so.
+              mrn: row.familyMemberMrn ?? row.patientMrn,
+              nationalId: row.familyMemberNationalId,
+              dob: row.familyMemberDob,
+              gender: row.familyMemberGender,
+            }
+          : {
+              fullName: row.guardianFullName,
+              mrn: row.patientMrn,
+              nationalId: row.patientNationalId,
+              dob: row.patientDob,
+              gender: row.patientGender,
+            };
+        return { ...row, ...own };
+      })
+      // Searched before masking, so a full CNIC or number still finds them.
+      .filter((row) => matchesPatientSearch(row, query));
+
+    const care = await this.patientCare.careFor(clinicId, visible);
+    return visible.map((row) => {
+      const c = care.get(careKey(row))!;
+      return {
         patientId: row.patientId,
         familyMemberId: row.familyMemberId,
-        fullName: row.familyMemberFullName ?? row.guardianFullName,
+        fullName: row.fullName,
         guardianFullName: row.familyMemberId ? row.guardianFullName : null,
+        mrn: row.mrn,
+        nationalId: nationalId(row.nationalId),
+        dob: row.dob,
+        gender: row.gender,
         phone: phone(row.phone),
         lastVisit: row.lastVisit,
-      }));
+        acuity: c.acuity,
+        status: c.status,
+        primaryDoctorId: c.primaryDoctorId,
+        primaryDoctorName: c.primaryDoctorName,
+      };
+    });
+  }
+
+  /** The practice's acuity, primary doctor and discharge for a patient or family member. */
+  async updatePatientCare(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    input: UpdatePatientCareInput,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subject = { patientId, familyMemberId: familyMemberId ?? null };
+    const before = await this.patientCare.careOf(clinicId, subject);
+    await this.patientCare.save(clinicId, subject, callerId, input);
+    const after = await this.patientCare.careOf(clinicId, subject);
+    return { before, after };
+  }
+
+  /** Staff recording a patient's CNIC or a family member's B-Form / CNIC. */
+  async updatePatientIdentity(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    nationalId: string | null,
+  ): Promise<void> {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    if (familyMemberId) {
+      await this.db
+        .update(familyMembers)
+        .set({ nationalId })
+        .where(
+          and(
+            eq(familyMembers.id, familyMemberId),
+            eq(familyMembers.patientId, patientId),
+          ),
+        );
+    } else {
+      await this.db
+        .update(patients)
+        .set({ nationalId })
+        .where(eq(patients.id, patientId));
+    }
+  }
+
+  listPrimaryDoctors(clinicId: string) {
+    return this.patientCare.primaryDoctors(clinicId);
   }
 
   /**
@@ -635,6 +750,8 @@ export class ClinicService {
       .select({
         patientId: patients.id,
         fullName: patients.fullName,
+        mrn: patients.mrn,
+        nationalId: patients.nationalId,
         phone: authUsers.phone,
         email: patients.email,
         gender: patients.gender,
@@ -685,9 +802,18 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
-    const phone = await this.phoneFor(clinicId, callerId);
+    const [phone, nationalId, care] = await Promise.all([
+      this.phoneFor(clinicId, callerId),
+      this.nationalIdFor(clinicId, callerId),
+      this.patientCare.careOf(clinicId, { patientId, familyMemberId: null }),
+    ]);
     return {
-      patient: { ...patient, phone: phone(patient.phone) },
+      patient: {
+        ...patient,
+        phone: phone(patient.phone),
+        nationalId: nationalId(patient.nationalId),
+      },
+      care,
       appointments: history,
       familyMembers: familyMembersAtClinic,
     };
@@ -716,6 +842,8 @@ export class ClinicService {
       .select({
         familyMemberId: familyMembers.id,
         fullName: familyMembers.fullName,
+        mrn: familyMembers.mrn,
+        nationalId: familyMembers.nationalId,
         relationship: familyMembers.relationship,
         gender: familyMembers.gender,
         dob: familyMembers.dob,
@@ -759,12 +887,18 @@ export class ClinicService {
       )
       .orderBy(desc(appointments.scheduledStart));
 
-    const phone = await this.phoneFor(clinicId, callerId);
+    const [phone, nationalId, care] = await Promise.all([
+      this.phoneFor(clinicId, callerId),
+      this.nationalIdFor(clinicId, callerId),
+      this.patientCare.careOf(clinicId, { patientId, familyMemberId }),
+    ]);
     return {
       familyMember: {
         ...familyMember,
         guardianPhone: phone(familyMember.guardianPhone),
+        nationalId: nationalId(familyMember.nationalId),
       },
+      care,
       appointments: history,
     };
   }
@@ -1486,4 +1620,36 @@ export class ClinicService {
       file,
     );
   }
+}
+
+/**
+ * The patients list's search box: name, MRN, phone or CNIC / B-Form.
+ * Numbers match on their digits (so 0300 1234567, +92300... and 92300...
+ * all work), from 4 digits up so a short number doesn't match everyone.
+ */
+export function matchesPatientSearch(
+  row: {
+    fullName: string;
+    guardianFullName: string;
+    mrn: string;
+    nationalId: string | null;
+    phone: string | null;
+  },
+  query: string | undefined,
+): boolean {
+  const q = query?.trim().toLowerCase();
+  if (!q) return true;
+  if (
+    row.fullName.toLowerCase().includes(q) ||
+    row.guardianFullName.toLowerCase().includes(q) ||
+    row.mrn.toLowerCase().includes(q)
+  ) {
+    return true;
+  }
+  let digits = q.replace(/\D/g, '');
+  if (digits.length < 4) return false;
+  if (digits.startsWith('0')) digits = digits.slice(1); // 0300... -> 300...
+  return [row.mrn, row.nationalId, row.phone].some((value) =>
+    (value ?? '').replace(/\D/g, '').includes(digits),
+  );
 }
