@@ -15,6 +15,7 @@ import { Alert } from "@/components/ui/alert";
 import { ListRow } from "@/components/ui/list-row";
 import { FormField } from "@/components/ui/form-field";
 import {
+  cosignPrescriptionAction,
   saveClinicalNoteAction,
   saveClinicalPrescriptionAction,
 } from "../../../../actions";
@@ -49,6 +50,9 @@ export default async function ClinicalNotePage(
   // data for someone without viewRecords.
   const canEditNote = can(staffCtx, "editRecords");
   const canPrescribe = can(staffCtx, "writePrescriptions");
+  // Without "Sign without co-sign", what they prescribe waits for the owner.
+  const needsCosign = canPrescribe && !can(staffCtx, "signWithoutCosign");
+  const isOwner = staffCtx.role === "owner";
   if (!can(staffCtx, "viewRecords")) {
     return (
       <div className="max-w-xl">
@@ -102,6 +106,14 @@ export default async function ClinicalNotePage(
     clinicId,
     appointmentId,
   );
+  const cosignAction = cosignPrescriptionAction.bind(
+    null,
+    locale,
+    clinicSlug,
+    clinicId,
+    appointmentId,
+  );
+  const awaitingCosign = note?.prescriptionAwaitingCosign ?? false;
   const rows = Array.from({ length: PRESCRIPTION_ROWS }, (_, i) => prescriptionItems[i] ?? null);
 
   return (
@@ -195,7 +207,31 @@ export default async function ClinicalNotePage(
           <div className="mb-4 flex items-center gap-2">
             <Pill aria-hidden className="size-4 text-primary-600" />
             <b className="font-semibold text-text">{t("prescriptionHeading")}</b>
+            {!awaitingCosign && note.prescriptionCosignedAt && prescriptionItems.length > 0 && (
+              <Badge tone="green">{t("cosign.cosignedBadge")}</Badge>
+            )}
           </div>
+          {awaitingCosign && (
+            <div className="mb-4 flex flex-col gap-3">
+              <Alert
+                tone="warning"
+                title={t("cosign.awaitingTitle")}
+                description={
+                  note.prescribedByName
+                    ? t("cosign.awaitingBodyBy", { name: note.prescribedByName })
+                    : t("cosign.awaitingBody")
+                }
+              />
+              {isOwner && (
+                <form action={cosignAction} className="flex flex-wrap items-center gap-3">
+                  <SubmitButton className="tap-target rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800">
+                    {t("cosign.cosignButton")}
+                  </SubmitButton>
+                  <span className="text-xs text-text-muted">{t("cosign.ownerEditHint")}</span>
+                </form>
+              )}
+            </div>
+          )}
           <form action={prescriptionAction} className="flex flex-col gap-3">
             <fieldset disabled={!canPrescribe} className="contents">
             {rows.map((item, i) => (
@@ -248,6 +284,9 @@ export default async function ClinicalNotePage(
             </label>
 
             </fieldset>
+            {needsCosign && (
+              <p className="text-xs text-text-muted">{t("cosign.needsCosignHint")}</p>
+            )}
             {canPrescribe && (
             <SubmitButton
               className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"

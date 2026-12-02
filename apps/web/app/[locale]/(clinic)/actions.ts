@@ -24,11 +24,13 @@ import {
   recordVitals,
   revokeStaff,
   unassignPatient,
+  updateSecuritySettings,
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
   upsertPractitionerConfig,
 } from "@/lib/api/clinic";
 import {
+  cosignPrescription,
   createClinicalNote,
   savePrescription,
   updateClinicalNote,
@@ -343,6 +345,38 @@ export async function saveClinicalPrescriptionAction(
   if (allergyWarnings.length > 0) query.set("warned", allergyWarnings.join(","));
   revalidatePath(`/${locale}${basePath}`);
   redirect(query.size > 0 ? `${basePath}?${query}` : basePath);
+}
+
+/** The owner's co-sign: the prescription goes out to the patient. */
+export async function cosignPrescriptionAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  appointmentId: string,
+): Promise<void> {
+  const { recorded } = await cosignPrescription(clinicId, appointmentId);
+  await finish(
+    locale,
+    `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
+    recorded ? undefined : "saved",
+  );
+}
+
+/** The Security page's switches, all saved together. */
+export async function saveSecuritySettingsAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<void> {
+  await updateSecuritySettings(clinicId, {
+    maskPatientIdentifiers: formData.get("maskPatientIdentifiers") === "on",
+    autoLockIdle: formData.get("autoLockIdle") === "on",
+    recordingConsentPrompt: formData.get("recordingConsentPrompt") === "on",
+  });
+  const path = `/clinic/${clinicSlug}/security`;
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  redirect(`${path}?saved=1`);
 }
 
 export async function uploadVerificationDocumentAction(

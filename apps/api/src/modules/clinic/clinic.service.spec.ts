@@ -8,6 +8,7 @@ import type { MedicalSummaryService } from '../medical-summary/medical-summary.s
 import type { VaultService } from '../vault/vault.service';
 import { appointments } from '../../common/database/schema';
 import { ClinicService } from './clinic.service';
+import type { SecuritySettingsService } from './security-settings.service';
 
 /** Drizzle builds the service's real SQL; only the round trip is scripted. */
 function setup(
@@ -31,6 +32,9 @@ function setup(
     { emitAsync } as unknown as EventEmitter2,
     {} as VaultService,
     {} as MedicalSummaryService,
+    {
+      masksFor: () => Promise.resolve(false),
+    } as unknown as SecuritySettingsService,
   );
   return { service, queries };
 }
@@ -53,6 +57,9 @@ describe('ClinicService', () => {
       { emitAsync } as unknown as EventEmitter2,
       {} as VaultService,
       {} as MedicalSummaryService,
+      {
+        masksFor: () => Promise.resolve(false),
+      } as unknown as SecuritySettingsService,
     );
     let done = false;
     const request = service

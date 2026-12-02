@@ -17,6 +17,8 @@ export default function LoginPage() {
   const tOnboarding = useTranslations("onboarding");
   const searchParams = useSearchParams();
   const explicitNext = searchParams.get("next");
+  // IdleSignOut sends staff here after 10 idle minutes.
+  const signedOutIdle = searchParams.get("reason") === "idle";
 
   const [step, setStep] = useState<"input" | "otp">("input");
   const [role, setRole] = useState<Role | null>(null);
@@ -147,6 +149,12 @@ export default function LoginPage() {
               title={tOnboarding("staffOption")}
               description={tOnboarding("staffOptionDesc")}
             />
+          </div>
+        )}
+
+        {signedOutIdle && !error && step === "input" && (
+          <div className="mt-4">
+            <Alert tone="info" title={t("signedOutIdle")} />
           </div>
         )}
 

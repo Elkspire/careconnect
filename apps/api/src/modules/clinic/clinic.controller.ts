@@ -29,14 +29,19 @@ import {
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
+  UpdateSecuritySettingsDto,
   UpsertPractitionerClinicDto,
 } from './clinic.dto';
 import { ClinicService } from './clinic.service';
+import { SecuritySettingsService } from './security-settings.service';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
 export class ClinicController {
-  constructor(private readonly clinicService: ClinicService) {}
+  constructor(
+    private readonly clinicService: ClinicService,
+    private readonly securitySettings: SecuritySettingsService,
+  ) {}
 
   @Post()
   createClinic(
@@ -49,6 +54,23 @@ export class ClinicController {
   @Get('mine')
   listMyClinics(@CurrentUser() user: AuthenticatedUser) {
     return this.clinicService.listMyClinics(user.id);
+  }
+
+  /** The organisation's Security switches (mask numbers, auto-lock, recording consent). */
+  @Get(':clinicId/security-settings')
+  @RequireClinicRole('owner')
+  getSecuritySettings(@Param('clinicId') clinicId: string) {
+    return this.securitySettings.get(clinicId);
+  }
+
+  @Put(':clinicId/security-settings')
+  @RequireClinicRole('owner')
+  updateSecuritySettings(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: UpdateSecuritySettingsDto,
+  ) {
+    return this.securitySettings.update(clinicId, user.id, body);
   }
 
   /** The caller's own working hours / booking settings at this clinic, or null if never set. */

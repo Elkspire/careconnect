@@ -71,7 +71,8 @@
     "roleUsePatient": "This number belongs to a patient account. Select \"I'm looking for a doctor\" instead.",
     "roleUseProvider": "This number belongs to a doctor account. Select \"I'm a healthcare provider\" instead.",
     "roleUseStaff": "This number belongs to a receptionist account. Select \"I'm clinic staff\" instead.",
-    "roleNotInvitedStaff": "No clinic has added this number as a receptionist yet. Ask your clinic owner to invite you from their Staff page using this exact number, then try again."
+    "roleNotInvitedStaff": "No clinic has added this number as a receptionist yet. Ask your clinic owner to invite you from their Staff page using this exact number, then try again.",
+    "signedOutIdle": "You were signed out after 10 minutes without activity. Sign in again to continue."
   },
   "patient": {
     "dashboardHeading": "My account",
@@ -302,7 +303,8 @@
       "reviews": "Reviews",
       "verification": "Verification",
       "notifications": "Notifications",
-      "frontDesk": "Front desk"
+      "frontDesk": "Front desk",
+      "security": "Security"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -381,7 +383,39 @@
     "permissionLabel": "Permission",
     "offByDefault": "Off by default",
     "notLiveYet": "Not live yet",
-    "extraPermissionsNote": "Turned on: {permissions}"
+    "extraPermissionsNote": "Turned on: {permissions}",
+    "security": {
+      "heading": "Security",
+      "prompt": "Applies to every branch of your clinic.",
+      "save": "Save security settings",
+      "saved": "Security settings saved.",
+      "notLiveYet": "Not live yet",
+      "maskPatientIdentifiers": {
+        "label": "Mask CNIC & phone numbers",
+        "description": "Show full values only to doctors. Nurses, receptionists and billing staff see 92300••••567."
+      },
+      "autoLockIdle": {
+        "label": "Auto lock after 10 min idle",
+        "description": "For shared front-desk computers: staff are signed out after 10 minutes without activity."
+      },
+      "recordingConsentPrompt": {
+        "label": "Recording consent prompt",
+        "description": "Ask the patient before a video consult is recorded. Takes effect when video consults launch."
+      }
+    },
+    "cosign": {
+      "cosignedBadge": "Co-signed",
+      "awaitingTitle": "Waiting for the owner's co-sign",
+      "awaitingBody": "The patient gets this prescription once the clinic owner co-signs it.",
+      "awaitingBodyBy": "Written by {name}. The patient gets it once the clinic owner co-signs it.",
+      "cosignButton": "Co-sign and send to patient",
+      "ownerEditHint": "Or change it and save: your own prescription goes out straight away.",
+      "needsCosignHint": "Your prescriptions go to the clinic owner to co-sign before the patient gets them.",
+      "queueHeading": "{count, plural, one {# prescription} other {# prescriptions}} waiting for your co-sign",
+      "queuePrompt": "Patients don't get these until you co-sign them.",
+      "queueMeta": "By {name} · visit on {date}",
+      "review": "Review"
+    }
   },
   "notifications": {
     "heading": "Notifications",
@@ -485,7 +519,8 @@
     "cornerBottomLeft": "Bottom-left corner",
     "shareCreated": "Share link created.",
     "summarySaved": "Medical summary saved.",
-    "uploaded": "Record uploaded."
+    "uploaded": "Record uploaded.",
+    "prescriptionAwaitingCosign": "Prescription written. You'll see it here once the clinic approves it."
   },
   "sharedRecord": {
     "heading": "Shared medical record",

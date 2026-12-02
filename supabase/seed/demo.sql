@@ -88,10 +88,22 @@ on conflict (branch_id, user_id) do update set role = 'owner', status = 'active'
 
 -- ---- a junior doctor at Khan Skin Clinic (Gulberg) ----
 -- (The old 'assistant' role was folded into junior_doctor; see schema.ts.)
-insert into public.branch_staff (branch_id, user_id, role, status)
-select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', id, 'junior_doctor', 'active'
+-- Junior doctors prescribe, so they have a practitioner profile, like any
+-- invited junior doctor; their prescriptions wait for the owner's co-sign.
+insert into public.practitioners (
+  id, slug, full_name, gender, practitioner_type, council_registration_no,
+  verification_status, verified_at, bio, languages
+)
+select id, 'dr-usman-tariq', 'Dr. Usman Tariq', 'male', 'doctor', 'PMDC-67890',
+       'verified', now(), 'Junior doctor at Khan Skin Clinic.', array['en', 'ur']
 from auth.users where phone = '923005556666'
-on conflict (branch_id, user_id) do update set role = 'junior_doctor', status = 'active';
+on conflict (id) do nothing;
+
+insert into public.branch_staff (branch_id, user_id, role, status, full_name)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', id, 'junior_doctor', 'active', 'Dr. Usman Tariq'
+from auth.users where phone = '923005556666'
+on conflict (branch_id, user_id) do update
+  set role = 'junior_doctor', status = 'active', full_name = excluded.full_name;
 
 -- ---- the plan's other roles at Gulberg: doctor, nurse, billing ----
 -- A doctor writes notes and prescriptions, so needs a practitioner profile.

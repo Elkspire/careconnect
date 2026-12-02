@@ -386,6 +386,29 @@ export const organisations = pgTable(
 );
 
 /**
+ * An organisation's security switches (Team & access → Security). No row
+ * means the defaults, everything on — read through SecuritySettingsService.
+ */
+export const organisationSettings = pgTable('organisation_settings', {
+  organisationId: uuid('organisation_id')
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  maskPatientIdentifiers: boolean('mask_patient_identifiers')
+    .notNull()
+    .default(true),
+  autoLockIdle: boolean('auto_lock_idle').notNull().default(true),
+  recordingConsentPrompt: boolean('recording_consent_prompt')
+    .notNull()
+    .default(true),
+  updatedBy: uuid('updated_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
  * A branch: one physical location of an organisation. The API serves only
  * clinic organisations so far, so it keeps calling a branch a "clinic"
  * (`clinics`, `clinicId`, `clinicStaff`) while the tables and columns are
@@ -584,6 +607,21 @@ export const clinicalNotes = pgTable(
     diagnosis: text('diagnosis'),
     createdBy: uuid('created_by').references(() => authUsers.id, {
       onDelete: 'set null',
+    }),
+    /** Who saved the current prescription (null on notes from before 0030). */
+    prescribedBy: uuid('prescribed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    /** Written without "Sign without co-sign": hidden from the patient until the owner co-signs. */
+    prescriptionAwaitingCosign: boolean('prescription_awaiting_cosign')
+      .notNull()
+      .default(false),
+    prescriptionCosignedBy: uuid('prescription_cosigned_by').references(
+      () => authUsers.id,
+      { onDelete: 'set null' },
+    ),
+    prescriptionCosignedAt: timestamp('prescription_cosigned_at', {
+      withTimezone: true,
     }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()

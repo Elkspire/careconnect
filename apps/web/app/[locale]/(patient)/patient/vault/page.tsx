@@ -176,6 +176,9 @@ function HistorySection({
                 : ""}
             </p>
             {entry.notes && <p>{entry.notes}</p>}
+            {entry.prescriptionAwaitingCosign && (
+              <p className="mt-2 text-sm text-text-muted">{t("prescriptionAwaitingCosign")}</p>
+            )}
             {entry.prescriptionItems.length > 0 && (
               <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-surface-muted p-3">
                 {entry.prescriptionItems.map((item, i) => (

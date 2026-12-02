@@ -1,4 +1,4 @@
-import { Clock3, ListChecks, Upload, Users } from "lucide-react";
+import { Clock3, ListChecks, PenLine, Upload, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
@@ -7,6 +7,7 @@ import {
   listClinicWaitlist,
   listToday,
 } from "@/lib/api/clinic";
+import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { formatClinicDate, formatClinicTime } from "@/lib/format-time";
@@ -57,13 +58,17 @@ export default async function ClinicTodayPage(
   const canRecordVitals = can(staffCtx, "editRecords");
   const canAttachRecords = can(staffCtx, "editRecords");
 
-  const [appointments, waitlist, attachableAppointments, practitionerConfig] = await Promise.all([
-    listToday(clinicId),
-    listClinicWaitlist(clinicId),
-    canAttachRecords ? listAppointmentsForAttach(clinicId) : Promise.resolve([]),
-    // Only owners have hours to set here (see the schedule page).
-    staffCtx.role === "owner" ? getPractitionerConfig(clinicId) : Promise.resolve(undefined),
-  ]);
+  const isOwner = staffCtx.role === "owner";
+  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign] =
+    await Promise.all([
+      listToday(clinicId),
+      listClinicWaitlist(clinicId),
+      canAttachRecords ? listAppointmentsForAttach(clinicId) : Promise.resolve([]),
+      // Only owners have hours to set here (see the schedule page).
+      isOwner ? getPractitionerConfig(clinicId) : Promise.resolve(undefined),
+      // Junior doctors' prescriptions wait for the owner's co-sign.
+      isOwner ? listAwaitingCosign(clinicId) : Promise.resolve([]),
+    ]);
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
   const needsWorkingHours = staffCtx.role === "owner" && practitionerConfig === null;
@@ -146,6 +151,36 @@ export default async function ClinicTodayPage(
             }
           />
         </div>
+      )}
+
+      {awaitingCosign.length > 0 && (
+        <Card className="mb-5">
+          <div className="mb-1 flex items-center gap-2">
+            <PenLine aria-hidden className="size-4 text-warning-fg" />
+            <b className="font-semibold text-text">
+              {t("cosign.queueHeading", { count: awaitingCosign.length })}
+            </b>
+          </div>
+          <p className="mb-2 text-xs text-text-muted">{t("cosign.queuePrompt")}</p>
+          {awaitingCosign.map((item) => (
+            <Link
+              key={item.appointmentId}
+              href={`/clinic/${clinicSlug}/clinical-notes/${item.appointmentId}`}
+              className="flex items-center gap-3 border-t border-border py-2.5 text-text no-underline transition hover:text-primary-700"
+            >
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-sm font-semibold">{item.patientFullName}</b>
+                <small className="block truncate text-xs text-text-muted">
+                  {t("cosign.queueMeta", {
+                    name: item.prescribedByName ?? "—",
+                    date: formatClinicDate(item.scheduledStart, locale),
+                  })}
+                </small>
+              </span>
+              <span className="text-sm font-semibold text-primary-700">{t("cosign.review")}</span>
+            </Link>
+          ))}
+        </Card>
       )}
 
       <KpiGrid>

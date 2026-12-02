@@ -3,6 +3,7 @@ import type {
   InviteStaffInput,
   RecordVitalsInput,
   UpsertMedicalSummaryInput,
+  UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
   WeeklyTimings,
 } from "@careconnect/validation";
@@ -409,4 +410,23 @@ export async function upsertPractitionerConfig(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Save working hours");
+}
+
+export type SecuritySettings = UpdateSecuritySettingsInput;
+
+/** The organisation's Security switches; owner only. */
+export async function getSecuritySettings(clinicId: string): Promise<SecuritySettings> {
+  const res = await authedFetch(`/clinics/${clinicId}/security-settings`);
+  return parseJsonOrThrow(res, "Get security settings");
+}
+
+export async function updateSecuritySettings(
+  clinicId: string,
+  input: UpdateSecuritySettingsInput,
+): Promise<SecuritySettings> {
+  const res = await authedFetch(`/clinics/${clinicId}/security-settings`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save security settings");
 }

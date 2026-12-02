@@ -48,3 +48,11 @@ export const assignPatientSchema = z.object({
   familyMemberId: z.string().uuid().optional(),
 });
 export type AssignPatientInput = z.infer<typeof assignPatientSchema>;
+
+/** The owner's Security switches (Team & access); they apply to every branch of the organisation. */
+export const updateSecuritySettingsSchema = z.object({
+  maskPatientIdentifiers: z.boolean(),
+  autoLockIdle: z.boolean(),
+  recordingConsentPrompt: z.boolean(),
+});
+export type UpdateSecuritySettingsInput = z.infer<typeof updateSecuritySettingsSchema>;

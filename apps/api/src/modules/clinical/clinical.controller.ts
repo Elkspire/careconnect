@@ -9,7 +9,10 @@ import {
 } from '@nestjs/common';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { RequireStaffPermission } from '../../common/decorators/require-clinic-role.decorator';
+import {
+  RequireClinicRole,
+  RequireStaffPermission,
+} from '../../common/decorators/require-clinic-role.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
 import { AuditLogInterceptor } from '../../common/interceptors/audit-log.interceptor';
 import {
@@ -42,6 +45,16 @@ export class ClinicalController {
     @Body() body: CreateClinicalNoteDto,
   ) {
     return this.clinicalService.createNote(user.id, clinicId, body);
+  }
+
+  /**
+   * The owner's co-sign queue. Declared before ':appointmentId' so the
+   * router doesn't read "awaiting-cosign" as an appointment id.
+   */
+  @Get('awaiting-cosign')
+  @RequireClinicRole('owner')
+  listAwaitingCosign(@Param('clinicId') clinicId: string) {
+    return this.clinicalService.listAwaitingCosign(clinicId);
   }
 
   @Get(':appointmentId')
@@ -116,6 +129,22 @@ export class ClinicalController {
       clinicId,
       appointmentId,
       body,
+    );
+  }
+
+  /** Only the owner co-signs ("Junior doctors can prescribe only with your co-sign"). */
+  @Post(':appointmentId/prescription/cosign')
+  @RequireClinicRole('owner')
+  @Audit('update', 'clinical_note')
+  cosignPrescription(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId') appointmentId: string,
+  ) {
+    return this.clinicalService.cosignPrescription(
+      user.id,
+      clinicId,
+      appointmentId,
     );
   }
 }

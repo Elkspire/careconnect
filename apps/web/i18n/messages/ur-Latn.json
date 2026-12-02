@@ -71,7 +71,8 @@
     "roleUsePatient": "Yeh number ek mareez ke account ka hai. Is ki jagah \"Mujhe doctor ki talaash hai\" chunein.",
     "roleUseProvider": "Yeh number ek doctor ke account ka hai. Is ki jagah \"Main healthcare provider hoon\" chunein.",
     "roleUseStaff": "Yeh number ek receptionist ke account ka hai. Is ki jagah \"Main clinic staff hoon\" chunein.",
-    "roleNotInvitedStaff": "Abhi tak kisi clinic ne is number ko receptionist ke taur par shaamil nahin kiya. Apne clinic ke maalik se kahein ke woh apne Staff page se isi number par aap ko invite karein, phir dobara koshish karein."
+    "roleNotInvitedStaff": "Abhi tak kisi clinic ne is number ko receptionist ke taur par shaamil nahin kiya. Apne clinic ke maalik se kahein ke woh apne Staff page se isi number par aap ko invite karein, phir dobara koshish karein.",
+    "signedOutIdle": "10 minute tak koi sargarmi na hone par aap sign out ho gaye. Jaari rakhne ke liye dobara sign in karein."
   },
   "patient": {
     "dashboardHeading": "Mera account",
@@ -302,7 +303,8 @@
       "reviews": "Reviews",
       "verification": "Verification",
       "notifications": "Notifications",
-      "frontDesk": "Front desk"
+      "frontDesk": "Front desk",
+      "security": "Security"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -381,7 +383,39 @@
     "permissionLabel": "Ijazat",
     "offByDefault": "Shuru mein band",
     "notLiveYet": "Abhi dastiyab nahin",
-    "extraPermissionsNote": "Khula: {permissions}"
+    "extraPermissionsNote": "Khula: {permissions}",
+    "security": {
+      "heading": "Security",
+      "prompt": "Aap ke clinic ki har branch par laagu hota hai.",
+      "save": "Security settings mehfooz karein",
+      "saved": "Security settings mehfooz ho gayin.",
+      "notLiveYet": "Abhi dastiyab nahin",
+      "maskPatientIdentifiers": {
+        "label": "CNIC aur phone number chhupayein",
+        "description": "Poora number sirf doctors ko dikhayein. Nurse, receptionist aur billing staff ko 92300••••567 nazar aayega."
+      },
+      "autoLockIdle": {
+        "label": "10 minute ghair faal rehne par khudkaar lock",
+        "description": "Mushtarka front desk computers ke liye: 10 minute tak koi sargarmi na ho to staff sign out ho jata hai."
+      },
+      "recordingConsentPrompt": {
+        "label": "Recording ki ijazat",
+        "description": "Video mashwara record karne se pehle mareez se poochein. Video mashwara shuru hone par laagu hoga."
+      }
+    },
+    "cosign": {
+      "cosignedBadge": "Tauseeq shuda",
+      "awaitingTitle": "Maalik ki tauseeq ka intezar",
+      "awaitingBody": "Clinic ke maalik ki tauseeq ke baad yeh nuskha mareez tak pohanchega.",
+      "awaitingBodyBy": "{name} ne likha. Clinic ke maalik ki tauseeq ke baad yeh mareez tak pohanchega.",
+      "cosignButton": "Tauseeq karein aur mareez ko bhejein",
+      "ownerEditHint": "Ya is mein tabdeeli kar ke mehfooz karein: aap ka apna nuskha foran bhej diya jata hai.",
+      "needsCosignHint": "Aap ke nuskhe mareez tak pohanchne se pehle clinic ke maalik ki tauseeq ke liye jaate hain.",
+      "queueHeading": "{count, plural, one {# nuskha} other {# nuskhe}} aap ki tauseeq ke muntazir",
+      "queuePrompt": "Aap ki tauseeq ke baghair yeh mareezon tak nahin pohanchte.",
+      "queueMeta": "{name} · {date} ka visit",
+      "review": "Dekhein"
+    }
   },
   "notifications": {
     "heading": "Notifications",
@@ -485,7 +519,8 @@
     "cornerBottomLeft": "Neeche baayan kona",
     "shareCreated": "Share link ban gaya.",
     "summarySaved": "Tibbi khulasa mehfooz ho gaya.",
-    "uploaded": "Record upload ho gaya."
+    "uploaded": "Record upload ho gaya.",
+    "prescriptionAwaitingCosign": "Nuskha likha ja chuka hai. Clinic ki manzoori ke baad yeh yahan nazar aayega."
   },
   "sharedRecord": {
     "heading": "Share kiya gaya medical record",
