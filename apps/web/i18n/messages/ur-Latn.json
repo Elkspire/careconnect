@@ -304,7 +304,8 @@
       "verification": "Verification",
       "notifications": "Notifications",
       "frontDesk": "Front desk",
-      "security": "Security"
+      "security": "Security",
+      "audit": "Audit trail"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -401,6 +402,10 @@
       "recordingConsentPrompt": {
         "label": "Recording ki ijazat",
         "description": "Video mashwara record karne se pehle mareez se poochein. Video mashwara shuru hone par laagu hoga."
+      },
+      "requireSecondStep": {
+        "label": "Nayi device par sign in ka doosra marhala",
+        "description": "Kisi device par pehli baar sign in karte waqt, aur phir har 30 din baad, amla authenticator app ka code darj karta hai. Mehfooz karne ke foran baad aap apna setup karenge."
       }
     },
     "cosign": {
@@ -415,7 +420,73 @@
       "queuePrompt": "Aap ki tauseeq ke baghair yeh mareezon tak nahin pohanchte.",
       "queueMeta": "{name} · {date} ka visit",
       "review": "Dekhein"
-    }
+    },
+    "audit": {
+      "heading": "Audit trail",
+      "prompt": "Is branch mein mareezon ke record ko dekhne, badalne aur download karne ka har amal, aur har sign in aur amle ya security ki har tabdeeli. Koi in indirajat mein tarmeem ya inhein hazf nahin kar sakta.",
+      "filtersLabel": "Dikhayein",
+      "categories": {
+        "all": "Sab",
+        "views": "Dekha",
+        "edits": "Tarameem",
+        "exports": "Download",
+        "security": "Security"
+      },
+      "personLabel": "Fard",
+      "everyone": "Sab",
+      "fromLabel": "Se",
+      "toLabel": "Tak",
+      "apply": "Laagu karein",
+      "clear": "Saaf karein",
+      "columns": {
+        "time": "Waqt",
+        "user": "Sarif",
+        "action": "Amal",
+        "record": "Record",
+        "device": "Device · IP"
+      },
+      "empty": "In filters ke liye kuch darj nahin.",
+      "unknownUser": "Na-maloom sarif",
+      "otherRole": "Deegar",
+      "on": "on",
+      "off": "off",
+      "newest": "Taza tareen par wapas",
+      "older": "Purane indirajat",
+      "actions": {
+        "viewed": "Dekha",
+        "exported": "Download kiya",
+        "prescribed": "Nuskha likha",
+        "cosigned": "Tauseeq ki",
+        "wroteNote": "Note likha",
+        "uploaded": "Upload kiya",
+        "signedIn": "Sign in",
+        "deviceVerified": "Device ki tasdeeq",
+        "authenticatorReset": "Authenticator reset",
+        "staffInvited": "Amla madu",
+        "staffRemoved": "Amla hataya",
+        "settingsChanged": "Security tabdeeli",
+        "deleted": "Hazf kiya",
+        "added": "Shamil kiya",
+        "edited": "Tarmeem ki"
+      },
+      "records": {
+        "session": "SMS code",
+        "trustedDevice": "Authenticator code · 30 din ke liye yaad",
+        "setting": "{name}: {state}"
+      },
+      "resources": {
+        "patient_record": "record",
+        "medical_summary": "tibbi khulasa",
+        "vitals": "vitals",
+        "clinical_note": "clinical note",
+        "prescription": "nuskha",
+        "prescription_cosign": "nuskha"
+      }
+    },
+    "resetSecondStep": "Authenticator reset karein",
+    "resetSecondStepTitle": "{name} ka authenticator reset karein?",
+    "resetSecondStepBody": "Gum shuda ya naye phone ke liye. Un ki devices bhula di jati hain, aur agli baar sign in par woh authenticator app dobara setup karte hain.",
+    "secondStepReset": "Authenticator reset ho gaya."
   },
   "notifications": {
     "heading": "Notifications",
@@ -692,5 +763,22 @@
     "labItems": "Test ke naye order · Namoona lena aur us ki surat-e-haal · Nataij mareez ke record mein upload karna",
     "pharmacyTitle": "Pharmacies",
     "pharmacyItems": "Naye nuskhe · Mutabadil dawaiyan · Tarseel aur delivery ki surat-e-haal"
+  },
+  "verifyDevice": {
+    "setUpHeading": "Apna authenticator setup karein",
+    "setUpPrompt": "Nayi device par sign in karte waqt aap ka clinic doosra marhala maangta hai. Yeh code kisi authenticator app (Google Authenticator, Microsoft Authenticator waghera) se scan karein, phir us mein dikhaya gaya 6 hindson ka code darj karein.",
+    "verifyHeading": "Is device ki tasdeeq karein",
+    "verifyPrompt": "Aap ka clinic nayi device par doosra marhala maangta hai. Apni authenticator app se 6 hindson ka code darj karein.",
+    "loading": "Load ho raha hai",
+    "unavailable": "Doosra marhala abhi dastiyab nahin. Thori der baad koshish karein, ya apne clinic ke maalik se poochein.",
+    "qrAlt": "Aap ki authenticator app ke liye QR code",
+    "manualKey": "Scan nahin ho raha? Yeh key app mein darj karein:",
+    "codeLabel": "6 hindson ka code",
+    "rememberNote": "Yeh device 30 din tak yaad rakhi jati hai.",
+    "submit": "Tasdeeq karein",
+    "wrongCode": "Yeh code kaam nahin kiya. Apne phone ka waqt check karein aur taza tareen code aazmayein.",
+    "lostDevice": "Phone gum ho gaya? Apne clinic ke maalik se kahein ke Staff page se aap ka authenticator reset karein.",
+    "signOut": "Sign out",
+    "locked": "Bohat zyada ghalat code. 15 minute baad dobara koshish karein, ya apne clinic ke maalik se apna authenticator reset karwayein."
   }
 }

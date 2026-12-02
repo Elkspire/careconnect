@@ -6,6 +6,7 @@ import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import {
   assignPatientAction,
   inviteStaffAction,
+  resetSecondStepAction,
   revokeStaffAction,
   unassignPatientAction,
 } from "../../../actions";
@@ -65,6 +66,7 @@ export default async function ClinicStaffPage(
   ]);
   const invite = inviteStaffAction.bind(null, locale, clinicSlug, clinicId);
   const revoke = revokeStaffAction.bind(null, locale, clinicSlug, clinicId);
+  const resetAuthenticator = resetSecondStepAction.bind(null, locale, clinicSlug, clinicId);
   const assign = assignPatientAction.bind(null, locale, clinicSlug, clinicId);
   const unassign = unassignPatientAction.bind(null, locale, clinicSlug, clinicId);
   const activeJuniorDoctors = staff.filter(
@@ -159,17 +161,29 @@ export default async function ClinicStaffPage(
               />
             ),
             action: member.status === "active" && member.role !== "owner" && (
-              <Modal
-                trigger={t("revoke")}
-                triggerVariant="danger"
-                title={t("revokeConfirmTitle", { name: nameOf(member) })}
-                description={t("revokeConfirmBody")}
-                formAction={revoke}
-                submitLabel={t("revoke")}
-                submitTone="danger"
-              >
-                <input type="hidden" name="staffId" value={member.id} />
-              </Modal>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Modal
+                  trigger={t("resetSecondStep")}
+                  triggerVariant="secondary"
+                  title={t("resetSecondStepTitle", { name: nameOf(member) })}
+                  description={t("resetSecondStepBody")}
+                  formAction={resetAuthenticator}
+                  submitLabel={t("resetSecondStep")}
+                >
+                  <input type="hidden" name="staffId" value={member.id} />
+                </Modal>
+                <Modal
+                  trigger={t("revoke")}
+                  triggerVariant="danger"
+                  title={t("revokeConfirmTitle", { name: nameOf(member) })}
+                  description={t("revokeConfirmBody")}
+                  formAction={revoke}
+                  submitLabel={t("revoke")}
+                  submitTone="danger"
+                >
+                  <input type="hidden" name="staffId" value={member.id} />
+                </Modal>
+              </div>
             ),
           },
         }))}

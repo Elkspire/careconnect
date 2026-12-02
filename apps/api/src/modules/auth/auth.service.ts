@@ -1,4 +1,5 @@
 import {
+  type AuditAction,
   staffPermissions,
   type StaffPermissionKey,
 } from '@careconnect/shared-types';
@@ -13,6 +14,9 @@ import {
   patients,
   practitioners,
 } from '../../common/database/schema';
+import { hasPassedSecondStep } from '../../common/security/second-step';
+import type { RequestOrigin } from '../../common/util/request-origin';
+import { AuditLogService } from '../audit/audit.service';
 
 export type LoginRole = 'patient' | 'practitioner' | 'staff';
 
@@ -36,15 +40,21 @@ export interface MeResponse {
     permissions: StaffPermissionKey[];
     /** The organisation signs staff out after 10 idle minutes (Security settings). */
     autoLockIdle: boolean;
+    /** The organisation asks for an authenticator code on new devices, and this one hasn't passed it. */
+    secondStepRequired: boolean;
   }>;
 }
 
 @Injectable()
 export class AuthService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly auditLog: AuditLogService,
+  ) {}
 
   async getMe(
     userId: string,
+    deviceToken?: string,
   ): Promise<Omit<MeResponse, 'id' | 'phone' | 'email'>> {
     const [patient, practitioner, staffRows] = await Promise.all([
       this.db
@@ -77,6 +87,7 @@ export class AuthService {
           revokedPermissions: clinicStaff.revokedPermissions,
           // No settings row yet: the default, on.
           autoLockIdle: sql<boolean>`coalesce(${organisationSettings.autoLockIdle}, true)`,
+          requireSecondStep: sql<boolean>`coalesce(${organisationSettings.requireSecondStep}, false)`,
         })
         .from(clinicStaff)
         .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
@@ -87,14 +98,52 @@ export class AuthService {
         .where(eq(clinicStaff.userId, userId)),
     ]);
 
+    // Only looked up when some branch asks for it.
+    const passed = staffRows.some((row) => row.requireSecondStep)
+      ? await hasPassedSecondStep(this.db, userId, deviceToken)
+      : true;
+
     return {
       patient,
       practitioner,
-      clinicStaff: staffRows.map(({ revokedPermissions, ...row }) => ({
-        ...row,
-        permissions: staffPermissions(row.role, revokedPermissions),
-      })),
+      clinicStaff: staffRows.map(
+        ({ revokedPermissions, requireSecondStep, ...row }) => ({
+          ...row,
+          permissions: staffPermissions(row.role, revokedPermissions),
+          secondStepRequired: requireSecondStep && !passed,
+        }),
+      ),
     };
+  }
+
+  /**
+   * Puts an event about this user's access (a sign-in, a verified device)
+   * on the audit trail of every branch they work at, so each owner sees it.
+   */
+  async recordAccessEvent(
+    userId: string,
+    origin: RequestOrigin,
+    action: AuditAction,
+    resourceType: 'session' | 'trusted_device',
+    metadata: Record<string, unknown> = {},
+  ): Promise<void> {
+    const branches = await this.db
+      .select({ clinicId: clinicStaff.clinicId, role: clinicStaff.role })
+      .from(clinicStaff)
+      .where(
+        and(eq(clinicStaff.userId, userId), eq(clinicStaff.status, 'active')),
+      );
+    await this.auditLog.recordMany(
+      branches.map((branch) => ({
+        ...origin,
+        actorUserId: userId,
+        actorRole: branch.role,
+        action,
+        resourceType,
+        clinicId: branch.clinicId,
+        metadata,
+      })),
+    );
   }
 
   /**

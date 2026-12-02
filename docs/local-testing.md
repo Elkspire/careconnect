@@ -42,7 +42,7 @@ Sign in with the phone number; the code is always **123456**.
 | Phone | Who | Where to start |
 | --- | --- | --- |
 | 0300 1234567 | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 9876543 | Receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
+| 0300 9876543 | Sana Malik, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
 | 0300 2220000 | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 5556666 | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 3330000 | Nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
@@ -84,6 +84,18 @@ Supabase picks them up.
 - Mask numbers: the receptionist sees patients' numbers as 92300••••321; the owner and doctors see them in full
 - Auto-lock: staff are signed out after 10 idle minutes and land on sign-in with a note saying why
 - Recording consent is saved, marked "Not live yet" until video consults exist
+
+**Second sign-in step** (owner, Security → "Second sign-in step on new devices")
+- Off by default. Switch it on and save: you go straight to setting up an authenticator app (Google or Microsoft Authenticator: scan the QR code, enter the 6-digit code)
+- Sign in as the receptionist in another browser: set-up first, then the desk. A third browser asks only for a code
+- Five wrong codes lock it for 15 minutes; a used code doesn't work twice
+- Staff → "Reset authenticator" for someone who lost their phone: they set it up again
+- Switch it off again when you're done, or every demo sign-in will ask for a code
+
+**Audit trail** (owner, Audit trail in the sidebar)
+- All / Views / Edits / Exports / Security, plus person and date filters
+- Sign in as anyone through the sign-in page: Security shows it, with browser and IP
+- Inviting or removing staff, security changes, verified devices and resets all appear under Security
 
 **Front desk** (receptionist, or owner via "Front desk" in the sidebar)
 - Narrow icon rail: Queue, Patients, Clinic

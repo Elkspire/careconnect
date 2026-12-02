@@ -17,6 +17,7 @@ import {
 } from '../../modules/audit/audit.service';
 import { AUDIT_KEY, type AuditMeta } from '../decorators/audit.decorator';
 import type { AuthenticatedUser } from '../guards/supabase-auth.guard';
+import { requestOrigin } from '../util/request-origin';
 
 /** The web app shows its own translated message, picked by `code`. */
 const failure = (statusCode: number, code: AuditFailure, message: string) => ({
@@ -78,6 +79,7 @@ export class AuditLogInterceptor implements NestInterceptor {
         const actorRole = request.clinicRole ?? meta.actorRole ?? 'unknown';
 
         const entry: AuditEntry = {
+          ...requestOrigin(request),
           actorUserId,
           actorRole,
           action: meta.action,

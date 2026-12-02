@@ -86,6 +86,11 @@ insert into public.branch_staff (branch_id, user_id, role, status)
 values ('cccccccc-0000-0000-0000-0000000000d5', '11111111-1111-1111-1111-111111111111', 'owner', 'active')
 on conflict (branch_id, user_id) do update set role = 'owner', status = 'active';
 
+-- The seeded receptionist has a name, so the Staff page and the audit
+-- trail don't show a phone number.
+update public.branch_staff set full_name = 'Sana Malik'
+where user_id = '33333333-3333-3333-3333-333333333333' and full_name is null;
+
 -- ---- a junior doctor at Khan Skin Clinic (Gulberg) ----
 -- (The old 'assistant' role was folded into junior_doctor; see schema.ts.)
 -- Junior doctors prescribe, so they have a practitioner profile, like any

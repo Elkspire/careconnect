@@ -6,7 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import type { SecuritySettings } from "@/lib/api/clinic";
 
-const KEYS = ["maskPatientIdentifiers", "autoLockIdle", "recordingConsentPrompt"] as const;
+const KEYS = [
+  "requireSecondStep",
+  "maskPatientIdentifiers",
+  "autoLockIdle",
+  "recordingConsentPrompt",
+] as const;
 
 /**
  * The Security page's switches. Each posts "on" while switched on, so the

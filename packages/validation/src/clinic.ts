@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  AUDIT_CATEGORY,
   CLINIC_STAFF_ROLE,
   ROLE_PERMISSION_CEILING,
   STAFF_PERMISSION_KEY,
@@ -54,5 +55,16 @@ export const updateSecuritySettingsSchema = z.object({
   maskPatientIdentifiers: z.boolean(),
   autoLockIdle: z.boolean(),
   recordingConsentPrompt: z.boolean(),
+  requireSecondStep: z.boolean(),
 });
 export type UpdateSecuritySettingsInput = z.infer<typeof updateSecuritySettingsSchema>;
+
+/** The audit trail screen's filters, as query parameters. */
+export const auditTrailQuerySchema = z.object({
+  category: z.enum(AUDIT_CATEGORY).optional(),
+  actorUserId: z.string().uuid().optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+  before: z.string().uuid().optional(),
+});
+export type AuditTrailQuery = z.infer<typeof auditTrailQuerySchema>;

@@ -143,10 +143,12 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/analytics`]: OWNER_ONLY,
   [`GET ${C}/security-settings`]: OWNER_ONLY,
   [`PUT ${C}/security-settings`]: OWNER_ONLY,
+  [`GET ${C}/audit-log`]: OWNER_ONLY,
 
   [`GET ${C}/staff`]: 'manageTeam',
   [`POST ${C}/staff`]: 'manageTeam',
   [`DELETE ${C}/staff/:staffId`]: 'manageTeam',
+  [`DELETE ${C}/staff/:staffId/second-step`]: 'manageTeam',
   [`GET ${C}/patient-assignments`]: 'manageTeam',
   [`POST ${C}/patient-assignments`]: 'manageTeam',
   [`DELETE ${C}/patient-assignments/:assignmentId`]: 'manageTeam',
@@ -210,8 +212,8 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`PATCH ${NOTE}`]: 'update clinical_note',
   [`GET ${NOTE}/allergies`]: 'view clinical_note',
   [`GET ${NOTE}/prescription`]: 'view clinical_note',
-  [`POST ${NOTE}/prescription`]: 'update clinical_note',
-  [`POST ${NOTE}/prescription/cosign`]: 'update clinical_note',
+  [`POST ${NOTE}/prescription`]: 'update prescription',
+  [`POST ${NOTE}/prescription/cosign`]: 'update prescription_cosign',
 
   'POST /vault/records': 'create patient_record',
   'GET /vault/records/:id/signed-url': 'view patient_record',
