@@ -20,6 +20,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
+import { can } from "@/lib/staff-access";
 
 const secondaryButtonClasses =
   "tap-target rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-primary-500 hover:text-primary-700";
@@ -39,10 +40,11 @@ export default async function ClinicPatientDetailPage(
     notFound();
   }
   const clinicId = staffCtx.clinicId;
-  // Owner and junior doctor both get full clinical visibility (records,
-  // clinical notes); receptionist never does — see the product doc's role
-  // matrix in section 3.5.
-  const canViewClinical = staffCtx.role === "owner" || staffCtx.role === "junior_doctor";
+  // Records, the medical summary and notes come with viewRecords (a
+  // receptionist only once the owner switches it on); changing the
+  // summary needs editRecords.
+  const canViewClinical = can(staffCtx, "viewRecords");
+  const canEditClinical = can(staffCtx, "editRecords");
 
   const detail = await getClinicPatientDetail(clinicId, patientId).catch(() => null);
   if (!detail) {
@@ -131,11 +133,13 @@ export default async function ClinicPatientDetailPage(
             </div>
           )}
 
+          {canEditClinical && (
           <MedicalSummaryModal
             summary={medicalSummary}
             action={saveSummary}
             subjectName={patient.fullName}
           />
+          )}
         </Card>
       )}
 

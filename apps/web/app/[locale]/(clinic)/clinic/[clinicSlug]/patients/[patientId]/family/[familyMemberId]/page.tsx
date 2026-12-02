@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
+import { can } from "@/lib/staff-access";
 
 const secondaryButtonClasses =
   "tap-target rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-primary-500 hover:text-primary-700";
@@ -42,7 +43,11 @@ export default async function ClinicFamilyMemberDetailPage(
     notFound();
   }
   const clinicId = staffCtx.clinicId;
-  const canViewClinical = staffCtx.role === "owner" || staffCtx.role === "junior_doctor";
+  // Records, the medical summary and notes come with viewRecords (a
+  // receptionist only once the owner switches it on); changing the
+  // summary needs editRecords.
+  const canViewClinical = can(staffCtx, "viewRecords");
+  const canEditClinical = can(staffCtx, "editRecords");
 
   const detail = await getClinicFamilyMemberDetail(clinicId, patientId, familyMemberId).catch(
     () => null,
@@ -141,12 +146,14 @@ export default async function ClinicFamilyMemberDetailPage(
             </div>
           )}
 
+          {canEditClinical && (
           <MedicalSummaryModal
             summary={medicalSummary}
             action={saveSummary}
             familyMemberId={familyMemberId}
             subjectName={familyMember.fullName}
           />
+          )}
         </Card>
       )}
 

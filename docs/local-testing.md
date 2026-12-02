@@ -43,7 +43,10 @@ Sign in with the phone number; the code is always **123456**.
 | --- | --- | --- |
 | 0300 1234567 | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 9876543 | Receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
+| 0300 2220000 | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 5556666 | Junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
+| 0300 3330000 | Nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
+| 0300 4440000 | Billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
 | 0300 1110000 | Platform admin | /admin/practitioners |
 | 0300 7654321 | Patient, Bilal Ahmed | / |
 
@@ -65,6 +68,12 @@ Supabase picks them up.
 - Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
 - Today: KPI cards, the queue, check in, record vitals, attach a report
 - The junior doctor sees fewer menu items than the owner, and only their assigned patients
+
+**Roles and permissions** (Staff page, as the owner)
+- The Role permissions table matches the plan: 11 permissions across owner, doctor, junior doctor, nurse, receptionist and billing
+- The receptionist can't open clinical records until you invite them with "View patient records" switched on
+- The nurse can read and write notes and vitals, but the prescription form is read-only
+- Billing staff see only Notifications
 
 **Front desk** (receptionist, or owner via "Front desk" in the sidebar)
 - Narrow icon rail: Queue, Patients, Clinic

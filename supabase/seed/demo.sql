@@ -7,6 +7,9 @@
 -- What it adds, all signing in with OTP 123456 (supabase/config.toml):
 --   +923001110000  platform admin (no clinic)
 --   +923005556666  junior doctor at Khan Skin Clinic, assigned two patients
+--   +923002220000  Dr. Hina Shah, doctor at Khan Skin Clinic (Gulberg)
+--   +923003330000  Sadia Bibi, nurse at Gulberg
+--   +923004440000  Imran Ali, billing at Gulberg
 --   Khan Skin Clinic gets a second branch, DHA (owner: Dr. Ayesha Khan)
 --   A queue at both branches for today, in mixed states
 --
@@ -20,7 +23,10 @@ begin
   for demo in
     select * from (values
       ('923001110000', '44444444-4444-4444-4444-444444444444'::uuid),
-      ('923005556666', '55555555-5555-5555-5555-555555555555'::uuid)
+      ('923005556666', '55555555-5555-5555-5555-555555555555'::uuid),
+      ('923002220000', '77777777-7777-7777-7777-777777777777'::uuid),
+      ('923003330000', '88888888-8888-8888-8888-888888888888'::uuid),
+      ('923004440000', '99999999-9999-9999-9999-999999999999'::uuid)
     ) as v(phone, id)
   loop
     if not exists (select 1 from auth.users where phone = demo.phone) then
@@ -86,6 +92,28 @@ insert into public.branch_staff (branch_id, user_id, role, status)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', id, 'junior_doctor', 'active'
 from auth.users where phone = '923005556666'
 on conflict (branch_id, user_id) do update set role = 'junior_doctor', status = 'active';
+
+-- ---- the plan's other roles at Gulberg: doctor, nurse, billing ----
+-- A doctor writes notes and prescriptions, so needs a practitioner profile.
+insert into public.practitioners (
+  id, slug, full_name, gender, practitioner_type, council_registration_no,
+  verification_status, verified_at, bio, languages
+)
+select id, 'dr-hina-shah', 'Dr. Hina Shah', 'female', 'doctor', 'PMDC-54321',
+       'verified', now(), 'Dermatologist at Khan Skin Clinic.', array['en', 'ur']
+from auth.users where phone = '923002220000'
+on conflict (id) do nothing;
+
+insert into public.branch_staff (branch_id, user_id, role, status, full_name)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', u.id, v.role::public.clinic_staff_role, 'active', v.full_name
+from (values
+  ('923002220000', 'doctor', 'Dr. Hina Shah'),
+  ('923003330000', 'nurse', 'Sadia Bibi'),
+  ('923004440000', 'billing', 'Imran Ali')
+) as v(phone, role, full_name)
+join auth.users u on u.phone = v.phone
+on conflict (branch_id, user_id) do update
+  set role = excluded.role, status = 'active', full_name = excluded.full_name;
 
 -- ---- demo patients (no sign-in of their own; they only appear in clinic queues) ----
 insert into public.patients (id, full_name, gender, dob, preferred_language) values

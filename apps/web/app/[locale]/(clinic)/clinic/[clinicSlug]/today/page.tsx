@@ -22,6 +22,7 @@ import { attachRecordAction, checkInAction, recordVitalsAction } from "../../../
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
+import { can } from "@/lib/staff-access";
 
 const wideInputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -41,17 +42,20 @@ export default async function ClinicTodayPage(
     notFound();
   }
   const clinicId = staffCtx.clinicId;
-  // Check-in is a front-desk action (owner/receptionist per the product
-  // doc's role matrix) — a junior doctor sees today's queue for context but
-  // doesn't run it.
-  const canCheckIn = staffCtx.role === "owner" || staffCtx.role === "receptionist";
-  // Vitals are pre-consult, recorded after check-in and before the
-  // doctor's own consultation — owner or an assigned junior doctor
-  // (journeys.html's "Assistant" track, folded into junior_doctor).
-  const canRecordVitals = staffCtx.role === "owner" || staffCtx.role === "junior_doctor";
-  // Same role set today as canRecordVitals, but a distinct permission
-  // (attachRecords) — kept as its own check since they could diverge.
-  const canAttachRecords = staffCtx.role === "owner" || staffCtx.role === "junior_doctor";
+  // The queue, and checking in, come with manageSchedule ("book,
+  // reschedule, check in"); the API refuses the rest.
+  if (!can(staffCtx, "manageSchedule")) {
+    return (
+      <div className="max-w-xl">
+        <Alert tone="warning" title={t("accessDenied")} />
+      </div>
+    );
+  }
+  const canCheckIn = can(staffCtx, "manageSchedule");
+  // Pre-consult vitals and attaching reports are editRecords ("add notes,
+  // vitals, documents"): owner, doctor, junior doctor, nurse.
+  const canRecordVitals = can(staffCtx, "editRecords");
+  const canAttachRecords = can(staffCtx, "editRecords");
 
   const [appointments, waitlist, attachableAppointments, practitionerConfig] = await Promise.all([
     listToday(clinicId),

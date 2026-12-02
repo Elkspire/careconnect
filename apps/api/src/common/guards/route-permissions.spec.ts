@@ -9,8 +9,10 @@ import {
 } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import {
+  ASSIGNABLE_STAFF_ROLES,
   type ClinicStaffRole,
   ROLE_PERMISSION_CEILING,
+  ROLE_PERMISSION_OFF_BY_DEFAULT,
   type StaffPermissionKey,
 } from '@careconnect/shared-types';
 import {
@@ -35,7 +37,7 @@ interface Route {
   isAdmin: boolean;
   isCron: boolean;
   roles: ClinicStaffRole[];
-  permission?: StaffPermissionKey;
+  permissions: StaffPermissionKey[];
   audit?: AuditMeta;
   /** @Audit() does nothing on its own. */
   hasAuditInterceptor: boolean;
@@ -91,7 +93,7 @@ function routesOf(controller: Type): Route[] {
         isAdmin: guards.includes(AdminGuard),
         isCron: guards.includes(CronSecretGuard),
         roles: own<ClinicStaffRole[]>(CLINIC_ROLES_KEY) ?? [],
-        permission: own<StaffPermissionKey>(CLINIC_PERMISSION_KEY),
+        permissions: own<StaffPermissionKey[]>(CLINIC_PERMISSION_KEY) ?? [],
         audit: reflector.get<AuditMeta | undefined>(AUDIT_KEY, handler),
         hasAuditInterceptor: [controller, handler].some((target) =>
           (
@@ -118,10 +120,11 @@ const PUBLIC_ROUTES = [
   'GET /shares/view/:token',
 ];
 
-const OWNER = 'owner';
-const CLINICAL = 'junior_doctor owner';
-const DESK = 'owner receptionist';
-const ANY_STAFF = 'junior_doctor owner receptionist';
+const OWNER_ONLY = 'owner only';
+const SCHEDULE = 'manageSchedule';
+const VIEW = 'viewRecords';
+const EDIT = 'editRecords';
+const PATIENT_LOOKUP = 'viewRecords | manageSchedule';
 
 const C = '/clinics/:clinicId';
 const PATIENT = `${C}/patients/:patientId`;
@@ -129,47 +132,60 @@ const FAMILY = `${PATIENT}/family/:familyMemberId`;
 const VITALS = `${C}/appointments/:appointmentId/vitals`;
 const NOTE = `${C}/clinical-notes/:appointmentId`;
 
-/** Route -> [roles allowed, staff permission an owner can revoke]. */
-const CLINIC_ROUTES: Record<string, [string, StaffPermissionKey?]> = {
-  [`GET ${C}/practitioner-config`]: [OWNER],
-  [`PUT ${C}/practitioner-config`]: [OWNER],
-  [`POST ${C}/leave`]: [OWNER],
-  [`GET ${C}/staff`]: [OWNER],
-  [`POST ${C}/staff`]: [OWNER],
-  [`DELETE ${C}/staff/:staffId`]: [OWNER],
-  [`GET ${C}/analytics`]: [OWNER],
-  [`GET ${C}/patient-assignments`]: [OWNER],
-  [`POST ${C}/patient-assignments`]: [OWNER],
-  [`DELETE ${C}/patient-assignments/:assignmentId`]: [OWNER],
+/**
+ * Route -> the permissions that let staff in (any one of them), or
+ * OWNER_ONLY for the owner's practice settings.
+ */
+const CLINIC_ROUTES: Record<string, string> = {
+  [`GET ${C}/practitioner-config`]: OWNER_ONLY,
+  [`PUT ${C}/practitioner-config`]: OWNER_ONLY,
+  [`POST ${C}/leave`]: OWNER_ONLY,
+  [`GET ${C}/analytics`]: OWNER_ONLY,
 
-  [`GET ${C}/today`]: [ANY_STAFF, 'viewTodayQueue'],
-  [`GET ${C}/waitlist`]: [ANY_STAFF, 'viewTodayQueue'],
-  [`POST ${C}/check-in`]: [DESK, 'checkInPatients'],
+  [`GET ${C}/staff`]: 'manageTeam',
+  [`POST ${C}/staff`]: 'manageTeam',
+  [`DELETE ${C}/staff/:staffId`]: 'manageTeam',
+  [`GET ${C}/patient-assignments`]: 'manageTeam',
+  [`POST ${C}/patient-assignments`]: 'manageTeam',
+  [`DELETE ${C}/patient-assignments/:assignmentId`]: 'manageTeam',
 
-  [`GET ${C}/patients`]: [ANY_STAFF, 'viewPatientList'],
-  [`GET ${PATIENT}`]: [ANY_STAFF, 'viewPatientList'],
-  [`GET ${FAMILY}`]: [ANY_STAFF, 'viewPatientList'],
+  [`GET ${C}/today`]: SCHEDULE,
+  [`GET ${C}/waitlist`]: SCHEDULE,
+  [`POST ${C}/check-in`]: SCHEDULE,
 
-  [`GET ${PATIENT}/records`]: [CLINICAL, 'viewRecords'],
-  [`GET ${FAMILY}/records`]: [CLINICAL, 'viewRecords'],
-  [`GET ${C}/records/:recordId/signed-url`]: [CLINICAL, 'viewRecords'],
-  [`GET ${PATIENT}/medical-summary`]: [CLINICAL, 'viewRecords'],
-  [`PUT ${PATIENT}/medical-summary`]: [CLINICAL, 'clinicalNotes'],
-  [`GET ${FAMILY}/medical-summary`]: [CLINICAL, 'viewRecords'],
-  [`PUT ${FAMILY}/medical-summary`]: [CLINICAL, 'clinicalNotes'],
+  [`GET ${C}/patients`]: PATIENT_LOOKUP,
+  [`GET ${PATIENT}`]: PATIENT_LOOKUP,
+  [`GET ${FAMILY}`]: PATIENT_LOOKUP,
 
-  [`GET ${VITALS}`]: [CLINICAL, 'recordVitals'],
-  [`PUT ${VITALS}`]: [CLINICAL, 'recordVitals'],
-  [`GET ${C}/appointments/recent`]: [CLINICAL, 'attachRecords'],
-  [`POST ${C}/records`]: [CLINICAL, 'attachRecords'],
+  [`GET ${PATIENT}/records`]: VIEW,
+  [`GET ${FAMILY}/records`]: VIEW,
+  [`GET ${C}/records/:recordId/signed-url`]: VIEW,
+  [`GET ${PATIENT}/medical-summary`]: VIEW,
+  [`PUT ${PATIENT}/medical-summary`]: EDIT,
+  [`GET ${FAMILY}/medical-summary`]: VIEW,
+  [`PUT ${FAMILY}/medical-summary`]: EDIT,
 
-  [`POST ${C}/clinical-notes`]: [CLINICAL, 'clinicalNotes'],
-  [`GET ${NOTE}`]: [CLINICAL, 'clinicalNotes'],
-  [`PATCH ${NOTE}`]: [CLINICAL, 'clinicalNotes'],
-  [`GET ${NOTE}/allergies`]: [CLINICAL, 'clinicalNotes'],
-  [`GET ${NOTE}/prescription`]: [CLINICAL, 'clinicalNotes'],
-  [`POST ${NOTE}/prescription`]: [CLINICAL, 'clinicalNotes'],
+  [`GET ${VITALS}`]: VIEW,
+  [`PUT ${VITALS}`]: EDIT,
+  [`GET ${C}/appointments/recent`]: EDIT,
+  [`POST ${C}/records`]: EDIT,
+
+  [`POST ${C}/clinical-notes`]: EDIT,
+  [`GET ${NOTE}`]: VIEW,
+  [`PATCH ${NOTE}`]: EDIT,
+  [`GET ${NOTE}/allergies`]: VIEW,
+  [`GET ${NOTE}/prescription`]: VIEW,
+  [`POST ${NOTE}/prescription`]: 'writePrescriptions',
 };
+
+const isClinicRoute = (r: Route) =>
+  r.roles.length > 0 || r.permissions.length > 0;
+
+/** Routes a role can reach with every permission in its ceiling on. */
+const reachableBy = (role: keyof typeof ROLE_PERMISSION_CEILING) =>
+  routes.filter((r) =>
+    r.permissions.some((p) => ROLE_PERMISSION_CEILING[role].includes(p)),
+  );
 
 /** Route -> what it leaves in the audit log. */
 const AUDITED_ROUTES: Record<string, string> = {
@@ -216,7 +232,7 @@ describe('Audited routes', () => {
       // A clinic route's role is whatever membership the guard let in.
       expect([route.name, route.audit!.actorRole !== undefined]).toEqual([
         route.name,
-        route.roles.length === 0,
+        !isClinicRoute(route),
       ]);
     }
   });
@@ -232,14 +248,16 @@ describe('Audited routes', () => {
   it('include every clinic route that needs a clinical permission', () => {
     const clinical: StaffPermissionKey[] = [
       'viewRecords',
-      'clinicalNotes',
-      'recordVitals',
-      'attachRecords',
+      'editRecords',
+      'writePrescriptions',
     ];
     expect(
       names(
         routes.filter(
-          (r) => r.permission && clinical.includes(r.permission) && !r.audit,
+          (r) =>
+            r.permissions.length > 0 &&
+            r.permissions.every((p) => clinical.includes(p)) &&
+            !r.audit,
         ),
       ),
       // A picker: names and dates of visits, nothing medical.
@@ -282,53 +300,62 @@ describe('Route permissions', () => {
 
   it.each(Object.entries(CLINIC_ROUTES))(
     '%s is limited to the right staff',
-    (name, [roles, permission]) => {
+    (name, rule) => {
       const route = routes.find((r) => r.name === name)!;
       expect(route.isPublic).toBe(false);
-      expect([...route.roles].sort().join(' ')).toBe(roles);
-      expect(route.permission).toBe(permission);
-    },
-  );
-
-  it('never requires a role where there is no clinic to check it against', () => {
-    expect(
-      names(
-        routes.filter(
-          (r) => r.roles.length > 0 && !r.name.includes(':clinicId'),
-        ),
-      ),
-    ).toEqual([]);
-  });
-
-  // Otherwise the owner's Staff page could not switch it off, and the route
-  // would hand a role something outside its ceiling.
-  it.each(['receptionist', 'junior_doctor'] as const)(
-    '%s can only reach routes inside its permission ceiling',
-    (role) => {
-      const reachable = routes.filter((r) => r.roles.includes(role));
-      expect(reachable).not.toEqual([]);
-      for (const route of reachable) {
-        expect(ROLE_PERMISSION_CEILING[role]).toContain(route.permission);
+      if (rule === OWNER_ONLY) {
+        expect([route.roles, route.permissions]).toEqual([['owner'], []]);
+      } else {
+        expect([route.roles, route.permissions.join(' | ')]).toEqual([
+          [],
+          rule,
+        ]);
       }
     },
   );
 
-  it('keeps receptionists away from everything clinical', () => {
-    const clinical: StaffPermissionKey[] = [
-      'viewRecords',
-      'clinicalNotes',
-      'recordVitals',
-      'attachRecords',
-    ];
+  it('never requires a role or permission where there is no clinic to check it against', () => {
     expect(
       names(
-        routes.filter(
-          (r) =>
-            r.roles.includes('receptionist') &&
-            (!r.permission || clinical.includes(r.permission)),
-        ),
+        routes.filter((r) => isClinicRoute(r) && !r.name.includes(':clinicId')),
       ),
     ).toEqual([]);
+  });
+
+  it('keeps the team and practice settings with the owner', () => {
+    for (const role of ASSIGNABLE_STAFF_ROLES) {
+      expect(ROLE_PERMISSION_CEILING[role]).not.toContain('manageTeam');
+      expect(ROLE_PERMISSION_CEILING[role]).not.toContain('exportData');
+    }
+  });
+
+  it('lets only doctors and junior doctors prescribe', () => {
+    const prescribers = ASSIGNABLE_STAFF_ROLES.filter((role) =>
+      reachableBy(role).some((r) =>
+        r.permissions.includes('writePrescriptions'),
+      ),
+    );
+    expect(prescribers).toEqual(['doctor', 'junior_doctor']);
+  });
+
+  it('gives receptionists clinical records only through viewRecords, which starts off', () => {
+    const clinical = reachableBy('receptionist').filter(
+      (r) => !r.permissions.includes('manageSchedule'),
+    );
+    expect(clinical).not.toEqual([]);
+    for (const route of clinical) {
+      expect([route.name, route.permissions]).toEqual([
+        route.name,
+        ['viewRecords'],
+      ]);
+    }
+    expect(ROLE_PERMISSION_OFF_BY_DEFAULT.receptionist).toContain(
+      'viewRecords',
+    );
+  });
+
+  it('has no route for billing staff yet', () => {
+    expect(names(reachableBy('billing'))).toEqual([]);
   });
 
   it('every /admin route, and nothing else, is behind AdminGuard', () => {

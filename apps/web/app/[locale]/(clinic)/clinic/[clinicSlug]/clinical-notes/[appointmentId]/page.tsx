@@ -21,6 +21,7 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
+import { can } from "@/lib/staff-access";
 
 const PRESCRIPTION_ROWS = 8;
 const inputClasses =
@@ -42,13 +43,13 @@ export default async function ClinicalNotePage(
   }
   const clinicId = staffCtx.clinicId;
 
-  // Server-side role check — not just an absent nav link. The API already
-  // enforces this (ClinicalController requires owner/junior_doctor via
-  // ClinicRoleGuard), this is a second, independent check so the page
-  // itself never even fetches clinical data for a receptionist. Matches
-  // the plan's requirement that the clinical/receptionist boundary isn't
-  // UI hiding on either side.
-  if (staffCtx.role !== "owner" && staffCtx.role !== "junior_doctor") {
+  // Server-side check — not just an absent nav link. The API enforces the
+  // same permissions (ClinicalController via ClinicRoleGuard); this is a
+  // second, independent check so the page never even fetches clinical
+  // data for someone without viewRecords.
+  const canEditNote = can(staffCtx, "editRecords");
+  const canPrescribe = can(staffCtx, "writePrescriptions");
+  if (!can(staffCtx, "viewRecords")) {
     return (
       <div className="max-w-xl">
         <Alert tone="warning" title={t("accessDenied")} />
@@ -159,6 +160,8 @@ export default async function ClinicalNotePage(
           <b className="font-semibold text-text">{t("notesHeading")}</b>
         </div>
         <form action={action} className="flex flex-col gap-4">
+          {/* Read-only for those who may view but not edit. */}
+          <fieldset disabled={!canEditNote} className="contents">
           <FormField label={t("notesLabel")}>
             <textarea
               name="notes"
@@ -176,11 +179,14 @@ export default async function ClinicalNotePage(
               className={inputClasses}
             />
           </FormField>
+          </fieldset>
+          {canEditNote && (
           <SubmitButton
             className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
           >
             {t("saveNote")}
           </SubmitButton>
+          )}
         </form>
       </Card>
 
@@ -191,6 +197,7 @@ export default async function ClinicalNotePage(
             <b className="font-semibold text-text">{t("prescriptionHeading")}</b>
           </div>
           <form action={prescriptionAction} className="flex flex-col gap-3">
+            <fieldset disabled={!canPrescribe} className="contents">
             {rows.map((item, i) => (
               <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <input
@@ -240,11 +247,14 @@ export default async function ClinicalNotePage(
               </span>
             </label>
 
+            </fieldset>
+            {canPrescribe && (
             <SubmitButton
               className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
             >
               {t("savePrescription")}
             </SubmitButton>
+            )}
           </form>
         </Card>
       )}

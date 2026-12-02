@@ -374,19 +374,34 @@ describe('BookingService', () => {
     const act = (t: ReturnType<typeof setup>, change: string) =>
       change === 'cancel' ? t.cancel(STAFF) : t.reschedule(STAFF, at('09:40'));
 
-    it.each(changes)('owner and receptionist can %s', async (change) => {
-      for (const role of ['owner', 'receptionist']) {
-        const t = setup({ staff: { role } });
-        await act(t, change);
-        expect(t.wrote()).toBe(true);
-      }
+    it.each(changes)(
+      'anyone who manages the schedule can %s',
+      async (change) => {
+        for (const role of [
+          'owner',
+          'doctor',
+          'junior_doctor',
+          'nurse',
+          'receptionist',
+        ]) {
+          const t = setup({ staff: { role } });
+          await act(t, change);
+          expect([role, t.wrote()]).toEqual([role, true]);
+        }
+      },
+    );
+
+    it.each(changes)('billing staff cannot %s', async (change) => {
+      const t = setup({ staff: { role: 'billing' } });
+      await expect(act(t, change)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(t.wrote()).toBe(false);
     });
 
     it.each(changes)(
-      'a receptionist without check-in permission cannot %s',
+      'staff whose schedule permission was revoked cannot %s',
       async (change) => {
         const t = setup({
-          staff: { role: 'receptionist', revoked: ['checkInPatients'] },
+          staff: { role: 'receptionist', revoked: ['manageSchedule'] },
         });
         await expect(act(t, change)).rejects.toBeInstanceOf(ForbiddenException);
         expect(t.wrote()).toBe(false);
@@ -400,13 +415,7 @@ describe('BookingService', () => {
       const lookup = t.queries.find((q) =>
         q.sql.includes('from "branch_staff"'),
       )!;
-      expect(lookup.params.slice(0, 5)).toEqual([
-        'clinic-1',
-        STAFF,
-        'active',
-        'owner',
-        'receptionist',
-      ]);
+      expect(lookup.params.slice(0, 3)).toEqual(['clinic-1', STAFF, 'active']);
     });
   });
 });

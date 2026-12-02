@@ -15,6 +15,8 @@ import { getMe } from "@/lib/api/me";
 import { Link } from "@/i18n/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
+import type { StaffPermissionKey } from "@careconnect/shared-types";
+import { can, PRACTITIONER_ROLES, staffHome } from "@/lib/staff-access";
 
 const icon = "size-[18px] shrink-0";
 
@@ -34,12 +36,18 @@ export default async function ClinicLayout(
   const staffCtx = activeClinics.find((s) => s.clinicSlug === clinicSlug) ?? null;
   const role = staffCtx?.role;
   const base = `/clinic/${clinicSlug}`;
+  // No membership here: show everything; each page says it has no access.
+  const has = (p: StaffPermissionKey) => !staffCtx || can(staffCtx, p);
 
-  // Owner-only pages are left out for other roles rather than linking to an
+  // Pages someone can't use are left out rather than linking to an
   // "access denied" page — each page still enforces this itself.
   const navItems = [
-    { href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> },
-    { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
+    ...(has("manageSchedule")
+      ? [{ href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> }]
+      : []),
+    ...(has("viewRecords") || has("manageSchedule")
+      ? [{ href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> }]
+      : []),
     ...(!role || role === "owner"
       ? [
           { href: `${base}/schedule`, label: t("nav.schedule"), icon: <Clock aria-hidden className={icon} /> },
@@ -48,9 +56,9 @@ export default async function ClinicLayout(
           { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
         ]
       : []),
-    // Owners and junior doctors are practitioners with their own
-    // verification status; a receptionist isn't.
-    ...(!role || role === "owner" || role === "junior_doctor"
+    // Practitioners (owner, doctor, junior doctor) have their own
+    // verification status; other staff don't.
+    ...(!role || PRACTITIONER_ROLES.includes(role)
       ? [{ href: `${base}/verification`, label: t("nav.verification"), icon: <ShieldCheck aria-hidden className={icon} /> }]
       : []),
     { href: `${base}/notifications`, label: t("nav.notifications"), icon: <Bell aria-hidden className={icon} /> },
@@ -65,7 +73,7 @@ export default async function ClinicLayout(
       subtitle={t("workspaceLabel")}
       navLabel={t("workspaceLabel")}
       nav={navItems}
-      home={`${base}/today`}
+      home={staffCtx ? staffHome(staffCtx) : `${base}/today`}
       title={staffCtx?.clinicName ?? ""}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{

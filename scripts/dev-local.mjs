@@ -20,7 +20,9 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 3000);
 const API_PORT = Number(process.env.API_PORT ?? 3001);
-const DEMO_ADMIN_PHONE = "+923001110000";
+// The newest test number in supabase/config.toml: if Supabase doesn't
+// accept it, it was started before that file changed.
+const NEWEST_TEST_PHONE = "+923004440000";
 const DB_CONTAINER = `supabase_db_${/^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))[1]}`;
 
 const step = (msg) => console.log(`\n\x1b[36m▸ ${msg}\x1b[0m`);
@@ -85,12 +87,12 @@ const otpWorks = async (phone) => {
   }).catch(() => null);
   return r?.ok ?? false;
 };
-if (!(await otpWorks(DEMO_ADMIN_PHONE))) {
+if (!(await otpWorks(NEWEST_TEST_PHONE))) {
   step("Restarting Supabase to load the test sign-in numbers from supabase/config.toml (your data is kept)");
   run("supabase stop");
   if (run("supabase start").status !== 0) fail("supabase start failed (see above).");
   sb = status();
-  if (!(await otpWorks(DEMO_ADMIN_PHONE))) fail(`Test sign-in for ${DEMO_ADMIN_PHONE} still fails. Check [auth.sms.test_otp] in supabase/config.toml.`);
+  if (!(await otpWorks(NEWEST_TEST_PHONE))) fail(`Test sign-in for ${NEWEST_TEST_PHONE} still fails. Check [auth.sms.test_otp] in supabase/config.toml.`);
 }
 
 // ---- 3. Data
@@ -115,7 +117,10 @@ const banner = `
   Sign in with any of these numbers, code 123456:
     0300 1234567   Dr. Ayesha Khan: owner of two branches (Gulberg, DHA)
     0300 9876543   Receptionist at Gulberg: front desk at /desk/khan-skin-clinic-gulberg
+    0300 2220000   Dr. Hina Shah: doctor at Gulberg (all patients, prescribes)
     0300 5556666   Junior doctor at Gulberg (sees assigned patients only)
+    0300 3330000   Nurse at Gulberg (records and vitals, no prescriptions)
+    0300 4440000   Billing at Gulberg (nothing to do until billing exists)
     0300 1110000   Platform admin: /admin/practitioners
     0300 7654321   Patient: Bilal Ahmed
 

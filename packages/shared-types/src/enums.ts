@@ -64,62 +64,123 @@ export const WAITLIST_STATUS = [
 export type WaitlistStatus = (typeof WAITLIST_STATUS)[number];
 
 /**
- * owner: full practice access (staff, fees, schedule, all clinical data).
- * receptionist: calendar/check-in/billing only — no clinical access, ever.
- * junior_doctor: patient histories, clinical notes (co-authored under the
- * owner's practice), and pre-consult vitals/report attachment — but no
- * staff/fee/schedule management. See product doc section 3.5. All of it is
- * scoped to patients explicitly assigned to them (see
- * ROLE_PERMISSION_CEILING and patient_assignments).
+ * Staff roles at a clinic branch. The plan's Team & access matrix
+ * (resources/1-clinic-dashboard/26-team-roles-permissions.png):
+ *
+ * owner: everything, and can't lose any of it.
+ * doctor: a doctor working at the practice; all its patients.
+ * junior_doctor: clinical work for patients explicitly assigned to them
+ *   (patient_assignments); prescriptions need the owner's co-sign.
+ * nurse: records, vitals and notes, but never prescriptions.
+ * receptionist: schedule, bookings and billing. Clinical records only if
+ *   the owner switches that on for them (off by default).
+ * billing: payments only.
+ *
+ * 'assistant' (0016) was retired; 0029_staff_roles_permissions.sql moved
+ * any remaining assistants to nurse.
  */
-export const CLINIC_STAFF_ROLE = ["owner", "receptionist", "junior_doctor"] as const;
+export const CLINIC_STAFF_ROLE = [
+  "owner",
+  "doctor",
+  "junior_doctor",
+  "nurse",
+  "receptionist",
+  "billing",
+] as const;
 export type ClinicStaffRole = (typeof CLINIC_STAFF_ROLE)[number];
 
 export const CLINIC_STAFF_STATUS = ["invited", "active", "revoked"] as const;
 export type ClinicStaffStatus = (typeof CLINIC_STAFF_STATUS)[number];
 
 export type AssignableStaffRole = Exclude<ClinicStaffRole, "owner">;
+export const ASSIGNABLE_STAFF_ROLES = CLINIC_STAFF_ROLE.filter(
+  (r): r is AssignableStaffRole => r !== "owner",
+);
 
 /**
- * Fine-grained capabilities ClinicRoleGuard checks in addition to the
- * coarse role list on a route (see RequireStaffPermission). Mirrors the
- * Staff page's permission matrix in apps/web.
+ * The plan's 11 permissions, in its order. ClinicRoleGuard checks them
+ * (see RequireStaffPermission); the Staff page shows them.
+ *
+ * Some cover features that aren't built yet (accepting app bookings,
+ * messaging, billing, campaigns, exports, the co-sign queue); they're here
+ * so roles and per-person settings are right from the start.
  */
 export const STAFF_PERMISSION_KEY = [
-  "viewPatientList",
-  "viewTodayQueue",
-  "checkInPatients",
+  /** Profile, history, vitals, documents. */
   "viewRecords",
-  "clinicalNotes",
-  "manageStaff",
-  "manageFeesSchedule",
-  "recordVitals",
-  "attachRecords",
+  /** Add notes, vitals, documents. */
+  "editRecords",
+  /** Create e-prescriptions. */
+  "writePrescriptions",
+  /** Prescriptions go out without owner approval. */
+  "signWithoutCosign",
+  /** Book, reschedule, check in (and the patient list that needs). */
+  "manageSchedule",
+  /** Approve app bookings. */
+  "acceptAppointmentRequests",
+  /** Secure chat and calls. */
+  "messagePatients",
+  /** Invoices, refunds, Sehat Card claims. */
+  "billingPayments",
+  /** Bulk SMS / WhatsApp outreach. */
+  "runCampaigns",
+  /** Download patient lists and reports. */
+  "exportData",
+  /** Invite staff and change roles. */
+  "manageTeam",
 ] as const;
 export type StaffPermissionKey = (typeof STAFF_PERMISSION_KEY)[number];
 
 /**
- * The most each assignable role can ever be granted. clinic_staff.
- * revoked_permissions (see 0011_staff_permission_overrides.sql) lets a
- * doctor narrow a specific staff member below their role's ceiling —
- * never past it. manageStaff/manageFeesSchedule stay owner-only
- * structurally (their routes never list another role), so they never
- * appear here. junior_doctor gets recordVitals and attachRecords too —
- * pre-consult vitals and lab reports for their assigned patients
- * (journeys.html: "she opens the consultation knowing... today's blood
- * pressure"), scoped the same way as clinicalNotes/viewRecords.
+ * The most each role can be granted: the plan's matrix. The owner can narrow
+ * a staff member below this (branch_staff.revoked_permissions), never past
+ * it. exportData and manageTeam are the owner's alone, so no role lists them.
  */
 export const ROLE_PERMISSION_CEILING: Record<AssignableStaffRole, StaffPermissionKey[]> = {
-  receptionist: ["viewPatientList", "viewTodayQueue", "checkInPatients"],
-  junior_doctor: [
-    "viewPatientList",
-    "viewTodayQueue",
+  doctor: [
     "viewRecords",
-    "clinicalNotes",
-    "recordVitals",
-    "attachRecords",
+    "editRecords",
+    "writePrescriptions",
+    "signWithoutCosign",
+    "manageSchedule",
+    "acceptAppointmentRequests",
+    "messagePatients",
+    "runCampaigns",
   ],
+  junior_doctor: [
+    "viewRecords",
+    "editRecords",
+    "writePrescriptions",
+    "manageSchedule",
+    "messagePatients",
+  ],
+  nurse: ["viewRecords", "editRecords", "manageSchedule", "messagePatients"],
+  receptionist: [
+    "viewRecords",
+    "manageSchedule",
+    "acceptAppointmentRequests",
+    "messagePatients",
+    "billingPayments",
+  ],
+  billing: ["billingPayments"],
 };
+
+/**
+ * Inside the ceiling but switched off until the owner turns it on for that
+ * person. A receptionist reading clinical records is the owner's call.
+ */
+export const ROLE_PERMISSION_OFF_BY_DEFAULT: Partial<Record<AssignableStaffRole, StaffPermissionKey[]>> = {
+  receptionist: ["viewRecords"],
+};
+
+/** What a staff member can do right now: their role's ceiling minus what's revoked. */
+export function staffPermissions(
+  role: ClinicStaffRole,
+  revoked: readonly string[] = [],
+): StaffPermissionKey[] {
+  if (role === "owner") return [...STAFF_PERMISSION_KEY];
+  return ROLE_PERMISSION_CEILING[role].filter((p) => !revoked.includes(p));
+}
 
 export const BLOOD_GROUP = [
   "A+",
