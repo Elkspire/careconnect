@@ -33,6 +33,7 @@ import {
   lt,
   max,
   ne,
+  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
@@ -67,6 +68,11 @@ import { slugify } from '../../common/util/slug';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { careKey, PatientCareService } from './patient-care.service';
+import {
+  PatientMergeService,
+  type PracticeSubject,
+} from './patient-merge.service';
+import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
 @Injectable()
@@ -79,6 +85,7 @@ export class ClinicService {
     private readonly medicalSummaryService: MedicalSummaryService,
     private readonly securitySettings: SecuritySettingsService,
     private readonly patientCare: PatientCareService,
+    private readonly patientMerges: PatientMergeService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -206,6 +213,110 @@ export class ClinicService {
    * member, and — if the caller is a junior doctor — are they specifically
    * assigned to this patient" gate.
    */
+  /** Appointments for one person: the account holder's own, or one family member's. */
+  private isSubject(s: { patientId: string; familyMemberId: string | null }) {
+    return and(
+      eq(appointments.patientId, s.patientId),
+      s.familyMemberId
+        ? eq(appointments.familyMemberId, s.familyMemberId)
+        : eq(appointments.subjectType, 'self'),
+    )!;
+  }
+
+  /** This person, and any records merged into theirs at this practice. */
+  private async withMergedRecords(
+    clinicId: string,
+    subject: { patientId: string; familyMemberId: string | null },
+  ) {
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const { mergedHere } = await this.patientMerges.resolver(organisationId);
+    return [
+      subject,
+      ...(mergedHere.get(careKey(subject)) ?? []).map((m) => m.merged),
+    ];
+  }
+
+  /** Marks visits that came from a record merged into this one with that record's MRN. */
+  private async labelMergedVisits<
+    T extends { patientId: string; familyMemberId: string | null },
+  >(
+    clinicId: string,
+    patientId: string,
+    familyMemberId: string | null,
+    visits: T[],
+  ) {
+    const own = careKey({ patientId, familyMemberId });
+    const others = visits.filter((v) => careKey(v) !== own);
+    const people = others.length
+      ? await this.patientMerges.practiceSubjects(
+          await this.patientMerges.organisationOf(clinicId),
+        )
+      : [];
+    return visits.map(({ patientId: _p, familyMemberId: _f, ...visit }) => ({
+      ...visit,
+      fromMrn:
+        careKey({ patientId: _p, familyMemberId: _f }) === own
+          ? null
+          : (people.find(
+              (p) =>
+                careKey(p) === careKey({ patientId: _p, familyMemberId: _f }),
+            )?.mrn ?? null),
+    }));
+  }
+
+  /**
+   * A record's merge state at this practice, and its possible duplicates:
+   * what it was merged into (if anything), what was merged into it, and
+   * other records that look like the same person. Identifiers masked as
+   * for the rest of the record.
+   */
+  private async mergeView(
+    clinicId: string,
+    callerId: string,
+    subject: { patientId: string; familyMemberId: string | null },
+  ) {
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const [{ mergedInto, mergedHere }, people, duplicates, nationalId, phone] =
+      await Promise.all([
+        this.patientMerges.resolver(organisationId),
+        this.patientMerges.practiceSubjects(organisationId),
+        this.patientMerges.duplicates(clinicId),
+        this.nationalIdFor(clinicId, callerId),
+        this.phoneFor(clinicId, callerId),
+      ]);
+    const key = careKey(subject);
+    const describe = (s: {
+      patientId: string;
+      familyMemberId: string | null;
+    }) => {
+      const person = people.find((p) => careKey(p) === careKey(s));
+      return {
+        patientId: s.patientId,
+        familyMemberId: s.familyMemberId,
+        fullName: person?.fullName ?? null,
+        mrn: person?.mrn ?? null,
+        nationalId: nationalId(person?.nationalId ?? null),
+        dob: person?.dob ?? null,
+        phone: phone(person?.phone ?? null),
+      };
+    };
+    const into = mergedInto.get(key);
+    return {
+      mergedInto: into ? { mergeId: into.id, ...describe(into.kept) } : null,
+      mergedHere: (mergedHere.get(key) ?? []).map((m) => ({
+        mergeId: m.id,
+        mergedAt: m.mergedAt,
+        ...describe(m.merged),
+      })),
+      possibleDuplicates: duplicates
+        .filter((d) => careKey(d.a) === key || careKey(d.b) === key)
+        .map((d) => ({
+          ...describe(careKey(d.a) === key ? d.b : d.a),
+          reasons: d.reasons,
+        })),
+    };
+  }
+
   private async assertClinicHasTreated(
     clinicId: string,
     callerId: string,
@@ -219,16 +330,18 @@ export class ClinicService {
           : 'Patient not found at this clinic',
       );
 
+    // Seen here, themself or as a record since merged into theirs.
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
     const [hasVisited] = await this.db
       .select({ id: appointments.id })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          eq(appointments.patientId, patientId),
-          familyMemberId
-            ? eq(appointments.familyMemberId, familyMemberId)
-            : eq(appointments.subjectType, 'self'),
+          or(...subjects.map((s) => this.isSubject(s))),
         ),
       )
       .limit(1);
@@ -648,12 +761,52 @@ export class ClinicService {
               gender: row.patientGender,
             };
         return { ...row, ...own };
-      })
-      // Searched before masking, so a full CNIC or number still finds them.
-      .filter((row) => matchesPatientSearch(row, query));
+      });
 
-    const care = await this.patientCare.careFor(clinicId, visible);
-    return visible.map((row) => {
+    // A record merged into another shows as that one: one row, the latest
+    // visit of either, found by either's name, MRN, CNIC or phone.
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    const groups = new Map<string, typeof visible>();
+    for (const row of visible) {
+      const key = shownAs(careKey(row));
+      groups.set(key, [...(groups.get(key) ?? []), row]);
+    }
+    const missingKept = [...groups.entries()].filter(
+      ([key, members]) => !members.some((m) => careKey(m) === key),
+    );
+    const practicePeople = missingKept.length
+      ? await this.patientMerges.practiceSubjects(organisationId)
+      : [];
+    const shown = [...groups.entries()]
+      // Searched before masking, so a full CNIC or number still finds them.
+      .filter(([, members]) =>
+        members.some((m) => matchesPatientSearch(m, query)),
+      )
+      .map(([key, members]) => {
+        const lastVisit =
+          members
+            .map((m) => m.lastVisit)
+            .filter((d): d is Date => d !== null)
+            .sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
+        const own = members.find((m) => careKey(m) === key);
+        if (own) return { ...own, lastVisit };
+        // Kept record never seen at this branch: its details, this branch's visits.
+        const person = practicePeople.find((p) => careKey(p) === key)!;
+        const guardian = practicePeople.find(
+          (p) => p.patientId === person.patientId && !p.familyMemberId,
+        );
+        return {
+          ...members[0]!,
+          ...person,
+          guardianFullName: guardian?.fullName ?? members[0]!.guardianFullName,
+          gender: null,
+          lastVisit,
+        };
+      });
+
+    const care = await this.patientCare.careFor(clinicId, shown);
+    return shown.map((row) => {
       const c = care.get(careKey(row))!;
       return {
         patientId: row.patientId,
@@ -727,6 +880,73 @@ export class ClinicService {
     }
   }
 
+  /** Possible duplicates at this practice, identifiers masked as on the list. */
+  async listDuplicates(clinicId: string, callerId: string) {
+    const [pairs, phone, nationalId] = await Promise.all([
+      this.patientMerges.duplicates(clinicId),
+      this.phoneFor(clinicId, callerId),
+      this.nationalIdFor(clinicId, callerId),
+    ]);
+    const show = (p: PracticeSubject) => ({
+      ...p,
+      nationalId: nationalId(p.nationalId),
+      phone: phone(p.phone),
+    });
+    return pairs.map((pair) => ({
+      a: show(pair.a),
+      b: show(pair.b),
+      reasons: pair.reasons,
+    }));
+  }
+
+  /** Both records must be ones this caller may see (a junior doctor: assigned). */
+  private async assertCanSee(
+    clinicId: string,
+    callerId: string,
+    subject: Subject,
+  ) {
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const seenHere = (
+      await this.patientMerges.practiceSubjects(organisationId)
+    ).some((p) => careKey(p) === careKey(subject));
+    if (!seenHere) {
+      throw new NotFoundException('Patient not found at this practice');
+    }
+    await this.assertJuniorDoctorAssigned(
+      clinicId,
+      callerId,
+      subject.patientId,
+      subject.familyMemberId ?? undefined,
+      () => new NotFoundException('Patient not found at this practice'),
+    );
+  }
+
+  async mergePatients(
+    clinicId: string,
+    callerId: string,
+    kept: Subject,
+    merged: Subject,
+  ) {
+    await this.assertCanSee(clinicId, callerId, kept);
+    await this.assertCanSee(clinicId, callerId, merged);
+    return this.patientMerges.merge(clinicId, callerId, kept, merged);
+  }
+
+  undoPatientMerge(clinicId: string, callerId: string, mergeId: string) {
+    return this.patientMerges.undo(clinicId, callerId, mergeId);
+  }
+
+  async dismissDuplicate(
+    clinicId: string,
+    callerId: string,
+    a: Subject,
+    b: Subject,
+  ) {
+    await this.assertCanSee(clinicId, callerId, a);
+    await this.assertCanSee(clinicId, callerId, b);
+    return this.patientMerges.dismiss(clinicId, callerId, a, b);
+  }
+
   listPrimaryDoctors(clinicId: string) {
     return this.patientCare.primaryDoctors(clinicId);
   }
@@ -765,18 +985,23 @@ export class ClinicService {
       throw new NotFoundException('Patient not found at this clinic');
     }
 
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: null,
+    });
     const history = await this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
       })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          eq(appointments.patientId, patientId),
-          eq(appointments.subjectType, 'self'),
+          or(...subjects.map((s) => this.isSubject(s))),
         ),
       )
       .orderBy(desc(appointments.scheduledStart));
@@ -814,7 +1039,16 @@ export class ClinicService {
         nationalId: nationalId(patient.nationalId),
       },
       care,
-      appointments: history,
+      ...(await this.mergeView(clinicId, callerId, {
+        patientId,
+        familyMemberId: null,
+      })),
+      appointments: await this.labelMergedVisits(
+        clinicId,
+        patientId,
+        null,
+        history,
+      ),
       familyMembers: familyMembersAtClinic,
     };
   }
@@ -872,17 +1106,23 @@ export class ClinicService {
       throw new NotFoundException('Family member not found at this clinic');
     }
 
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId,
+    });
     const history = await this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
       })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          eq(appointments.familyMemberId, familyMemberId),
+          or(...subjects.map((s) => this.isSubject(s))),
         ),
       )
       .orderBy(desc(appointments.scheduledStart));
@@ -899,7 +1139,16 @@ export class ClinicService {
         nationalId: nationalId(familyMember.nationalId),
       },
       care,
-      appointments: history,
+      ...(await this.mergeView(clinicId, callerId, {
+        patientId,
+        familyMemberId,
+      })),
+      appointments: await this.labelMergedVisits(
+        clinicId,
+        patientId,
+        familyMemberId,
+        history,
+      ),
     };
   }
 

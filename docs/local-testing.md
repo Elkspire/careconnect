@@ -77,6 +77,13 @@ Supabase picks them up.
 - Status works itself out: New until the first visit, then Current; Discharged until they visit again
 - As the patient (0300 7654321): Home shows your MRN and a CNIC field; Family lets you add a child's B-Form
 
+**Duplicates** (Patients, as the receptionist or a doctor)
+- The data check above the list counts possible duplicates and patients missing a CNIC; "Review duplicates" lists them side by side
+- Two are in the demo: "M. Imran Qureshi" (same CNIC as Muhammad Imran Qureshi) and Bilal Ahmed added as his own family member (same mobile and date of birth)
+- "Review & merge": choose which record to keep. The other disappears from the list, its MRN still finds the kept one, and its visits show in the kept record's history ("from CC-…")
+- "Undo merge" on either record separates them again; "Not the same person" stops flagging a pair
+- Each merge, undo and dismissal is in the owner's Audit trail under Edits
+
 **Roles and permissions** (Staff page, as the owner)
 - The Role permissions table matches the plan: 11 permissions across owner, doctor, junior doctor, nurse, receptionist and billing
 - The receptionist can't open clinical records until you invite them with "View patient records" switched on

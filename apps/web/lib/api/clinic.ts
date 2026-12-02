@@ -50,6 +50,29 @@ export interface PatientCare {
   dischargedAt: string | null;
 }
 
+/** Another record at the practice, as shown in a duplicate warning or a merge. */
+export interface PracticePerson {
+  patientId: string;
+  familyMemberId: string | null;
+  fullName: string | null;
+  mrn: string | null;
+  /** Masked like the rest of the record for staff who aren't doctors. */
+  nationalId: string | null;
+  dob: string | null;
+  phone: string | null;
+}
+
+export type DuplicateReason = "nationalId" | "phoneDob";
+
+/** What a record's page says about duplicates and merges at this practice. */
+export interface MergeView {
+  /** This record was merged into another: the clinic shows that one. */
+  mergedInto: (PracticePerson & { mergeId: string }) | null;
+  /** Records merged into this one. */
+  mergedHere: Array<PracticePerson & { mergeId: string; mergedAt: string }>;
+  possibleDuplicates: Array<PracticePerson & { reasons: DuplicateReason[] }>;
+}
+
 export interface ClinicPatient {
   patientId: string;
   familyMemberId: string | null;
@@ -99,6 +122,8 @@ export interface ClinicAppointmentSummary {
   appointmentId: string;
   scheduledStart: string;
   status: string;
+  /** Set when the visit came from a record merged into this one: that record's MRN. */
+  fromMrn?: string | null;
 }
 
 export interface ClinicFamilyMemberSummary {
@@ -107,7 +132,7 @@ export interface ClinicFamilyMemberSummary {
   lastVisit: string;
 }
 
-export interface ClinicPatientDetail {
+export interface ClinicPatientDetail extends MergeView {
   patient: {
     patientId: string;
     fullName: string;
@@ -123,7 +148,7 @@ export interface ClinicPatientDetail {
   familyMembers: ClinicFamilyMemberSummary[];
 }
 
-export interface ClinicFamilyMemberDetail {
+export interface ClinicFamilyMemberDetail extends MergeView {
   familyMember: {
     familyMemberId: string;
     fullName: string;
@@ -504,4 +529,37 @@ export async function updateSecuritySettings(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Save security settings");
+}
+
+/** Possible duplicates at this practice: the same CNIC / B-Form, or the same mobile and date of birth. */
+export async function listDuplicates(
+  clinicId: string,
+): Promise<Array<{ a: PracticePerson; b: PracticePerson; reasons: DuplicateReason[] }>> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/duplicates`);
+  return parseJsonOrThrow(res, "List possible duplicates");
+}
+
+type SubjectRef = { patientId: string; familyMemberId: string | null };
+
+/** Links `merged` into `kept` inside the clinic (nothing moves between the patients' accounts). */
+export async function mergePatients(clinicId: string, kept: SubjectRef, merged: SubjectRef): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-merges`, {
+    method: "POST",
+    body: JSON.stringify({ kept, merged }),
+  });
+  await parseJsonOrThrow(res, "Merge patients");
+}
+
+export async function undoPatientMerge(clinicId: string, mergeId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-merges/${mergeId}`, { method: "DELETE" });
+  await parseJsonOrThrow(res, "Undo merge");
+}
+
+/** "These are different people." */
+export async function dismissDuplicate(clinicId: string, a: SubjectRef, b: SubjectRef): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-duplicates/dismissals`, {
+    method: "POST",
+    body: JSON.stringify({ a, b }),
+  });
+  await parseJsonOrThrow(res, "Dismiss possible duplicate");
 }

@@ -30,6 +30,12 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "staffRemoved", tone: "red" };
     case "update:security_settings":
       return { key: "settingsChanged", tone: "orange" };
+    case "create:patient_merge":
+      return { key: "merged", tone: "purple" };
+    case "delete:patient_merge":
+      return { key: "unmerged", tone: "purple" };
+    case "create:duplicate_dismissal":
+      return { key: "notDuplicate", tone: "gray" };
   }
   if (action === "delete") return { key: "deleted", tone: "red" };
   if (action === "create") return { key: "added", tone: "teal" };

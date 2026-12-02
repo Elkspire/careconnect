@@ -142,6 +142,19 @@ insert into public.patients (id, full_name, gender, dob, preferred_language) val
   ('dddddddd-0000-0000-0000-000000000005', 'Sana Malik', 'female', '1987-05-27', 'en')
 on conflict (id) do nothing;
 
+-- A duplicate to review (Patients → Review duplicates): Imran Qureshi
+-- signed up a second time as "M. Imran Qureshi", with the same CNIC.
+insert into public.patients (id, full_name, gender, dob, preferred_language, national_id) values
+  ('dddddddd-0000-0000-0000-000000000006', 'M. Imran Qureshi', 'male', '1968-03-14', 'ur', '61101-5512847-3')
+on conflict (id) do nothing;
+
+-- And Bilal added himself as a family member: same mobile, same date of birth.
+update public.patients set dob = '1990-06-15'
+where id = '22222222-2222-2222-2222-222222222222' and dob is null;
+insert into public.family_members (id, patient_id, full_name, relationship, dob, gender) values
+  ('ffffffff-0000-0000-0000-000000000001', '22222222-2222-2222-2222-222222222222', 'Bilal Ahmed', 'other', '1990-06-15', 'male')
+on conflict (id) do nothing;
+
 -- CNICs (Hamza's is missing, as some always are) and what the practice
 -- notes about each: acuity, primary doctor, Sana discharged.
 update public.patients p set national_id = v.cnic
@@ -180,6 +193,20 @@ where u.phone = '923005556666'
 
 -- ---- today's queue, re-created around the current time ----
 delete from public.appointments where id::text like 'eeeeeeee-0000-0000-0000-%';
+
+-- Past visits for the duplicates above, so the clinic has seen both sides.
+insert into public.appointments (
+  id, patient_id, subject_type, family_member_id, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, booked_by_user_id
+) values
+  ('eeeeeeee-0000-0000-0000-000000000101', 'dddddddd-0000-0000-0000-000000000006', 'self', null,
+   '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+   date_trunc('hour', now()) - interval '30 days', date_trunc('hour', now()) - interval '30 days' + interval '20 minutes',
+   'completed', '11111111-1111-1111-1111-111111111111'),
+  ('eeeeeeee-0000-0000-0000-000000000102', '22222222-2222-2222-2222-222222222222', 'family_member', 'ffffffff-0000-0000-0000-000000000001',
+   '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+   date_trunc('hour', now()) - interval '20 days', date_trunc('hour', now()) - interval '20 days' + interval '20 minutes',
+   'completed', '11111111-1111-1111-1111-111111111111');
 
 with slot as (
   -- The current 20-minute slot, and today's bounds, in Pakistan time.

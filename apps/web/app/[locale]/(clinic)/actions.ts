@@ -31,6 +31,9 @@ import {
   resetSecondStep,
   revokeStaff,
   unassignPatient,
+  dismissDuplicate,
+  mergePatients,
+  undoPatientMerge,
   updatePatientCare,
   updatePatientIdentity,
   updateSecuritySettings,
@@ -521,4 +524,59 @@ export async function savePatientIdentityAction(
   );
   revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
   return result;
+}
+
+/** "patientId:familyMemberId" (empty for the account holder), as the merge forms post a record. */
+function subjectFrom(value: FormDataEntryValue | null) {
+  const [patientId, familyMemberId] = String(value ?? "").split(":");
+  return { patientId: patientId ?? "", familyMemberId: familyMemberId || null };
+}
+
+/** Merges two records inside the clinic: the form posts which to keep and which to merge into it. */
+export async function mergePatientsAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
+  const kept = String(formData.get("kept") ?? "");
+  const pair = formData.getAll("subject").map(String);
+  const merged = pair.find((s) => s !== kept);
+  if (!kept || !merged || !pair.includes(kept)) {
+    return { status: "error", message: t("chooseKept") };
+  }
+  try {
+    await mergePatients(clinicId, subjectFrom(kept), subjectFrom(merged));
+  } catch (err) {
+    console.error(err);
+    return { status: "error", message: t("mergeFailed") };
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  return { status: "success", message: t("merged") };
+}
+
+export async function undoPatientMergeAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
+  await undoPatientMerge(clinicId, String(formData.get("mergeId") ?? ""));
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  return { status: "success", message: t("unmerged") };
+}
+
+export async function dismissDuplicateAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
+  const [a, b] = formData.getAll("subject").map(subjectFrom);
+  await dismissDuplicate(clinicId, a!, b!);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  return { status: "success", message: t("dismissed") };
 }

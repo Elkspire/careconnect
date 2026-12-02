@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { PATIENT_ACUITY, type PatientAcuity } from "@careconnect/shared-types";
 import { Link } from "@/i18n/navigation";
-import { listClinicPatients, type ClinicPatient } from "@/lib/api/clinic";
+import { listClinicPatients, listDuplicates, type ClinicPatient } from "@/lib/api/clinic";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { formatClinicDate } from "@/lib/format-time";
 import { ageInYears, nationalIdKind } from "@/lib/patient-display";
@@ -51,7 +51,11 @@ export default async function ClinicPatientsPage(
     );
   }
   // The search runs in the API, so a full CNIC still finds a masked one.
-  const found = await listClinicPatients(staffCtx.clinicId, query);
+  const [found, duplicates] = await Promise.all([
+    listClinicPatients(staffCtx.clinicId, query),
+    listDuplicates(staffCtx.clinicId),
+  ]);
+  const missingNationalId = found.filter((p) => !p.nationalId).length;
   const patients = found.filter((p) => inTab(p, tab) && (!acuity || p.acuity === acuity));
 
   const base = `/clinic/${clinicSlug}/patients`;
@@ -71,6 +75,22 @@ export default async function ClinicPatientsPage(
   return (
     <div>
       <PageHeader icon={Users} kicker="CareConnect" title={t("patientsHeading")} />
+
+      {!query && (duplicates.length > 0 || missingNationalId > 0) && (
+        <div className="mb-5">
+          <Alert
+            tone="warning"
+            title={t("duplicates.dataCheck", { duplicates: duplicates.length, missing: missingNationalId })}
+            description={
+              duplicates.length > 0 && (
+                <Link href={`${base}/duplicates`} className="font-semibold underline">
+                  {t("duplicates.review")}
+                </Link>
+              )
+            }
+          />
+        </div>
+      )}
 
       <nav aria-label={t("patientCare.tabsLabel")} className="mb-4 flex flex-wrap gap-x-6 gap-y-2 border-b border-border">
         {TABS.map((x) => {

@@ -13,6 +13,7 @@ import {
   practicePatients,
   practitioners,
 } from '../../common/database/schema';
+import { PatientMergeService } from './patient-merge.service';
 
 /** A patient, or one of their family members: who a visit is for. */
 export interface Subject {
@@ -42,7 +43,10 @@ const VISITED = ['checked_in', 'completed'] as const;
  */
 @Injectable()
 export class PatientCareService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly merges: PatientMergeService,
+  ) {}
 
   async organisationOf(clinicId: string): Promise<string> {
     const [branch] = await this.db
@@ -64,7 +68,15 @@ export class PatientCareService {
     const result = new Map<string, PatientCare>();
     if (subjects.length === 0) return result;
     const organisationId = await this.organisationOf(clinicId);
-    const patientIds = [...new Set(subjects.map((s) => s.patientId))];
+    // A kept record's visits include those of the records merged into it.
+    const { mergedHere } = await this.merges.resolver(organisationId);
+    const withMerged = (s: Subject) => [
+      s,
+      ...(mergedHere.get(keyOf(s)) ?? []).map((m) => m.merged),
+    ];
+    const patientIds = [
+      ...new Set(subjects.flatMap(withMerged).map((s) => s.patientId)),
+    ];
 
     const [records, visits] = await Promise.all([
       this.db
@@ -110,7 +122,11 @@ export class PatientCareService {
     for (const subject of subjects) {
       const key = keyOf(subject);
       const record = recordByKey.get(key);
-      const lastVisit = lastVisitByKey.get(key) ?? null;
+      const lastVisit =
+        withMerged(subject)
+          .map((s) => lastVisitByKey.get(keyOf(s)) ?? null)
+          .filter((d): d is Date => d !== null)
+          .sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
       const dischargedAt = record?.dischargedAt ?? null;
       const status: PatientStatus =
         dischargedAt && !(lastVisit && lastVisit > dischargedAt)

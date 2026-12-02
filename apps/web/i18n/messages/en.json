@@ -477,12 +477,17 @@
         "settingsChanged": "Security change",
         "deleted": "Deleted",
         "added": "Added",
-        "edited": "Edited"
+        "edited": "Edited",
+        "merged": "Merged records",
+        "unmerged": "Unmerged",
+        "notDuplicate": "Not a duplicate"
       },
       "records": {
         "session": "SMS code",
         "trustedDevice": "Authenticator code · remembered for 30 days",
-        "setting": "{name}: {state}"
+        "setting": "{name}: {state}",
+        "merge": "{merged} → {kept}",
+        "notDuplicate": "{a} ≠ {b}"
       },
       "resources": {
         "patient_record": "records",
@@ -490,7 +495,9 @@
         "vitals": "vitals",
         "clinical_note": "clinical note",
         "prescription": "prescription",
-        "prescription_cosign": "prescription"
+        "prescription_cosign": "prescription",
+        "patient_care": "care details",
+        "patient_identity": "CNIC / B-Form"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -569,6 +576,48 @@
       "saved": "Care details saved.",
       "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form.",
       "nationalIdSaved": "Saved."
+    },
+    "duplicates": {
+      "dataCheck": "Data check: {duplicates, plural, =0 {no possible duplicates} one {# possible duplicate} other {# possible duplicates}}, {missing, plural, =0 {everyone has a CNIC or B-Form} one {# patient missing a CNIC or B-Form} other {# patients missing a CNIC or B-Form}}.",
+      "review": "Review duplicates",
+      "heading": "Possible duplicates",
+      "prompt": "Records with the same CNIC / B-Form, or the same mobile and date of birth. Merge them, or mark them as different people.",
+      "none": "No possible duplicates.",
+      "fields": {
+        "name": "Name",
+        "mrn": "MRN",
+        "nationalId": "CNIC / B-Form",
+        "dob": "Date of birth",
+        "phone": "Mobile"
+      },
+      "reasons": {
+        "nationalId": "Same CNIC / B-Form",
+        "phoneDob": "Same mobile and date of birth",
+        "both": "Same CNIC / B-Form, mobile and date of birth"
+      },
+      "possibleDuplicate": "Possible duplicate: {name}. {reason}.",
+      "openOther": "Open that record",
+      "reviewMerge": "Review & merge",
+      "mergePrompt": "Choose the record to keep. The other is merged into it at this clinic: one row in your lists, both histories on one record.",
+      "keepThis": "Keep this record",
+      "merge": "Merge",
+      "mergeNote": "Nothing changes in the patients' own apps, and you can undo this from either record.",
+      "dismiss": "Not the same person",
+      "dismissTitle": "Not the same person?",
+      "dismissPrompt": "{a} and {b} won't be flagged as duplicates again.",
+      "dismissConfirm": "They're different people",
+      "mergedInto": "Merged into {name}",
+      "openKept": "Open that record",
+      "mergedHereTitle": "Records merged into this one",
+      "undo": "Undo merge",
+      "undoTitle": "Undo this merge?",
+      "undoPrompt": "{a} and {b} will show as separate records again.",
+      "fromRecord": "from {mrn}",
+      "chooseKept": "Choose which record to keep.",
+      "mergeFailed": "These records couldn't be merged. Reload the page and try again.",
+      "merged": "Records merged.",
+      "unmerged": "Merge undone.",
+      "dismissed": "Marked as different people."
     }
   },
   "notifications": {

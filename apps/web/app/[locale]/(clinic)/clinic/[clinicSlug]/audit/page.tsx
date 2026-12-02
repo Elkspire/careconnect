@@ -91,6 +91,16 @@ export default async function ClinicAuditPage(
       case "staff":
       case "second_step":
         return `${typeof m.fullName === "string" ? m.fullName : "—"} · ${roleLabel(m.role)}`;
+      case "patient_merge":
+      case "duplicate_dismissal": {
+        const person = (x: unknown) => {
+          const p = (x ?? {}) as { fullName?: string; mrn?: string };
+          return `${p.fullName ?? "—"} (${p.mrn ?? "—"})`;
+        };
+        return entry.resourceType === "patient_merge"
+          ? t("audit.records.merge", { merged: person(m.merged), kept: person(m.kept) })
+          : t("audit.records.notDuplicate", { a: person(m.a), b: person(m.b) });
+      }
       case "security_settings": {
         const changed = (m.changed ?? {}) as Record<string, boolean>;
         return Object.entries(changed)
