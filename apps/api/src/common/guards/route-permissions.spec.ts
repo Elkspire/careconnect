@@ -160,6 +160,12 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/patients`]: PATIENT_LOOKUP,
   [`GET ${PATIENT}`]: PATIENT_LOOKUP,
   [`GET ${FAMILY}`]: PATIENT_LOOKUP,
+  // Acuity, primary doctor, discharge: clinical. CNIC: front desk too.
+  [`GET ${C}/primary-doctors`]: EDIT,
+  [`PUT ${PATIENT}/care`]: EDIT,
+  [`PUT ${FAMILY}/care`]: EDIT,
+  [`PUT ${PATIENT}/identity`]: 'manageSchedule | editRecords',
+  [`PUT ${FAMILY}/identity`]: 'manageSchedule | editRecords',
 
   [`GET ${PATIENT}/records`]: VIEW,
   [`GET ${FAMILY}/records`]: VIEW,
@@ -206,6 +212,10 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`PUT ${FAMILY}/medical-summary`]: 'update medical_summary',
   [`GET ${VITALS}`]: 'view vitals',
   [`PUT ${VITALS}`]: 'update vitals',
+  [`PUT ${PATIENT}/care`]: 'update patient_care',
+  [`PUT ${FAMILY}/care`]: 'update patient_care',
+  [`PUT ${PATIENT}/identity`]: 'update patient_identity',
+  [`PUT ${FAMILY}/identity`]: 'update patient_identity',
 
   [`POST ${C}/clinical-notes`]: 'create clinical_note',
   [`GET ${NOTE}`]: 'view clinical_note',
@@ -268,8 +278,8 @@ describe('Audited routes', () => {
             !r.audit,
         ),
       ),
-      // A picker: names and dates of visits, nothing medical.
-    ).toEqual([`GET ${C}/appointments/recent`]);
+      // Pickers: names and dates of visits, the practice's doctors; nothing medical.
+    ).toEqual([`GET ${C}/appointments/recent`, `GET ${C}/primary-doctors`]);
   });
 });
 

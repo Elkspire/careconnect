@@ -9,7 +9,8 @@ import { BLOOD_GROUP, type BloodGroup } from "@careconnect/shared-types";
 import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
-import { addFamilyMember, upsertMyProfile } from "@/lib/api/patients";
+import { addFamilyMember, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
+import { nationalIdSchema } from "@careconnect/validation";
 import {
   cancelAppointment,
   createAppointment,
@@ -66,10 +67,17 @@ function bookingRefusal(err: unknown): "unavailable" | "window" {
 export async function saveProfileAction(locale: string, formData: FormData): Promise<void> {
   const requested = String(formData.get("preferredLanguage") ?? "");
   const preferredLanguage: AppLocale = hasLocale(routing.locales, requested) ? requested : locale as AppLocale;
+  // Empty clears it; anything else has to be 13 digits.
+  const rawNationalId = String(formData.get("nationalId") ?? "").trim();
+  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
+  if (nationalId && !nationalId.success) {
+    redirect("/patient?profileError=nationalId");
+  }
   try {
     await upsertMyProfile({
       fullName: String(formData.get("fullName") ?? ""),
       preferredLanguage,
+      nationalId: nationalId?.data ?? null,
     });
   } catch (err) {
     // Left uncaught this replaced the whole page with a bare "Update
@@ -93,7 +101,14 @@ export async function saveProfileAction(locale: string, formData: FormData): Pro
 }
 
 export async function addFamilyMemberAction(locale: string, formData: FormData): Promise<FormResult> {
+  const t = await getTranslations("patient");
+  const rawNationalId = String(formData.get("nationalId") ?? "").trim();
+  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
+  if (nationalId && !nationalId.success) {
+    return { status: "error", message: t("nationalIdInvalid") };
+  }
   await addFamilyMember({
+    nationalId: nationalId?.data ?? null,
     fullName: String(formData.get("fullName") ?? ""),
     relationship: formData.get("relationship") as
       | "husband"
@@ -104,7 +119,24 @@ export async function addFamilyMemberAction(locale: string, formData: FormData):
       | "father",
   });
   revalidatePath(`/${locale}/patient/family`);
-  return { status: "success", message: (await getTranslations("patient"))("familyMemberAdded") };
+  return { status: "success", message: t("familyMemberAdded") };
+}
+
+/** A family member's B-Form or CNIC, added or corrected later. */
+export async function saveFamilyMemberNationalIdAction(
+  locale: string,
+  familyMemberId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("patient");
+  const raw = String(formData.get("nationalId") ?? "").trim();
+  const parsed = raw ? nationalIdSchema.safeParse(raw) : null;
+  if (parsed && !parsed.success) {
+    return { status: "error", message: t("nationalIdInvalid") };
+  }
+  await updateFamilyMember(familyMemberId, { nationalId: parsed?.data ?? null });
+  revalidatePath(`/${locale}/patient/family`);
+  return { status: "success", message: t("nationalIdSaved") };
 }
 
 export async function createAppointmentAction(

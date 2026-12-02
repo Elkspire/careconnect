@@ -155,7 +155,17 @@
     "tabUpcoming": "Upcoming",
     "workspaceLabel": "My health",
     "greeting": "Assalam-o-Alaikum, {name}",
-    "roleLabel": "Patient"
+    "roleLabel": "Patient",
+    "mrnLabel": "CareConnect number (MRN)",
+    "cnicLabel": "CNIC",
+    "cnicHint": "Your 13-digit identity card number. Clinics use it to find your record.",
+    "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form.",
+    "nationalIdSaved": "Saved.",
+    "bFormOrCnicLabel": "B-Form or CNIC",
+    "bFormHint": "A child's B-Form number or an adult's CNIC: 13 digits.",
+    "addBForm": "Add B-Form or CNIC",
+    "changeBForm": "Change B-Form or CNIC",
+    "save": "Save"
   },
   "clinic": {
     "todayHeading": "Today",
@@ -486,7 +496,80 @@
     "resetSecondStep": "Reset authenticator",
     "resetSecondStepTitle": "Reset {name}'s authenticator?",
     "resetSecondStepBody": "For a lost or new phone. Their devices are forgotten, and they set up an authenticator app again the next time they sign in.",
-    "secondStepReset": "Authenticator reset."
+    "secondStepReset": "Authenticator reset.",
+    "patientCare": {
+      "tabsLabel": "Patients by status",
+      "tabs": {
+        "all": "All",
+        "current": "Current",
+        "new": "New",
+        "discharged": "Discharged",
+        "highPriority": "High priority"
+      },
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, MRN, CNIC or phone",
+      "search": "Search",
+      "acuityLabel": "Acuity",
+      "allAcuity": "All",
+      "clearFilters": "Clear filters",
+      "noMatches": "No patients match these filters.",
+      "mrnLabel": "MRN",
+      "nationalIdLabel": "CNIC / B-Form",
+      "statusLabel": "Status",
+      "primaryDoctorLabel": "Primary doctor",
+      "acuity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "acuityBadge": {
+        "high": "High acuity",
+        "medium": "Medium acuity",
+        "low": "Low acuity"
+      },
+      "status": {
+        "new": "New",
+        "current": "Current",
+        "discharged": "Discharged"
+      },
+      "ageShort": "{age} y",
+      "genderShort": {
+        "male": "M",
+        "female": "F",
+        "other": "Other"
+      },
+      "missing": {
+        "cnic": "No CNIC",
+        "bForm": "No B-Form",
+        "either": "Not recorded"
+      },
+      "dischargedOn": "Discharged {date}",
+      "nationalIdKind": {
+        "cnic": "CNIC",
+        "bForm": "B-Form",
+        "either": "CNIC / B-Form"
+      },
+      "notRecorded": "Not recorded",
+      "notSet": "Not set",
+      "editCare": "Edit care details",
+      "save": "Save",
+      "dischargedLabel": "Discharged",
+      "dischargedHint": "Shows as discharged until their next visit.",
+      "addNationalId": {
+        "cnic": "Add CNIC",
+        "bForm": "Add B-Form",
+        "either": "Add CNIC / B-Form"
+      },
+      "changeNationalId": {
+        "cnic": "Change CNIC",
+        "bForm": "Change B-Form",
+        "either": "Change CNIC / B-Form"
+      },
+      "nationalIdHint": "13 digits, with or without dashes",
+      "saved": "Care details saved.",
+      "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form.",
+      "nationalIdSaved": "Saved."
+    }
   },
   "notifications": {
     "heading": "Notifications",

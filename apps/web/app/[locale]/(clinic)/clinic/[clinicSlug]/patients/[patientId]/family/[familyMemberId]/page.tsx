@@ -22,6 +22,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { AuditNotice } from "@/components/audit-notice";
+import { PatientCareCard } from "@/components/patient-care-card";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
 
@@ -97,7 +98,22 @@ export default async function ClinicFamilyMemberDetailPage(
       {notice === "saved" && <AuditNotice kind="saved" />}
       {(refused || notice === "refused") && <AuditNotice kind="refused" />}
 
-      <Card className="-mt-2">
+      <PatientCareCard
+        locale={locale}
+        clinicSlug={clinicSlug}
+        clinicId={clinicId}
+        patientId={patientId}
+        familyMemberId={familyMemberId}
+        subjectName={familyMember.fullName}
+        mrn={familyMember.mrn}
+        nationalId={familyMember.nationalId}
+        dob={familyMember.dob}
+        care={detail.care}
+        canEditCare={canEditClinical}
+        canEditIdentity={canEditClinical || can(staffCtx, "manageSchedule")}
+      />
+
+      <Card>
         <ListRow
           title={tPatient("relationshipLabel")}
           meta={tPatient(`relationship.${familyMember.relationship}` as "relationship.spouse")}

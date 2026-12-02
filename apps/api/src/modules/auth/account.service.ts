@@ -226,7 +226,12 @@ export class AccountService {
           .where(eq(practitionerReviews.patientId, userId));
         await tx
           .update(familyMembers)
-          .set({ fullName: 'Deleted family member', dob: null, gender: null })
+          .set({
+            fullName: 'Deleted family member',
+            dob: null,
+            gender: null,
+            nationalId: null,
+          })
           .where(eq(familyMembers.patientId, userId));
         await tx
           .update(patients)
@@ -235,6 +240,8 @@ export class AccountService {
             gender: null,
             dob: null,
             email: null,
+            // The MRN stays: it's the clinic's reference to the record it keeps.
+            nationalId: null,
             preferredLanguage: 'en',
             deletedAt: now,
           })

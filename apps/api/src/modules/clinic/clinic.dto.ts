@@ -6,6 +6,8 @@ import {
   createPractitionerLeaveSchema,
   inviteStaffSchema,
   recordVitalsSchema,
+  updatePatientCareSchema,
+  updatePatientIdentitySchema,
   updateSecuritySettingsSchema,
   upsertMedicalSummarySchema,
   upsertPractitionerClinicSchema,
@@ -36,4 +38,10 @@ export class RecordVitalsDto extends createZodDto(recordVitalsSchema) {}
 // VaultController.upload's identical pattern.
 export class AttachVaultRecordDto extends createZodDto(
   attachVaultRecordSchema.omit({ fileName: true, mimeType: true }),
+) {}
+export class UpdatePatientCareDto extends createZodDto(
+  updatePatientCareSchema,
+) {}
+export class UpdatePatientIdentityDto extends createZodDto(
+  updatePatientIdentitySchema,
 ) {}

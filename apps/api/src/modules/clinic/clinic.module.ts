@@ -4,11 +4,12 @@ import { VaultModule } from '../vault/vault.module';
 import { ClinicController } from './clinic.controller';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
+import { PatientCareService } from './patient-care.service';
 
 @Module({
   imports: [VaultModule, MedicalSummaryModule],
   controllers: [ClinicController],
-  providers: [ClinicService, SecuritySettingsService],
+  providers: [ClinicService, SecuritySettingsService, PatientCareService],
   exports: [SecuritySettingsService],
 })
 export class ClinicModule {}

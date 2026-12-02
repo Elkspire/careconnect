@@ -3,11 +3,12 @@ import type {
   InviteStaffInput,
   RecordVitalsInput,
   UpsertMedicalSummaryInput,
+  UpdatePatientCareInput,
   UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
   WeeklyTimings,
 } from "@careconnect/validation";
-import type { ClinicStaffRole } from "@careconnect/shared-types";
+import type { ClinicStaffRole, PatientAcuity, PatientStatus } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
 
@@ -40,13 +41,32 @@ export interface TodayAppointment {
   patientPhone: string | null;
 }
 
+/** The practice's own notes on a patient (shared by its branches). */
+export interface PatientCare {
+  acuity: PatientAcuity | null;
+  status: PatientStatus;
+  primaryDoctorId: string | null;
+  primaryDoctorName: string | null;
+  dischargedAt: string | null;
+}
+
 export interface ClinicPatient {
   patientId: string;
   familyMemberId: string | null;
   fullName: string;
   guardianFullName: string | null;
+  /** CC-#####. */
+  mrn: string;
+  /** CNIC or B-Form; masked (61101-•••••••-3) for staff who aren't doctors when the clinic masks them. */
+  nationalId: string | null;
+  dob: string | null;
+  gender: string | null;
   phone: string | null;
   lastVisit: string;
+  acuity: PatientAcuity | null;
+  status: PatientStatus;
+  primaryDoctorId: string | null;
+  primaryDoctorName: string | null;
 }
 
 export interface ClinicWaitlistEntry {
@@ -91,11 +111,14 @@ export interface ClinicPatientDetail {
   patient: {
     patientId: string;
     fullName: string;
+    mrn: string;
+    nationalId: string | null;
     phone: string | null;
     email: string | null;
     gender: string | null;
     dob: string | null;
   };
+  care: PatientCare;
   appointments: ClinicAppointmentSummary[];
   familyMembers: ClinicFamilyMemberSummary[];
 }
@@ -104,6 +127,8 @@ export interface ClinicFamilyMemberDetail {
   familyMember: {
     familyMemberId: string;
     fullName: string;
+    mrn: string;
+    nationalId: string | null;
     relationship: string;
     gender: string | null;
     dob: string | null;
@@ -111,6 +136,7 @@ export interface ClinicFamilyMemberDetail {
     guardianFullName: string;
     guardianPhone: string | null;
   };
+  care: PatientCare;
   appointments: ClinicAppointmentSummary[];
 }
 
@@ -193,9 +219,50 @@ export async function checkIn(clinicId: string, appointmentId: string): Promise<
   await parseJsonOrThrow(res, "Check in patient");
 }
 
-export async function listClinicPatients(clinicId: string): Promise<ClinicPatient[]> {
-  const res = await authedFetch(`/clinics/${clinicId}/patients`);
+/** `query` searches name, MRN, phone and CNIC / B-Form. */
+export async function listClinicPatients(clinicId: string, query?: string): Promise<ClinicPatient[]> {
+  const q = query?.trim();
+  const res = await authedFetch(
+    `/clinics/${clinicId}/patients${q ? `?q=${encodeURIComponent(q)}` : ""}`,
+  );
   return parseJsonOrThrow(res, "List clinic patients");
+}
+
+/** The practice's doctors, to pick a primary doctor from. */
+export async function listPrimaryDoctors(
+  clinicId: string,
+): Promise<Array<{ id: string; fullName: string }>> {
+  const res = await authedFetch(`/clinics/${clinicId}/primary-doctors`);
+  return parseJsonOrThrow(res, "List primary doctors");
+}
+
+const subjectPath = (clinicId: string, patientId: string, familyMemberId?: string) =>
+  `/clinics/${clinicId}/patients/${patientId}${familyMemberId ? `/family/${familyMemberId}` : ""}`;
+
+export async function updatePatientCare(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  input: UpdatePatientCareInput,
+): Promise<PatientCare> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/care`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save patient care details");
+}
+
+export async function updatePatientIdentity(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  nationalId: string,
+): Promise<void> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/identity`, {
+    method: "PUT",
+    body: JSON.stringify({ nationalId }),
+  });
+  await parseJsonOrThrow(res, "Save CNIC / B-Form");
 }
 
 export async function getClinicPatientDetail(

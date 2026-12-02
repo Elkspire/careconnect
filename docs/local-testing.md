@@ -42,7 +42,7 @@ Sign in with the phone number; the code is always **123456**.
 | Phone | Who | Where to start |
 | --- | --- | --- |
 | 0300 1234567 | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 9876543 | Sana Malik, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
+| 0300 9876543 | Nadia Hussain, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
 | 0300 2220000 | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 5556666 | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
 | 0300 3330000 | Nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
@@ -68,6 +68,14 @@ Supabase picks them up.
 - Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
 - Today: KPI cards, the queue, check in, record vitals, attach a report
 - The junior doctor sees fewer menu items than the owner, and only their assigned patients
+
+**Patients** (Patients in the sidebar)
+- Every patient and family member has an MRN (CC-#####); columns for CNIC / B-Form, acuity, status and primary doctor
+- Tabs: All, Current, New, Discharged, High priority; acuity chips; search by name, MRN, CNIC or phone
+- As the receptionist, CNICs are masked (61101-•••••••-3) but searching the full number still finds the patient
+- Open a patient: "Edit care details" sets acuity, primary doctor and discharge (doctors and nurses); the front desk can add the CNIC / B-Form
+- Status works itself out: New until the first visit, then Current; Discharged until they visit again
+- As the patient (0300 7654321): Home shows your MRN and a CNIC field; Family lets you add a child's B-Form
 
 **Roles and permissions** (Staff page, as the owner)
 - The Role permissions table matches the plan: 11 permissions across owner, doctor, junior doctor, nurse, receptionist and billing

@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UploadedFile,
   UseInterceptors,
@@ -32,6 +33,8 @@ import {
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
+  UpdatePatientCareDto,
+  UpdatePatientIdentityDto,
   UpdateSecuritySettingsDto,
   UpsertPractitionerClinicDto,
 } from './clinic.dto';
@@ -221,8 +224,20 @@ export class ClinicController {
   listPatients(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
+    @Query('q') query?: string,
   ) {
-    return this.clinicService.listPatients(clinicId, user.id);
+    return this.clinicService.listPatients(
+      clinicId,
+      user.id,
+      typeof query === 'string' ? query.slice(0, 100) : undefined,
+    );
+  }
+
+  /** The practice's doctors, to choose a patient's primary doctor from. */
+  @Get(':clinicId/primary-doctors')
+  @RequireStaffPermission('editRecords')
+  listPrimaryDoctors(@Param('clinicId') clinicId: string) {
+    return this.clinicService.listPrimaryDoctors(clinicId);
   }
 
   @Get(':clinicId/patients/:patientId')
@@ -248,6 +263,84 @@ export class ClinicController {
       user.id,
       patientId,
       familyMemberId,
+    );
+  }
+
+  /** Acuity, primary doctor and discharge: clinical judgement, so editRecords. */
+  @Put(':clinicId/patients/:patientId/care')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'patient_care')
+  async updatePatientCare(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Body() body: UpdatePatientCareDto,
+  ) {
+    const { after } = await this.clinicService.updatePatientCare(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      body,
+    );
+    return after;
+  }
+
+  @Put(':clinicId/patients/:patientId/family/:familyMemberId/care')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'patient_care')
+  async updateFamilyMemberCare(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Body() body: UpdatePatientCareDto,
+  ) {
+    const { after } = await this.clinicService.updatePatientCare(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      body,
+    );
+    return after;
+  }
+
+  /** CNIC / B-Form: the front desk takes it at registration, clinical staff can too. */
+  @Put(':clinicId/patients/:patientId/identity')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  @Audit('update', 'patient_identity')
+  updatePatientIdentity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Body() body: UpdatePatientIdentityDto,
+  ) {
+    return this.clinicService.updatePatientIdentity(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      body.nationalId,
+    );
+  }
+
+  @Put(':clinicId/patients/:patientId/family/:familyMemberId/identity')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  @Audit('update', 'patient_identity')
+  updateFamilyMemberIdentity(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Body() body: UpdatePatientIdentityDto,
+  ) {
+    return this.clinicService.updatePatientIdentity(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      body.nationalId,
     );
   }
 

@@ -4,10 +4,16 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { normalizePhone, WEEKDAY_KEYS, type WeeklyTimings } from "@careconnect/validation";
+import {
+  nationalIdSchema,
+  normalizePhone,
+  WEEKDAY_KEYS,
+  type WeeklyTimings,
+} from "@careconnect/validation";
 import {
   BLOOD_GROUP,
   ASSIGNABLE_STAFF_ROLES,
+  PATIENT_ACUITY,
   STAFF_PERMISSION_KEY,
   type AssignableStaffRole,
   type BloodGroup,
@@ -25,6 +31,8 @@ import {
   resetSecondStep,
   revokeStaff,
   unassignPatient,
+  updatePatientCare,
+  updatePatientIdentity,
   updateSecuritySettings,
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
@@ -467,4 +475,50 @@ export async function saveWorkingHoursAction(
   revalidatePath(`/${locale}${schedulePage}`);
   revalidateQueue(locale, clinicSlug);
   redirect(`${schedulePage}?saved=1`);
+}
+
+/**
+ * The practice's notes on a patient (or family member): acuity, primary
+ * doctor, discharged. Empty selects clear them.
+ */
+export async function savePatientCareAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  formData: FormData,
+): Promise<FormResult> {
+  const acuity = PATIENT_ACUITY.find((a) => a === formData.get("acuity")) ?? null;
+  const primaryDoctorId = String(formData.get("primaryDoctorId") ?? "") || null;
+  const discharged = formData.get("discharged") === "on";
+  const t = await getTranslations({ locale, namespace: "clinic.patientCare" });
+  const result = await changeResult(
+    updatePatientCare(clinicId, patientId, familyMemberId, { acuity, primaryDoctorId, discharged }),
+    t("saved"),
+  );
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
+  return result;
+}
+
+/** CNIC or B-Form, checked here first so a typo stays in the dialog with a message. */
+export async function savePatientIdentityAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations({ locale, namespace: "clinic.patientCare" });
+  const parsed = nationalIdSchema.safeParse(String(formData.get("nationalId") ?? ""));
+  if (!parsed.success) {
+    return { status: "error", message: t("nationalIdInvalid") };
+  }
+  const result = await changeResult(
+    updatePatientIdentity(clinicId, patientId, familyMemberId, parsed.data).then(() => ({})),
+    t("nationalIdSaved"),
+  );
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
+  return result;
 }

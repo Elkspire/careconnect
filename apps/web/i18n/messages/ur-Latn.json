@@ -155,7 +155,17 @@
     "tabUpcoming": "Aane wali",
     "workspaceLabel": "Meri sehat",
     "greeting": "Assalam-o-Alaikum, {name}",
-    "roleLabel": "Mareez"
+    "roleLabel": "Mareez",
+    "mrnLabel": "CareConnect number (MRN)",
+    "cnicLabel": "CNIC",
+    "cnicHint": "Aap ke shanakhti card ka 13 hindson ka number. Clinic isi se aap ka record dhoondte hain.",
+    "nationalIdInvalid": "CNIC ya B-Form ke 13 hindse darj karein.",
+    "nationalIdSaved": "Mehfooz ho gaya.",
+    "bFormOrCnicLabel": "B-Form ya CNIC",
+    "bFormHint": "Bachche ka B-Form number ya baligh ka CNIC: 13 hindse.",
+    "addBForm": "B-Form ya CNIC shamil karein",
+    "changeBForm": "B-Form ya CNIC badlein",
+    "save": "Mehfooz karein"
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -486,7 +496,80 @@
     "resetSecondStep": "Authenticator reset karein",
     "resetSecondStepTitle": "{name} ka authenticator reset karein?",
     "resetSecondStepBody": "Gum shuda ya naye phone ke liye. Un ki devices bhula di jati hain, aur agli baar sign in par woh authenticator app dobara setup karte hain.",
-    "secondStepReset": "Authenticator reset ho gaya."
+    "secondStepReset": "Authenticator reset ho gaya.",
+    "patientCare": {
+      "tabsLabel": "Haisiyat ke lihaz se mareez",
+      "tabs": {
+        "all": "Sab",
+        "current": "Maujooda",
+        "new": "Naye",
+        "discharged": "Farigh",
+        "highPriority": "Aala tarjeeh"
+      },
+      "searchLabel": "Talash",
+      "searchPlaceholder": "Naam, MRN, CNIC ya phone",
+      "search": "Talash karein",
+      "acuityLabel": "Shiddat",
+      "allAcuity": "Sab",
+      "clearFilters": "Filters saaf karein",
+      "noMatches": "In filters se koi mareez nahin mila.",
+      "mrnLabel": "MRN",
+      "nationalIdLabel": "CNIC / B-Form",
+      "statusLabel": "Haisiyat",
+      "primaryDoctorLabel": "Bunyadi doctor",
+      "acuity": {
+        "high": "Zyada",
+        "medium": "Darmiyani",
+        "low": "Kam"
+      },
+      "acuityBadge": {
+        "high": "Zyada shiddat",
+        "medium": "Darmiyani shiddat",
+        "low": "Kam shiddat"
+      },
+      "status": {
+        "new": "Naya",
+        "current": "Maujooda",
+        "discharged": "Farigh"
+      },
+      "ageShort": "{age} saal",
+      "genderShort": {
+        "male": "M",
+        "female": "F",
+        "other": "Deegar"
+      },
+      "missing": {
+        "cnic": "CNIC nahin",
+        "bForm": "B-Form nahin",
+        "either": "Darj nahin"
+      },
+      "dischargedOn": "{date} ko farigh",
+      "nationalIdKind": {
+        "cnic": "CNIC",
+        "bForm": "B-Form",
+        "either": "CNIC / B-Form"
+      },
+      "notRecorded": "Darj nahin",
+      "notSet": "Tay nahin",
+      "editCare": "Ilaaj ki tafseelat mein tarmeem",
+      "save": "Mehfooz karein",
+      "dischargedLabel": "Farigh",
+      "dischargedHint": "Agle visit tak farigh dikhaya jayega.",
+      "addNationalId": {
+        "cnic": "CNIC shamil karein",
+        "bForm": "B-Form shamil karein",
+        "either": "CNIC / B-Form shamil karein"
+      },
+      "changeNationalId": {
+        "cnic": "CNIC badlein",
+        "bForm": "B-Form badlein",
+        "either": "CNIC / B-Form badlein"
+      },
+      "nationalIdHint": "13 hindse, dash ke saath ya baghair",
+      "saved": "Ilaaj ki tafseelat mehfooz ho gayin.",
+      "nationalIdInvalid": "CNIC ya B-Form ke 13 hindse darj karein.",
+      "nationalIdSaved": "Mehfooz ho gaya."
+    }
   },
   "notifications": {
     "heading": "Notifications",

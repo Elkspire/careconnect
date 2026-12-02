@@ -259,3 +259,15 @@ export type NotificationChannel = (typeof NOTIFICATION_CHANNEL)[number];
 
 export const NOTIFICATION_STATUS = ["queued", "sent", "delivered", "failed"] as const;
 export type NotificationStatus = (typeof NOTIFICATION_STATUS)[number];
+
+/** How closely a clinic watches a patient (the plan's acuity chips). */
+export const PATIENT_ACUITY = ["high", "medium", "low"] as const;
+export type PatientAcuity = (typeof PATIENT_ACUITY)[number];
+
+/**
+ * A patient's standing at a practice, worked out rather than stored: new
+ * until their first visit, then current; discharged once staff discharge
+ * them, until they visit again.
+ */
+export const PATIENT_STATUS = ["new", "current", "discharged"] as const;
+export type PatientStatus = (typeof PATIENT_STATUS)[number];

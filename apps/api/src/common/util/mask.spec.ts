@@ -1,4 +1,4 @@
-import { maskPhone } from './mask';
+import { maskNationalId, maskPhone } from './mask';
 
 describe('maskPhone', () => {
   it('keeps the country and network code and the last 3 digits', () => {
@@ -12,5 +12,16 @@ describe('maskPhone', () => {
 
   it('leaves a missing number missing', () => {
     expect(maskPhone(null)).toBeNull();
+  });
+});
+
+describe('maskNationalId', () => {
+  it('keeps the area and the last digit', () => {
+    expect(maskNationalId('61101-1234567-3')).toBe('61101-•••••••-3');
+  });
+
+  it('hides anything not in the usual shape entirely', () => {
+    expect(maskNationalId('12345')).toBe('•••••');
+    expect(maskNationalId(null)).toBeNull();
   });
 });

@@ -155,7 +155,17 @@
     "tabUpcoming": "آنے والی",
     "workspaceLabel": "میری صحت",
     "greeting": "السلام علیکم، {name}",
-    "roleLabel": "مریض"
+    "roleLabel": "مریض",
+    "mrnLabel": "کیئر کنیکٹ نمبر (MRN)",
+    "cnicLabel": "شناختی کارڈ",
+    "cnicHint": "آپ کے شناختی کارڈ کا 13 ہندسوں کا نمبر۔ کلینک اسی سے آپ کا ریکارڈ ڈھونڈتے ہیں۔",
+    "nationalIdInvalid": "شناختی کارڈ یا ب-فارم کے 13 ہندسے درج کریں۔",
+    "nationalIdSaved": "محفوظ ہو گیا۔",
+    "bFormOrCnicLabel": "ب-فارم یا شناختی کارڈ",
+    "bFormHint": "بچے کا ب-فارم نمبر یا بالغ کا شناختی کارڈ: 13 ہندسے۔",
+    "addBForm": "ب-فارم یا شناختی کارڈ شامل کریں",
+    "changeBForm": "ب-فارم یا شناختی کارڈ بدلیں",
+    "save": "محفوظ کریں"
   },
   "clinic": {
     "todayHeading": "آج",
@@ -486,7 +496,80 @@
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
     "resetSecondStepTitle": "{name} کا آتھنٹیکیٹر ری سیٹ کریں؟",
     "resetSecondStepBody": "گم شدہ یا نئے فون کے لیے۔ ان کی ڈیوائسز بھلا دی جاتی ہیں، اور اگلی بار سائن اِن پر وہ آتھنٹیکیٹر ایپ دوبارہ سیٹ اپ کرتے ہیں۔",
-    "secondStepReset": "آتھنٹیکیٹر ری سیٹ ہو گیا۔"
+    "secondStepReset": "آتھنٹیکیٹر ری سیٹ ہو گیا۔",
+    "patientCare": {
+      "tabsLabel": "حیثیت کے لحاظ سے مریض",
+      "tabs": {
+        "all": "سب",
+        "current": "موجودہ",
+        "new": "نئے",
+        "discharged": "فارغ",
+        "highPriority": "اعلیٰ ترجیح"
+      },
+      "searchLabel": "تلاش",
+      "searchPlaceholder": "نام، MRN، شناختی کارڈ یا فون",
+      "search": "تلاش کریں",
+      "acuityLabel": "شدت",
+      "allAcuity": "سب",
+      "clearFilters": "فلٹرز صاف کریں",
+      "noMatches": "ان فلٹرز سے کوئی مریض نہیں ملا۔",
+      "mrnLabel": "MRN",
+      "nationalIdLabel": "شناختی کارڈ / ب-فارم",
+      "statusLabel": "حیثیت",
+      "primaryDoctorLabel": "بنیادی ڈاکٹر",
+      "acuity": {
+        "high": "زیادہ",
+        "medium": "درمیانی",
+        "low": "کم"
+      },
+      "acuityBadge": {
+        "high": "زیادہ شدت",
+        "medium": "درمیانی شدت",
+        "low": "کم شدت"
+      },
+      "status": {
+        "new": "نیا",
+        "current": "موجودہ",
+        "discharged": "فارغ"
+      },
+      "ageShort": "{age} سال",
+      "genderShort": {
+        "male": "م",
+        "female": "خ",
+        "other": "دیگر"
+      },
+      "missing": {
+        "cnic": "شناختی کارڈ نہیں",
+        "bForm": "ب-فارم نہیں",
+        "either": "درج نہیں"
+      },
+      "dischargedOn": "{date} کو فارغ",
+      "nationalIdKind": {
+        "cnic": "شناختی کارڈ",
+        "bForm": "ب-فارم",
+        "either": "شناختی کارڈ / ب-فارم"
+      },
+      "notRecorded": "درج نہیں",
+      "notSet": "طے نہیں",
+      "editCare": "علاج کی تفصیلات میں ترمیم",
+      "save": "محفوظ کریں",
+      "dischargedLabel": "فارغ",
+      "dischargedHint": "اگلے وزٹ تک فارغ دکھایا جائے گا۔",
+      "addNationalId": {
+        "cnic": "شناختی کارڈ شامل کریں",
+        "bForm": "ب-فارم شامل کریں",
+        "either": "شناختی کارڈ / ب-فارم شامل کریں"
+      },
+      "changeNationalId": {
+        "cnic": "شناختی کارڈ بدلیں",
+        "bForm": "ب-فارم بدلیں",
+        "either": "شناختی کارڈ / ب-فارم بدلیں"
+      },
+      "nationalIdHint": "13 ہندسے، ڈیش کے ساتھ یا بغیر",
+      "saved": "علاج کی تفصیلات محفوظ ہو گئیں۔",
+      "nationalIdInvalid": "شناختی کارڈ یا ب-فارم کے 13 ہندسے درج کریں۔",
+      "nationalIdSaved": "محفوظ ہو گیا۔"
+    }
   },
   "notifications": {
     "heading": "اطلاعات",

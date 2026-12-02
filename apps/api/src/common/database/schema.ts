@@ -27,6 +27,7 @@ import {
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -179,6 +180,13 @@ export const patients = pgTable('patients', {
     .notNull()
     .default('en'),
   email: text('email'),
+  /** CC-10421: their CareConnect record number, from patient_mrn_seq (0032). */
+  mrn: text('mrn')
+    .notNull()
+    .unique()
+    .default(sql`'CC-' || nextval('patient_mrn_seq')`),
+  /** CNIC, 00000-0000000-0. */
+  nationalId: text('national_id'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -321,11 +329,65 @@ export const familyMembers = pgTable(
     relationship: familyRelationshipEnum('relationship').notNull(),
     dob: date('dob'),
     gender: genderEnum('gender'),
+    /** Their own CC-##### (same sequence as patients'). */
+    mrn: text('mrn')
+      .notNull()
+      .unique()
+      .default(sql`'CC-' || nextval('patient_mrn_seq')`),
+    /** B-Form (a child) or CNIC, 00000-0000000-0. */
+    nationalId: text('national_id'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [index('family_members_patient_id_idx').on(t.patientId)],
+);
+
+export const patientAcuityEnum = pgEnum('patient_acuity', [
+  'high',
+  'medium',
+  'low',
+]);
+
+/**
+ * A practice's own record of a patient (or one of their family members):
+ * acuity, primary doctor, discharged. One per organisation, shared by its
+ * branches; no row means nothing set yet. Status is worked out from this
+ * and their visits (see ClinicService.patientCare).
+ */
+export const practicePatients = pgTable(
+  'practice_patients',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    acuity: patientAcuityEnum('acuity'),
+    primaryDoctorId: uuid('primary_doctor_id').references(
+      () => practitioners.id,
+      { onDelete: 'set null' },
+    ),
+    dischargedAt: timestamp('discharged_at', { withTimezone: true }),
+    updatedBy: uuid('updated_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('practice_patients_subject_unique')
+      .on(t.organisationId, t.patientId, t.familyMemberId)
+      .nullsNotDistinct(),
+    index('practice_patients_primary_doctor_idx').on(t.primaryDoctorId),
+  ],
 );
 
 // ---- directory ----

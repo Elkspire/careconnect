@@ -23,3 +23,18 @@ export function maskPhone(phone: string | null | undefined): string | null {
     digits.slice(-3)
   );
 }
+
+/**
+ * A CNIC or B-Form with the middle hidden, as on the plan:
+ * 61101-1234567-3 -> 61101-•••••••-3. The first five digits are the area,
+ * the last the sex digit; the seven between identify the person.
+ */
+export function maskNationalId(
+  nationalId: string | null | undefined,
+): string | null {
+  if (!nationalId) return nationalId ?? null;
+  const match = /^(\d{5})-(\d{7})-(\d)$/.exec(nationalId);
+  return match
+    ? `${match[1]}-${MASK.repeat(7)}-${match[3]}`
+    : MASK.repeat(nationalId.length);
+}

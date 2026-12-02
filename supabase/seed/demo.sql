@@ -88,8 +88,9 @@ on conflict (branch_id, user_id) do update set role = 'owner', status = 'active'
 
 -- The seeded receptionist has a name, so the Staff page and the audit
 -- trail don't show a phone number.
-update public.branch_staff set full_name = 'Sana Malik'
-where user_id = '33333333-3333-3333-3333-333333333333' and full_name is null;
+update public.branch_staff set full_name = 'Nadia Hussain'
+where user_id = '33333333-3333-3333-3333-333333333333'
+  and (full_name is null or full_name = 'Sana Malik');
 
 -- ---- a junior doctor at Khan Skin Clinic (Gulberg) ----
 -- (The old 'assistant' role was folded into junior_doctor; see schema.ts.)
@@ -140,6 +141,32 @@ insert into public.patients (id, full_name, gender, dob, preferred_language) val
   ('dddddddd-0000-0000-0000-000000000004', 'Hamza Raza', 'male', '1991-01-09', 'ur-Latn'),
   ('dddddddd-0000-0000-0000-000000000005', 'Sana Malik', 'female', '1987-05-27', 'en')
 on conflict (id) do nothing;
+
+-- CNICs (Hamza's is missing, as some always are) and what the practice
+-- notes about each: acuity, primary doctor, Sana discharged.
+update public.patients p set national_id = v.cnic
+from (values
+  ('dddddddd-0000-0000-0000-000000000001'::uuid, '61101-5512847-3'),
+  ('dddddddd-0000-0000-0000-000000000002'::uuid, '35202-7712345-8'),
+  ('dddddddd-0000-0000-0000-000000000003'::uuid, '42101-3344556-2'),
+  ('dddddddd-0000-0000-0000-000000000005'::uuid, '37405-2219876-4')
+) as v(id, cnic)
+where p.id = v.id;
+
+insert into public.practice_patients (organisation_id, patient_id, acuity, primary_doctor_id, discharged_at)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.patient_id, v.acuity::public.patient_acuity, d.id, v.discharged_at
+from (values
+  ('dddddddd-0000-0000-0000-000000000001'::uuid, 'high', 'dr-ayesha-khan', null::timestamptz),
+  ('dddddddd-0000-0000-0000-000000000002'::uuid, 'low', 'dr-usman-tariq', null),
+  ('dddddddd-0000-0000-0000-000000000003'::uuid, 'medium', 'dr-hina-shah', null),
+  ('dddddddd-0000-0000-0000-000000000004'::uuid, 'medium', null, null),
+  ('dddddddd-0000-0000-0000-000000000005'::uuid, 'low', 'dr-ayesha-khan', now() - interval '10 days')
+) as v(patient_id, acuity, doctor_slug, discharged_at)
+left join public.practitioners d on d.slug = v.doctor_slug
+on conflict (organisation_id, patient_id, family_member_id) do update
+  set acuity = excluded.acuity,
+      primary_doctor_id = excluded.primary_doctor_id,
+      discharged_at = excluded.discharged_at;
 
 insert into public.patient_assignments (branch_id, junior_doctor_user_id, patient_id)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', u.id, p.id
