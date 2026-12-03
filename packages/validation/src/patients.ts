@@ -67,3 +67,24 @@ export const updatePatientIdentitySchema = z.object({
     .transform((v) => (v ? v : null)),
 });
 export type UpdatePatientIdentityInput = z.infer<typeof updatePatientIdentitySchema>;
+
+/** One person at a practice: an account holder (familyMemberId null) or one of their family members. */
+export const patientSubjectSchema = z.object({
+  patientId: z.string().uuid(),
+  familyMemberId: z.string().uuid().nullable(),
+});
+export type PatientSubject = z.infer<typeof patientSubjectSchema>;
+
+/** Merge `merged` into `kept` inside the practice (a link; nothing moves between accounts). */
+export const mergePatientsSchema = z.object({
+  kept: patientSubjectSchema,
+  merged: patientSubjectSchema,
+});
+export type MergePatientsInput = z.infer<typeof mergePatientsSchema>;
+
+/** Two records staff say are different people. */
+export const dismissDuplicateSchema = z.object({
+  a: patientSubjectSchema,
+  b: patientSubjectSchema,
+});
+export type DismissDuplicateInput = z.infer<typeof dismissDuplicateSchema>;

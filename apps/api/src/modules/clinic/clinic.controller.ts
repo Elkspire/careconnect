@@ -33,6 +33,8 @@ import {
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
+  DismissDuplicateDto,
+  MergePatientsDto,
   UpdatePatientCareDto,
   UpdatePatientIdentityDto,
   UpdateSecuritySettingsDto,
@@ -51,6 +53,29 @@ export class ClinicController {
     private readonly securitySettings: SecuritySettingsService,
     private readonly auditLog: AuditLogService,
   ) {}
+
+  /** Puts a change to which records are the same patient on the branch's audit trail. */
+  private recordPatientChange(
+    request: Request & { clinicRole?: string },
+    clinicId: string,
+    action: AuditAction,
+    resourceType: string,
+    resourceId: string | undefined,
+    patientId: string | undefined,
+    metadata: Record<string, unknown>,
+  ) {
+    return this.auditLog.record({
+      ...requestOrigin(request),
+      actorUserId: request.user!.id,
+      actorRole: request.clinicRole ?? 'unknown',
+      action,
+      resourceType,
+      resourceId,
+      clinicId,
+      patientId,
+      metadata,
+    });
+  }
 
   /** Puts a change to who can get in (staff, security) on the branch's audit trail. */
   private recordAccessChange(
@@ -238,6 +263,119 @@ export class ClinicController {
   @RequireStaffPermission('editRecords')
   listPrimaryDoctors(@Param('clinicId') clinicId: string) {
     return this.clinicService.listPrimaryDoctors(clinicId);
+  }
+
+  /**
+   * Possible duplicates at this practice: the same CNIC / B-Form, or the
+   * same mobile and date of birth. Declared before ':patientId' so
+   * "duplicates" isn't read as a patient id.
+   */
+  @Get(':clinicId/patients/duplicates')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  listDuplicates(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+  ) {
+    return this.clinicService.listDuplicates(clinicId, user.id);
+  }
+
+  /**
+   * Merges two records inside the practice: the clinic shows the kept one,
+   * with both histories. The front desk (where duplicates start) and
+   * clinical staff can; it can be undone.
+   */
+  @Post(':clinicId/patient-merges')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  async mergePatients(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Param('clinicId') clinicId: string,
+    @Body() body: MergePatientsDto,
+  ) {
+    const result = await this.clinicService.mergePatients(
+      clinicId,
+      user.id,
+      body.kept,
+      body.merged,
+    );
+    await this.recordPatientChange(
+      request,
+      clinicId,
+      'create',
+      'patient_merge',
+      result.id,
+      result.kept.patientId,
+      {
+        kept: {
+          mrn: result.kept.mrn,
+          fullName: result.kept.fullName,
+          familyMemberId: result.kept.familyMemberId,
+        },
+        merged: {
+          mrn: result.merged.mrn,
+          fullName: result.merged.fullName,
+          patientId: result.merged.patientId,
+          familyMemberId: result.merged.familyMemberId,
+        },
+      },
+    );
+    return { id: result.id };
+  }
+
+  @Delete(':clinicId/patient-merges/:mergeId')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  async undoPatientMerge(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Param('clinicId') clinicId: string,
+    @Param('mergeId') mergeId: string,
+  ) {
+    const { kept, merged } = await this.clinicService.undoPatientMerge(
+      clinicId,
+      user.id,
+      mergeId,
+    );
+    await this.recordPatientChange(
+      request,
+      clinicId,
+      'delete',
+      'patient_merge',
+      mergeId,
+      kept?.patientId,
+      {
+        kept: kept && { mrn: kept.mrn, fullName: kept.fullName },
+        merged: merged && { mrn: merged.mrn, fullName: merged.fullName },
+      },
+    );
+  }
+
+  /** "These are different people": the pair isn't flagged again. */
+  @Post(':clinicId/patient-duplicates/dismissals')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  async dismissDuplicate(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Param('clinicId') clinicId: string,
+    @Body() body: DismissDuplicateDto,
+  ) {
+    const { a, b } = await this.clinicService.dismissDuplicate(
+      clinicId,
+      user.id,
+      body.a,
+      body.b,
+    );
+    await this.recordPatientChange(
+      request,
+      clinicId,
+      'create',
+      'duplicate_dismissal',
+      undefined,
+      a.patientId,
+      {
+        a: { mrn: a.mrn, fullName: a.fullName },
+        b: { mrn: b.mrn, fullName: b.fullName },
+      },
+    );
   }
 
   @Get(':clinicId/patients/:patientId')

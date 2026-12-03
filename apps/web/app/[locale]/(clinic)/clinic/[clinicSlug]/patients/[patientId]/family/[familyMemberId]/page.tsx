@@ -23,6 +23,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { AuditNotice } from "@/components/audit-notice";
 import { PatientCareCard } from "@/components/patient-care-card";
+import { MergeNotices } from "@/components/duplicate-actions";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
 
@@ -97,6 +98,23 @@ export default async function ClinicFamilyMemberDetailPage(
 
       {notice === "saved" && <AuditNotice kind="saved" />}
       {(refused || notice === "refused") && <AuditNotice kind="refused" />}
+
+      <MergeNotices
+        locale={locale}
+        clinicSlug={clinicSlug}
+        clinicId={clinicId}
+        self={{
+          patientId,
+          familyMemberId: familyMemberId,
+          fullName: familyMember.fullName,
+          mrn: familyMember.mrn,
+          nationalId: familyMember.nationalId,
+          dob: familyMember.dob,
+          phone: familyMember.guardianPhone,
+        }}
+        view={detail}
+        canMerge={can(staffCtx, "manageSchedule") || can(staffCtx, "editRecords")}
+      />
 
       <PatientCareCard
         locale={locale}
@@ -213,6 +231,11 @@ export default async function ClinicFamilyMemberDetailPage(
               <>
                 <span className="me-2 text-text-faint">{String(i + 1).padStart(2, "0")}</span>
                 {formatClinicDateTime(appt.scheduledStart, locale)}
+                {appt.fromMrn && (
+                  <span className="ms-2 text-xs font-medium text-primary-700">
+                    {t("duplicates.fromRecord", { mrn: appt.fromMrn })}
+                  </span>
+                )}
               </>
             }
             meta={

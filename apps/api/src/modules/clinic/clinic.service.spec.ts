@@ -10,6 +10,7 @@ import { appointments } from '../../common/database/schema';
 import { ClinicService } from './clinic.service';
 import type { SecuritySettingsService } from './security-settings.service';
 import type { PatientCareService } from './patient-care.service';
+import type { PatientMergeService } from './patient-merge.service';
 
 /** Drizzle builds the service's real SQL; only the round trip is scripted. */
 function setup(
@@ -37,6 +38,7 @@ function setup(
       masksFor: () => Promise.resolve(false),
     } as unknown as SecuritySettingsService,
     {} as PatientCareService,
+    {} as PatientMergeService,
   );
   return { service, queries };
 }
@@ -63,6 +65,7 @@ describe('ClinicService', () => {
         masksFor: () => Promise.resolve(false),
       } as unknown as SecuritySettingsService,
       {} as PatientCareService,
+      {} as PatientMergeService,
     );
     let done = false;
     const request = service

@@ -390,6 +390,68 @@ export const practicePatients = pgTable(
   ],
 );
 
+/**
+ * One record merged into another inside a practice (see
+ * PatientMergeService): the clinic shows the kept one, with both
+ * histories. Undone when undoneAt is set; nothing moves between accounts.
+ */
+export const practicePatientMerges = pgTable('practice_patient_merges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  keptPatientId: uuid('kept_patient_id')
+    .notNull()
+    .references(() => patients.id, { onDelete: 'cascade' }),
+  keptFamilyMemberId: uuid('kept_family_member_id').references(
+    () => familyMembers.id,
+    { onDelete: 'cascade' },
+  ),
+  mergedPatientId: uuid('merged_patient_id')
+    .notNull()
+    .references(() => patients.id, { onDelete: 'cascade' }),
+  mergedFamilyMemberId: uuid('merged_family_member_id').references(
+    () => familyMembers.id,
+    { onDelete: 'cascade' },
+  ),
+  mergedBy: uuid('merged_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  mergedAt: timestamp('merged_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  undoneBy: uuid('undone_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  undoneAt: timestamp('undone_at', { withTimezone: true }),
+});
+
+/** A pair staff said are different people; subjectA < subjectB, as "patientId:familyMemberId". */
+export const practiceDuplicateDismissals = pgTable(
+  'practice_duplicate_dismissals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    subjectA: text('subject_a').notNull(),
+    subjectB: text('subject_b').notNull(),
+    dismissedBy: uuid('dismissed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('practice_duplicate_dismissals_unique').on(
+      t.organisationId,
+      t.subjectA,
+      t.subjectB,
+    ),
+  ],
+);
+
 // ---- directory ----
 
 export const specialties = pgTable('specialties', {

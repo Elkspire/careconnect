@@ -163,6 +163,11 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${FAMILY}`]: PATIENT_LOOKUP,
   // Acuity, primary doctor, discharge: clinical. CNIC: front desk too.
   [`GET ${C}/primary-doctors`]: EDIT,
+  // Duplicates: everyone who sees the list sees them; front desk and clinical staff merge.
+  [`GET ${C}/patients/duplicates`]: PATIENT_LOOKUP,
+  [`POST ${C}/patient-merges`]: 'manageSchedule | editRecords',
+  [`DELETE ${C}/patient-merges/:mergeId`]: 'manageSchedule | editRecords',
+  [`POST ${C}/patient-duplicates/dismissals`]: 'manageSchedule | editRecords',
   [`PUT ${PATIENT}/care`]: EDIT,
   [`PUT ${FAMILY}/care`]: EDIT,
   [`PUT ${PATIENT}/identity`]: 'manageSchedule | editRecords',
