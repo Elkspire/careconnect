@@ -129,4 +129,15 @@ describe('ReminderService', () => {
     await expect(reminders.sendReminders()).resolves.toBe(2);
     expect(finished).toEqual(['morning', 'evening']);
   });
+
+  it('2h run covers from now to 2 hours ahead, skipping visits already reminded', async () => {
+    const { reminders, queries } = setup([[]]);
+    await expect(reminders.sendTwoHourReminders()).resolves.toBe(0);
+    expect(queries[0]!.params).toEqual([
+      'booked',
+      NOW.toISOString(),
+      at(2 * HOUR).toISOString(),
+      `${EVENT_APPOINTMENT_REMINDER}.2h`,
+    ]);
+  });
 });
