@@ -97,7 +97,8 @@
     "roleUseProvider": "Yeh email doctor ke account ki hai. \"Main healthcare provider hoon\" chunein.",
     "roleUseStaff": "Yeh email clinic ke amle ke account ki hai. \"Main clinic staff hoon\" chunein.",
     "roleNotInvitedStaff": "Abhi tak kisi clinic ne is email ko amle mein shamil nahin kiya. Apne clinic ke maalik se kahein ke Staff page se isi email par aap ko madu karein.",
-    "signedOutIdle": "10 minute tak koi sargarmi na hone par aap sign out ho gaye. Jaari rakhne ke liye dobara sign in karein."
+    "signedOutIdle": "10 minute tak koi sargarmi na hone par aap sign out ho gaye. Jaari rakhne ke liye dobara sign in karein.",
+    "pinSignedOut": "Bohat zyada ghalat PIN ki wajah se aap sign out ho gaye. Apne password se sign in karein."
   },
   "patient": {
     "dashboardHeading": "Mera account",
@@ -508,14 +509,21 @@
         "edited": "Tarmeem ki",
         "merged": "Records milaye",
         "unmerged": "Milana wapas",
-        "notDuplicate": "Dohra nahin"
+        "notDuplicate": "Dohra nahin",
+        "screenLocked": "Screen lock",
+        "screenUnlocked": "Unlock",
+        "pinSet": "PIN banaya",
+        "signedOutPin": "Sign out"
       },
       "records": {
         "session": "Email aur password",
         "trustedDevice": "Authenticator code · 30 din ke liye yaad",
         "setting": "{name}: {state}",
         "merge": "{merged} → {kept}",
-        "notDuplicate": "{a} ≠ {b}"
+        "notDuplicate": "{a} ≠ {b}",
+        "screenLock": "PIN lock",
+        "staffPin": "Lock screen PIN",
+        "pinAttempts": "Bohat zyada ghalat PIN"
       },
       "resources": {
         "patient_record": "record",
@@ -1027,5 +1035,26 @@
     "lostDevice": "Phone gum ho gaya? Apne clinic ke maalik se kahein ke Staff page se aap ka authenticator reset karein.",
     "signOut": "Sign out",
     "locked": "Bohat zyada ghalat code. 15 minute baad dobara koshish karein, ya apne clinic ke maalik se apna authenticator reset karwayein."
+  },
+  "lock": {
+    "heading": "Screen lock hai",
+    "prompt": "{name}, jaari rakhne ke liye apna 4 hindson ka PIN darj karein.",
+    "digitsEntered": "4 mein se {count} hindse darj",
+    "checking": "Check ho raha hai",
+    "deleteDigit": "Ek hindsa mitayein",
+    "wrongPin": "Ghalat PIN. {left} koshishein baqi hain.",
+    "unlockFailed": "PIN check nahin ho saka. Dobara koshish karein.",
+    "notYou": "Aap nahin hain? Sign out karein",
+    "lock": "Lock karein",
+    "setPin": "Apna PIN banayein",
+    "changePin": "PIN badlein",
+    "setPinPrompt": "4 hindse jo aap yeh screen kholne ke liye likhenge. 1111 ya 1234 nahin: aisa jo sirf aap jante hon.",
+    "newPin": "Naya PIN",
+    "confirmPin": "Dobara likhein",
+    "savePin": "PIN mehfooz karein",
+    "pinsDontMatch": "Dono PIN ek jaise nahin.",
+    "pinFourDigits": "Bilkul 4 hindse istemal karein.",
+    "pinTooEasy": "Yeh PIN aasani se andaza lagaya ja sakta hai. Koi aur chunein.",
+    "pinSaved": "PIN mehfooz ho gaya. Uthte waqt lock kar dein."
   }
 }

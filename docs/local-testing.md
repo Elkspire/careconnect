@@ -110,7 +110,14 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 
 **Security** (owner, Security in the sidebar)
 - Mask numbers: the receptionist sees patients' numbers as 92300••••321; the owner and doctors see them in full
-- Auto-lock: staff are signed out after 10 idle minutes and land on sign-in with a note saying why
+- Auto-lock: staff without a PIN are signed out after 10 idle minutes and land on sign-in with a note saying why
+- Front desk PIN lock (sign in as the receptionist):
+  - **Set PIN** in the header, choose e.g. 2580. Easy PINs (1111, 1234, 9876) are refused, and both boxes must match.
+  - **Lock** takes you to "Screen locked — Enter your 4-digit PIN". Reloading or opening another clinic page keeps you there.
+  - A wrong PIN shows how many tries are left; after 5 wrong tries the session is signed out ("Too many wrong PINs").
+  - The right PIN (numpad or keyboard) returns you to the page you were on.
+  - With a PIN set, 10 idle minutes lock to the PIN screen instead of signing out.
+  - Locks, unlocks, PIN changes and PIN sign-outs appear in the audit trail.
 - Recording consent is saved, marked "Not live yet" until video consults exist
 
 **Second sign-in step** (owner, Security → "Second sign-in step on new devices")

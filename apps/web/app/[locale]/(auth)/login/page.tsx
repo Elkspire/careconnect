@@ -27,6 +27,8 @@ export default function LoginPage() {
   const signedOutIdle = searchParams.get("reason") === "idle";
   // /auth/confirm sends people here when an email's link no longer works.
   const linkExpired = searchParams.get("reason") === "link-expired";
+  // The lock screen signs the session out after too many wrong PINs.
+  const pinSignedOut = searchParams.get("reason") === "pin";
 
   const [role, setRole] = useState<Role | null>(null);
   const [email, setEmail] = useState("");
@@ -145,6 +147,11 @@ export default function LoginPage() {
         {signedOutIdle && !error && (
           <div className="mt-4">
             <Alert tone="info" title={t("signedOutIdle")} />
+          </div>
+        )}
+        {pinSignedOut && !error && (
+          <div className="mt-4">
+            <Alert tone="warning" title={t("pinSignedOut")} />
           </div>
         )}
         {linkExpired && !error && (

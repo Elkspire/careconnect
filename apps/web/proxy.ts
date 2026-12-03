@@ -14,7 +14,7 @@ const LOCALE_PREFIX = new RegExp(
 );
 
 /** Locale-stripped path prefixes that require a signed-in session. */
-const PROTECTED_PREFIXES = ["/patient", "/clinic", "/desk", "/admin", "/post-login", "/onboarding", "/account", "/verify-device", "/set-password"];
+const PROTECTED_PREFIXES = ["/patient", "/clinic", "/desk", "/admin", "/post-login", "/onboarding", "/account", "/verify-device", "/set-password", "/lock"];
 
 export async function proxy(request: NextRequest) {
   const response = intlMiddleware(request);

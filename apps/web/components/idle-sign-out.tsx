@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { lockScreenAction } from "@/app/[locale]/lock/actions";
 
 const IDLE_MS = 10 * 60 * 1000;
 const CHECK_MS = 15 * 1000;
@@ -27,12 +28,13 @@ function writeShared(at: number) {
 
 /**
  * The owner's "Auto lock after 10 min idle" (Security settings): for shared
- * front-desk computers, staff are signed out after 10 minutes with no
- * typing, clicking or scrolling, and land on the sign-in page saying why.
- * Signing out, rather than covering the screen, so nobody else at the
- * computer can carry on as them.
+ * front-desk computers, after 10 minutes with no typing, clicking or
+ * scrolling. Staff with a lock-screen PIN get the lock screen (the API
+ * refuses the session until the PIN is entered, so it isn't just a cover
+ * over the page); anyone without one is signed out and lands on the
+ * sign-in page saying why.
  */
-export function IdleSignOut() {
+export function IdleSignOut({ lockWithPin = false }: { lockWithPin?: boolean }) {
   useEffect(() => {
     let last = Date.now();
     let lastWrite = 0;
@@ -52,6 +54,18 @@ export function IdleSignOut() {
       const idleSince = Math.max(last, readShared());
       if (signingOut || Date.now() - idleSince < IDLE_MS) return;
       signingOut = true;
+      if (lockWithPin) {
+        const locked = await lockScreenAction().then(
+          () => true,
+          () => false,
+        );
+        if (locked) {
+          const here = `${window.location.pathname}${window.location.search}`;
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+          window.location.assign(`/lock?next=${encodeURIComponent(here)}`);
+          return;
+        }
+      }
       await createClient()
         .auth.signOut()
         .catch(() => undefined);
@@ -74,7 +88,7 @@ export function IdleSignOut() {
       document.removeEventListener("visibilitychange", check);
       window.clearInterval(timer);
     };
-  }, []);
+  }, [lockWithPin]);
 
   return null;
 }
