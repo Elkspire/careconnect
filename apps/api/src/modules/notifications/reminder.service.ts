@@ -14,12 +14,13 @@ import { AppointmentReminderEvent, EVENT_APPOINTMENT_REMINDER } from './events';
  * the Phase 1 plan's NotificationsModule notes).
  *
  * Runs once a day, in the evening (CronController), and covers the whole of
- * tomorrow in clinic time. Vercel's Hobby plan allows nothing more frequent, so
- * the '2h' reminder is not sent: it needs a run every few minutes, as does a
- * '24h' reminder timed from the appointment instead of by calendar day. The
- * notification_log check is what stops an appointment being reminded twice.
+ * tomorrow in clinic time. The '2h' reminder (sendTwoHourReminders) is called
+ * every 5 minutes by Supabase pg_cron instead, since Vercel's Hobby plan only
+ * runs daily crons. The notification_log check is what stops an appointment
+ * being reminded twice.
  */
 const BATCH_SIZE = 10;
+const TWO_HOURS_MS = 2 * 60 * 60_000;
 
 @Injectable()
 export class ReminderService {
@@ -38,6 +39,11 @@ export class ReminderService {
       tomorrow,
       new Date(tomorrow.getTime() + DAY_MS),
     );
+  }
+
+  async sendTwoHourReminders(): Promise<number> {
+    const now = new Date();
+    return this.remindWindow('2h', now, new Date(now.getTime() + TWO_HOURS_MS));
   }
 
   private async remindWindow(

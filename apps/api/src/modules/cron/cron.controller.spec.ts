@@ -12,9 +12,14 @@ import { ReminderService } from '../notifications/reminder.service';
 import { CronController } from './cron.controller';
 
 const SECRET = 'a-cron-secret-for-tests';
-const ROUTES = ['/internal/cron/reminders', '/internal/cron/no-shows'];
+const ROUTES = [
+  '/internal/cron/reminders',
+  '/internal/cron/no-shows',
+  '/internal/cron/reminders-2h',
+];
 
 describe('CronController', () => {
+  const sendTwoHourReminders = jest.fn(() => Promise.resolve(4));
   const sendReminders = jest.fn(() => Promise.resolve(3));
   const markNoShows = jest.fn(() => Promise.resolve(2));
   let secret: string | undefined;
@@ -25,7 +30,10 @@ describe('CronController', () => {
     const module = await Test.createTestingModule({
       controllers: [CronController],
       providers: [
-        { provide: ReminderService, useValue: { sendReminders } },
+        {
+          provide: ReminderService,
+          useValue: { sendReminders, sendTwoHourReminders },
+        },
         { provide: NoShowService, useValue: { markNoShows } },
         { provide: ConfigService, useValue: { get: () => secret } },
         { provide: DRIZZLE, useValue: {} },
@@ -55,6 +63,7 @@ describe('CronController', () => {
   const expectNothingRan = () => {
     expect(sendReminders).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
+    expect(sendTwoHourReminders).not.toHaveBeenCalled();
   };
 
   describe.each(ROUTES)('%s', (path) => {
@@ -109,6 +118,15 @@ describe('CronController', () => {
       .expect({ noShows: 2 });
     expect(markNoShows).toHaveBeenCalledTimes(1);
     expect(sendReminders).not.toHaveBeenCalled();
+  });
+
+  it('runs only the 2h reminders', async () => {
+    await call(ROUTES[2]!, `Bearer ${SECRET}`)
+      .expect(200)
+      .expect({ reminders: 4 });
+    expect(sendTwoHourReminders).toHaveBeenCalledTimes(1);
+    expect(sendReminders).not.toHaveBeenCalled();
+    expect(markNoShows).not.toHaveBeenCalled();
   });
 
   it('reports a failed run as an error', async () => {

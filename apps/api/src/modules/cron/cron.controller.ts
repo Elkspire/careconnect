@@ -27,4 +27,9 @@ export class CronController {
   async noShows(): Promise<{ noShows: number }> {
     return { noShows: await this.noShowService.markNoShows() };
   }
+
+  @Get('reminders-2h')
+  async twoHourReminders(): Promise<{ reminders: number }> {
+    return { reminders: await this.reminderService.sendTwoHourReminders() };
+  }
 }
