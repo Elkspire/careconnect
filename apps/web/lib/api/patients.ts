@@ -16,6 +16,8 @@ export interface PatientProfile {
   mrn: string;
   /** Their CNIC, 00000-0000000-0. */
   nationalId: string | null;
+  /** Contact mobile (E.164), for reminders. */
+  phone: string | null;
 }
 
 export interface FamilyMember {

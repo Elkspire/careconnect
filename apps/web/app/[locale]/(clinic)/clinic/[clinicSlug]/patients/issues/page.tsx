@@ -2,7 +2,9 @@ import { ArrowLeft, CopyCheck } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { listDuplicates, type PracticePerson } from "@/lib/api/clinic";
+import { listClinicPatients, listDuplicates, type PracticePerson } from "@/lib/api/clinic";
+import { formatClinicDate } from "@/lib/format-time";
+import { isStaleVitals, STALE_VITALS_DAYS } from "@/lib/patient-display";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { can } from "@/lib/staff-access";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,12 +14,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { DuplicatePairActions, reasonText, recordPath } from "@/components/duplicate-actions";
 
 /**
- * Every possible duplicate at the practice, side by side: the same CNIC /
- * B-Form, or the same mobile and date of birth. Merge (keeping one) or
- * dismiss each pair; anyone who sees the patient list sees this page.
+ * The data check's issues, each to act on: possible duplicates side by side
+ * (the same CNIC / B-Form, or the same mobile and date of birth; merge or
+ * dismiss), patients missing a CNIC / B-Form, and vitals older than 90
+ * days. Anyone who sees the patient list sees this page.
  */
-export default async function DuplicatesPage(
-  props: PageProps<"/[locale]/clinic/[clinicSlug]/patients/duplicates">,
+export default async function PatientIssuesPage(
+  props: PageProps<"/[locale]/clinic/[clinicSlug]/patients/issues">,
 ) {
   const { locale, clinicSlug } = await props.params;
   const [t, staffCtx] = await Promise.all([getTranslations("clinic"), resolveClinicStaffBySlug(clinicSlug)]);
@@ -30,7 +33,26 @@ export default async function DuplicatesPage(
     );
   }
   const canMerge = can(staffCtx, "manageSchedule") || can(staffCtx, "editRecords");
-  const pairs = await listDuplicates(staffCtx.clinicId);
+  const [pairs, everyone] = await Promise.all([
+    listDuplicates(staffCtx.clinicId),
+    listClinicPatients(staffCtx.clinicId),
+  ]);
+  const missing = everyone.filter((p) => !p.nationalId);
+  const stale = everyone.filter((p) => isStaleVitals(p));
+  const personList = (people: typeof everyone, note: (p: (typeof everyone)[number]) => string) => (
+    <Card>
+      <ul className="flex flex-col">
+        {people.map((p) => (
+          <li key={`${p.patientId}:${p.familyMemberId ?? ""}`} className="flex flex-wrap items-center gap-3 border-b border-border py-2.5 last:border-b-0">
+            <Link href={recordPath(clinicSlug, p)} className="min-w-0 flex-1 font-semibold text-text no-underline hover:text-primary-700">
+              {p.fullName} <span className="font-normal text-text-muted">({p.mrn})</span>
+            </Link>
+            <span className="text-xs text-text-muted">{note(p)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
 
   const side = (p: PracticePerson) => (
     <div className="min-w-0 flex-1 rounded-md border border-border p-3">
@@ -63,10 +85,12 @@ export default async function DuplicatesPage(
         <PageHeader
           icon={CopyCheck}
           kicker={staffCtx.clinicName}
-          title={t("duplicates.heading")}
-          description={t("duplicates.prompt")}
+          title={t("patientList.issuesHeading")}
+          description={t("patientList.issuesPrompt")}
         />
       </div>
+      <h2 className="mb-1 text-base font-bold text-text">{t("duplicates.heading")} ({pairs.length})</h2>
+      <p className="mb-3 text-sm text-text-muted">{t("duplicates.prompt")}</p>
       {pairs.length === 0 ? (
         <EmptyState icon={CopyCheck} title={t("duplicates.none")} />
       ) : (
@@ -88,6 +112,26 @@ export default async function DuplicatesPage(
             )),
           )}
         </div>
+      )}
+
+      <h2 className="mb-1 mt-8 text-base font-bold text-text">
+        {t("patientList.missingHeading")} ({missing.length})
+      </h2>
+      <p className="mb-3 text-sm text-text-muted">{t("patientList.missingPrompt")}</p>
+      {missing.length === 0 ? (
+        <EmptyState icon={CopyCheck} title={t("patientList.noneMissing")} />
+      ) : (
+        personList(missing, (p) => (p.lastVisit ? t("patientList.lastSeen", { date: formatClinicDate(p.lastVisit, locale) }) : t("patientList.notSeenYet")))
+      )}
+
+      <h2 className="mb-1 mt-8 text-base font-bold text-text">
+        {t("patientList.staleHeading", { days: STALE_VITALS_DAYS })} ({stale.length})
+      </h2>
+      <p className="mb-3 text-sm text-text-muted">{t("patientList.stalePrompt")}</p>
+      {stale.length === 0 ? (
+        <EmptyState icon={CopyCheck} title={t("patientList.noneStale")} />
+      ) : (
+        personList(stale, (p) => t("patientList.vitalsOn", { date: formatClinicDate(p.vitalsRecordedAt!, locale) }))
       )}
     </div>
   );

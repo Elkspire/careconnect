@@ -2,7 +2,6 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
   appointments,
   auditLog,
-  authUsers,
   clinicStaff,
   patients,
   practiceDuplicateDismissals,
@@ -91,9 +90,9 @@ describe('Duplicate patients and merging (e2e)', () => {
       .set({ dob: '1980-01-01' })
       .where(eq(patients.id, family.id));
     await t.db
-      .update(authUsers)
-      .set({ phone: `9235${unique}1` })
-      .where(eq(authUsers.id, family.id));
+      .update(patients)
+      .set({ phone: `+9235${unique}1` })
+      .where(eq(patients.id, family.id));
     selfAsMember = await addMember(family, 'Merge Family Head', '1980-01-01');
     const twinA = await addMember(family, 'Hassan Twin', '2019-05-01');
     const twinB = await addMember(family, 'Hussain Twin', '2019-05-01');

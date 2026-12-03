@@ -165,6 +165,13 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/primary-doctors`]: EDIT,
   // Duplicates: everyone who sees the list sees them; front desk and clinical staff merge.
   [`GET ${C}/patients/duplicates`]: PATIENT_LOOKUP,
+  // The patients list: registering, favourites, export, the side panel's vitals.
+  [`POST ${C}/patients`]: 'manageSchedule | editRecords',
+  [`PUT ${C}/patients/favorites`]: PATIENT_LOOKUP,
+  [`DELETE ${C}/patients/favorites`]: PATIENT_LOOKUP,
+  [`GET ${C}/patients/export`]: 'exportData',
+  [`GET ${PATIENT}/vitals/latest`]: VIEW,
+  [`GET ${FAMILY}/vitals/latest`]: VIEW,
   [`POST ${C}/patient-merges`]: 'manageSchedule | editRecords',
   [`DELETE ${C}/patient-merges/:mergeId`]: 'manageSchedule | editRecords',
   [`POST ${C}/patient-duplicates/dismissals`]: 'manageSchedule | editRecords',
@@ -218,6 +225,8 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`PUT ${FAMILY}/medical-summary`]: 'update medical_summary',
   [`GET ${VITALS}`]: 'view vitals',
   [`PUT ${VITALS}`]: 'update vitals',
+  [`GET ${PATIENT}/vitals/latest`]: 'view vitals',
+  [`GET ${FAMILY}/vitals/latest`]: 'view vitals',
   [`PUT ${PATIENT}/care`]: 'update patient_care',
   [`PUT ${FAMILY}/care`]: 'update patient_care',
   [`PUT ${PATIENT}/identity`]: 'update patient_identity',

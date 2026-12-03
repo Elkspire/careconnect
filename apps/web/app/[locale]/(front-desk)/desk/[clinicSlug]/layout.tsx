@@ -48,7 +48,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
       title={t("title", { clinic: staffCtx.clinicName })}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{
-        name: me.practitioner?.fullName ?? me.patient?.fullName ?? me.phone ?? "",
+        name: me.practitioner?.fullName ?? staffCtx.staffName ?? me.patient?.fullName ?? me.email ?? "",
         role: tClinic(`roles.${staffCtx.role}` as "roles.owner"),
       }}
       nav={[

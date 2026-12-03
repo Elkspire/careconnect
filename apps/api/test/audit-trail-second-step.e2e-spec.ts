@@ -308,11 +308,11 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
     });
 
     it('records staff invited and removed, and security changes', async () => {
-      const phone = `+92399${String(Date.now()).slice(-7)}`;
+      const email = `e2e-sana-audit-${Date.now()}@example.com`;
       const invited = await owner()
         .post(`${CLINIC}/staff`, {
           clinicId: SEED.clinicId,
-          phone,
+          email,
           fullName: 'Sana Audit',
           role: 'nurse',
         })

@@ -3,12 +3,20 @@ import type {
   InviteStaffInput,
   RecordVitalsInput,
   UpsertMedicalSummaryInput,
+  AddPatientInput,
+  PatientListQuery,
   UpdatePatientCareInput,
+  UpdatePatientIdentityInput,
   UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
   WeeklyTimings,
 } from "@careconnect/validation";
-import type { ClinicStaffRole, PatientAcuity, PatientStatus } from "@careconnect/shared-types";
+import type {
+  ClinicStaffRole,
+  PatientAcuity,
+  PatientPayer,
+  PatientStatus,
+} from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
 
@@ -85,7 +93,15 @@ export interface ClinicPatient {
   dob: string | null;
   gender: string | null;
   phone: string | null;
-  lastVisit: string;
+  /** Null for someone the clinic registered who hasn't visited yet. */
+  lastVisit: string | null;
+  payer: PatientPayer | null;
+  /** The household's city. */
+  city: string | null;
+  /** When vitals were last recorded at this branch (the data check's "older than 90 days"). */
+  vitalsRecordedAt: string | null;
+  /** Starred by the signed-in staff member. */
+  favorite: boolean;
   acuity: PatientAcuity | null;
   status: PatientStatus;
   primaryDoctorId: string | null;
@@ -138,6 +154,8 @@ export interface ClinicPatientDetail extends MergeView {
     fullName: string;
     mrn: string;
     nationalId: string | null;
+    payer: PatientPayer | null;
+    city: string | null;
     phone: string | null;
     email: string | null;
     gender: string | null;
@@ -154,6 +172,8 @@ export interface ClinicFamilyMemberDetail extends MergeView {
     fullName: string;
     mrn: string;
     nationalId: string | null;
+    payer: PatientPayer | null;
+    guardianCity: string | null;
     relationship: string;
     gender: string | null;
     dob: string | null;
@@ -216,7 +236,7 @@ export interface Vitals {
   temperatureF: string | null;
   recordedBy: string;
   recordedByName: string | null;
-  recordedByPhone: string | null;
+  recordedByEmail: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -244,13 +264,87 @@ export async function checkIn(clinicId: string, appointmentId: string): Promise<
   await parseJsonOrThrow(res, "Check in patient");
 }
 
-/** `query` searches name, MRN, phone and CNIC / B-Form. */
-export async function listClinicPatients(clinicId: string, query?: string): Promise<ClinicPatient[]> {
-  const q = query?.trim();
-  const res = await authedFetch(
-    `/clinics/${clinicId}/patients${q ? `?q=${encodeURIComponent(q)}` : ""}`,
-  );
+/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone and CNIC / B-Form. */
+export function patientListQuery(filters: Partial<PatientListQuery>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") params.set(key, String(value).trim());
+  }
+  return params.size > 0 ? `?${params}` : "";
+}
+
+export async function listClinicPatients(
+  clinicId: string,
+  filters: Partial<PatientListQuery> = {},
+): Promise<ClinicPatient[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients${patientListQuery(filters)}`);
   return parseJsonOrThrow(res, "List clinic patients");
+}
+
+/** The list as CSV (owner only); the API puts the export on the audit trail. */
+export async function exportClinicPatients(
+  clinicId: string,
+  filters: Partial<PatientListQuery>,
+): Promise<Response> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/export${patientListQuery(filters)}`);
+  if (!res.ok) {
+    throw new Error(`Export patients failed: ${res.status}`);
+  }
+  return res;
+}
+
+/** Why the API wouldn't register someone: already here (with who), elsewhere, or the mobile has an account. */
+export type AddPatientRefusal =
+  | { code: "exists_here"; existing: { patientId: string; familyMemberId: string | null; fullName: string; mrn: string } }
+  | { code: "exists_elsewhere" | "email_has_account" };
+
+export async function addClinicPatient(
+  clinicId: string,
+  input: AddPatientInput,
+): Promise<{ patientId: string; familyMemberId: string | null; mrn: string; fullName: string } | { refused: AddPatientRefusal }> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (res.status === 409) {
+    return { refused: (await res.json()) as AddPatientRefusal };
+  }
+  return parseJsonOrThrow(res, "Add patient");
+}
+
+export async function setPatientFavorite(
+  clinicId: string,
+  subject: { patientId: string; familyMemberId: string | null },
+  favorite: boolean,
+): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/favorites`, {
+    method: favorite ? "PUT" : "DELETE",
+    body: JSON.stringify(subject),
+  });
+  if (!res.ok) {
+    throw new Error(`Star patient failed: ${res.status}`);
+  }
+}
+
+export interface LatestVitals {
+  systolicMmhg: number | null;
+  diastolicMmhg: number | null;
+  pulseBpm: number | null;
+  weightKg: string | number | null;
+  temperatureF: string | number | null;
+  recordedAt: string;
+}
+
+/** The side panel's latest vitals (viewRecords; audited as a view). */
+export async function getLatestVitals(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | null,
+): Promise<LatestVitals | null> {
+  const res = await authedFetch(
+    `/clinics/${clinicId}/patients/${patientId}${familyMemberId ? `/family/${familyMemberId}` : ""}/vitals/latest`,
+  );
+  return parseJsonOrThrow(res, "Get latest vitals");
 }
 
 /** The practice's doctors, to pick a primary doctor from. */
@@ -281,11 +375,11 @@ export async function updatePatientIdentity(
   clinicId: string,
   patientId: string,
   familyMemberId: string | undefined,
-  nationalId: string,
+  input: UpdatePatientIdentityInput,
 ): Promise<void> {
   const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/identity`, {
     method: "PUT",
-    body: JSON.stringify({ nationalId }),
+    body: JSON.stringify(input),
   });
   await parseJsonOrThrow(res, "Save CNIC / B-Form");
 }

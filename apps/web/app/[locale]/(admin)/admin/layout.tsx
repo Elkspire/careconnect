@@ -36,7 +36,7 @@ export default async function AdminLayout(props: LayoutProps<"/[locale]/admin">)
       title={t("workspaceLabel")}
       description={t("workspaceDescription")}
       user={{
-        name: me.practitioner?.fullName ?? me.patient?.fullName ?? me.phone ?? "",
+        name: me.practitioner?.fullName ?? me.patient?.fullName ?? me.email ?? "",
         role: t("roleLabel"),
       }}
       nav={[

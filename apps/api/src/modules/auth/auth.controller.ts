@@ -98,6 +98,6 @@ export class AuthController {
   checkRoleEligibility(
     @Query() query: CheckRoleEligibilityQueryDto,
   ): Promise<{ ok: boolean; suggestedRole?: LoginRole }> {
-    return this.authService.checkRoleEligibility(query.phone, query.role);
+    return this.authService.checkRoleEligibility(query.email, query.role);
   }
 }

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { PATIENT_ACUITY } from "@careconnect/shared-types";
+import { PATIENT_ACUITY, PATIENT_PAYER, type PatientPayer } from "@careconnect/shared-types";
 import type { PatientCare } from "@/lib/api/clinic";
 import { listPrimaryDoctors } from "@/lib/api/clinic";
 import { formatClinicDate } from "@/lib/format-time";
@@ -29,6 +29,8 @@ export async function PatientCareCard({
   mrn,
   nationalId,
   dob,
+  payer,
+  city,
   care,
   canEditCare,
   canEditIdentity,
@@ -43,6 +45,9 @@ export async function PatientCareCard({
   /** As the API sent it: masked for staff who aren't doctors. */
   nationalId: string | null;
   dob: string | null;
+  payer: PatientPayer | null;
+  /** The household's city; left out for a family member (theirs is the account holder's). */
+  city?: string | null;
   care: PatientCare;
   canEditCare: boolean;
   canEditIdentity: boolean;
@@ -79,6 +84,8 @@ export async function PatientCareCard({
           nationalId ?? <span className="font-medium text-warning-fg">{t("notRecorded")}</span>,
         )}
         {item(t("primaryDoctorLabel"), care.primaryDoctorName ?? t("notSet"))}
+        {item(t("payerLabel"), payer ? t(`payers.${payer}`) : t("notSet"))}
+        {city !== undefined && item(t("cityLabel"), city ?? t("notSet"))}
       </dl>
 
       {(canEditCare || canEditIdentity) && (
@@ -129,22 +136,41 @@ export async function PatientCareCard({
           )}
           {canEditIdentity && (
             <Modal
-              trigger={nationalId ? t(`changeNationalId.${kind}`) : t(`addNationalId.${kind}`)}
-              title={t(`nationalIdKind.${kind}`)}
+              trigger={t("editDetails")}
+              title={t("editDetails")}
               description={subjectName}
               formAction={saveIdentity}
               submitLabel={t("save")}
             >
-              <FormField label={t(`nationalIdKind.${kind}`)} hint={t("nationalIdHint")}>
-                <input
-                  name="nationalId"
-                  required
-                  inputMode="numeric"
-                  autoComplete="off"
-                  placeholder="00000-0000000-0"
-                  className={inputClasses}
-                />
-              </FormField>
+              <div className="flex flex-col gap-4">
+                <FormField
+                  label={t(`nationalIdKind.${kind}`)}
+                  hint={nationalId ? t("nationalIdKeepHint", { current: nationalId }) : t("nationalIdHint")}
+                >
+                  <input
+                    name="nationalId"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="00000-0000000-0"
+                    className={inputClasses}
+                  />
+                </FormField>
+                <FormField label={t("payerLabel")}>
+                  <select name="payer" defaultValue={payer ?? ""} className={inputClasses}>
+                    <option value="">{t("notSet")}</option>
+                    {PATIENT_PAYER.map((p) => (
+                      <option key={p} value={p}>
+                        {t(`payers.${p}`)}
+                      </option>
+                    ))}
+                  </select>
+                </FormField>
+                {city !== undefined && (
+                  <FormField label={t("cityLabel")}>
+                    <input name="city" maxLength={80} defaultValue={city ?? ""} className={inputClasses} />
+                  </FormField>
+                )}
+              </div>
             </Modal>
           )}
         </div>

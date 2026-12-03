@@ -10,7 +10,7 @@ import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
 import { addFamilyMember, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
-import { nationalIdSchema } from "@careconnect/validation";
+import { nationalIdSchema, normalizePhone } from "@careconnect/validation";
 import {
   cancelAppointment,
   createAppointment,
@@ -73,11 +73,18 @@ export async function saveProfileAction(locale: string, formData: FormData): Pro
   if (nationalId && !nationalId.success) {
     redirect("/patient?profileError=nationalId");
   }
+  // A contact number for reminders, not a sign-in. Empty clears it.
+  const rawPhone = String(formData.get("phone") ?? "").trim();
+  const phone = rawPhone ? normalizePhone(rawPhone) : null;
+  if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
+    redirect("/patient?profileError=phone");
+  }
   try {
     await upsertMyProfile({
       fullName: String(formData.get("fullName") ?? ""),
       preferredLanguage,
       nationalId: nationalId?.data ?? null,
+      phone,
     });
   } catch (err) {
     // Left uncaught this replaced the whole page with a bare "Update

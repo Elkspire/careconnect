@@ -271,3 +271,15 @@ export type PatientAcuity = (typeof PATIENT_ACUITY)[number];
  */
 export const PATIENT_STATUS = ["new", "current", "discharged"] as const;
 export type PatientStatus = (typeof PATIENT_STATUS)[number];
+
+/** Who pays for a patient's care (the plan's "Insurance / payer"). */
+export const PATIENT_PAYER = [
+  "self_pay",
+  "sehat_card",
+  "state_life",
+  "jubilee",
+  "efu",
+  "adamjee",
+  "other",
+] as const;
+export type PatientPayer = (typeof PATIENT_PAYER)[number];

@@ -114,14 +114,14 @@ describe('Work finished before the response (e2e)', () => {
   });
 
   it('the message when inviting staff', async () => {
-    const phone = `92300${String(Date.now()).slice(-7)}`;
+    const email = `e2e-invitee-${Date.now()}@example.com`;
     try {
       const res = await post(
         `/clinics/${SEED.clinicId}/staff`,
         tokens.doctor(),
         {
           clinicId: SEED.clinicId,
-          phone: `+${phone}`,
+          email,
           fullName: 'E2E Invitee',
           role: 'receptionist',
         },
@@ -134,7 +134,7 @@ describe('Work finished before the response (e2e)', () => {
       const invited = t.db
         .select({ id: authUsers.id })
         .from(authUsers)
-        .where(eq(authUsers.phone, phone));
+        .where(eq(authUsers.email, email));
       await t.db
         .delete(clinicStaff)
         .where(inArray(clinicStaff.userId, invited));

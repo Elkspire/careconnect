@@ -87,7 +87,7 @@ export default async function ClinicLayout(
       title={staffCtx?.clinicName ?? ""}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{
-        name: me.practitioner?.fullName ?? me.patient?.fullName ?? me.phone ?? "",
+        name: me.practitioner?.fullName ?? staffCtx?.staffName ?? me.patient?.fullName ?? me.email ?? "",
         role: role ? t(`roles.${role}` as "roles.owner") : "",
       }}
       sidebarFooter={

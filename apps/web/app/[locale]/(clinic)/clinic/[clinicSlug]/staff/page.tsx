@@ -31,8 +31,8 @@ const secondaryButtonClasses =
 const primaryButtonClasses =
   "tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800";
 
-const nameOf = (m: { fullName: string | null; phone: string | null; email: string | null }) =>
-  m.fullName ?? m.phone ?? m.email ?? "";
+const nameOf = (m: { fullName: string | null; email: string | null }) =>
+  m.fullName ?? m.email ?? "";
 
 export default async function ClinicStaffPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/staff">,
@@ -91,12 +91,13 @@ export default async function ClinicStaffPage(
           >
             <div className="flex flex-col gap-4">
               <div className="grid gap-4 sm:grid-cols-2">
-                <FormField label={t("phoneLabel")}>
+                <FormField label={t("emailLabel")} hint={t("inviteEmailHint")}>
                   <input
-                    type="tel"
-                    name="phone"
+                    type="email"
+                    name="email"
                     required
-                    placeholder="0300 1234567"
+                    autoComplete="off"
+                    placeholder="name@example.com"
                     className={inputClasses}
                   />
                 </FormField>
@@ -240,7 +241,7 @@ export default async function ClinicStaffPage(
               <select name="juniorDoctorUserId" required className={inputClasses}>
                 {activeJuniorDoctors.map((doc) => (
                   <option key={doc.userId} value={doc.userId}>
-                    {doc.fullName ?? doc.phone ?? doc.email}
+                    {doc.fullName ?? doc.email}
                   </option>
                 ))}
               </select>

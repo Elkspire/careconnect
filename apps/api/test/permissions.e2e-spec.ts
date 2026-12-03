@@ -186,7 +186,7 @@ describe('Permissions (e2e)', () => {
         .http()
         .post(`${CLINIC}/staff`)
         .auth(as[who]!(), { type: 'bearer' })
-        .send({ phone: '+923330000002', role: 'receptionist' })
+        .send({ email: 'e2e-someone@example.com', role: 'receptionist' })
         .expect(403),
     );
 
@@ -519,7 +519,7 @@ describe('Permissions (e2e)', () => {
         .auth(tokens.doctor(), { type: 'bearer' })
         .send({
           clinicId: SEED.clinicId,
-          phone: '+923330000003',
+          email: 'e2e-invitee@example.com',
           fullName: 'E2E Invitee',
           ...body,
         });
@@ -546,9 +546,10 @@ describe('Permissions (e2e)', () => {
         .from(clinicStaff)
         .where(owner);
       try {
-        await invite({ phone: '+923001234567', role: 'receptionist' }).expect(
-          409,
-        );
+        await invite({
+          email: 'ayesha.khan@example.com',
+          role: 'receptionist',
+        }).expect(409);
         await t
           .http()
           .delete(`${CLINIC}/staff/${row!.id}`)

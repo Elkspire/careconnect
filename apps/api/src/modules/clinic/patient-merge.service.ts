@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
@@ -15,6 +15,7 @@ import {
   patients,
   practiceDuplicateDismissals,
   practicePatientMerges,
+  practicePatients,
 } from '../../common/database/schema';
 import type { Subject } from './patient-care.service';
 
@@ -150,7 +151,39 @@ export class PatientMergeService {
 
   /** Everyone with an appointment at any of the practice's branches. */
   async practiceSubjects(organisationId: string): Promise<PracticeSubject[]> {
-    const rows = await this.db
+    const columns = {
+      patientName: patients.fullName,
+      patientMrn: patients.mrn,
+      patientNationalId: patients.nationalId,
+      patientDob: patients.dob,
+      memberName: familyMembers.fullName,
+      memberMrn: familyMembers.mrn,
+      memberNationalId: familyMembers.nationalId,
+      memberDob: familyMembers.dob,
+      phone: patients.phone,
+    };
+    // Patients the practice registered (Add patient), seen or not yet.
+    const registered = await this.db
+      .select({
+        patientId: practicePatients.patientId,
+        familyMemberId: practicePatients.familyMemberId,
+        ...columns,
+      })
+      .from(practicePatients)
+      .innerJoin(patients, eq(patients.id, practicePatients.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, practicePatients.familyMemberId),
+      )
+      .leftJoin(authUsers, eq(authUsers.id, patients.id))
+      .where(
+        and(
+          eq(practicePatients.organisationId, organisationId),
+          isNotNull(practicePatients.registeredAt),
+          isNull(patients.deletedAt),
+        ),
+      );
+    const seen = await this.db
       .selectDistinct({
         patientId: appointments.patientId,
         familyMemberId: appointments.familyMemberId,
@@ -162,7 +195,7 @@ export class PatientMergeService {
         memberMrn: familyMembers.mrn,
         memberNationalId: familyMembers.nationalId,
         memberDob: familyMembers.dob,
-        phone: authUsers.phone,
+        phone: patients.phone,
       })
       .from(appointments)
       .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
@@ -179,6 +212,11 @@ export class PatientMergeService {
           isNull(patients.deletedAt),
         ),
       );
+    const seenKeys = new Set(seen.map((r) => subjectKey(r)));
+    const rows = [
+      ...seen,
+      ...registered.filter((r) => !seenKeys.has(subjectKey(r))),
+    ];
     return rows.map((r) =>
       r.familyMemberId
         ? {

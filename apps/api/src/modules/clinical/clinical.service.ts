@@ -616,7 +616,7 @@ export class ClinicalService {
         patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
         prescribedByName: sql<
           string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.phone})`,
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.email})`,
         updatedAt: clinicalNotes.updatedAt,
       })
       .from(clinicalNotes)

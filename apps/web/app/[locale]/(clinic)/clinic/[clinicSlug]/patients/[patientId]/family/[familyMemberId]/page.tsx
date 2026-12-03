@@ -126,6 +126,7 @@ export default async function ClinicFamilyMemberDetailPage(
         mrn={familyMember.mrn}
         nationalId={familyMember.nationalId}
         dob={familyMember.dob}
+        payer={familyMember.payer}
         care={detail.care}
         canEditCare={canEditClinical}
         canEditIdentity={canEditClinical || can(staffCtx, "manageSchedule")}

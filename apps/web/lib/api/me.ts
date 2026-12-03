@@ -15,6 +15,8 @@ export interface MeResponse {
     status: string;
     /** What they can do at this branch (role ceiling minus what's revoked). */
     permissions: StaffPermissionKey[];
+    /** Their name as the clinic invited them. */
+    staffName: string | null;
     /** Sign out after 10 idle minutes at this branch (the owner's Security settings). */
     autoLockIdle: boolean;
     /** The branch asks for an authenticator code on new devices, and this device hasn't given one. */

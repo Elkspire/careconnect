@@ -2,57 +2,54 @@
 -- one receptionist, and one patient — enough to smoke-test M1 through M5.
 -- Fixed UUIDs so scripts/tests can reference them directly.
 --
--- Phone numbers are stored WITHOUT a leading "+" — GoTrue itself strips it
--- (confirmed by inspecting a real /verify response), and auth.users.phone
--- lookups during OTP verification are an exact string match. A seeded row
--- with "+92..." silently fails to match and GoTrue provisions a brand new
--- user instead of resolving to the seeded one. The API layer's phoneSchema
--- (E.164, "+" required) still governs what patients type into forms; this
--- is purely the storage convention for this table.
+-- Accounts sign in by email and password (see below); patients' mobiles
+-- are contact numbers on public.patients.phone, in E.164 ("+92...").
 --
 -- Run automatically by `supabase db reset`, or manually via:
 --   psql "$DATABASE_URL" -f supabase/seed/seed.sql
 
--- ---- auth.users (local dev only — phone/OTP identities, pre-confirmed) ----
+-- ---- auth.users (local dev only: email + password, pre-confirmed) ----
+-- Every seeded and demo account signs in with password "careconnect123"
+-- (supabase/seed/demo.sql repeats this list for databases seeded before
+-- sign-in moved from phone to email).
 
 -- confirmation_token/recovery_token/email_change_token_new/email_change
 -- default to NULL at the schema level, but GoTrue's own Go SQL driver does
 -- a direct string Scan on them and errors on NULL ("converting NULL to
--- string is unsupported") the moment it looks up the user — confirmed by
--- hitting a real 500 from /auth/v1/otp against a row that omitted these.
--- Every other *_token/*_change column already defaults to '' at the schema
--- level; only these four need to be set explicitly.
+-- string is unsupported") the moment it looks up the user. Every other
+-- *_token/*_change column already defaults to '' at the schema level; only
+-- these four need to be set explicitly.
 insert into auth.users (
-  instance_id, id, aud, role, phone, phone_confirmed_at,
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
   is_sso_user, is_anonymous,
   confirmation_token, recovery_token, email_change_token_new, email_change
-) values
-  (
-    '00000000-0000-0000-0000-000000000000',
-    '11111111-1111-1111-1111-111111111111',
-    'authenticated', 'authenticated', '923001234567', now(),
-    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
-    false, false,
-    '', '', '', ''
-  ),
-  (
-    '00000000-0000-0000-0000-000000000000',
-    '22222222-2222-2222-2222-222222222222',
-    'authenticated', 'authenticated', '923007654321', now(),
-    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
-    false, false,
-    '', '', '', ''
-  ),
-  (
-    '00000000-0000-0000-0000-000000000000',
-    '33333333-3333-3333-3333-333333333333',
-    'authenticated', 'authenticated', '923009876543', now(),
-    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
-    false, false,
-    '', '', '', ''
-  )
+)
+select
+  '00000000-0000-0000-0000-000000000000', v.id, 'authenticated', 'authenticated',
+  v.email, extensions.crypt('careconnect123', extensions.gen_salt('bf')), now(),
+  now(), now(), '{"provider":"email","providers":["email"]}', '{}',
+  false, false,
+  '', '', '', ''
+from (values
+  ('11111111-1111-1111-1111-111111111111'::uuid, 'ayesha.khan@example.com'),
+  ('22222222-2222-2222-2222-222222222222'::uuid, 'bilal.ahmed@example.com'),
+  ('33333333-3333-3333-3333-333333333333'::uuid, 'nadia.hussain@example.com')
+) as v(id, email)
 on conflict (id) do nothing;
+
+-- Password sign-in needs an email identity for each account.
+insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+select u.id::text, u.id,
+       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+       'email', now(), now(), now()
+from auth.users u
+where u.id in (
+  '11111111-1111-1111-1111-111111111111',
+  '22222222-2222-2222-2222-222222222222',
+  '33333333-3333-3333-3333-333333333333'
+)
+on conflict (provider_id, provider) do nothing;
 
 -- ---- domain rows ----
 
@@ -68,10 +65,10 @@ insert into public.practitioners (
 )
 on conflict (id) do nothing;
 
-insert into public.patients (id, full_name, gender, preferred_language)
+insert into public.patients (id, full_name, gender, preferred_language, phone)
 values (
   '22222222-2222-2222-2222-222222222222',
-  'Bilal Ahmed', 'male', 'en'
+  'Bilal Ahmed', 'male', 'en', '+923007654321'
 )
 on conflict (id) do nothing;
 
