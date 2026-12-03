@@ -24,6 +24,7 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 import { AuditLogInterceptor } from '../interceptors/audit-log.interceptor';
 import { AdminGuard } from './admin.guard';
 import { CronSecretGuard } from './cron-secret.guard';
+import { EXTERNAL_CRONS } from '../../modules/cron/external-crons';
 
 /**
  * Who may call what, read straight off the controllers. Adding a route, or
@@ -300,19 +301,21 @@ describe('Route permissions', () => {
     expect(cron).toEqual([
       'GET /internal/cron/no-shows',
       'GET /internal/cron/reminders',
+      'GET /internal/cron/reminders-2h',
     ]);
     expect(names(routes.filter((r) => r.name.includes(' /internal')))).toEqual(
       cron,
     );
   });
 
-  it('vercel.json calls exactly the cron routes', () => {
+  it('vercel.json and pg_cron together call exactly the cron routes', () => {
     const { crons } = JSON.parse(
       readFileSync(join(SRC, '../vercel.json'), 'utf8'),
     ) as { crons: Array<{ path: string }> };
-    expect(crons.map((c) => `GET ${c.path}`).sort()).toEqual(
-      names(routes.filter((r) => r.isCron)),
+    const called = new Set(
+      [...crons, ...EXTERNAL_CRONS].map((c) => `GET ${c.path}`),
     );
+    expect([...called].sort()).toEqual(names(routes.filter((r) => r.isCron)));
   });
 
   it('only these clinic routes exist', () => {
