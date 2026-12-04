@@ -29,6 +29,10 @@ import {
 } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
+  NO_DOUBLE_BOOKING,
+  violatesConstraint,
+} from '../../common/database/db-errors';
+import {
   appointments,
   clinicStaff,
   clinics,
@@ -585,6 +589,10 @@ export class BookingService {
    *
    * Everything in here must use `tx`: the pool has a single connection (see
    * DatabaseModule), so a query on `this.db` would wait on itself forever.
+   *
+   * The database has the last word: appointments_no_double_booking refuses
+   * an overlapping active appointment however it was written, and that
+   * refusal reads as the same 409 as a slot found taken here.
    */
   private withOpenSlot<T>(
     params: SlotParams,
@@ -594,7 +602,7 @@ export class BookingService {
     const date = toClinicDateString(params.scheduledStart);
     const start = params.scheduledStart.toISOString();
 
-    return this.db.transaction(async (tx) => {
+    const run = this.db.transaction(async (tx) => {
       await tx.execute(
         sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
       );
@@ -610,6 +618,12 @@ export class BookingService {
         throw new ConflictException('This slot is not available');
       }
       return write(tx, new Date(slot.end));
+    });
+    return run.catch((err: unknown) => {
+      if (violatesConstraint(err, NO_DOUBLE_BOOKING)) {
+        throw new ConflictException('This slot is not available');
+      }
+      throw err;
     });
   }
 }

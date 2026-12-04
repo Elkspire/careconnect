@@ -10,6 +10,7 @@ import {
 import {
   createPatient,
   createTestApp,
+  freeVisitWindow,
   createUser,
   SEED,
   type TestApp,
@@ -51,15 +52,17 @@ describe('Duplicate patients and merging (e2e)', () => {
     hoursFromNow: number,
     familyMemberId: string | null = null,
   ) => {
-    const start = new Date(Date.now() + hoursFromNow * 60 * 60 * 1000);
+    const when = await freeVisitWindow(
+      t,
+      new Date(Date.now() + hoursFromNow * 60 * 60 * 1000),
+    );
     await t.db.insert(appointments).values({
       clinicId: SEED.clinicId,
       practitionerId: SEED.doctorId,
       patientId,
       subjectType: familyMemberId ? 'family_member' : 'self',
       familyMemberId,
-      scheduledStart: start,
-      scheduledEnd: new Date(start.getTime() + 20 * 60 * 1000),
+      ...when,
       status,
     });
   };
