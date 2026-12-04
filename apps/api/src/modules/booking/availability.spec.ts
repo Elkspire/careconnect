@@ -1,4 +1,8 @@
-import { computeAvailableSlots, type WeeklyTimings } from './availability';
+import {
+  computeAvailableSlots,
+  quietUntil,
+  type WeeklyTimings,
+} from './availability';
 
 // 2030-01-07 is a Monday. Clinic time is Asia/Karachi (UTC+5), so 09:00 there
 // is 04:00 UTC.
@@ -246,5 +250,55 @@ describe('computeAvailableSlots', () => {
   it('copes with the last day a date can hold', () => {
     const result = slots({ fromDate: '9999-12-30', toDate: '9999-12-31' });
     expect(result.map((d) => d.date)).toEqual(['9999-12-30', '9999-12-31']);
+  });
+});
+
+describe('quietUntil', () => {
+  // Clinic time is UTC+5: 23:00 in Pakistan on the 25th is 18:00Z.
+  const at = (pk: string) => new Date(`${pk}+05:00`);
+
+  describe('across midnight (22:00–08:00, as Postgres returns it)', () => {
+    const until = (pk: string) => quietUntil('22:00:00', '08:00:00', at(pk));
+
+    it.each([
+      ['at the start', '2026-11-25T22:00:00', '2026-11-26T08:00:00'],
+      ['late evening', '2026-11-25T23:00:00', '2026-11-26T08:00:00'],
+      ['just before midnight', '2026-11-25T23:59:59', '2026-11-26T08:00:00'],
+      ['just after midnight', '2026-11-26T00:00:00', '2026-11-26T08:00:00'],
+      ['early morning', '2026-11-26T07:59:59', '2026-11-26T08:00:00'],
+    ])('is quiet %s, until 08:00', (_name, now, end) => {
+      expect(until(now)).toEqual(at(end));
+    });
+
+    it.each([
+      ['at the end', '2026-11-26T08:00:00'],
+      ['during the day', '2026-11-26T13:00:00'],
+      ['just before the start', '2026-11-25T21:59:59'],
+    ])('is not quiet %s', (_name, now) => {
+      expect(until(now)).toBeNull();
+    });
+  });
+
+  describe('within one day (13:00–14:00)', () => {
+    const until = (pk: string) => quietUntil('13:00', '14:00', at(pk));
+
+    it('is quiet inside, until 14:00 the same day', () => {
+      expect(until('2026-11-26T13:30:00')).toEqual(at('2026-11-26T14:00:00'));
+    });
+
+    it.each([
+      '2026-11-26T12:59:00',
+      '2026-11-26T14:00:00',
+      '2026-11-26T23:00:00',
+    ])('is not quiet at %s', (now) => expect(until(now)).toBeNull());
+  });
+
+  it.each([
+    ['no quiet hours', null, null],
+    ['only a start', '22:00', null],
+    ['only an end', null, '08:00'],
+    ['start equal to end', '22:00', '22:00'],
+  ])('is never quiet with %s', (_name, start, end) => {
+    expect(quietUntil(start, end, at('2026-11-25T23:00:00'))).toBeNull();
   });
 });

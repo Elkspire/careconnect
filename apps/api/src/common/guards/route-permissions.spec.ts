@@ -202,6 +202,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   // Co-signing junior doctors' prescriptions is the owner's.
   [`GET ${C}/clinical-notes/awaiting-cosign`]: OWNER_ONLY,
   [`POST ${NOTE}/prescription/cosign`]: OWNER_ONLY,
+
+  [`GET ${C}/quiet-hours`]: OWNER_ONLY,
+  [`PUT ${C}/quiet-hours`]: OWNER_ONLY,
 };
 
 const isClinicRoute = (r: Route) =>
@@ -309,6 +312,7 @@ describe('Route permissions', () => {
     const cron = names(routes.filter((r) => r.isCron));
     expect(cron).toEqual([
       'GET /internal/cron/no-shows',
+      'GET /internal/cron/notifications',
       'GET /internal/cron/reminders',
       'GET /internal/cron/reminders-2h',
     ]);

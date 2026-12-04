@@ -6,4 +6,5 @@
 export const EXTERNAL_CRONS = [
   { path: '/internal/cron/no-shows', schedule: '*/5 * * * *' },
   { path: '/internal/cron/reminders-2h', schedule: '*/5 * * * *' },
+  { path: '/internal/cron/notifications', schedule: '*/5 * * * *' },
 ] as const;

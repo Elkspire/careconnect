@@ -16,6 +16,7 @@ import {
   updateSecuritySettingsSchema,
   upsertMedicalSummarySchema,
   upsertPractitionerClinicSchema,
+  updateQuietHoursSchema,
 } from '@careconnect/validation';
 import { createZodDto } from 'nestjs-zod';
 
@@ -55,3 +56,4 @@ export class DismissDuplicateDto extends createZodDto(dismissDuplicateSchema) {}
 export class PatientListQueryDto extends createZodDto(patientListQuerySchema) {}
 export class AddPatientDto extends createZodDto(addPatientSchema) {}
 export class PatientSubjectDto extends createZodDto(patientSubjectSchema) {}
+export class UpdateQuietHoursDto extends createZodDto(updateQuietHoursSchema) {}
