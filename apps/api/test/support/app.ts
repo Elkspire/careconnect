@@ -5,7 +5,7 @@ import { Test } from '@nestjs/testing';
 
 import { createClient } from '@supabase/supabase-js';
 import { ZodValidationPipe } from 'nestjs-zod';
-import { and, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, lt } from 'drizzle-orm';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../../src/app.module';
@@ -175,6 +175,51 @@ export async function releaseAppointments(
         inArray(appointments.status, ['booked', 'checked_in']),
       ),
     );
+}
+
+/**
+ * A visit window for the seeded doctor at the seeded clinic, as near
+ * `around` as possible but clear of every active appointment: the database
+ * refuses double bookings (0039_no_double_booking.sql), and other suites
+ * and earlier runs leave theirs. It moves away from now (earlier for a
+ * past visit, later for a future one), so a past visit stays past.
+ */
+export async function freeVisitWindow(
+  t: TestApp,
+  around: Date,
+  minutes = 20,
+): Promise<{ scheduledStart: Date; scheduledEnd: Date }> {
+  const later = around.getTime() >= Date.now();
+  let start = around;
+  for (let i = 0; i < 500; i++) {
+    const end = new Date(start.getTime() + minutes * 60_000);
+    const [clash] = await t.db
+      .select({
+        start: appointments.scheduledStart,
+        end: appointments.scheduledEnd,
+      })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.practitionerId, SEED.doctorId),
+          eq(appointments.clinicId, SEED.clinicId),
+          inArray(appointments.status, ['booked', 'checked_in']),
+          lt(appointments.scheduledStart, end),
+          gt(appointments.scheduledEnd, start),
+        ),
+      )
+      .orderBy(
+        later
+          ? desc(appointments.scheduledEnd)
+          : asc(appointments.scheduledStart),
+      )
+      .limit(1);
+    if (!clash) return { scheduledStart: start, scheduledEnd: end };
+    start = later
+      ? clash.end
+      : new Date(clash.start.getTime() - minutes * 60_000);
+  }
+  throw new Error('No free visit window near ' + around.toISOString());
 }
 
 /** A date far enough ahead to clear any clinic's cancellation window. */

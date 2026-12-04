@@ -11,6 +11,7 @@ import {
   createPatient,
   createPractitioner,
   createTestApp,
+  freeVisitWindow,
   createUser,
   SEED,
   type TestApp,
@@ -46,15 +47,17 @@ describe('Patient identifiers and care details (e2e)', () => {
     status: 'booked' | 'checked_in' | 'completed',
     familyMemberId: string | null = null,
   ) => {
-    const start = new Date(Date.now() + hoursFromNow * hour);
+    const when = await freeVisitWindow(
+      t,
+      new Date(Date.now() + hoursFromNow * hour),
+    );
     await t.db.insert(appointments).values({
       clinicId: SEED.clinicId,
       practitionerId: SEED.doctorId,
       patientId: patient.id,
       subjectType: familyMemberId ? 'family_member' : 'self',
       familyMemberId,
-      scheduledStart: start,
-      scheduledEnd: new Date(start.getTime() + 20 * 60 * 1000),
+      ...when,
       status,
     });
   };

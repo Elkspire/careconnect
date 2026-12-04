@@ -16,6 +16,7 @@ import {
   createTestApp,
   createUser,
   daysAhead,
+  freeVisitWindow,
   releaseAppointments,
   SEED,
   type TestApp,
@@ -447,8 +448,7 @@ describe('Permissions (e2e)', () => {
           patientId: patient.id,
           practitionerId: SEED.doctorId,
           clinicId: SEED.clinicId,
-          scheduledStart: noon,
-          scheduledEnd: new Date(noon.getTime() + 20 * 60_000),
+          ...(await freeVisitWindow(t, noon)),
           status: 'checked_in',
         })
         .returning();

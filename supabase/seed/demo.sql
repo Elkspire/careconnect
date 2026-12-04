@@ -285,6 +285,13 @@ select
   '11111111-1111-1111-1111-111111111111'
 from demo, slot,
   -- Kept inside today, so testing just after midnight or late at night
-  -- still shows the whole queue on the Today page.
-  lateral (select least(greatest(slot.base + make_interval(mins => demo.minutes), slot.day_start + interval '30 minutes'),
-                        slot.day_start + interval '23 hours 20 minutes') as start_at) t;
+  -- still shows the whole queue on the Today page. The whole queue moves
+  -- (it spans 100 minutes before to 60 after), rather than each booking
+  -- being pinned to the edge of the day: that would put two of them on
+  -- the same slot, which appointments_no_double_booking refuses.
+  lateral (select least(greatest(slot.base, slot.day_start + interval '130 minutes'),
+                        slot.day_start + interval '22 hours 20 minutes')
+                  + make_interval(mins => demo.minutes) as start_at) t
+-- A real booking made while testing may already hold one of these times:
+-- skip that demo booking rather than double-book the doctor.
+on conflict do nothing;
