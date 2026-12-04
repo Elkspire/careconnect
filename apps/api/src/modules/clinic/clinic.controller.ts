@@ -39,11 +39,13 @@ import {
   UpdatePatientIdentityDto,
   UpdateSecuritySettingsDto,
   UpsertPractitionerClinicDto,
+  UpdateQuietHoursDto,
 } from './clinic.dto';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { AuditLogService } from '../audit/audit.service';
 import { requestOrigin } from '../../common/util/request-origin';
+import { QuietHoursService } from './quiet-hours.service';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
@@ -52,6 +54,7 @@ export class ClinicController {
     private readonly clinicService: ClinicService,
     private readonly securitySettings: SecuritySettingsService,
     private readonly auditLog: AuditLogService,
+    private readonly quietHours: QuietHoursService,
   ) {}
 
   /** Puts a change to which records are the same patient on the branch's audit trail. */
@@ -142,6 +145,21 @@ export class ClinicController {
       );
     }
     return settings;
+  }
+
+  @Get(':clinicId/quiet-hours')
+  @RequireClinicRole('owner')
+  getQuietHours(@Param('clinicId') clinicId: string) {
+    return this.quietHours.get(clinicId);
+  }
+
+  @Put(':clinicId/quiet-hours')
+  @RequireClinicRole('owner')
+  updateQuietHours(
+    @Param('clinicId') clinicId: string,
+    @Body() body: UpdateQuietHoursDto,
+  ) {
+    return this.quietHours.update(clinicId, body);
   }
 
   /** The caller's own working hours / booking settings at this clinic, or null if never set. */
