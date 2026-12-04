@@ -1173,6 +1173,36 @@ export const trustedDevices = pgTable(
   (t) => [index('trusted_devices_user_idx').on(t.userId)],
 );
 
+/** A staff member's lock-screen PIN, hashed (see ScreenLockService). */
+export const staffPins = pgTable('staff_pins', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  pinHash: text('pin_hash').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * A locked sign-in session (auth.sessions id): the API refuses its clinic
+ * requests until the PIN is entered (ClinicRoleGuard).
+ */
+export const sessionLocks = pgTable(
+  'session_locks',
+  {
+    sessionId: uuid('session_id').primaryKey(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    lockedAt: timestamp('locked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    failedAttempts: integer('failed_attempts').notNull().default(0),
+  },
+  (t) => [index('session_locks_user_idx').on(t.userId)],
+);
+
 /**
  * A staff member's authenticator app (TOTP) for the second sign-in step.
  * Only the API reads it; see SecondStepService.

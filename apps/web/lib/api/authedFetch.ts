@@ -1,6 +1,6 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { DEVICE_TOKEN_HEADER, SECOND_STEP_REQUIRED } from "@careconnect/shared-types";
+import { DEVICE_TOKEN_HEADER, SCREEN_LOCKED, SECOND_STEP_REQUIRED } from "@careconnect/shared-types";
 import { createClient } from "@/lib/supabase/server";
 import { apiFetch } from "./config";
 
@@ -89,6 +89,14 @@ export async function authedFetch(path: string, init?: RequestInit): Promise<Res
     const body = parseErrorBody(await res.clone().text());
     if (body.code === SECOND_STEP_REQUIRED) {
       redirect("/verify-device");
+    }
+  }
+  // This session's screen is locked (the front desk's PIN lock): whatever
+  // page asked, show the PIN pad.
+  if (res.status === 423) {
+    const body = parseErrorBody(await res.clone().text());
+    if (body.code === SCREEN_LOCKED) {
+      redirect("/lock");
     }
   }
   return res;

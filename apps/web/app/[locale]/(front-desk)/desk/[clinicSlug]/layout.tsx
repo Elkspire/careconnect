@@ -6,6 +6,7 @@ import { AppShell } from "@/components/shell/app-shell";
 import { SiteHeader } from "@/components/site-header";
 import { Alert } from "@/components/ui/alert";
 import { IdleSignOut } from "@/components/idle-sign-out";
+import { LockScreenControls } from "@/components/lock-screen-controls";
 
 const icon = "size-5 shrink-0";
 
@@ -15,7 +16,7 @@ const icon = "size-5 shrink-0";
  * owner; a junior doctor works from the clinic dashboard instead.
  */
 export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk/[clinicSlug]">) {
-  const { clinicSlug } = await props.params;
+  const { locale, clinicSlug } = await props.params;
   const [t, tClinic, format, me] = await Promise.all([
     getTranslations("desk"),
     getTranslations("clinic"),
@@ -35,6 +36,10 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
     );
   }
 
+  // Locked (PIN lock): nothing behind the lock screen.
+  if (me.screenLocked) {
+    redirect("/lock");
+  }
   if (staffCtx.secondStepRequired) {
     redirect("/verify-device");
   }
@@ -46,6 +51,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
       navLabel={t("workspaceLabel")}
       home={base}
       title={t("title", { clinic: staffCtx.clinicName })}
+      actions={<LockScreenControls hasPin={!!me.hasPin} locale={locale} />}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{
         name: me.practitioner?.fullName ?? staffCtx.staffName ?? me.patient?.fullName ?? me.email ?? "",
@@ -61,7 +67,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
         },
       ]}
     >
-      {staffCtx.autoLockIdle && <IdleSignOut />}
+      {staffCtx.autoLockIdle && <IdleSignOut lockWithPin={!!me.hasPin} />}
       {props.children}
     </AppShell>
   );

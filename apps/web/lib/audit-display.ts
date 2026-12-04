@@ -36,6 +36,14 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "unmerged", tone: "purple" };
     case "create:duplicate_dismissal":
       return { key: "notDuplicate", tone: "gray" };
+    case "create:screen_lock":
+      return { key: "screenLocked", tone: "gray" };
+    case "delete:screen_lock":
+      return { key: "screenUnlocked", tone: "blue" };
+    case "update:staff_pin":
+      return { key: "pinSet", tone: "orange" };
+    case "delete:session":
+      return { key: "signedOutPin", tone: "red" };
   }
   if (action === "delete") return { key: "deleted", tone: "red" };
   if (action === "create") return { key: "added", tone: "teal" };

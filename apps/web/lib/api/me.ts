@@ -7,6 +7,10 @@ export interface MeResponse {
   email?: string;
   patient: { id: string; fullName: string; preferredLanguage: string } | null;
   practitioner: { id: string; fullName: string; verificationStatus: string } | null;
+  /** A lock-screen PIN is set (the front desk can lock). */
+  hasPin?: boolean;
+  /** This sign-in session's screen is locked: only the PIN pad until it's entered. */
+  screenLocked?: boolean;
   clinicStaff: Array<{
     clinicId: string;
     clinicSlug: string;
@@ -79,4 +83,37 @@ export async function verifyAuthenticatorCode(
     return { refused: body.code === "locked" ? "locked" : "wrong_code" };
   }
   return parseJsonOrThrow(res, "Verify authenticator code");
+}
+
+/** Sets or changes the lock-screen PIN (from an unlocked screen). */
+export async function setLockPin(pin: string): Promise<{ ok: true } | { ok: false; message: string }> {
+  const res = await authedFetch("/me/pin", { method: "PUT", body: JSON.stringify({ pin }) });
+  if (res.status === 400) {
+    const body = (await res.json().catch(() => ({}))) as { message?: unknown };
+    return { ok: false, message: Array.isArray(body.message) ? String(body.message[0]) : String(body.message ?? "") };
+  }
+  await parseJsonOrThrow(res, "Set PIN");
+  return { ok: true };
+}
+
+/** Locks this sign-in session's screen. */
+export async function lockScreen(): Promise<void> {
+  const res = await authedFetch("/me/lock", { method: "POST" });
+  await parseJsonOrThrow(res, "Lock screen");
+}
+
+/** The PIN pad. Wrong: how many tries are left; too many: the session has been signed out. */
+export async function unlockScreen(
+  pin: string,
+): Promise<{ ok: true } | { ok: false; reason: "wrong_pin"; attemptsLeft: number } | { ok: false; reason: "signed_out" }> {
+  const res = await authedFetch("/me/unlock", { method: "POST", body: JSON.stringify({ pin }) });
+  if (res.status === 400) {
+    const body = (await res.json().catch(() => ({}))) as { attemptsLeft?: number };
+    return { ok: false, reason: "wrong_pin", attemptsLeft: body.attemptsLeft ?? 0 };
+  }
+  if (res.status === 401) {
+    return { ok: false, reason: "signed_out" };
+  }
+  await parseJsonOrThrow(res, "Unlock screen");
+  return { ok: true };
 }

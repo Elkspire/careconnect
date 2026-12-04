@@ -59,3 +59,27 @@ export const signUpSchema = z.object({
   password: newPasswordSchema,
 });
 export type SignUpInput = z.infer<typeof signUpSchema>;
+
+/**
+ * A lock-screen PIN: 4 digits, not one anyone would guess first (all the
+ * same digit, or a straight run like 1234 / 9876).
+ */
+export function isGuessablePin(pin: string): boolean {
+  const d = [...pin].map(Number);
+  const same = d.every((x) => x === d[0]);
+  const up = d.every((x, i) => i === 0 || x === d[i - 1]! + 1);
+  const down = d.every((x, i) => i === 0 || x === d[i - 1]! - 1);
+  return same || up || down;
+}
+
+export const pinSchema = z
+  .string()
+  .regex(/^\d{4}$/, "Enter 4 digits")
+  .refine((pin) => !isGuessablePin(pin), "Choose a PIN that's harder to guess");
+
+export const setPinSchema = z.object({ pin: pinSchema });
+export type SetPinInput = z.infer<typeof setPinSchema>;
+
+/** Unlocking takes any 4 digits; whether they're right is the API's call. */
+export const unlockSchema = z.object({ pin: z.string().regex(/^\d{4}$/) });
+export type UnlockInput = z.infer<typeof unlockSchema>;

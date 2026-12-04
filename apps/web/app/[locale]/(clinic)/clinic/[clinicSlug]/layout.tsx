@@ -40,6 +40,10 @@ export default async function ClinicLayout(
   const activeClinics = me.clinicStaff.filter((s) => s.status === "active");
   const staffCtx = activeClinics.find((s) => s.clinicSlug === clinicSlug) ?? null;
   // The clinic asks for an authenticator code on new devices (Security settings).
+  // Locked (the front desk's PIN lock): nothing behind the lock screen.
+  if (me.screenLocked) {
+    redirect("/lock");
+  }
   if (staffCtx?.secondStepRequired) {
     redirect("/verify-device");
   }
@@ -115,7 +119,7 @@ export default async function ClinicLayout(
         </div>
       }
     >
-      {staffCtx?.autoLockIdle && <IdleSignOut />}
+      {staffCtx?.autoLockIdle && <IdleSignOut lockWithPin={!!me.hasPin} />}
       {props.children}
     </AppShell>
   );
