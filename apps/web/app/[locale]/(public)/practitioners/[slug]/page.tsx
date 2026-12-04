@@ -7,6 +7,7 @@ import { getPractitionerReviews } from "@/lib/api/reviews";
 import { createClient } from "@/lib/supabase/server";
 import { StarRating } from "@/components/star-rating";
 import { formatClinicDate } from "@/lib/format-time";
+import { formatFee } from "@/lib/format-fee";
 import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
 import { submitReviewAction } from "../../actions";
@@ -17,8 +18,9 @@ export default async function PractitionerProfilePage(
   props: PageProps<"/[locale]/practitioners/[slug]">,
 ) {
   const { locale, slug } = await props.params;
-  const [t, profile] = await Promise.all([
+  const [t, tVisit, profile] = await Promise.all([
     getTranslations("practitionerProfile"),
+    getTranslations("visitTypes"),
     getPractitionerProfile(slug),
   ]);
 
@@ -94,8 +96,18 @@ export default async function PractitionerProfilePage(
               <p className="text-sm text-text-muted">
                 {clinic.area}, {clinic.city}
               </p>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="font-bold text-text">{clinic.consultationFee}</span>
+              <div className="mt-3 flex flex-wrap items-end justify-between gap-3">
+                <ul className="flex flex-wrap gap-2">
+                  {clinic.visitTypes.map((v) => (
+                    <li
+                      key={v.visitType}
+                      className="rounded-md border border-border px-2.5 py-1 text-xs text-text"
+                    >
+                      <span className="font-semibold">{tVisit(v.visitType)}</span>
+                      <span className="ms-1.5 text-text-muted">{formatFee(v.fee, locale)}</span>
+                    </li>
+                  ))}
+                </ul>
                 <Link href={`/patient/book/${profile.slug}/${clinic.slug}`}>
                   <span className="tap-target inline-flex items-center rounded-md bg-primary-700 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800">
                     {t("bookAt")}

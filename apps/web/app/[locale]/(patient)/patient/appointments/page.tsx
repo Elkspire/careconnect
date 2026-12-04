@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/overlay";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { formatFee } from "@/lib/format-fee";
 import { Tabs } from "@/components/ui/tabs";
 import {
   cancelAppointmentAction,
@@ -32,8 +33,9 @@ export default async function AppointmentsPage(
   const { locale } = await props.params;
   const { tab: tabParam } = await props.searchParams;
   const tab = TABS.find((x) => x === tabParam) ?? "upcoming";
-  const [t, appointments, waitlistEntries, familyMembers] = await Promise.all([
+  const [t, tVisit, appointments, waitlistEntries, familyMembers] = await Promise.all([
     getTranslations("patient"),
+    getTranslations("visitTypes"),
     listMyAppointments(),
     listMyWaitlist(),
     listFamilyMembers(),
@@ -93,6 +95,19 @@ export default async function AppointmentsPage(
                     />
                   </div>
                   <p className="text-sm text-text-muted">{appt.practitionerFullName}</p>
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-text-muted">
+                    <span className="rounded-full bg-primary-50 px-2 py-0.5 font-semibold text-primary-800">
+                      {tVisit(appt.visitType)}
+                    </span>
+                    {appt.fee !== null && (
+                      <span>{t("feeQuoted", { fee: formatFee(appt.fee, locale) })}</span>
+                    )}
+                  </p>
+                  {appt.visitType === "home" && appt.visitAddress && (
+                    <p className="text-xs text-text-muted">
+                      {t("visitAt", { address: appt.visitAddress })}
+                    </p>
+                  )}
                   <p className="text-xs text-text-faint">{subjectName(appt)}</p>
 
                   {REVIEWABLE_STATUSES.includes(appt.status) && (

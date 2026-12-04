@@ -1,5 +1,6 @@
 import type { DirectorySearchQuery } from "@careconnect/validation";
 import { apiFetch } from "./config";
+import type { VisitType } from "@careconnect/shared-types";
 
 export interface DirectoryListing {
   practitionerId: string;
@@ -44,8 +45,11 @@ export interface PractitionerProfile {
     area: string;
     address: string;
     phone: string | null;
+    /** The lowest fee offered here. */
     consultationFee: string;
     slotLengthMinutes: number;
+    /** What can be booked here, each at its own fee. */
+    visitTypes: Array<{ visitType: VisitType; fee: number }>;
   }>;
 }
 
@@ -63,6 +67,9 @@ function toSearchParams(query: Partial<DirectorySearchQuery>): URLSearchParams {
 // than on every request, per the plan's ISR strategy for public pages.
 const DIRECTORY_REVALIDATE_SECONDS = 60;
 
+/** Cached doctor profiles; saving working hours expires them (fees, visit types). */
+export const PRACTITIONER_PROFILE_TAG = "practitioner-profiles";
+
 export async function searchPractitioners(
   query: Partial<DirectorySearchQuery> & { city: string },
 ): Promise<DirectorySearchResult> {
@@ -78,7 +85,7 @@ export async function searchPractitioners(
 
 export async function getPractitionerProfile(slug: string): Promise<PractitionerProfile | null> {
   const res = await apiFetch(`/directory/practitioners/${slug}`, {
-    next: { revalidate: DIRECTORY_REVALIDATE_SECONDS },
+    next: { revalidate: DIRECTORY_REVALIDATE_SECONDS, tags: [PRACTITIONER_PROFILE_TAG] },
   });
   if (res.status === 404) {
     return null;
@@ -86,5 +93,11 @@ export async function getPractitionerProfile(slug: string): Promise<Practitioner
   if (!res.ok) {
     throw new Error(`Practitioner profile fetch failed: ${res.status}`);
   }
-  return res.json();
+  const profile = (await res.json()) as PractitionerProfile;
+  // A profile cached from before visit types (up to a minute after a
+  // deploy) has none: then it's in-clinic only, at the one fee.
+  for (const clinic of profile.clinics) {
+    clinic.visitTypes ??= [{ visitType: "in_clinic", fee: Number(clinic.consultationFee) }];
+  }
+  return profile;
 }
