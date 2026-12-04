@@ -19,6 +19,7 @@ import {
   practitionerVerificationDocuments,
   recordShares,
   waitlistEntries,
+  organisations,
 } from '../../common/database/schema';
 import { SUPABASE_STORAGE } from '../../common/storage/storage.module';
 import { SUPABASE_ADMIN } from '../../common/supabase/supabase-admin.module';
@@ -70,6 +71,15 @@ export class AccountService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
+  /** Every branch of every organisation this practitioner owns. */
+  private ownedBranches(userId: string) {
+    return this.db
+      .select({ id: clinics.id, name: clinics.name })
+      .from(clinics)
+      .innerJoin(organisations, eq(organisations.id, clinics.organisationId))
+      .where(eq(organisations.ownerPractitionerId, userId));
+  }
+
   async preview(userId: string): Promise<DeletionPreview> {
     const now = new Date();
     const [patient] = await this.db
@@ -82,10 +92,7 @@ export class AccountService {
       .from(practitioners)
       .where(eq(practitioners.id, userId))
       .limit(1);
-    const ownedClinics = await this.db
-      .select({ id: clinics.id, name: clinics.name })
-      .from(clinics)
-      .where(eq(clinics.ownerPractitionerId, userId));
+    const ownedClinics = await this.ownedBranches(userId);
 
     const upcoming = eq(appointments.status, 'booked');
     const future = gt(appointments.scheduledStart, now);
@@ -125,10 +132,7 @@ export class AccountService {
     //    notify those patients now — emitAsync waits for the notification
     //    listener, which needs the practitioner and clinic rows that the
     //    final auth delete is about to cascade away.
-    const owned = await this.db
-      .select({ id: clinics.id })
-      .from(clinics)
-      .where(eq(clinics.ownerPractitionerId, userId));
+    const owned = await this.ownedBranches(userId);
     if (owned.length) {
       const cancelled = await this.db
         .update(appointments)
@@ -222,7 +226,12 @@ export class AccountService {
           .where(eq(practitionerReviews.patientId, userId));
         await tx
           .update(familyMembers)
-          .set({ fullName: 'Deleted family member', dob: null, gender: null })
+          .set({
+            fullName: 'Deleted family member',
+            dob: null,
+            gender: null,
+            nationalId: null,
+          })
           .where(eq(familyMembers.patientId, userId));
         await tx
           .update(patients)
@@ -231,6 +240,8 @@ export class AccountService {
             gender: null,
             dob: null,
             email: null,
+            // The MRN stays: it's the clinic's reference to the record it keeps.
+            nationalId: null,
             preferredLanguage: 'en',
             deletedAt: now,
           })

@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 /**
- * Handles a clicked email magic link. Sign-in is phone-only now and the
- * typed SMS code resolves a session directly in the browser via
- * verifyOtp(), so nothing in the app sends people here anymore — kept so
- * any magic link already sitting in someone's inbox from the email-login
- * era still lands somewhere sensible instead of a 404.
+ * Handles an OAuth/PKCE-style link carrying a `code`. CareConnect's own
+ * emails go to /auth/confirm instead (token_hash, verified on the server);
+ * this stays so any older link already in someone's inbox still lands
+ * somewhere sensible instead of a 404.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);

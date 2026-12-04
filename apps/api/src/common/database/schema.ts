@@ -9,6 +9,7 @@
  * and diff the result against this file before trusting it further.
  */
 import {
+  bigint,
   boolean,
   date,
   doublePrecision,
@@ -22,10 +23,12 @@ import {
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   unique,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -103,18 +106,17 @@ export const waitlistStatusEnum = pgEnum('waitlist_status', [
   'expired',
   'cancelled',
 ]);
-// See packages/shared-types CLINIC_STAFF_ROLE for the permission summary —
-// keep this list in sync with it and 0010_junior_doctor_role.sql. 'assistant'
-// was retired at the application level (folded into junior_doctor) but the
-// Postgres enum type still has that value from 0016_assistant_role.sql —
-// Postgres can't cheaply drop an enum value, and nothing ever assigns it
-// anymore, so it stays here unused rather than forcing a type-recreation
-// migration for zero benefit.
+// Same values as packages/shared-types CLINIC_STAFF_ROLE. The Postgres enum
+// also still has 'assistant' (0016_assistant_role.sql; Postgres can't
+// cheaply drop an enum value), but 0029_staff_roles_permissions.sql moved
+// every assistant to nurse and nothing assigns it any more.
 export const clinicStaffRoleEnum = pgEnum('clinic_staff_role', [
   'owner',
-  'receptionist',
+  'doctor',
   'junior_doctor',
-  'assistant',
+  'nurse',
+  'receptionist',
+  'billing',
 ]);
 export const clinicStaffStatusEnum = pgEnum('clinic_staff_status', [
   'invited',
@@ -167,6 +169,16 @@ export const notificationStatusEnum = pgEnum('notification_status', [
 
 // ---- identity ----
 
+export const patientPayerEnum = pgEnum('patient_payer', [
+  'self_pay',
+  'sehat_card',
+  'state_life',
+  'jubilee',
+  'efu',
+  'adamjee',
+  'other',
+]);
+
 export const patients = pgTable('patients', {
   // Same value as the patient's auth.users id, but deliberately no FK (see
   // 0026_account_deletion.sql): a patient who deletes their account is
@@ -179,6 +191,22 @@ export const patients = pgTable('patients', {
     .notNull()
     .default('en'),
   email: text('email'),
+  /** CC-10421: their CareConnect record number, from patient_mrn_seq (0032). */
+  mrn: text('mrn')
+    .notNull()
+    .unique()
+    .default(sql`'CC-' || nextval('patient_mrn_seq')`),
+  /** CNIC, 00000-0000000-0. */
+  nationalId: text('national_id'),
+  /** Who pays: self-pay, Sehat Card or an insurer. */
+  payer: patientPayerEnum('payer'),
+  /** The household's city (family members live with their account holder). */
+  city: text('city'),
+  /**
+   * Contact mobile, E.164 (+92...): reminders, the clinic's lists, the
+   * duplicate check. Not a sign-in; that's email and password (0035).
+   */
+  phone: text('phone'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -321,11 +349,166 @@ export const familyMembers = pgTable(
     relationship: familyRelationshipEnum('relationship').notNull(),
     dob: date('dob'),
     gender: genderEnum('gender'),
+    /** Their own CC-##### (same sequence as patients'). */
+    mrn: text('mrn')
+      .notNull()
+      .unique()
+      .default(sql`'CC-' || nextval('patient_mrn_seq')`),
+    /** B-Form (a child) or CNIC, 00000-0000000-0. */
+    nationalId: text('national_id'),
+    payer: patientPayerEnum('payer'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [index('family_members_patient_id_idx').on(t.patientId)],
+);
+
+export const patientAcuityEnum = pgEnum('patient_acuity', [
+  'high',
+  'medium',
+  'low',
+]);
+
+/**
+ * A practice's own record of a patient (or one of their family members):
+ * acuity, primary doctor, discharged. One per organisation, shared by its
+ * branches; no row means nothing set yet. Status is worked out from this
+ * and their visits (see ClinicService.patientCare).
+ */
+export const practicePatients = pgTable(
+  'practice_patients',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    acuity: patientAcuityEnum('acuity'),
+    primaryDoctorId: uuid('primary_doctor_id').references(
+      () => practitioners.id,
+      { onDelete: 'set null' },
+    ),
+    dischargedAt: timestamp('discharged_at', { withTimezone: true }),
+    /** Set when the clinic added them (Add patient): the branch that did, so they're on its list before a visit. */
+    registeredBranchId: uuid('registered_branch_id').references(
+      () => clinics.id,
+      { onDelete: 'set null' },
+    ),
+    registeredBy: uuid('registered_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    registeredAt: timestamp('registered_at', { withTimezone: true }),
+    updatedBy: uuid('updated_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('practice_patients_subject_unique')
+      .on(t.organisationId, t.patientId, t.familyMemberId)
+      .nullsNotDistinct(),
+    index('practice_patients_primary_doctor_idx').on(t.primaryDoctorId),
+  ],
+);
+
+/**
+ * One record merged into another inside a practice (see
+ * PatientMergeService): the clinic shows the kept one, with both
+ * histories. Undone when undoneAt is set; nothing moves between accounts.
+ */
+export const practicePatientMerges = pgTable('practice_patient_merges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  keptPatientId: uuid('kept_patient_id')
+    .notNull()
+    .references(() => patients.id, { onDelete: 'cascade' }),
+  keptFamilyMemberId: uuid('kept_family_member_id').references(
+    () => familyMembers.id,
+    { onDelete: 'cascade' },
+  ),
+  mergedPatientId: uuid('merged_patient_id')
+    .notNull()
+    .references(() => patients.id, { onDelete: 'cascade' }),
+  mergedFamilyMemberId: uuid('merged_family_member_id').references(
+    () => familyMembers.id,
+    { onDelete: 'cascade' },
+  ),
+  mergedBy: uuid('merged_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  mergedAt: timestamp('merged_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  undoneBy: uuid('undone_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  undoneAt: timestamp('undone_at', { withTimezone: true }),
+});
+
+/** A staff member's starred patients at a practice (the plan's favourites). */
+export const staffPatientFavorites = pgTable(
+  'staff_patient_favorites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('staff_patient_favorites_unique')
+      .on(t.userId, t.organisationId, t.patientId, t.familyMemberId)
+      .nullsNotDistinct(),
+  ],
+);
+
+/** A pair staff said are different people; subjectA < subjectB, as "patientId:familyMemberId". */
+export const practiceDuplicateDismissals = pgTable(
+  'practice_duplicate_dismissals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    subjectA: text('subject_a').notNull(),
+    subjectB: text('subject_b').notNull(),
+    dismissedBy: uuid('dismissed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    dismissedAt: timestamp('dismissed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('practice_duplicate_dismissals_unique').on(
+      t.organisationId,
+      t.subjectA,
+      t.subjectB,
+    ),
+  ],
 );
 
 // ---- directory ----
@@ -355,14 +538,76 @@ export const practitionerSpecialties = pgTable(
   (t) => [primaryKey({ columns: [t.practitionerId, t.specialtyId] })],
 );
 
-export const clinics = pgTable(
-  'clinics',
+// Who runs a practice, lab, pharmacy or the platform itself; each has
+// branches (physical locations). See 0027_organisations.sql.
+export const organisationTypeEnum = pgEnum('organisation_type', [
+  'clinic',
+  'lab',
+  'pharmacy',
+  'platform',
+]);
+
+export const organisations = pgTable(
+  'organisations',
   {
     id: uuid('id').primaryKey().defaultRandom(),
+    type: organisationTypeEnum('type').notNull(),
+    name: text('name').notNull(),
     slug: text('slug').notNull().unique(),
-    ownerPractitionerId: uuid('owner_practitioner_id')
+    /** Required for a clinic practice; labs, pharmacies and the platform have none. */
+    ownerPractitionerId: uuid('owner_practitioner_id').references(
+      () => practitioners.id,
+      { onDelete: 'cascade' },
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
-      .references(() => practitioners.id, { onDelete: 'cascade' }),
+      .defaultNow(),
+  },
+  (t) => [
+    index('organisations_owner_idx').on(t.ownerPractitionerId),
+    index('organisations_type_idx').on(t.type),
+  ],
+);
+
+/**
+ * An organisation's security switches (Team & access → Security). No row
+ * means the defaults, everything on — read through SecuritySettingsService.
+ */
+export const organisationSettings = pgTable('organisation_settings', {
+  organisationId: uuid('organisation_id')
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  maskPatientIdentifiers: boolean('mask_patient_identifiers')
+    .notNull()
+    .default(true),
+  autoLockIdle: boolean('auto_lock_idle').notNull().default(true),
+  recordingConsentPrompt: boolean('recording_consent_prompt')
+    .notNull()
+    .default(true),
+  /** Staff need an authenticator code on devices they haven't verified in 30 days. */
+  requireSecondStep: boolean('require_second_step').notNull().default(false),
+  updatedBy: uuid('updated_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * A branch: one physical location of an organisation. The API serves only
+ * clinic organisations so far, so it keeps calling a branch a "clinic"
+ * (`clinics`, `clinicId`, `clinicStaff`) while the tables and columns are
+ * `branches`, `branch_id` and `branch_staff`.
+ */
+export const clinics = pgTable(
+  'branches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull().unique(),
     name: text('name').notNull(),
     city: text('city').notNull(),
     area: text('area').notNull(),
@@ -370,15 +615,18 @@ export const clinics = pgTable(
     lat: doublePrecision('lat'),
     lng: doublePrecision('lng'),
     phone: text('phone'),
+    quietStart: time('quiet_start'),
+    quietEnd: time('quiet_end'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
-    index('clinics_owner_idx').on(t.ownerPractitionerId),
-    index('clinics_city_area_idx').on(t.city, t.area),
+    index('branches_organisation_idx').on(t.organisationId),
+    index('branches_city_area_idx').on(t.city, t.area),
   ],
 );
+export const branches = clinics;
 
 export const practitionerClinic = pgTable(
   'practitioner_clinic',
@@ -387,7 +635,7 @@ export const practitionerClinic = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     consultationFee: numeric('consultation_fee', {
@@ -420,7 +668,7 @@ export const practitionerLeave = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id').references(() => clinics.id, {
+    clinicId: uuid('branch_id').references(() => clinics.id, {
       onDelete: 'cascade',
     }),
     startsOn: date('starts_on').notNull(),
@@ -451,7 +699,7 @@ export const appointments = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     scheduledStart: timestamp('scheduled_start', {
@@ -506,7 +754,7 @@ export const waitlistEntries = pgTable(
     practitionerId: uuid('practitioner_id')
       .notNull()
       .references(() => practitioners.id, { onDelete: 'cascade' }),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     requestedDate: date('requested_date').notNull(),
@@ -547,6 +795,21 @@ export const clinicalNotes = pgTable(
     diagnosis: text('diagnosis'),
     createdBy: uuid('created_by').references(() => authUsers.id, {
       onDelete: 'set null',
+    }),
+    /** Who saved the current prescription (null on notes from before 0030). */
+    prescribedBy: uuid('prescribed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    /** Written without "Sign without co-sign": hidden from the patient until the owner co-signs. */
+    prescriptionAwaitingCosign: boolean('prescription_awaiting_cosign')
+      .notNull()
+      .default(false),
+    prescriptionCosignedBy: uuid('prescription_cosigned_by').references(
+      () => authUsers.id,
+      { onDelete: 'set null' },
+    ),
+    prescriptionCosignedAt: timestamp('prescription_cosigned_at', {
+      withTimezone: true,
     }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -592,11 +855,12 @@ export const prescriptionItems = pgTable(
 
 // ---- clinic RBAC ----
 
+/** Staff at a branch (table branch_staff); see `clinics` on the naming. */
 export const clinicStaff = pgTable(
-  'clinic_staff',
+  'branch_staff',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     userId: uuid('user_id')
@@ -638,7 +902,7 @@ export const patientAssignments = pgTable(
   'patient_assignments',
   {
     id: uuid('id').primaryKey().defaultRandom(),
-    clinicId: uuid('clinic_id')
+    clinicId: uuid('branch_id')
       .notNull()
       .references(() => clinics.id, { onDelete: 'cascade' }),
     juniorDoctorUserId: uuid('junior_doctor_user_id')
@@ -865,13 +1129,16 @@ export const auditLog = pgTable(
     action: auditActionEnum('action').notNull(),
     resourceType: text('resource_type').notNull(),
     resourceId: uuid('resource_id'),
-    clinicId: uuid('clinic_id').references(() => clinics.id, {
+    clinicId: uuid('branch_id').references(() => clinics.id, {
       onDelete: 'set null',
     }),
     patientId: uuid('patient_id').references(() => patients.id, {
       onDelete: 'set null',
     }),
     metadata: jsonb('metadata').notNull().default({}),
+    /** Where the request came from, as the web app reports it (see requestOrigin). */
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -879,8 +1146,52 @@ export const auditLog = pgTable(
   (t) => [
     index('audit_log_actor_idx').on(t.actorUserId),
     index('audit_log_resource_idx').on(t.resourceType, t.resourceId),
+    index('audit_log_branch_time_idx').on(t.clinicId, t.createdAt),
   ],
 );
+
+/**
+ * A device a staff member passed the second sign-in step on: it skips the
+ * step until expiresAt. The device holds the token; only its hash is here.
+ */
+export const trustedDevices = pgTable(
+  'trusted_devices',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    tokenHash: text('token_hash').notNull().unique(),
+    userAgent: text('user_agent'),
+    ipAddress: text('ip_address'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (t) => [index('trusted_devices_user_idx').on(t.userId)],
+);
+
+/**
+ * A staff member's authenticator app (TOTP) for the second sign-in step.
+ * Only the API reads it; see SecondStepService.
+ */
+export const staffAuthenticators = pgTable('staff_authenticators', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  secret: text('secret').notNull(),
+  /** Null until the first code is entered: set up but not yet proven. */
+  confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
+  /** The 30-second step of the last code accepted; a code works once. */
+  lastUsedStep: bigint('last_used_step', { mode: 'number' }),
+  failedAttempts: integer('failed_attempts').notNull().default(0),
+  lockedUntil: timestamp('locked_until', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---- notifications ----
 
@@ -903,6 +1214,15 @@ export const notificationLog = pgTable(
     providerMessageId: text('provider_message_id'),
     // Added in 0003_notification_message.sql.
     message: text('message'),
+    sendAfter: timestamp('send_after', { withTimezone: true }),
+    templateKey: text('template_key'),
+    payload: jsonb('payload').$type<Record<string, string>>(),
+    locale: text('locale'),
+    recipient: jsonb('recipient').$type<{
+      userId: string;
+      phone?: string;
+      email?: string;
+    }>(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),

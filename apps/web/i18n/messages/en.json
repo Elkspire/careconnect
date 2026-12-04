@@ -55,23 +55,49 @@
     "loginToReview": "Log in to leave a review"
   },
   "auth": {
-    "heading": "Log in or sign up",
-    "subtitle": "Enter your phone number and we'll send you a one-time code",
-    "phoneLabel": "Phone number",
-    "phoneHint": "Pakistani numbers can start with 03 or +92",
-    "phonePlaceholder": "0300 1234567",
-    "sendCode": "Send code",
-    "codeLabel": "Verification code",
-    "codePlaceholder": "123456",
-    "verify": "Verify",
-    "changeNumber": "Use a different number",
-    "sentCodeTo": "We sent a code to {identifier}",
+    "heading": "Sign in",
+    "subtitle": "Sign in with your email and password",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@example.com",
+    "passwordLabel": "Password",
+    "forgotPassword": "Forgot password?",
+    "signIn": "Sign in",
+    "noAccount": "New to CareConnect?",
+    "createAccount": "Create account",
+    "invalidCredentials": "That email and password don't match. Check them and try again.",
+    "emailNotConfirmed": "Confirm your email first: open the link we sent you.",
+    "resendConfirmation": "Send the link again",
+    "confirmationResent": "Sent. Check your inbox (and spam folder).",
+    "linkExpired": "That link has expired or was already used. Sign in, or ask for a new one.",
+    "signUpHeading": "Create your account",
+    "signUpSubtitle": "Book doctors, keep your family's records, and more.",
+    "accountType": "Account type",
+    "staffAreInvited": "Clinic staff don't sign up here: your clinic adds you, and you get an email to set your password.",
+    "passwordHint": "At least {min} characters.",
+    "confirmPasswordLabel": "Confirm password",
+    "newPasswordLabel": "New password",
+    "passwordTooShort": "Use at least {min} characters.",
+    "passwordsDontMatch": "The two passwords don't match.",
+    "signUpFailed": "The account couldn't be created. Check the email and try again.",
+    "checkEmailHeading": "Check your email",
+    "checkEmailBody": "We've sent a link to {email}. Open it to confirm your email and finish creating your account.",
+    "haveAccount": "Already have an account?",
+    "forgotHeading": "Reset your password",
+    "forgotPrompt": "Enter your account's email and we'll send you a link to choose a new password.",
+    "sendResetLink": "Send reset link",
+    "resetSent": "If {email} has a CareConnect account, a reset link is on its way.",
+    "backToSignIn": "Back to sign in",
+    "setPasswordHeading": "Choose your password",
+    "setPasswordPrompt": "You'll sign in with your email and this password from now on.",
+    "savePassword": "Save password",
+    "samePassword": "That's your current password. Choose a new one.",
+    "setPasswordFailed": "The password couldn't be saved. Open the link from your email again.",
     "error": "Something went wrong. Please try again.",
-    "invalidCode": "That code is not valid.",
-    "roleUsePatient": "This number belongs to a patient account. Select \"I'm looking for a doctor\" instead.",
-    "roleUseProvider": "This number belongs to a doctor account. Select \"I'm a healthcare provider\" instead.",
-    "roleUseStaff": "This number belongs to a receptionist account. Select \"I'm clinic staff\" instead.",
-    "roleNotInvitedStaff": "No clinic has added this number as a receptionist yet. Ask your clinic owner to invite you from their Staff page using this exact number, then try again."
+    "roleUsePatient": "This email belongs to a patient account. Select \"I'm looking for a doctor\" instead.",
+    "roleUseProvider": "This email belongs to a doctor account. Select \"I'm a healthcare provider\" instead.",
+    "roleUseStaff": "This email belongs to a clinic staff account. Select \"I'm clinic staff\" instead.",
+    "roleNotInvitedStaff": "No clinic has added this email as staff yet. Ask your clinic owner to invite you from their Staff page using this exact email.",
+    "signedOutIdle": "You were signed out after 10 minutes without activity. Sign in again to continue."
   },
   "patient": {
     "dashboardHeading": "My account",
@@ -143,7 +169,31 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "no_show": "No-show"
-    }
+    },
+    "appointmentCancelled": "Appointment cancelled.",
+    "appointmentMoved": "Appointment moved.",
+    "cancelAppointment": "Cancel appointment",
+    "cancelConfirmTitle": "Cancel this appointment?",
+    "cancelConfirmBody": "The clinic will be told and the slot offered to someone else.",
+    "familyMemberAdded": "Family member added.",
+    "tabPast": "Past",
+    "tabUpcoming": "Upcoming",
+    "workspaceLabel": "My health",
+    "greeting": "Assalam-o-Alaikum, {name}",
+    "roleLabel": "Patient",
+    "mrnLabel": "CareConnect number (MRN)",
+    "cnicLabel": "CNIC",
+    "cnicHint": "Your 13-digit identity card number. Clinics use it to find your record.",
+    "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form.",
+    "nationalIdSaved": "Saved.",
+    "bFormOrCnicLabel": "B-Form or CNIC",
+    "bFormHint": "A child's B-Form number or an adult's CNIC: 13 digits.",
+    "addBForm": "Add B-Form or CNIC",
+    "changeBForm": "Change B-Form or CNIC",
+    "save": "Save",
+    "mobileLabel": "Mobile",
+    "mobileHint": "For appointment reminders by SMS and WhatsApp. You sign in with your email.",
+    "phoneInvalid": "Enter a mobile number like 0300 1234567."
   },
   "clinic": {
     "todayHeading": "Today",
@@ -183,7 +233,7 @@
     "guardianPhoneLabel": "Guardian's phone",
     "familyMemberOfLabel": "Family member of {name}",
     "staffHeading": "Staff",
-    "invitePrompt": "Invite a receptionist or junior doctor by phone number. They sign in to CareConnect with that same number once you've invited them. A junior doctor also needs a practitioner profile.",
+    "invitePrompt": "Invite a team member by email. They get an email to set a password, then sign in to CareConnect with that email. A doctor or junior doctor needs a practitioner profile with the same email first.",
     "inviteSuccess": "Invite sent — they can now log in to CareConnect.",
     "phoneLabel": "Phone number",
     "fullNameLabel": "Full name",
@@ -191,25 +241,28 @@
     "switcherHeading": "Your clinics",
     "roles": {
       "owner": "Owner",
-      "receptionist": "Receptionist",
+      "doctor": "Doctor",
       "junior_doctor": "Junior doctor",
-      "assistant": "Assistant"
+      "nurse": "Nurse",
+      "receptionist": "Receptionist",
+      "billing": "Billing"
     },
-    "permissionsHeading": "Pick a role to see exactly what it can reach",
-    "permissionsToggleHeading": "Turn off anything they shouldn't be able to do",
+    "permissionsToggleHeading": "Choose what they can do",
     "permissionAllowed": "Allowed",
     "permissionBlocked": "Blocked",
-    "customPermissionsNote": "Custom: {permissions}",
+    "customPermissionsNote": "Turned off: {permissions}",
     "permissions": {
-      "viewPatientList": "See patient names, numbers and visit dates",
-      "viewTodayQueue": "See today's appointment queue",
-      "checkInPatients": "Check patients in",
-      "viewRecords": "View uploaded medical records",
-      "clinicalNotes": "Read and write clinical notes",
-      "manageStaff": "Invite or remove staff",
-      "manageFeesSchedule": "Change fees or schedule",
-      "recordVitals": "Record patient vitals",
-      "attachRecords": "Attach records to appointments"
+      "viewRecords": "View patient records",
+      "editRecords": "Edit records & vitals",
+      "writePrescriptions": "Write prescriptions",
+      "signWithoutCosign": "Sign without co-sign",
+      "manageSchedule": "Manage schedule",
+      "acceptAppointmentRequests": "Accept appointment requests",
+      "messagePatients": "Message patients",
+      "billingPayments": "Billing & payments",
+      "runCampaigns": "Run campaigns",
+      "exportData": "Export data",
+      "manageTeam": "Manage team"
     },
     "invite": "Invite",
     "revoke": "Revoke access",
@@ -287,7 +340,11 @@
       "analytics": "Analytics",
       "reviews": "Reviews",
       "verification": "Verification",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "frontDesk": "Front desk",
+      "security": "Security",
+      "quietHours": "Quiet hours",
+      "audit": "Audit trail"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -325,7 +382,368 @@
       "errorHalfRange": "{day}: fill in both a start and an end time, or clear both.",
       "errorNoTimes": "{day} is ticked as open but has no times. Add a time or untick the day.",
       "save": "Save working hours"
-    }
+    },
+    "dayLabel": "Day",
+    "patientLabel": "Patient",
+    "practitionerLabel": "Practitioner",
+    "recordAttached": "Report attached to the visit.",
+    "reportSent": "Report sent. Our team will review it.",
+    "revokeConfirmTitle": "Revoke {name}'s access?",
+    "revokeConfirmBody": "They'll no longer be able to open this clinic. You can invite them again later.",
+    "staffRevoked": "Access revoked.",
+    "statusLabel": "Status",
+    "staffStatus": {
+      "invited": "Invited",
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "verificationStatus": {
+      "unverified": "Not verified",
+      "pending": "Pending review",
+      "verified": "Verified"
+    },
+    "workspaceLabel": "Clinic workspace",
+    "branchLabel": "Branch",
+    "accessLoggedNote": "Record access is logged",
+    "permissionDescriptions": {
+      "viewRecords": "Profile, history, vitals, documents",
+      "editRecords": "Add notes, vitals, documents",
+      "writePrescriptions": "Create e-prescriptions",
+      "signWithoutCosign": "Prescriptions go out without owner approval",
+      "manageSchedule": "Book, reschedule, check in",
+      "acceptAppointmentRequests": "Approve app bookings",
+      "messagePatients": "Secure chat and calls",
+      "billingPayments": "Invoices, refunds, Sehat Card claims",
+      "runCampaigns": "Bulk SMS / WhatsApp outreach",
+      "exportData": "Download patient lists and reports",
+      "manageTeam": "Invite staff and change roles"
+    },
+    "rolePermissionsHeading": "Role permissions",
+    "rolePermissionsPrompt": "What each role starts with. The owner always has everything. Change what one person can do when you invite them.",
+    "permissionLabel": "Permission",
+    "offByDefault": "Off by default",
+    "notLiveYet": "Not live yet",
+    "extraPermissionsNote": "Turned on: {permissions}",
+    "security": {
+      "heading": "Security",
+      "prompt": "Applies to every branch of your clinic.",
+      "save": "Save security settings",
+      "saved": "Security settings saved.",
+      "notLiveYet": "Not live yet",
+      "maskPatientIdentifiers": {
+        "label": "Mask CNIC & phone numbers",
+        "description": "Show full values only to doctors. Nurses, receptionists and billing staff see 92300••••567."
+      },
+      "autoLockIdle": {
+        "label": "Auto lock after 10 min idle",
+        "description": "For shared front-desk computers: staff are signed out after 10 minutes without activity."
+      },
+      "recordingConsentPrompt": {
+        "label": "Recording consent prompt",
+        "description": "Ask the patient before a video consult is recorded. Takes effect when video consults launch."
+      },
+      "requireSecondStep": {
+        "label": "Second sign-in step on new devices",
+        "description": "Staff enter a code from an authenticator app the first time they sign in on a device, then every 30 days. You'll set yours up straight after saving."
+      }
+    },
+    "quietHours": {
+      "heading": "Quiet hours",
+      "prompt": "Applies to this branch only. Messages created during these hours are sent when they end. 2-hour appointment reminders are always sent on time.",
+      "enabled": "Hold messages during quiet hours",
+      "start": "Starts at",
+      "end": "Ends at",
+      "hint": "Times are in Pakistan time. The hours can run past midnight, for example 22:00 to 08:00.",
+      "save": "Save quiet hours",
+      "saved": "Quiet hours saved."
+    },
+    "cosign": {
+      "cosignedBadge": "Co-signed",
+      "awaitingTitle": "Waiting for the owner's co-sign",
+      "awaitingBody": "The patient gets this prescription once the clinic owner co-signs it.",
+      "awaitingBodyBy": "Written by {name}. The patient gets it once the clinic owner co-signs it.",
+      "cosignButton": "Co-sign and send to patient",
+      "ownerEditHint": "Or change it and save: your own prescription goes out straight away.",
+      "needsCosignHint": "Your prescriptions go to the clinic owner to co-sign before the patient gets them.",
+      "queueHeading": "{count, plural, one {# prescription} other {# prescriptions}} waiting for your co-sign",
+      "queuePrompt": "Patients don't get these until you co-sign them.",
+      "queueMeta": "By {name} · visit on {date}",
+      "review": "Review"
+    },
+    "audit": {
+      "heading": "Audit trail",
+      "prompt": "Every view, change and export of patient records at this branch, and every sign-in and staff or security change. Nobody can edit or delete these entries.",
+      "filtersLabel": "Show",
+      "categories": {
+        "all": "All",
+        "views": "Views",
+        "edits": "Edits",
+        "exports": "Exports",
+        "security": "Security"
+      },
+      "personLabel": "Person",
+      "everyone": "Everyone",
+      "fromLabel": "From",
+      "toLabel": "To",
+      "apply": "Apply",
+      "clear": "Clear",
+      "columns": {
+        "time": "Time",
+        "user": "User",
+        "action": "Action",
+        "record": "Record",
+        "device": "Device · IP"
+      },
+      "empty": "Nothing recorded for these filters.",
+      "unknownUser": "Unknown user",
+      "otherRole": "Other",
+      "on": "on",
+      "off": "off",
+      "newest": "Back to newest",
+      "older": "Older entries",
+      "actions": {
+        "viewed": "Viewed",
+        "exported": "Exported",
+        "prescribed": "Prescribed",
+        "cosigned": "Co-signed",
+        "wroteNote": "Wrote note",
+        "uploaded": "Uploaded",
+        "signedIn": "Signed in",
+        "deviceVerified": "Device verified",
+        "authenticatorReset": "Authenticator reset",
+        "staffInvited": "Staff invited",
+        "staffRemoved": "Staff removed",
+        "settingsChanged": "Security change",
+        "deleted": "Deleted",
+        "added": "Added",
+        "edited": "Edited",
+        "merged": "Merged records",
+        "unmerged": "Unmerged",
+        "notDuplicate": "Not a duplicate"
+      },
+      "records": {
+        "session": "Email and password",
+        "trustedDevice": "Authenticator code · remembered for 30 days",
+        "setting": "{name}: {state}",
+        "merge": "{merged} → {kept}",
+        "notDuplicate": "{a} ≠ {b}"
+      },
+      "resources": {
+        "patient_record": "records",
+        "medical_summary": "medical summary",
+        "vitals": "vitals",
+        "clinical_note": "clinical note",
+        "prescription": "prescription",
+        "prescription_cosign": "prescription",
+        "patient_care": "care details",
+        "patient_identity": "CNIC / B-Form"
+      }
+    },
+    "resetSecondStep": "Reset authenticator",
+    "resetSecondStepTitle": "Reset {name}'s authenticator?",
+    "resetSecondStepBody": "For a lost or new phone. Their devices are forgotten, and they set up an authenticator app again the next time they sign in.",
+    "secondStepReset": "Authenticator reset.",
+    "patientCare": {
+      "tabsLabel": "Patients by status",
+      "tabs": {
+        "all": "All",
+        "current": "Current",
+        "new": "New",
+        "discharged": "Discharged",
+        "highPriority": "High priority"
+      },
+      "searchLabel": "Search",
+      "searchPlaceholder": "Name, MRN, CNIC or phone",
+      "search": "Search",
+      "acuityLabel": "Acuity",
+      "allAcuity": "All",
+      "clearFilters": "Clear filters",
+      "noMatches": "No patients match these filters.",
+      "mrnLabel": "MRN",
+      "nationalIdLabel": "CNIC / B-Form",
+      "statusLabel": "Status",
+      "primaryDoctorLabel": "Primary doctor",
+      "acuity": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "acuityBadge": {
+        "high": "High acuity",
+        "medium": "Medium acuity",
+        "low": "Low acuity"
+      },
+      "status": {
+        "new": "New",
+        "current": "Current",
+        "discharged": "Discharged"
+      },
+      "ageShort": "{age} y",
+      "genderShort": {
+        "male": "M",
+        "female": "F",
+        "other": "Other"
+      },
+      "missing": {
+        "cnic": "No CNIC",
+        "bForm": "No B-Form",
+        "either": "Not recorded"
+      },
+      "dischargedOn": "Discharged {date}",
+      "nationalIdKind": {
+        "cnic": "CNIC",
+        "bForm": "B-Form",
+        "either": "CNIC / B-Form"
+      },
+      "notRecorded": "Not recorded",
+      "notSet": "Not set",
+      "editCare": "Edit care details",
+      "save": "Save",
+      "dischargedLabel": "Discharged",
+      "dischargedHint": "Shows as discharged until their next visit.",
+      "addNationalId": {
+        "cnic": "Add CNIC",
+        "bForm": "Add B-Form",
+        "either": "Add CNIC / B-Form"
+      },
+      "changeNationalId": {
+        "cnic": "Change CNIC",
+        "bForm": "Change B-Form",
+        "either": "Change CNIC / B-Form"
+      },
+      "nationalIdHint": "13 digits, with or without dashes",
+      "saved": "Care details saved.",
+      "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form.",
+      "nationalIdSaved": "Saved.",
+      "payerLabel": "Payer",
+      "cityLabel": "City",
+      "editDetails": "Edit details",
+      "nationalIdKeepHint": "Now {current}. Leave empty to keep it.",
+      "payers": {
+        "self_pay": "Self-pay",
+        "sehat_card": "Sehat Card",
+        "state_life": "State Life",
+        "jubilee": "Jubilee Health",
+        "efu": "EFU Health",
+        "adamjee": "Adamjee",
+        "other": "Other insurer"
+      }
+    },
+    "duplicates": {
+      "heading": "Possible duplicates",
+      "prompt": "Records with the same CNIC / B-Form, or the same mobile and date of birth. Merge them, or mark them as different people.",
+      "none": "No possible duplicates.",
+      "fields": {
+        "name": "Name",
+        "mrn": "MRN",
+        "nationalId": "CNIC / B-Form",
+        "dob": "Date of birth",
+        "phone": "Mobile"
+      },
+      "reasons": {
+        "nationalId": "Same CNIC / B-Form",
+        "phoneDob": "Same mobile and date of birth",
+        "both": "Same CNIC / B-Form, mobile and date of birth"
+      },
+      "possibleDuplicate": "Possible duplicate: {name}. {reason}.",
+      "openOther": "Open that record",
+      "reviewMerge": "Review & merge",
+      "mergePrompt": "Choose the record to keep. The other is merged into it at this clinic: one row in your lists, both histories on one record.",
+      "keepThis": "Keep this record",
+      "merge": "Merge",
+      "mergeNote": "Nothing changes in the patients' own apps, and you can undo this from either record.",
+      "dismiss": "Not the same person",
+      "dismissTitle": "Not the same person?",
+      "dismissPrompt": "{a} and {b} won't be flagged as duplicates again.",
+      "dismissConfirm": "They're different people",
+      "mergedInto": "Merged into {name}",
+      "openKept": "Open that record",
+      "mergedHereTitle": "Records merged into this one",
+      "undo": "Undo merge",
+      "undoTitle": "Undo this merge?",
+      "undoPrompt": "{a} and {b} will show as separate records again.",
+      "fromRecord": "from {mrn}",
+      "chooseKept": "Choose which record to keep.",
+      "mergeFailed": "These records couldn't be merged. Reload the page and try again.",
+      "merged": "Records merged.",
+      "unmerged": "Merge undone.",
+      "dismissed": "Marked as different people."
+    },
+    "patientList": {
+      "prompt": "Find, filter and manage patient records",
+      "dataCheck": "Data check: {duplicates, plural, one {# possible duplicate record} other {# possible duplicate records}}, {missing, plural, one {# patient missing a CNIC} other {# patients missing a CNIC}}, {stale, plural, one {# with vitals older than 90 days} other {# with vitals older than 90 days}}.",
+      "reviewIssues": "Review issues",
+      "dismiss": "Hide until something changes",
+      "provider": "Provider",
+      "allProviders": "All providers",
+      "allPayers": "All payers",
+      "allCities": "All cities",
+      "ageRange": "Age range",
+      "ageFrom": "Youngest age",
+      "ageTo": "Oldest age",
+      "favorites": "Favorites",
+      "count": "{count, plural, one {# patient} other {# patients}}",
+      "matchFilters": "match your filters",
+      "sortedByAcuity": "sorted by acuity",
+      "export": "Export",
+      "star": "Star {name}",
+      "unstar": "Unstar {name}",
+      "notSeenYet": "Not seen yet",
+      "issuesHeading": "Data issues",
+      "issuesPrompt": "What the data check found. Fix each from the patient's record.",
+      "missingHeading": "Missing a CNIC or B-Form",
+      "missingPrompt": "Add it from the record (Edit details), or ask at the next visit.",
+      "noneMissing": "Everyone has a CNIC or B-Form.",
+      "lastSeen": "Last seen {date}",
+      "staleHeading": "Vitals older than {days} days",
+      "stalePrompt": "Record vitals again at their next visit.",
+      "noneStale": "No vitals older than 90 days.",
+      "vitalsOn": "Vitals {date}"
+    },
+    "panel": {
+      "heading": "Patient details",
+      "close": "Close details",
+      "accountHolder": "account holder",
+      "familyMember": "family member",
+      "nextAppointment": "Next appointment",
+      "noneBooked": "None booked",
+      "family": "Family & caregiver",
+      "vitalsRecorded": "Vitals recorded {date}",
+      "openRecord": "Open full record"
+    },
+    "addPatient": {
+      "title": "Add patient",
+      "prompt": "We check CNIC and mobile for existing records before creating a new one.",
+      "submit": "Create record",
+      "fullName": "Full name",
+      "fullNamePlaceholder": "e.g. Saima Riaz",
+      "relationship": "Relationship",
+      "chooseRelationship": "Choose how they're related",
+      "mobile": "Mobile (optional)",
+      "mobileHint": "A contact number, for reminders.",
+      "dob": "Date of birth",
+      "sex": "Sex",
+      "genders": {
+        "male": "Male",
+        "female": "Female",
+        "other": "Other"
+      },
+      "payer": "Payer",
+      "household": "Link to family account",
+      "newHousehold": "None — new household",
+      "city": "City",
+      "cityPlaceholder": "e.g. Islamabad",
+      "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form, or leave it empty.",
+      "failed": "The patient couldn't be added. Check the details and try again.",
+      "existsHere": "Already registered here: {name} ({mrn}). Search for them instead.",
+      "existsElsewhere": "Someone with this CNIC / B-Form already has a CareConnect record. Ask the patient to sign in with the email on that record.",
+      "added": "Added {name} ({mrn}).",
+      "email": "Email",
+      "emailHint": "Their sign-in. They get an email to set a password.",
+      "emailRequired": "A new household needs an email address: it's their sign-in.",
+      "emailHasAccount": "This email already has a CareConnect account. Ask the patient to book with it, or link them to a family account here."
+    },
+    "inviteEmailHint": "They sign in with this email."
   },
   "notifications": {
     "heading": "Notifications",
@@ -426,7 +844,11 @@
     "cornerTopLeft": "Top-left corner",
     "cornerTopRight": "Top-right corner",
     "cornerBottomRight": "Bottom-right corner",
-    "cornerBottomLeft": "Bottom-left corner"
+    "cornerBottomLeft": "Bottom-left corner",
+    "shareCreated": "Share link created.",
+    "summarySaved": "Medical summary saved.",
+    "uploaded": "Record uploaded.",
+    "prescriptionAwaitingCosign": "Prescription written. You'll see it here once the clinic approves it."
   },
   "sharedRecord": {
     "heading": "Shared medical record",
@@ -465,7 +887,7 @@
     "reject": "Reject",
     "rejectReasonLabel": "Reason",
     "confirmReject": "Confirm rejection",
-    "navPractitioners": "Practitioner verification",
+    "navPractitioners": "Verification",
     "navReviews": "Reported reviews",
     "reviewsHeading": "Reported reviews",
     "reviewsScopeNote": "A doctor can report a review of themselves; hiding it removes it from the public directory without deleting it — a moderation *mechanism*, not a policy on what's reportable (that's still an open product decision).",
@@ -474,7 +896,21 @@
     "hide": "Hide from directory",
     "hiddenReviewsHeading": "Hidden reviews",
     "noHiddenReviews": "No hidden reviews.",
-    "unhide": "Restore to directory"
+    "unhide": "Restore to directory",
+    "navLabel": "Admin queues",
+    "rejectTitle": "Reject {name}?",
+    "rejectBody": "They'll see your reason and can submit again.",
+    "rejected": "Practitioner rejected.",
+    "view": "View",
+    "verificationStatus": {
+      "unverified": "Not verified",
+      "pending": "Pending review",
+      "verified": "Verified"
+    },
+    "workspaceLabel": "Platform admin",
+    "workspaceDescription": "Verify practitioners and moderate reviews",
+    "roleLabel": "Platform admin",
+    "emailLabel": "Email"
   },
   "onboarding": {
     "roleHeading": "How would you like to use CareConnect?",
@@ -484,7 +920,7 @@
     "practitionerOptionDesc": "Register your practice and get discovered by patients near you.",
     "staffOption": "I'm clinic staff",
     "staffOptionDesc": "Receptionists invited by a clinic.",
-    "staffNote": "Clinic staff? You can't sign up on your own. Your clinic owner adds you from their Staff page, then you sign in with that same phone number and choose \"I'm clinic staff\".",
+    "staffNote": "Clinic staff? You can't sign up on your own. Your clinic owner adds you from their Staff page, and you get an email to set your password.",
     "practitionerHeading": "Register as a healthcare provider",
     "fullNameLabel": "Full name",
     "genderLabel": "Gender",
@@ -518,12 +954,17 @@
       "lab_diagnostic": "Lab / Diagnostic Center"
     },
     "error": "Something went wrong. Please try again.",
-    "becomeProviderLink": "Register as a healthcare provider instead"
+    "becomeProviderLink": "Register as a healthcare provider instead",
+    "setupStepsLabel": "Getting your practice listed",
+    "setupStepRole": "Account type",
+    "setupStepPractice": "Your practice",
+    "setupStepHours": "Working hours",
+    "setupStepVerification": "Verification"
   },
   "account": {
     "heading": "Delete your account",
     "permanentTitle": "This is permanent",
-    "permanentBody": "Your account is deleted straight away and can't be recovered. If you sign up again with the same number you'll start a brand-new account.",
+    "permanentBody": "Your account is deleted straight away and can't be recovered. If you sign up again with the same email you'll start a brand-new account.",
     "whatHappens": "What will happen",
     "ownerClinics": "Your clinic ({clinics}) will be closed and removed from CareConnect, along with its appointments and staff access.",
     "ownerUpcoming": "{count, plural, one {# upcoming appointment} other {# upcoming appointments}} at your clinic will be cancelled, and those patients will be notified.",
@@ -540,5 +981,62 @@
     "cancel": "Cancel",
     "link": "Delete account",
     "deletedNotice": "Your account has been deleted."
+  },
+  "audit": {
+    "refused": {
+      "title": "Not shown",
+      "body": "We couldn't record this access, so the medical information wasn't shown. Please try again in a moment."
+    },
+    "saved": {
+      "title": "Saved, but not recorded",
+      "body": "Your change was saved, but we couldn't record it in the access log. Please don't submit it again."
+    }
+  },
+  "ui": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "stepDone": "done",
+    "stepOf": "Step {n} of {total}"
+  },
+  "desk": {
+    "workspaceLabel": "Front desk",
+    "title": "Front desk · {clinic}",
+    "nav": {
+      "queue": "Queue",
+      "patients": "Patients",
+      "clinic": "Clinic"
+    }
+  },
+  "partner": {
+    "workspaceLabel": "Partner portal",
+    "previewNote": "Preview: partner accounts aren't live yet",
+    "previewUser": "Preview",
+    "previewRole": "Lab / pharmacy partner",
+    "nav": {
+      "overview": "Overview"
+    },
+    "overviewHeading": "Labs and pharmacies on CareConnect",
+    "overviewBody": "Partners will receive orders from clinics and send results and dispatch updates back to the patient's record.",
+    "labTitle": "Labs",
+    "labItems": "Incoming test orders · Sample collection and status · Upload results to the patient's record",
+    "pharmacyTitle": "Pharmacies",
+    "pharmacyItems": "Incoming prescriptions · Stock substitutions · Dispatch and delivery status"
+  },
+  "verifyDevice": {
+    "setUpHeading": "Set up your authenticator",
+    "setUpPrompt": "Your clinic asks for a second step when you sign in on a new device. Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator or similar), then enter the 6-digit code it shows.",
+    "verifyHeading": "Verify this device",
+    "verifyPrompt": "Your clinic asks for a second step on new devices. Enter the 6-digit code from your authenticator app.",
+    "loading": "Loading",
+    "unavailable": "The second step isn't available right now. Try again in a moment, or ask your clinic owner.",
+    "qrAlt": "QR code for your authenticator app",
+    "manualKey": "Can't scan? Enter this key in the app instead:",
+    "codeLabel": "6-digit code",
+    "rememberNote": "This device is remembered for 30 days.",
+    "submit": "Verify",
+    "wrongCode": "That code didn't work. Check the time on your phone and try the newest code.",
+    "lostDevice": "Lost your phone? Ask your clinic owner to reset your authenticator from the Staff page.",
+    "signOut": "Sign out",
+    "locked": "Too many wrong codes. Try again in 15 minutes, or ask your clinic owner to reset your authenticator."
   }
 }

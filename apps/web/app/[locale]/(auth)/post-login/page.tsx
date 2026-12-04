@@ -1,5 +1,7 @@
 import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
 import { getMe, type MeResponse } from "@/lib/api/me";
+import { staffHome } from "@/lib/staff-access";
 
 type ClinicStaffRow = MeResponse["clinicStaff"][number];
 
@@ -17,23 +19,31 @@ type ClinicStaffRow = MeResponse["clinicStaff"][number];
  * The login page already rejects a card the number doesn't hold (see
  * AuthService.checkRoleEligibility), so the hint is trustworthy here. With
  * no hint — a deep link's `next`, or a session that skipped the cards — it
- * falls back to the account's "most senior" role: doctor clinic, then
- * receptionist clinic, then patient, then onboarding for a brand-new
+ * falls back to the account's "most senior" role: a clinic where they're
+ * a doctor (owner, doctor, junior doctor), then one where they're other
+ * staff (receptionist, nurse, billing), then patient, then onboarding for a brand-new
  * account.
  */
 export default async function PostLoginPage(props: PageProps<"/[locale]/post-login">) {
   const sp = await props.searchParams;
-  const roleHint = typeof sp.roleHint === "string" ? sp.roleHint : undefined;
   const me = await getMe();
+  // The card picked at sign-in, else the one picked at sign-up (stored on
+  // the account, since confirming the email comes back without it).
+  const signupRole = await createClient()
+    .then((supabase) => supabase.auth.getUser())
+    .then(({ data }) => data.user?.user_metadata?.signup_role as string | undefined)
+    .catch(() => undefined);
+  const roleHint = typeof sp.roleHint === "string" ? sp.roleHint : signupRole;
 
   const active = me.clinicStaff.filter((s) => s.status === "active");
-  // Owner before junior doctor, so a doctor who owns a clinic and also
-  // helps out at another lands on their own.
-  const doctorClinic =
-    active.find((s) => s.role === "owner") ?? active.find((s) => s.role === "junior_doctor");
-  const receptionistClinic = active.find((s) => s.role === "receptionist");
+  // Most senior first, so a doctor who owns a clinic and also helps out at
+  // another lands on their own.
+  const firstWithRole = (...roles: string[]) =>
+    roles.map((r) => active.find((s) => s.role === r)).find(Boolean);
+  const doctorClinic = firstWithRole("owner", "doctor", "junior_doctor");
+  const receptionistClinic = firstWithRole("receptionist", "nurse", "billing");
 
-  const toClinic = (s: ClinicStaffRow) => redirect(`/clinic/${s.clinicSlug}/today`);
+  const toClinic = (s: ClinicStaffRow) => redirect(staffHome(s));
 
   if (roleHint === "staff" && receptionistClinic) {
     toClinic(receptionistClinic);

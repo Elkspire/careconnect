@@ -1,0 +1,179 @@
+# Testing locally
+
+Run the whole app on your machine against a local database, with demo
+accounts and a queue for today. Nothing touches staging, and no SMS,
+WhatsApp, email or push message is sent.
+
+## One-time setup
+
+- Node 20+ and pnpm, then `pnpm install` from the repo root
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- The [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started)
+
+Your `apps/api/.env` and `apps/web/.env.local` can stay pointed at staging.
+`pnpm dev:local` overrides them for that run only.
+
+## Start
+
+Start Docker Desktop, wait until it says it's running, then from the repo root:
+
+```bash
+pnpm dev:local
+```
+
+This starts local Supabase if it isn't running (the first time downloads
+images and takes a few minutes), loads the demo data, then runs the web app on
+http://localhost:3000 and the API on http://127.0.0.1:3001. Ctrl+C stops the
+apps. Supabase keeps running in Docker until you run `supabase stop`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev:local` | Start everything; moves the demo queue to today |
+| `pnpm dev:local --reset` | Wipe the local database back to the seed first |
+| `pnpm dev:local --seed` | Only refresh the demo data (apps already running) |
+| `supabase stop` | Stop the local database (data is kept) |
+
+Studio, at http://127.0.0.1:54323, lets you look at and edit the local tables.
+
+## Accounts
+
+Sign in with the email; the password is always **careconnect123**.
+
+| Email | Who | Where to start |
+| --- | --- | --- |
+| ayesha.khan@example.com | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
+| nadia.hussain@example.com | Nadia Hussain, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
+| hina.shah@example.com | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
+| usman.tariq@example.com | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
+| sadia.bibi@example.com | Sadia Bibi, nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
+| imran.ali@example.com | Imran Ali, billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
+| admin@example.com | Platform admin | /admin/practitioners |
+| bilal.ahmed@example.com | Patient, Bilal Ahmed | / |
+
+These accounts exist only in your local database. To use them on the
+staging site, see [staging-demo.md](staging-demo.md).
+
+Each start re-creates today's demo queue around the current time: a completed
+visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA.
+Anything you did to those demo appointments (vitals, notes) is cleared then.
+Everything else you create stays until `--reset`.
+
+**Emails.** Sign-up confirmations, staff and patient invites and password
+resets are real emails, caught locally by Mailpit at http://127.0.0.1:54324.
+Open the email there and click its link (it goes to http://localhost:3000).
+Any made-up address works, e.g. `new.nurse@example.com`.
+
+## What to check
+
+**Signing in** (http://localhost:3000/login)
+- Email and password; the role cards still say which kind of account it is
+- "Create account": a patient or practitioner signs up, gets a confirmation email in Mailpit, and lands in the app after clicking it
+- "Forgot password?": a reset email in Mailpit, then choose a new password
+- Staff → Invite (as the owner) a new email: the invite email in Mailpit leads to "Choose your password", then their workspace
+- Phone numbers no longer sign anyone in; a patient's mobile is a contact number on their profile
+
+**Clinic workspace** (owner)
+- Navy sidebar on the left; today's date under the clinic name at the top
+- Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
+- Today: KPI cards, the queue, check in, record vitals, attach a report
+- The junior doctor sees fewer menu items than the owner, and only their assigned patients
+
+**Patients** (Patients in the sidebar)
+- Every patient and family member has an MRN (CC-#####); columns for CNIC / B-Form, acuity, status and primary doctor
+- Tabs: All, Current, New, Discharged, High priority; acuity chips; search by name, MRN, CNIC or phone
+- As the receptionist, CNICs are masked (61101-•••••••-3) but searching the full number still finds the patient
+- Open a patient: "Edit care details" sets acuity, primary doctor and discharge (doctors and nurses); the front desk can add the CNIC / B-Form
+- Status works itself out: New until the first visit, then Current; Discharged until they visit again
+- As the patient (bilal.ahmed@example.com): Home shows your MRN, mobile and CNIC; Family lets you add a child's B-Form
+
+**Patients list** (Patients in the sidebar)
+- Data check banner: possible duplicates, patients missing a CNIC, vitals older than 90 days (Zubaida Khan). "Review issues" lists each; the X hides it until the numbers change
+- Filters: search, provider, payer, city, age range, acuity, favorites (star a patient first); tab counts follow the filters
+- Click a name: the side panel shows phone, CNIC, next appointment, payer, city, family, and the latest vitals for staff who can see records
+- "Add patient" (front desk and clinical staff): a new household gets an account on their mobile; "Link to family account" adds them as a family member instead. A CNIC or mobile already on CareConnect is caught before anything is created
+- "Export" (owner only) downloads the filtered list as CSV; it appears under Exports in the Audit trail
+
+**Duplicates** (Patients, as the receptionist or a doctor)
+- The data check above the list counts possible duplicates and patients missing a CNIC; "Review duplicates" lists them side by side
+- Two are in the demo: "M. Imran Qureshi" (same CNIC as Muhammad Imran Qureshi) and Bilal Ahmed added as his own family member (same mobile and date of birth)
+- "Review & merge": choose which record to keep. The other disappears from the list, its MRN still finds the kept one, and its visits show in the kept record's history ("from CC-…")
+- "Undo merge" on either record separates them again; "Not the same person" stops flagging a pair
+- Each merge, undo and dismissal is in the owner's Audit trail under Edits
+
+**Roles and permissions** (Staff page, as the owner)
+- The Role permissions table matches the plan: 11 permissions across owner, doctor, junior doctor, nurse, receptionist and billing
+- The receptionist can't open clinical records until you invite them with "View patient records" switched on
+- The nurse can read and write notes and vitals, but the prescription form is read-only
+- Billing staff see only Notifications
+
+**Co-sign** (junior doctor, then owner)
+- As the junior doctor, open Ayesha Siddiqui's visit from Today, save a note, then a prescription: it says it's waiting for the owner's co-sign
+- As the owner, Today shows "1 prescription waiting for your co-sign"; Review → "Co-sign and send to patient"
+- The owner gets an in-app notification when it's written
+
+**Security** (owner, Security in the sidebar)
+- Mask numbers: the receptionist sees patients' numbers as 92300••••321; the owner and doctors see them in full
+- Auto-lock: staff are signed out after 10 idle minutes and land on sign-in with a note saying why
+- Recording consent is saved, marked "Not live yet" until video consults exist
+
+**Second sign-in step** (owner, Security → "Second sign-in step on new devices")
+- Off by default. Switch it on and save: you go straight to setting up an authenticator app (Google or Microsoft Authenticator: scan the QR code, enter the 6-digit code)
+- Sign in as the receptionist in another browser: set-up first, then the desk. A third browser asks only for a code
+- Five wrong codes lock it for 15 minutes; a used code doesn't work twice
+- Staff → "Reset authenticator" for someone who lost their phone: they set it up again
+- Switch it off again when you're done, or every demo sign-in will ask for a code
+
+**Audit trail** (owner, Audit trail in the sidebar)
+- All / Views / Edits / Exports / Security, plus person and date filters
+- Sign in as anyone through the sign-in page: Security shows it, with browser and IP
+- Inviting or removing staff, security changes, verified devices and resets all appear under Security
+
+**Front desk** (receptionist, or owner via "Front desk" in the sidebar)
+- Narrow icon rail: Queue, Patients, Clinic
+- Check a patient in here, then open the clinic's Today page: it shows there too
+- The junior doctor is refused at /desk/khan-skin-clinic-gulberg
+
+**Admin** (admin@example.com)
+- Verification and Reported reviews in the sidebar, with how many are waiting
+- The patient opening /admin/practitioners gets the normal site header and an access message
+
+**Patient** (bilal.ahmed@example.com)
+- Same navy sidebar: My account, Find a doctor, appointments, family, records, notifications
+- Top bar greets the patient by name with today's date
+- Booking (Find a doctor → a doctor → a clinic) ends on a booking page inside the sidebar frame
+
+**Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
+
+**UI kit:** /ui-kit has every shared component. Use Light / Dark at the top;
+open the modal and drawer in dark too.
+
+**Every screen, also:**
+- Urdu from the language menu: everything flips right to left, sidebar on the right
+- Phone width (browser dev tools, ~390px): sidebar becomes a strip across the top, no sideways scrolling
+
+## Automated tests
+
+With local Supabase running:
+
+```bash
+pnpm test                                   # unit tests, all apps
+pnpm --filter @careconnect/api test:e2e     # API against the local database
+pnpm build && pnpm lint && pnpm typecheck
+```
+
+The e2e tests use the same local database as `pnpm dev:local`. They create
+their own users and don't depend on the demo data.
+
+## When something goes wrong
+
+- **"Docker isn't running"**: start Docker Desktop and wait for it to finish starting.
+- **"Port 3000 is already in use"** or **"Another next dev server is already
+  running"**: another `pnpm dev` is running. Stop it first (Next.js allows only
+  one dev server per app). If something else needs those ports, pick others:
+  `WEB_PORT=3100 API_PORT=3101 pnpm dev:local`.
+- **"Invalid or expired token" after signing in**: the web app and API are
+  talking to different databases, usually because they were started with plain
+  `pnpm dev` (which uses the `.env` files, i.e. staging). Use `pnpm dev:local`.
+- **Demo data fails to load after pulling new migrations**: `pnpm dev:local --reset`.
+- **A demo account's password is wrong**: run `pnpm dev:local --seed` to reset the demo accounts.
+- **No email in Mailpit**: Supabase reads `config.toml` only when it starts; run `supabase stop`, then `pnpm dev:local`.

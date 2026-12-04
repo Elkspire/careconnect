@@ -17,7 +17,7 @@ import { LanguageSelectField } from "@/components/language-select-field";
 
 export default async function PatientDashboardPage(props: PageProps<"/[locale]/patient">) {
   const { locale } = await props.params;
-  const profileError = (await props.searchParams).profileError === "1";
+  const profileError = (await props.searchParams).profileError;
   const [t, tOnboarding, tAccount, profile, familyMembers, appointments, records] = await Promise.all([
     getTranslations("patient"),
     getTranslations("onboarding"),
@@ -49,8 +49,22 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
           )}
           {profileError && (
             <div className="mb-5">
-              <Alert tone="danger" title={t("profileSaveError")} />
+              <Alert
+                tone="danger"
+                title={
+                  profileError === "nationalId"
+                    ? t("nationalIdInvalid")
+                    : profileError === "phone"
+                      ? t("phoneInvalid")
+                      : t("profileSaveError")
+                }
+              />
             </div>
+          )}
+          {profile && (
+            <p className="mb-4 text-sm text-text-muted">
+              {t("mrnLabel")} <b className="font-semibold text-text">{profile.mrn}</b>
+            </p>
           )}
 
           <form action={action} className="flex flex-col gap-4">
@@ -60,7 +74,29 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                 name="fullName"
                 required
                 defaultValue={profile?.fullName}
-                className="tap-target w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+              />
+            </FormField>
+            <FormField label={t("mobileLabel")} hint={t("mobileHint")}>
+              <input
+                type="tel"
+                name="phone"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="0300 1234567"
+                defaultValue={profile?.phone ?? ""}
+                className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+              />
+            </FormField>
+            <FormField label={t("cnicLabel")} hint={t("cnicHint")}>
+              <input
+                type="text"
+                name="nationalId"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="00000-0000000-0"
+                defaultValue={profile?.nationalId ?? ""}
+                className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
               />
             </FormField>
             <LanguageSelectField

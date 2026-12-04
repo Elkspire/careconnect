@@ -15,20 +15,25 @@ import { Alert } from "@/components/ui/alert";
 import { ListRow } from "@/components/ui/list-row";
 import { FormField } from "@/components/ui/form-field";
 import {
+  cosignPrescriptionAction,
   saveClinicalNoteAction,
   saveClinicalPrescriptionAction,
 } from "../../../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { AuditNotice } from "@/components/audit-notice";
+import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
+import { can } from "@/lib/staff-access";
 
 const PRESCRIPTION_ROWS = 8;
 const inputClasses =
-  "tap-target w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100";
+  "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
 
 export default async function ClinicalNotePage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/clinical-notes/[appointmentId]">,
 ) {
   const { locale, clinicSlug, appointmentId } = await props.params;
   const sp = await props.searchParams;
+  const notice = auditNoticeFrom(sp.audit);
   const warned = typeof sp.warned === "string" ? sp.warned.split(",").filter(Boolean) : [];
   const [t, staffCtx] = await Promise.all([
     getTranslations("clinic"),
@@ -39,13 +44,16 @@ export default async function ClinicalNotePage(
   }
   const clinicId = staffCtx.clinicId;
 
-  // Server-side role check — not just an absent nav link. The API already
-  // enforces this (ClinicalController requires owner/junior_doctor via
-  // ClinicRoleGuard), this is a second, independent check so the page
-  // itself never even fetches clinical data for a receptionist. Matches
-  // the plan's requirement that the clinical/receptionist boundary isn't
-  // UI hiding on either side.
-  if (staffCtx.role !== "owner" && staffCtx.role !== "junior_doctor") {
+  // Server-side check — not just an absent nav link. The API enforces the
+  // same permissions (ClinicalController via ClinicRoleGuard); this is a
+  // second, independent check so the page never even fetches clinical
+  // data for someone without viewRecords.
+  const canEditNote = can(staffCtx, "editRecords");
+  const canPrescribe = can(staffCtx, "writePrescriptions");
+  // Without "Sign without co-sign", what they prescribe waits for the owner.
+  const needsCosign = canPrescribe && !can(staffCtx, "signWithoutCosign");
+  const isOwner = staffCtx.role === "owner";
+  if (!can(staffCtx, "viewRecords")) {
     return (
       <div className="max-w-xl">
         <Alert tone="warning" title={t("accessDenied")} />
@@ -53,12 +61,36 @@ export default async function ClinicalNotePage(
     );
   }
 
-  const [note, allergies, prescriptionItems, vitals] = await Promise.all([
-    getClinicalNote(clinicId, appointmentId),
-    getAppointmentAllergies(clinicId, appointmentId),
-    getPrescription(clinicId, appointmentId),
-    getVitals(clinicId, appointmentId),
-  ]);
+  const allergyWarning = warned.length > 0 && (
+    <div role="alert" className="my-4">
+      <Alert
+        tone="danger"
+        title={t("allergyWarningTitle")}
+        description={t("allergyWarningBody", { drugs: warned.join(", ") })}
+      />
+    </div>
+  );
+
+  const clinical = await unlessRefused(
+    Promise.all([
+      getClinicalNote(clinicId, appointmentId),
+      getAppointmentAllergies(clinicId, appointmentId),
+      getPrescription(clinicId, appointmentId),
+      getVitals(clinicId, appointmentId),
+    ]),
+  );
+  if (!clinical) {
+    // No form either: an empty one would overwrite a note we can't see.
+    return (
+      <div className="max-w-2xl">
+        <PageHeader icon={NotebookPen} kicker="CareConnect" title={t("notesHeading")} />
+        {allergyWarning}
+        {notice === "saved" && <AuditNotice kind="saved" />}
+        <AuditNotice kind="refused" />
+      </div>
+    );
+  }
+  const [note, allergies, prescriptionItems, vitals] = clinical;
   const action = saveClinicalNoteAction.bind(
     null,
     locale,
@@ -74,11 +106,21 @@ export default async function ClinicalNotePage(
     clinicId,
     appointmentId,
   );
+  const cosignAction = cosignPrescriptionAction.bind(
+    null,
+    locale,
+    clinicSlug,
+    clinicId,
+    appointmentId,
+  );
+  const awaitingCosign = note?.prescriptionAwaitingCosign ?? false;
   const rows = Array.from({ length: PRESCRIPTION_ROWS }, (_, i) => prescriptionItems[i] ?? null);
 
   return (
     <div className="max-w-2xl">
       <PageHeader icon={NotebookPen} kicker="CareConnect" title={t("notesHeading")} />
+
+      {notice && <AuditNotice kind={notice} />}
 
       {allergies.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2">
@@ -114,7 +156,7 @@ export default async function ClinicalNotePage(
               )}
             </div>
             <small className="mt-2 block text-xs text-text-muted">
-              {t("recordedByLabel", { name: vitals.recordedByName ?? vitals.recordedByPhone ?? "" })}
+              {t("recordedByLabel", { name: vitals.recordedByName ?? vitals.recordedByEmail ?? "" })}
             </small>
           </>
         ) : (
@@ -122,15 +164,7 @@ export default async function ClinicalNotePage(
         )}
       </Card>
 
-      {warned.length > 0 && (
-        <div className="mt-4">
-          <Alert
-            tone="danger"
-            title={t("allergyWarningTitle")}
-            description={t("allergyWarningBody", { drugs: warned.join(", ") })}
-          />
-        </div>
-      )}
+      {allergyWarning}
 
       <Card padding="lg" className="mt-6">
         <div className="mb-4 flex items-center gap-2">
@@ -138,6 +172,8 @@ export default async function ClinicalNotePage(
           <b className="font-semibold text-text">{t("notesHeading")}</b>
         </div>
         <form action={action} className="flex flex-col gap-4">
+          {/* Read-only for those who may view but not edit. */}
+          <fieldset disabled={!canEditNote} className="contents">
           <FormField label={t("notesLabel")}>
             <textarea
               name="notes"
@@ -155,11 +191,14 @@ export default async function ClinicalNotePage(
               className={inputClasses}
             />
           </FormField>
+          </fieldset>
+          {canEditNote && (
           <SubmitButton
             className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
           >
             {t("saveNote")}
           </SubmitButton>
+          )}
         </form>
       </Card>
 
@@ -168,8 +207,33 @@ export default async function ClinicalNotePage(
           <div className="mb-4 flex items-center gap-2">
             <Pill aria-hidden className="size-4 text-primary-600" />
             <b className="font-semibold text-text">{t("prescriptionHeading")}</b>
+            {!awaitingCosign && note.prescriptionCosignedAt && prescriptionItems.length > 0 && (
+              <Badge tone="green">{t("cosign.cosignedBadge")}</Badge>
+            )}
           </div>
+          {awaitingCosign && (
+            <div className="mb-4 flex flex-col gap-3">
+              <Alert
+                tone="warning"
+                title={t("cosign.awaitingTitle")}
+                description={
+                  note.prescribedByName
+                    ? t("cosign.awaitingBodyBy", { name: note.prescribedByName })
+                    : t("cosign.awaitingBody")
+                }
+              />
+              {isOwner && (
+                <form action={cosignAction} className="flex flex-wrap items-center gap-3">
+                  <SubmitButton className="tap-target rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800">
+                    {t("cosign.cosignButton")}
+                  </SubmitButton>
+                  <span className="text-xs text-text-muted">{t("cosign.ownerEditHint")}</span>
+                </form>
+              )}
+            </div>
+          )}
           <form action={prescriptionAction} className="flex flex-col gap-3">
+            <fieldset disabled={!canPrescribe} className="contents">
             {rows.map((item, i) => (
               <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
                 <input
@@ -219,11 +283,17 @@ export default async function ClinicalNotePage(
               </span>
             </label>
 
+            </fieldset>
+            {needsCosign && (
+              <p className="text-xs text-text-muted">{t("cosign.needsCosignHint")}</p>
+            )}
+            {canPrescribe && (
             <SubmitButton
               className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
             >
               {t("savePrescription")}
             </SubmitButton>
+            )}
           </form>
         </Card>
       )}

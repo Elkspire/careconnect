@@ -6,8 +6,17 @@ import {
   createPractitionerLeaveSchema,
   inviteStaffSchema,
   recordVitalsSchema,
+  addPatientSchema,
+  patientListQuerySchema,
+  patientSubjectSchema,
+  dismissDuplicateSchema,
+  mergePatientsSchema,
+  updatePatientCareSchema,
+  updatePatientIdentitySchema,
+  updateSecuritySettingsSchema,
   upsertMedicalSummarySchema,
   upsertPractitionerClinicSchema,
+  updateQuietHoursSchema,
 } from '@careconnect/validation';
 import { createZodDto } from 'nestjs-zod';
 
@@ -26,6 +35,9 @@ export class UpsertMedicalSummaryDto extends createZodDto(
   upsertMedicalSummarySchema,
 ) {}
 export class AssignPatientDto extends createZodDto(assignPatientSchema) {}
+export class UpdateSecuritySettingsDto extends createZodDto(
+  updateSecuritySettingsSchema,
+) {}
 export class RecordVitalsDto extends createZodDto(recordVitalsSchema) {}
 // fileName/mimeType come from the uploaded file itself (multer), not a
 // separately-typed form field — see ClinicController.attachRecord and
@@ -33,3 +45,15 @@ export class RecordVitalsDto extends createZodDto(recordVitalsSchema) {}
 export class AttachVaultRecordDto extends createZodDto(
   attachVaultRecordSchema.omit({ fileName: true, mimeType: true }),
 ) {}
+export class UpdatePatientCareDto extends createZodDto(
+  updatePatientCareSchema,
+) {}
+export class UpdatePatientIdentityDto extends createZodDto(
+  updatePatientIdentitySchema,
+) {}
+export class MergePatientsDto extends createZodDto(mergePatientsSchema) {}
+export class DismissDuplicateDto extends createZodDto(dismissDuplicateSchema) {}
+export class PatientListQueryDto extends createZodDto(patientListQuerySchema) {}
+export class AddPatientDto extends createZodDto(addPatientSchema) {}
+export class PatientSubjectDto extends createZodDto(patientSubjectSchema) {}
+export class UpdateQuietHoursDto extends createZodDto(updateQuietHoursSchema) {}

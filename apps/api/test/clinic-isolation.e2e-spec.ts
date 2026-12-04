@@ -4,6 +4,7 @@ import {
   clinicalNotes,
   clinics,
   clinicStaff,
+  organisations,
   patientAssignments,
   patientRecords,
   waitlistEntries,
@@ -48,7 +49,17 @@ describe('Clinic data isolation (e2e)', () => {
   });
   afterAll(async () => {
     await releaseAppointments(t, [patient.id]);
-    await t.db.delete(clinics).where(eq(clinics.id, clinicB));
+    // Remove clinic B's whole practice (its organisation), not just the
+    // branch, so no empty organisation is left behind.
+    const [b] = await t.db
+      .select({ organisationId: clinics.organisationId })
+      .from(clinics)
+      .where(eq(clinics.id, clinicB));
+    if (b) {
+      await t.db
+        .delete(organisations)
+        .where(eq(organisations.id, b.organisationId));
+    }
     await t.close();
   });
 
@@ -76,7 +87,19 @@ describe('Clinic data isolation (e2e)', () => {
       '/staff',
       '/analytics',
       '/patient-assignments',
+      '/quiet-hours',
     ])('GET %s -> 403', (route) => asOwnerB('get', `${A}${route}`).expect(403));
+
+    it("cannot change clinic A's quiet hours -> 403", async () => {
+      await asOwnerB('put', `${A}/quiet-hours`)
+        .send({ quietStart: '00:00', quietEnd: '23:59' })
+        .expect(403);
+      const [row] = await t.db
+        .select({ quietStart: clinics.quietStart })
+        .from(clinics)
+        .where(eq(clinics.id, SEED.clinicId));
+      expect(row?.quietStart).toBeNull();
+    });
 
     it('cannot open the patient, their records or notes -> 403', async () => {
       await asOwnerB('get', `${A}/patients/${patient.id}`).expect(403);
@@ -371,6 +394,8 @@ describe('Clinic data isolation (e2e)', () => {
           userId: ownerB.id,
           role: 'receptionist',
           status: 'active',
+          // As invited: clinical records off (ROLE_PERMISSION_OFF_BY_DEFAULT).
+          revokedPermissions: ['viewRecords'],
         })
         .returning();
       try {

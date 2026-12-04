@@ -75,3 +75,15 @@ export class StaffInvitedEvent {
     public readonly invitedBy: string,
   ) {}
 }
+
+export const EVENT_PRESCRIPTION_AWAITING_COSIGN =
+  'prescription.awaiting_cosign';
+
+/** A prescription was saved by someone without "Sign without co-sign" — tells the owner it's waiting for them. */
+export class PrescriptionAwaitingCosignEvent {
+  constructor(
+    public readonly clinicId: string,
+    public readonly appointmentId: string,
+    public readonly prescribedBy: string,
+  ) {}
+}

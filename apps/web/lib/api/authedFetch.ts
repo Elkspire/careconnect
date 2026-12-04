@@ -1,9 +1,61 @@
+import { cookies, headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { DEVICE_TOKEN_HEADER, SECOND_STEP_REQUIRED } from "@careconnect/shared-types";
 import { createClient } from "@/lib/supabase/server";
 import { apiFetch } from "./config";
+
+/** httpOnly cookie holding this device's token once it passed the second sign-in step. */
+export const DEVICE_COOKIE = "cc-device";
+
+/**
+ * What the API records about where a request came from: this app calls it
+ * from the server, so it passes on its visitor's address and browser, and
+ * the device's second-step token if it has one.
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  try {
+    const [h, c] = await Promise.all([headers(), cookies()]);
+    const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || "";
+    const device = c.get(DEVICE_COOKIE)?.value;
+    return {
+      ...(ip ? { "x-client-ip": ip } : {}),
+      ...(h.get("user-agent") ? { "x-client-user-agent": h.get("user-agent")! } : {}),
+      ...(device ? { [DEVICE_TOKEN_HEADER]: device } : {}),
+    };
+  } catch {
+    // Outside a request (build time): nothing to pass on.
+    return {};
+  }
+}
 
 export class UnauthenticatedError extends Error {
   constructor() {
     super("Not authenticated");
+  }
+}
+
+/** A response the API refused or failed, with the machine-readable `code` if it sent one. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    /** The parsed response, or {} if it wasn't a JSON object. */
+    readonly body: Record<string, unknown> = {},
+  ) {
+    super(message);
+  }
+
+  get code(): unknown {
+    return this.body.code;
+  }
+}
+
+function parseErrorBody(body: string): Record<string, unknown> {
+  try {
+    const parsed: unknown = JSON.parse(body);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
   }
 }
 
@@ -21,21 +73,31 @@ export async function authedFetch(path: string, init?: RequestInit): Promise<Res
   // fetch sets the multipart boundary itself only when it's left unset.
   const isFormData = init?.body instanceof FormData;
 
-  return apiFetch(path, {
+  const res = await apiFetch(path, {
     ...init,
     headers: {
       ...(isFormData ? {} : { "Content-Type": "application/json" }),
+      ...(await visitorHeaders()),
       ...init?.headers,
       Authorization: `Bearer ${session.access_token}`,
     },
     cache: "no-store",
   });
+  // The clinic asks for an authenticator code on new devices and this one
+  // hasn't given it: whatever page asked, verify the device first.
+  if (res.status === 403) {
+    const body = parseErrorBody(await res.clone().text());
+    if (body.code === SECOND_STEP_REQUIRED) {
+      redirect("/verify-device");
+    }
+  }
+  return res;
 }
 
 export async function parseJsonOrThrow<T>(res: Response, context: string): Promise<T> {
   if (!res.ok) {
     const body = await res.text();
-    throw new Error(`${context} failed: ${res.status} ${body}`);
+    throw new ApiError(`${context} failed: ${res.status} ${body}`, res.status, parseErrorBody(body));
   }
   const text = await res.text();
   // Confirmed root cause of a real page crash (patient vault page):

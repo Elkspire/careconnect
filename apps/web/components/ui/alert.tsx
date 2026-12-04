@@ -24,7 +24,7 @@ export function Alert({
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
       <div>
         <p className="font-semibold">{title}</p>
-        {description && <p className="mt-0.5 text-sm opacity-90">{description}</p>}
+        {description && <div className="mt-0.5 text-sm opacity-90">{description}</div>}
       </div>
     </div>
   );

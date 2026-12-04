@@ -3,16 +3,29 @@ import type {
   InviteStaffInput,
   RecordVitalsInput,
   UpsertMedicalSummaryInput,
+  AddPatientInput,
+  PatientListQuery,
+  UpdatePatientCareInput,
+  UpdatePatientIdentityInput,
+  UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
+  UpdateQuietHoursInput,
   WeeklyTimings,
 } from "@careconnect/validation";
+import type {
+  ClinicStaffRole,
+  PatientAcuity,
+  PatientPayer,
+  PatientStatus,
+} from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
 
+/** A branch of a clinic organisation (see supabase 0027_organisations.sql). */
 export interface Clinic {
   id: string;
   slug: string;
-  ownerPractitionerId: string;
+  organisationId: string;
   name: string;
   city: string;
   area: string;
@@ -37,13 +50,63 @@ export interface TodayAppointment {
   patientPhone: string | null;
 }
 
+/** The practice's own notes on a patient (shared by its branches). */
+export interface PatientCare {
+  acuity: PatientAcuity | null;
+  status: PatientStatus;
+  primaryDoctorId: string | null;
+  primaryDoctorName: string | null;
+  dischargedAt: string | null;
+}
+
+/** Another record at the practice, as shown in a duplicate warning or a merge. */
+export interface PracticePerson {
+  patientId: string;
+  familyMemberId: string | null;
+  fullName: string | null;
+  mrn: string | null;
+  /** Masked like the rest of the record for staff who aren't doctors. */
+  nationalId: string | null;
+  dob: string | null;
+  phone: string | null;
+}
+
+export type DuplicateReason = "nationalId" | "phoneDob";
+
+/** What a record's page says about duplicates and merges at this practice. */
+export interface MergeView {
+  /** This record was merged into another: the clinic shows that one. */
+  mergedInto: (PracticePerson & { mergeId: string }) | null;
+  /** Records merged into this one. */
+  mergedHere: Array<PracticePerson & { mergeId: string; mergedAt: string }>;
+  possibleDuplicates: Array<PracticePerson & { reasons: DuplicateReason[] }>;
+}
+
 export interface ClinicPatient {
   patientId: string;
   familyMemberId: string | null;
   fullName: string;
   guardianFullName: string | null;
+  /** CC-#####. */
+  mrn: string;
+  /** CNIC or B-Form; masked (61101-•••••••-3) for staff who aren't doctors when the clinic masks them. */
+  nationalId: string | null;
+  dob: string | null;
+  gender: string | null;
   phone: string | null;
-  lastVisit: string;
+  /** Null for someone the clinic registered who hasn't visited yet. */
+  lastVisit: string | null;
+  payer: PatientPayer | null;
+  /** The household's city. */
+  city: string | null;
+  /** When vitals were last recorded at this branch (the data check's "older than 90 days"). */
+  vitalsRecordedAt: string | null;
+  /** Starred by the signed-in staff member. */
+  favorite: boolean;
+  acuity: PatientAcuity | null;
+  status: PatientStatus;
+  primaryDoctorId: string | null;
+  primaryDoctorName: string | null;
 }
 
 export interface ClinicWaitlistEntry {
@@ -64,7 +127,7 @@ export interface ClinicStaffMember {
   id: string;
   clinicId: string;
   userId: string;
-  role: string;
+  role: ClinicStaffRole;
   status: string;
   revokedPermissions: string[];
   fullName: string | null;
@@ -76,6 +139,8 @@ export interface ClinicAppointmentSummary {
   appointmentId: string;
   scheduledStart: string;
   status: string;
+  /** Set when the visit came from a record merged into this one: that record's MRN. */
+  fromMrn?: string | null;
 }
 
 export interface ClinicFamilyMemberSummary {
@@ -84,23 +149,32 @@ export interface ClinicFamilyMemberSummary {
   lastVisit: string;
 }
 
-export interface ClinicPatientDetail {
+export interface ClinicPatientDetail extends MergeView {
   patient: {
     patientId: string;
     fullName: string;
+    mrn: string;
+    nationalId: string | null;
+    payer: PatientPayer | null;
+    city: string | null;
     phone: string | null;
     email: string | null;
     gender: string | null;
     dob: string | null;
   };
+  care: PatientCare;
   appointments: ClinicAppointmentSummary[];
   familyMembers: ClinicFamilyMemberSummary[];
 }
 
-export interface ClinicFamilyMemberDetail {
+export interface ClinicFamilyMemberDetail extends MergeView {
   familyMember: {
     familyMemberId: string;
     fullName: string;
+    mrn: string;
+    nationalId: string | null;
+    payer: PatientPayer | null;
+    guardianCity: string | null;
     relationship: string;
     gender: string | null;
     dob: string | null;
@@ -108,6 +182,7 @@ export interface ClinicFamilyMemberDetail {
     guardianFullName: string;
     guardianPhone: string | null;
   };
+  care: PatientCare;
   appointments: ClinicAppointmentSummary[];
 }
 
@@ -162,7 +237,7 @@ export interface Vitals {
   temperatureF: string | null;
   recordedBy: string;
   recordedByName: string | null;
-  recordedByPhone: string | null;
+  recordedByEmail: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -190,9 +265,124 @@ export async function checkIn(clinicId: string, appointmentId: string): Promise<
   await parseJsonOrThrow(res, "Check in patient");
 }
 
-export async function listClinicPatients(clinicId: string): Promise<ClinicPatient[]> {
-  const res = await authedFetch(`/clinics/${clinicId}/patients`);
+/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone and CNIC / B-Form. */
+export function patientListQuery(filters: Partial<PatientListQuery>): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") params.set(key, String(value).trim());
+  }
+  return params.size > 0 ? `?${params}` : "";
+}
+
+export async function listClinicPatients(
+  clinicId: string,
+  filters: Partial<PatientListQuery> = {},
+): Promise<ClinicPatient[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients${patientListQuery(filters)}`);
   return parseJsonOrThrow(res, "List clinic patients");
+}
+
+/** The list as CSV (owner only); the API puts the export on the audit trail. */
+export async function exportClinicPatients(
+  clinicId: string,
+  filters: Partial<PatientListQuery>,
+): Promise<Response> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/export${patientListQuery(filters)}`);
+  if (!res.ok) {
+    throw new Error(`Export patients failed: ${res.status}`);
+  }
+  return res;
+}
+
+/** Why the API wouldn't register someone: already here (with who), elsewhere, or the mobile has an account. */
+export type AddPatientRefusal =
+  | { code: "exists_here"; existing: { patientId: string; familyMemberId: string | null; fullName: string; mrn: string } }
+  | { code: "exists_elsewhere" | "email_has_account" };
+
+export async function addClinicPatient(
+  clinicId: string,
+  input: AddPatientInput,
+): Promise<{ patientId: string; familyMemberId: string | null; mrn: string; fullName: string } | { refused: AddPatientRefusal }> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  if (res.status === 409) {
+    return { refused: (await res.json()) as AddPatientRefusal };
+  }
+  return parseJsonOrThrow(res, "Add patient");
+}
+
+export async function setPatientFavorite(
+  clinicId: string,
+  subject: { patientId: string; familyMemberId: string | null },
+  favorite: boolean,
+): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/favorites`, {
+    method: favorite ? "PUT" : "DELETE",
+    body: JSON.stringify(subject),
+  });
+  if (!res.ok) {
+    throw new Error(`Star patient failed: ${res.status}`);
+  }
+}
+
+export interface LatestVitals {
+  systolicMmhg: number | null;
+  diastolicMmhg: number | null;
+  pulseBpm: number | null;
+  weightKg: string | number | null;
+  temperatureF: string | number | null;
+  recordedAt: string;
+}
+
+/** The side panel's latest vitals (viewRecords; audited as a view). */
+export async function getLatestVitals(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | null,
+): Promise<LatestVitals | null> {
+  const res = await authedFetch(
+    `/clinics/${clinicId}/patients/${patientId}${familyMemberId ? `/family/${familyMemberId}` : ""}/vitals/latest`,
+  );
+  return parseJsonOrThrow(res, "Get latest vitals");
+}
+
+/** The practice's doctors, to pick a primary doctor from. */
+export async function listPrimaryDoctors(
+  clinicId: string,
+): Promise<Array<{ id: string; fullName: string }>> {
+  const res = await authedFetch(`/clinics/${clinicId}/primary-doctors`);
+  return parseJsonOrThrow(res, "List primary doctors");
+}
+
+const subjectPath = (clinicId: string, patientId: string, familyMemberId?: string) =>
+  `/clinics/${clinicId}/patients/${patientId}${familyMemberId ? `/family/${familyMemberId}` : ""}`;
+
+export async function updatePatientCare(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  input: UpdatePatientCareInput,
+): Promise<PatientCare> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/care`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save patient care details");
+}
+
+export async function updatePatientIdentity(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  input: UpdatePatientIdentityInput,
+): Promise<void> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/identity`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  await parseJsonOrThrow(res, "Save CNIC / B-Form");
 }
 
 export async function getClinicPatientDetail(
@@ -308,6 +498,14 @@ export async function revokeStaff(clinicId: string, staffId: string): Promise<vo
   }
 }
 
+/** For a staff member who lost their authenticator: they set it up again at next sign-in. */
+export async function resetSecondStep(clinicId: string, staffId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/staff/${staffId}/second-step`, {
+    method: "DELETE",
+  });
+  await parseJsonOrThrow(res, "Reset authenticator");
+}
+
 export async function listPatientAssignments(clinicId: string): Promise<PatientAssignment[]> {
   const res = await authedFetch(`/clinics/${clinicId}/patient-assignments`);
   return parseJsonOrThrow(res, "List patient assignments");
@@ -407,4 +605,72 @@ export async function upsertPractitionerConfig(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Save working hours");
+}
+
+export type SecuritySettings = UpdateSecuritySettingsInput;
+
+/** The organisation's Security switches; owner only. */
+export async function getSecuritySettings(clinicId: string): Promise<SecuritySettings> {
+  const res = await authedFetch(`/clinics/${clinicId}/security-settings`);
+  return parseJsonOrThrow(res, "Get security settings");
+}
+
+export async function updateSecuritySettings(
+  clinicId: string,
+  input: UpdateSecuritySettingsInput,
+): Promise<SecuritySettings> {
+  const res = await authedFetch(`/clinics/${clinicId}/security-settings`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save security settings");
+}
+
+/** Possible duplicates at this practice: the same CNIC / B-Form, or the same mobile and date of birth. */
+export async function listDuplicates(
+  clinicId: string,
+): Promise<Array<{ a: PracticePerson; b: PracticePerson; reasons: DuplicateReason[] }>> {
+  const res = await authedFetch(`/clinics/${clinicId}/patients/duplicates`);
+  return parseJsonOrThrow(res, "List possible duplicates");
+}
+
+type SubjectRef = { patientId: string; familyMemberId: string | null };
+
+/** Links `merged` into `kept` inside the clinic (nothing moves between the patients' accounts). */
+export async function mergePatients(clinicId: string, kept: SubjectRef, merged: SubjectRef): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-merges`, {
+    method: "POST",
+    body: JSON.stringify({ kept, merged }),
+  });
+  await parseJsonOrThrow(res, "Merge patients");
+}
+
+export async function undoPatientMerge(clinicId: string, mergeId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-merges/${mergeId}`, { method: "DELETE" });
+  await parseJsonOrThrow(res, "Undo merge");
+}
+
+/** "These are different people." */
+export async function dismissDuplicate(clinicId: string, a: SubjectRef, b: SubjectRef): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/patient-duplicates/dismissals`, {
+    method: "POST",
+    body: JSON.stringify({ a, b }),
+  });
+  await parseJsonOrThrow(res, "Dismiss possible duplicate");
+}
+
+export async function getQuietHours(clinicId: string): Promise<UpdateQuietHoursInput> {
+  const res = await authedFetch(`/clinics/${clinicId}/quiet-hours`);
+  return parseJsonOrThrow(res, "Get Quiet Hours");
+}
+
+export async function updateQuietHours(
+  clinicId: string,
+  input: UpdateQuietHoursInput,
+): Promise<UpdateQuietHoursInput> {
+  const res = await authedFetch(`/clinics/${clinicId}/quiet-hours`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save Quiet Hours");
 }

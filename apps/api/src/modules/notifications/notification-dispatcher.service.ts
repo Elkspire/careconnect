@@ -1,6 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
-import { notificationLog } from '../../common/database/schema';
+import { clinics, notificationLog } from '../../common/database/schema';
 import { EmailAdapter } from './channels/email.adapter';
 import { ExpoPushAdapter } from './channels/expo-push.adapter';
 import { InAppAdapter } from './channels/in-app.adapter';
@@ -15,7 +15,10 @@ import {
   renderTemplate,
   type TemplateKey,
   type NotificationLocale,
+  toNotificationLocale,
 } from './templates';
+import { quietUntil } from '../booking/availability';
+import { eq } from 'drizzle-orm';
 
 export interface DispatchParams {
   eventType: string;
@@ -24,7 +27,11 @@ export interface DispatchParams {
   payload: Record<string, string>;
   locale: NotificationLocale;
   relatedAppointmentId?: string;
+  clinicId?: string;
+  bypassQuietHours?: boolean;
 }
+
+export type QueuedNotification = typeof notificationLog.$inferSelect;
 
 /**
  * Fans out to every channel — WhatsApp/SMS/in-app are all primary channels
@@ -35,6 +42,8 @@ export interface DispatchParams {
  */
 @Injectable()
 export class NotificationDispatcher {
+  private readonly logger = new Logger(NotificationDispatcher.name);
+
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly smsAdapter: SmsAdapter,
@@ -56,6 +65,7 @@ export class NotificationDispatcher {
     ];
   }
 
+  /** Resolves once every channel has finished, whether or not it worked. */
   async dispatch(params: DispatchParams): Promise<void> {
     const message = renderTemplate(
       params.templateKey,
@@ -63,8 +73,31 @@ export class NotificationDispatcher {
       params.payload,
     );
 
-    await Promise.all(
-      this.adapters.map(async (adapter) => {
+    const holdUntil = await this.quietHoursEnd(params);
+    if (holdUntil) {
+      await this.db.insert(notificationLog).values(
+        this.adapters.map((adapter) => ({
+          eventType: params.eventType,
+          channel: adapter.channel,
+          recipientUserId: params.recipient.userId,
+          relatedAppointmentId: params.relatedAppointmentId,
+          status: 'queued' as const,
+          message,
+          sendAfter: holdUntil,
+          templateKey: params.templateKey,
+          payload: params.payload,
+          locale: params.locale,
+          recipient: params.recipient,
+        })),
+      );
+      return;
+    }
+
+    // allSettled, not all: the first channel to throw would end the wait
+    // while the others are still sending.
+    const adapters = this.adapters;
+    const results = await Promise.allSettled(
+      adapters.map(async (adapter) => {
         const result = await adapter.send(
           params.recipient,
           params.templateKey,
@@ -82,5 +115,60 @@ export class NotificationDispatcher {
         });
       }),
     );
+    results.forEach((result, i) => {
+      if (result.status === 'rejected') {
+        const error = result.reason as Error;
+        this.logger.error(
+          `${params.eventType} via ${adapters[i]!.channel} failed: ${error.message}`,
+          error.stack,
+        );
+      }
+    });
+  }
+
+  private async quietHoursEnd(params: DispatchParams): Promise<Date | null> {
+    if (!params.clinicId || params.bypassQuietHours) return null;
+    const [clinic] = await this.db
+      .select({ quietStart: clinics.quietStart, quietEnd: clinics.quietEnd })
+      .from(clinics)
+      .where(eq(clinics.id, params.clinicId))
+      .limit(1);
+    return clinic
+      ? quietUntil(clinic.quietStart, clinic.quietEnd, new Date())
+      : null;
+  }
+
+  async deliverQueued(row: QueuedNotification): Promise<void> {
+    const adapter = this.adapters.find((a) => a.channel === row.channel);
+    try {
+      if (!adapter || !row.recipient || !row.templateKey || !row.payload) {
+        throw new Error('held row is missing what it needs to send');
+      }
+      const result = await adapter.send(
+        row.recipient,
+        row.templateKey,
+        row.payload,
+        toNotificationLocale(row.locale ?? undefined),
+      );
+      await this.markRow(row.id, result.status, result.providerMessageId);
+    } catch (e) {
+      const error = e as Error;
+      this.logger.error(
+        `held ${row.eventType} via ${row.channel} failed: ${error.message}`,
+        error.stack,
+      );
+      await this.markRow(row.id, 'failed');
+    }
+  }
+
+  async markRow(
+    id: string,
+    status: 'sent' | 'failed',
+    providerMessageId?: string,
+  ) {
+    await this.db
+      .update(notificationLog)
+      .set({ status, providerMessageId, sendAfter: null })
+      .where(eq(notificationLog.id, id));
   }
 }

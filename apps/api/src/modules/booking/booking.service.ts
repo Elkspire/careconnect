@@ -12,6 +12,7 @@ import type {
   JoinWaitlistInput,
   RescheduleAppointmentInput,
 } from '@careconnect/validation';
+import { staffPermissions } from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   and,
@@ -208,7 +209,8 @@ export class BookingService {
       throw new Error('Insert did not return the new appointment');
     }
 
-    this.eventEmitter.emit(
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await this.eventEmitter.emitAsync(
       EVENT_APPOINTMENT_BOOKED,
       new AppointmentBookedEvent({
         appointmentId: row.id,
@@ -262,7 +264,8 @@ export class BookingService {
       throw new ConflictException('This appointment can no longer be changed');
     }
 
-    this.eventEmitter.emit(
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await this.eventEmitter.emitAsync(
       EVENT_APPOINTMENT_RESCHEDULED,
       new AppointmentRescheduledEvent(
         {
@@ -315,7 +318,8 @@ export class BookingService {
       throw new ConflictException('This appointment can no longer be changed');
     }
 
-    this.eventEmitter.emit(
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await this.eventEmitter.emitAsync(
       EVENT_APPOINTMENT_CANCELLED,
       new AppointmentCancelledEvent(
         {
@@ -465,7 +469,8 @@ export class BookingService {
       .set({ status: 'offered' })
       .where(eq(waitlistEntries.id, entry.id));
 
-    this.eventEmitter.emit(
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await this.eventEmitter.emitAsync(
       EVENT_WAITLIST_OFFERED,
       new WaitlistOfferedEvent(
         entry.id,
@@ -534,9 +539,9 @@ export class BookingService {
   /**
    * Returns true if the caller is authorized as clinic staff (as opposed to
    * the owning patient). Booking routes name no clinic, so ClinicRoleGuard
-   * never runs for them and this is the only check: the same front-desk
-   * staff who may check patients in — owner, or a receptionist who hasn't
-   * had that permission revoked. Junior doctors have no such permission.
+   * never runs for them and this is the only check: staff at the
+   * appointment's branch who hold manageSchedule ("book, reschedule, check
+   * in") and haven't had it revoked.
    */
   private async assertCanManage(
     callerId: string,
@@ -556,14 +561,14 @@ export class BookingService {
           eq(clinicStaff.clinicId, appointment.clinicId),
           eq(clinicStaff.userId, callerId),
           eq(clinicStaff.status, 'active'),
-          inArray(clinicStaff.role, ['owner', 'receptionist']),
         ),
       )
       .limit(1);
     const allowed =
       staff &&
-      (staff.role === 'owner' ||
-        !staff.revokedPermissions.includes('checkInPatients'));
+      staffPermissions(staff.role, staff.revokedPermissions).includes(
+        'manageSchedule',
+      );
     if (!allowed) {
       throw new ForbiddenException(
         'You do not have access to this appointment',

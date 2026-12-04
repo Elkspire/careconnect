@@ -1,7 +1,8 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
+
 import { createClient } from '@supabase/supabase-js';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { and, inArray } from 'drizzle-orm';
@@ -14,6 +15,7 @@ import {
 } from '../../src/common/database/database.module';
 import { appointments } from '../../src/common/database/schema';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
+import { AuditLogService } from '../../src/modules/audit/audit.service';
 
 /** Fixed ids from supabase/seed/seed.sql. */
 export const SEED = {
@@ -34,6 +36,7 @@ export const tokens = {
 type TestDb = Database & { $client: { end: () => Promise<void> } };
 
 export interface TestApp {
+  audit: AuditLogService;
   db: TestDb;
   http: () => ReturnType<typeof request>;
   close: () => Promise<void>;
@@ -63,6 +66,7 @@ export async function createTestApp(): Promise<TestApp> {
   const db = app.get<TestDb>(DRIZZLE);
 
   return {
+    audit: app.get(AuditLogService),
     db,
     http: () => request(app.getHttpServer()),
     close: async () => {
@@ -156,9 +160,7 @@ export async function createClinicWithOwner(
 }
 
 /**
- * Frees the slots held by these patients' appointments. Cancels rather than
- * deletes: booking and cancelling write notification_log rows a moment after
- * the response, and those reference the appointment.
+ * Frees the slots held by these patients' appointments.
  */
 export async function releaseAppointments(
   t: TestApp,
@@ -217,4 +219,54 @@ export async function bookFirstSlot(
     })
     .expect(201);
   return { appointmentId: (res.body as { id: string }).id, slot };
+}
+
+/** Base32 (RFC 4648), as authenticator apps receive a TOTP secret. */
+function base32Decode(input: string): Buffer {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = '';
+  for (const char of input.replace(/=+$/, '').toUpperCase()) {
+    bits += alphabet.indexOf(char).toString(2).padStart(5, '0');
+  }
+  const bytes: number[] = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  }
+  return Buffer.from(bytes);
+}
+
+/** The 6-digit code an authenticator app would show now (RFC 6238, SHA-1, 30s). */
+export function totpCode(secret: string, at = Date.now()): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  const hmac = createHmac('sha1', base32Decode(secret))
+    .update(counter)
+    .digest();
+  const offset = hmac[hmac.length - 1]! & 0xf;
+  const value = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return String(value).padStart(6, '0');
+}
+
+/**
+ * Sets up an authenticator for this user through the API, as the web app
+ * does: returns its secret (to make codes with) and the device token the
+ * first code earned.
+ */
+export async function setUpAuthenticator(
+  t: TestApp,
+  user: TestUser,
+): Promise<{ secret: string; deviceToken: string }> {
+  const setup = await t
+    .http()
+    .post('/me/authenticator')
+    .auth(user.token, { type: 'bearer' })
+    .expect(201);
+  const { secret } = setup.body as { secret: string };
+  const verified = await t
+    .http()
+    .post('/me/authenticator/verify')
+    .auth(user.token, { type: 'bearer' })
+    .send({ code: totpCode(secret) })
+    .expect(201);
+  return { secret, deviceToken: (verified.body as { token: string }).token };
 }
