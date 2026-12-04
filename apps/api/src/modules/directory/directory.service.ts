@@ -11,6 +11,10 @@ import {
   specialties,
 } from '../../common/database/schema';
 import { ReviewsService } from '../reviews/reviews.service';
+import {
+  offeredVisitTypes,
+  type OfferedVisitType,
+} from '../booking/visit-types';
 
 export interface DirectoryListing {
   practitionerId: string;
@@ -73,6 +77,8 @@ export interface PractitionerProfile {
     phone: string | null;
     consultationFee: string;
     slotLengthMinutes: number;
+    /** What can be booked here and at what fee. */
+    visitTypes: OfferedVisitType[];
   }>;
 }
 
@@ -302,6 +308,7 @@ export class DirectoryService {
           phone: clinics.phone,
           consultationFee: practitionerClinic.consultationFee,
           slotLengthMinutes: practitionerClinic.slotLengthMinutes,
+          practiceId: practitionerClinic.id,
         })
         .from(practitionerClinic)
         .innerJoin(clinics, eq(clinics.id, practitionerClinic.clinicId))
@@ -318,7 +325,15 @@ export class DirectoryService {
       ...practitioner,
       ...reviewSummary,
       specialties: specialtyRows,
-      clinics: clinicRows,
+      clinics: await Promise.all(
+        clinicRows.map(async ({ practiceId, ...clinic }) => ({
+          ...clinic,
+          visitTypes: await offeredVisitTypes(this.db, {
+            id: practiceId,
+            consultationFee: clinic.consultationFee,
+          }),
+        })),
+      ),
     };
   }
 }

@@ -1,6 +1,9 @@
+import type { VisitType } from '@careconnect/shared-types';
+
 /**
  * Pure availability computation: practitioner_clinic.timings minus existing
- * appointments minus practitioner_leave, computed at query time (no
+ * appointments, weekly breaks, one-off blocks and practitioner_leave,
+ * computed at query time (no
  * persisted slots table — see the Phase 1 plan's booking schema notes).
  *
  * v1 assumes Asia/Karachi (UTC+5, no DST) since the product targets
@@ -13,6 +16,15 @@ const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
 type DayKey = (typeof DAY_KEYS)[number];
 
 export interface TimeRange {
+  start: string; // "HH:mm"
+  end: string; // "HH:mm"
+  /** Only these visit types in this sitting; left out, any. */
+  visitTypes?: VisitType[];
+}
+
+/** A weekly break, e.g. lunch & prayer 13:00-14:00 Mon-Sat. */
+export interface WeeklyBreak {
+  days: string[]; // "mon".."sun"
   start: string; // "HH:mm"
   end: string; // "HH:mm"
 }
@@ -96,6 +108,12 @@ export function computeAvailableSlots(params: {
   toDate: string;
   busyRanges: BusyRange[];
   leaveRanges: LeaveRange[];
+  /** Weekly breaks: nothing is booked across one. */
+  breaks?: WeeklyBreak[];
+  /** One-off blocks. Unlike busyRanges, they don't count towards the cap. */
+  blockedRanges?: BusyRange[];
+  /** Only sittings open to this visit type; left out, every sitting. */
+  visitType?: VisitType;
   now?: Date;
 }): DayAvailability[] {
   const {
@@ -106,6 +124,9 @@ export function computeAvailableSlots(params: {
     toDate,
     busyRanges,
     leaveRanges,
+    breaks = [],
+    blockedRanges = [],
+    visitType,
   } = params;
   const now = params.now ?? new Date();
   const days: DayAvailability[] = [];
@@ -121,7 +142,9 @@ export function computeAvailableSlots(params: {
     }
 
     const dayKey = DAY_KEYS[dateStringToUtcDayIndex(dateStr)] as DayKey;
-    const ranges = timings[dayKey] ?? [];
+    const ranges = (timings[dayKey] ?? []).filter(
+      (r) => !visitType || !r.visitTypes || r.visitTypes.includes(visitType),
+    );
 
     const dayStart = combineDateAndTime(dateStr, '00:00');
     const dayEnd = new Date(dayStart.getTime() + DAY_MS);
@@ -134,6 +157,18 @@ export function computeAvailableSlots(params: {
       continue;
     }
 
+    // Breaks and blocks: a slot that touches one is skipped, and the next
+    // slot starts where it ends (so after a 13:00-14:00 lunch, at 14:00).
+    const offLimits: BusyRange[] = [
+      ...breaks
+        .filter((b) => b.days.includes(dayKey))
+        .map((b) => ({
+          start: combineDateAndTime(dateStr, b.start),
+          end: combineDateAndTime(dateStr, b.end),
+        })),
+      ...blockedRanges.filter((b) => b.start < dayEnd && b.end > dayStart),
+    ];
+
     const slots: Array<{ start: string; end: string }> = [];
     for (const range of ranges) {
       let cursor = combineDateAndTime(dateStr, range.start);
@@ -144,6 +179,14 @@ export function computeAvailableSlots(params: {
         rangeEnd.getTime()
       ) {
         const slotEnd = new Date(cursor.getTime() + slotLengthMinutes * 60_000);
+
+        const clashes = offLimits.filter((o) =>
+          overlaps(cursor, slotEnd, o.start, o.end),
+        );
+        if (clashes.length > 0) {
+          cursor = new Date(Math.max(...clashes.map((o) => o.end.getTime())));
+          continue;
+        }
 
         const isPast = cursor <= now;
         const isBusy = dayBusy.some((b) =>

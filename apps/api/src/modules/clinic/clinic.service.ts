@@ -54,6 +54,7 @@ import {
   patientAssignments,
   patientRecords,
   patients,
+  practiceVisitTypes,
   practitionerClinic,
   practitionerLeave,
   practitioners,
@@ -70,6 +71,7 @@ import {
   StaffInvitedEvent,
 } from '../notifications/events';
 import { slugify } from '../../common/util/slug';
+import { offeredVisitTypes } from '../booking/visit-types';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { careKey, PatientCareService } from './patient-care.service';
@@ -487,7 +489,11 @@ export class ClinicService {
       return null;
     }
     // numeric columns come back from postgres as strings.
-    return { ...row, consultationFee: Number(row.consultationFee) };
+    return {
+      ...row,
+      consultationFee: Number(row.consultationFee),
+      visitTypes: await offeredVisitTypes(this.db, row),
+    };
   }
 
   async upsertPractitionerConfig(
@@ -497,21 +503,46 @@ export class ClinicService {
   ) {
     // clinicId comes from the route param (already guard-verified), not
     // input.clinicId — the schema's clinicId field is redundant here.
-    const { clinicId: _ignored, consultationFee, ...rest } = input;
-    const values = { ...rest, consultationFee: String(consultationFee) };
+    const { clinicId: _ignored, consultationFee, visitTypes, ...rest } = input;
+    // Callers that only send a fee offer in-clinic visits at it.
+    const offered = visitTypes ?? [
+      { visitType: 'in_clinic' as const, fee: consultationFee ?? 0 },
+    ];
+    // consultation_fee keeps the lowest fee: the directory's "from" fee.
+    const values = {
+      ...rest,
+      consultationFee: String(Math.min(...offered.map((o) => o.fee))),
+    };
 
-    const [row] = await this.db
-      .insert(practitionerClinic)
-      .values({ practitionerId, clinicId, ...values })
-      .onConflictDoUpdate({
-        target: [
-          practitionerClinic.practitionerId,
-          practitionerClinic.clinicId,
-        ],
-        set: values,
-      })
-      .returning();
-    return row;
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(practitionerClinic)
+        .values({ practitionerId, clinicId, ...values })
+        .onConflictDoUpdate({
+          target: [
+            practitionerClinic.practitionerId,
+            practitionerClinic.clinicId,
+          ],
+          set: values,
+        })
+        .returning();
+      if (!row) throw new Error('Upsert did not return the practice');
+      await tx
+        .delete(practiceVisitTypes)
+        .where(eq(practiceVisitTypes.practitionerClinicId, row.id));
+      await tx.insert(practiceVisitTypes).values(
+        offered.map((o) => ({
+          practitionerClinicId: row.id,
+          visitType: o.visitType,
+          fee: String(o.fee),
+        })),
+      );
+      return {
+        ...row,
+        consultationFee: Number(row.consultationFee),
+        visitTypes: offered,
+      };
+    });
   }
 
   async addLeave(practitionerId: string, input: CreatePractitionerLeaveInput) {
@@ -1788,6 +1819,8 @@ export class ClinicService {
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
+        visitType: appointments.visitType,
+        visitAddress: appointments.visitAddress,
         patientId: patients.id,
         patientFullName: patients.fullName,
         patientPhone: patients.phone,
@@ -2148,10 +2181,10 @@ export class ClinicService {
    * unique patients, and per-practitioner visit share, over a fixed
    * trailing 30-day window (day boundaries are UTC, not clinic-local
    * Pakistan time — a real simplification, not worth a timezone-aware
-   * bucketing pass yet). "Estimated revenue" is exactly that: visits ×
-   * each practitioner's *current* configured consultationFee, not what
-   * was actually charged at the time — appointments don't snapshot a fee,
-   * and CareConnect doesn't process payments at all (see the product
+   * bucketing pass yet). "Estimated revenue" is exactly that: the fees
+   * quoted at booking (each visit type has its own), or for appointments
+   * from before fees were recorded, the practice's current fee — not what
+   * was actually collected: CareConnect doesn't process payments at all (see the product
    * doc's own open question on the platform's revenue model, which this
    * deliberately doesn't answer). Never present this as collected revenue.
    */
@@ -2167,7 +2200,9 @@ export class ClinicService {
           visits: sql<number>`count(*) filter (where ${visitStatuses})::int`,
           cancelled: sql<number>`count(*) filter (where ${appointments.status} = 'cancelled')::int`,
           noShows: sql<number>`count(*) filter (where ${appointments.status} = 'no_show')::int`,
-          estimatedRevenue: sql<string>`coalesce(sum(${practitionerClinic.consultationFee}) filter (where ${visitStatuses}), 0)`,
+          // The fee quoted at booking; appointments from before 0038 have
+          // none, so the practice's current fee stands in.
+          estimatedRevenue: sql<string>`coalesce(sum(coalesce(${appointments.fee}, ${practitionerClinic.consultationFee})) filter (where ${visitStatuses}), 0)`,
         })
         .from(appointments)
         .innerJoin(

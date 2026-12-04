@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Post,
   HttpCode,
   Put,
@@ -32,6 +33,7 @@ import {
   CheckInAppointmentDto,
   CreateClinicDto,
   CreatePractitionerLeaveDto,
+  CreateScheduleBlockDto,
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
@@ -51,6 +53,7 @@ import { SecuritySettingsService } from './security-settings.service';
 import { AuditLogService } from '../audit/audit.service';
 import { requestOrigin } from '../../common/util/request-origin';
 import { QuietHoursService } from './quiet-hours.service';
+import { ScheduleBlocksService } from './schedule-blocks.service';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
@@ -60,6 +63,7 @@ export class ClinicController {
     private readonly securitySettings: SecuritySettingsService,
     private readonly auditLog: AuditLogService,
     private readonly quietHours: QuietHoursService,
+    private readonly scheduleBlocks: ScheduleBlocksService,
   ) {}
 
   /** Puts a change to which records are the same patient on the branch's audit trail. */
@@ -194,6 +198,38 @@ export class ClinicController {
     @Body() body: CreatePractitionerLeaveDto,
   ) {
     return this.clinicService.addLeave(user.id, body);
+  }
+
+  /** A doctor's upcoming one-off blocks here (default: the caller's own). */
+  @Get(':clinicId/schedule-blocks')
+  @RequireStaffPermission('manageSchedule')
+  listScheduleBlocks(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Query('practitionerId', new ParseUUIDPipe({ optional: true }))
+    practitionerId?: string,
+  ) {
+    return this.scheduleBlocks.list(clinicId, practitionerId ?? user.id);
+  }
+
+  @Post(':clinicId/schedule-blocks')
+  @RequireStaffPermission('manageSchedule')
+  createScheduleBlock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: CreateScheduleBlockDto,
+  ) {
+    return this.scheduleBlocks.create(clinicId, user.id, body);
+  }
+
+  @Delete(':clinicId/schedule-blocks/:blockId')
+  @RequireStaffPermission('manageSchedule')
+  @HttpCode(204)
+  async removeScheduleBlock(
+    @Param('clinicId') clinicId: string,
+    @Param('blockId', ParseUUIDPipe) blockId: string,
+  ) {
+    await this.scheduleBlocks.remove(clinicId, blockId);
   }
 
   @Post(':clinicId/staff')

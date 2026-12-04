@@ -36,7 +36,8 @@
     "feeLabel": "Fee",
     "viewProfile": "View profile",
     "empty": "No practitioners found for this search.",
-    "resultCount": "{count, plural, =0 {No results} one {# result} other {# results}}"
+    "resultCount": "{count, plural, =0 {No results} one {# result} other {# results}}",
+    "feeFrom": "From {fee}"
   },
   "practitionerProfile": {
     "notFound": "This practitioner could not be found.",
@@ -149,7 +150,9 @@
     "bookingError": {
       "unavailable": "That time isn't available. Please choose an open slot.",
       "window": "It's too close to this appointment to change it online. Please call the clinic.",
-      "changed": "This appointment can no longer be changed."
+      "changed": "This appointment can no longer be changed.",
+      "address": "Add the address for the home visit.",
+      "visitType": "This doctor doesn't offer that visit type here. Choose another."
     },
     "confirmBooking": "Confirm booking",
     "bookingConfirmed": "Appointment booked.",
@@ -194,7 +197,13 @@
     "save": "Save",
     "mobileLabel": "Mobile",
     "mobileHint": "For appointment reminders by SMS and WhatsApp. You sign in with your email.",
-    "phoneInvalid": "Enter a mobile number like 0300 1234567."
+    "phoneInvalid": "Enter a mobile number like 0300 1234567.",
+    "visitTypeLabel": "Visit type",
+    "homeAddressLabel": "Address for the home visit",
+    "homeAddressHint": "Where the doctor should come, with a landmark.",
+    "noVisitTypes": "This doctor isn't taking bookings here yet.",
+    "visitAt": "Home visit at {address}",
+    "feeQuoted": "Fee {fee}"
   },
   "clinic": {
     "todayHeading": "Today",
@@ -356,8 +365,6 @@
       "setUpLink": "Set your working hours so patients can book you →",
       "saved": "Working hours saved. Patients can now book these times.",
       "bookingHeading": "Booking settings",
-      "feeLabel": "Consultation fee (Rs.)",
-      "feeHint": "Shown to patients before they book.",
       "slotLengthLabel": "Appointment length",
       "slotLengthHint": "Each day's hours are split into slots of this length.",
       "minutes": "{count} minutes",
@@ -382,7 +389,37 @@
       "rangeEnd": "{day} sitting {n} end",
       "errorHalfRange": "{day}: fill in both a start and an end time, or clear both.",
       "errorNoTimes": "{day} is ticked as open but has no times. Add a time or untick the day.",
-      "save": "Save working hours"
+      "save": "Save working hours",
+      "visitTypesHeading": "Visit types and fees",
+      "visitTypesHint": "Tick what you offer at this clinic. Each has its own fee, shown to patients before they book.",
+      "feeFor": "Fee for {type} (Rs)",
+      "errorNoVisitType": "Offer at least one visit type.",
+      "errorFee": "Enter a fee for {type}.",
+      "sittingTypes": "Visit types, {day} sitting {n}",
+      "sittingAny": "Any visit type",
+      "sittingInClinic": "In-clinic only",
+      "sittingOnline": "Video & audio only",
+      "sittingHome": "Home visits only",
+      "errorSittingType": "{day}: a sitting is limited to a visit type you don't offer.",
+      "breaksHeading": "Breaks",
+      "breaksHint": "These repeat every week. Nothing can be booked across a break, like lunch and prayer, or Jummah.",
+      "breakName": "Name",
+      "breakNamePlaceholder": "Lunch & prayer break",
+      "breakFrom": "From",
+      "breakTo": "To",
+      "breakDays": "Days",
+      "breakDay": "{day}, break {n}",
+      "errorBreak": "Break {n}: give it a name, a start and end time, and at least one day.",
+      "errorBreakOrder": "Break {n} must end after it starts.",
+      "daysShort": {
+        "mon": "Mon",
+        "tue": "Tue",
+        "wed": "Wed",
+        "thu": "Thu",
+        "fri": "Fri",
+        "sat": "Sat",
+        "sun": "Sun"
+      }
     },
     "dayLabel": "Day",
     "patientLabel": "Patient",
@@ -751,7 +788,26 @@
       "emailRequired": "A new household needs an email address: it's their sign-in.",
       "emailHasAccount": "This email already has a CareConnect account. Ask the patient to book with it, or link them to a family account here."
     },
-    "inviteEmailHint": "They sign in with this email."
+    "inviteEmailHint": "They sign in with this email.",
+    "blocks": {
+      "heading": "Blocked time",
+      "intro": "One-off time out of your diary, like an operation or a meeting. Patients can't book it. Appointments already booked then stay booked, and are listed here to move.",
+      "none": "Nothing blocked.",
+      "date": "Date",
+      "from": "From",
+      "to": "To",
+      "reason": "Reason",
+      "reasonPlaceholder": "OT — elective C-section",
+      "add": "Block time",
+      "remove": "Remove",
+      "removeLabel": "Remove block: {reason}",
+      "clashes": "{count, plural, one {# booked appointment} other {# booked appointments}} in this time. Reschedule or call:",
+      "added": "Time blocked.",
+      "removed": "Block removed.",
+      "errorOrder": "The block must end after it starts.",
+      "errorMissing": "Give a date, a start and end time, and a reason.",
+      "errorPast": "That time has already passed."
+    }
   },
   "notifications": {
     "heading": "Notifications",
@@ -1067,5 +1123,11 @@
     "pinFourDigits": "Use exactly 4 digits.",
     "pinTooEasy": "That PIN is too easy to guess. Choose another.",
     "pinSaved": "PIN saved. Use Lock when you step away."
+  },
+  "visitTypes": {
+    "in_clinic": "In-clinic",
+    "video": "Video",
+    "audio": "Audio call",
+    "home": "Home visit"
   }
 }

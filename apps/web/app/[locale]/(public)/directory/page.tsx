@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { InitialsAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { localizedName } from "@/i18n/routing";
+import { formatFee } from "@/lib/format-fee";
 
 const DEFAULT_CITY = "Lahore";
 
@@ -145,8 +146,9 @@ export default async function DirectorySearchPage(
                   </div>
 
                   <div className="mt-auto flex items-baseline justify-end gap-1 border-t border-border pt-3">
-                    <span className="font-bold text-text">{listing.consultationFee}</span>
-                    <span className="text-xs text-text-muted">{t("feeLabel")}</span>
+                    <span className="text-sm font-bold text-text">
+                      {t("feeFrom", { fee: formatFee(listing.consultationFee, locale) })}
+                    </span>
                   </div>
                 </Card>
               </Link>
