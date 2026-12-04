@@ -4,51 +4,76 @@
 -- today: demo appointments are deleted (with their vitals and notes) and
 -- re-created around the current time.
 --
--- What it adds, all signing in with OTP 123456 (supabase/config.toml):
---   +923001110000  platform admin (no clinic)
---   +923005556666  junior doctor at Khan Skin Clinic, assigned two patients
---   +923002220000  Dr. Hina Shah, doctor at Khan Skin Clinic (Gulberg)
---   +923003330000  Sadia Bibi, nurse at Gulberg
---   +923004440000  Imran Ali, billing at Gulberg
+-- What it adds, all signing in with password "careconnect123":
+--   admin@example.com          platform admin (no clinic)
+--   usman.tariq@example.com    junior doctor at Khan Skin Clinic, assigned two patients
+--   hina.shah@example.com      Dr. Hina Shah, doctor at Khan Skin Clinic (Gulberg)
+--   sadia.bibi@example.com     Sadia Bibi, nurse at Gulberg
+--   imran.ali@example.com      Imran Ali, billing at Gulberg
+-- and moves seed.sql's three accounts (owner, patient, receptionist) to
+-- email sign-in too, for databases seeded when sign-in was by phone.
 --   Khan Skin Clinic gets a second branch, DHA (owner: Dr. Ayesha Khan)
 --   A queue at both branches for today, in mixed states
 --
 -- Local only: never run this against a hosted database.
 
--- ---- sign-in identities (skipped if that phone already has an account) ----
+-- ---- sign-in identities: email + password, no phone ----
 do $$
 declare
   demo record;
 begin
   for demo in
     select * from (values
-      ('923001110000', '44444444-4444-4444-4444-444444444444'::uuid),
-      ('923005556666', '55555555-5555-5555-5555-555555555555'::uuid),
-      ('923002220000', '77777777-7777-7777-7777-777777777777'::uuid),
-      ('923003330000', '88888888-8888-8888-8888-888888888888'::uuid),
-      ('923004440000', '99999999-9999-9999-9999-999999999999'::uuid)
-    ) as v(phone, id)
+      ('11111111-1111-1111-1111-111111111111'::uuid, 'ayesha.khan@example.com'),
+      ('22222222-2222-2222-2222-222222222222'::uuid, 'bilal.ahmed@example.com'),
+      ('33333333-3333-3333-3333-333333333333'::uuid, 'nadia.hussain@example.com'),
+      ('44444444-4444-4444-4444-444444444444'::uuid, 'admin@example.com'),
+      ('55555555-5555-5555-5555-555555555555'::uuid, 'usman.tariq@example.com'),
+      ('77777777-7777-7777-7777-777777777777'::uuid, 'hina.shah@example.com'),
+      ('88888888-8888-8888-8888-888888888888'::uuid, 'sadia.bibi@example.com'),
+      ('99999999-9999-9999-9999-999999999999'::uuid, 'imran.ali@example.com')
+    ) as v(id, email)
   loop
-    if not exists (select 1 from auth.users where phone = demo.phone) then
+    if exists (select 1 from auth.users where id = demo.id) then
+      update auth.users set
+        email = demo.email,
+        encrypted_password = extensions.crypt('careconnect123', extensions.gen_salt('bf')),
+        email_confirmed_at = coalesce(email_confirmed_at, now()),
+        phone = null,
+        phone_confirmed_at = null,
+        raw_app_meta_data = '{"provider":"email","providers":["email"]}'
+      where id = demo.id;
+    else
       -- Same column set as seed.sql (see the note there on the four tokens).
       insert into auth.users (
-        instance_id, id, aud, role, phone, phone_confirmed_at,
+        instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
         created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
         is_sso_user, is_anonymous,
         confirmation_token, recovery_token, email_change_token_new, email_change
       ) values (
         '00000000-0000-0000-0000-000000000000', demo.id,
-        'authenticated', 'authenticated', demo.phone, now(),
-        now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
+        'authenticated', 'authenticated', demo.email,
+        extensions.crypt('careconnect123', extensions.gen_salt('bf')), now(),
+        now(), now(), '{"provider":"email","providers":["email"]}', '{}',
         false, false,
         '', '', '', ''
       );
     end if;
+    delete from auth.identities where user_id = demo.id and provider = 'phone';
+    insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+    values (demo.id::text, demo.id,
+            jsonb_build_object('sub', demo.id::text, 'email', demo.email, 'email_verified', true),
+            'email', now(), now(), now())
+    on conflict (provider_id, provider) do update set identity_data = excluded.identity_data;
   end loop;
 end $$;
 
+-- The patient's mobile, now a contact number.
+update public.patients set phone = '+923007654321'
+where id = '22222222-2222-2222-2222-222222222222' and phone is null;
+
 insert into public.platform_admins (id)
-select id from auth.users where phone = '923001110000'
+select '44444444-4444-4444-4444-444444444444'::uuid
 on conflict do nothing;
 
 -- ---- a second branch of Khan Skin Clinic, for the branch switcher ----
@@ -102,12 +127,12 @@ insert into public.practitioners (
 )
 select id, 'dr-usman-tariq', 'Dr. Usman Tariq', 'male', 'doctor', 'PMDC-67890',
        'verified', now(), 'Junior doctor at Khan Skin Clinic.', array['en', 'ur']
-from auth.users where phone = '923005556666'
+from auth.users where id = '55555555-5555-5555-5555-555555555555'
 on conflict (id) do nothing;
 
 insert into public.branch_staff (branch_id, user_id, role, status, full_name)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', id, 'junior_doctor', 'active', 'Dr. Usman Tariq'
-from auth.users where phone = '923005556666'
+from auth.users where id = '55555555-5555-5555-5555-555555555555'
 on conflict (branch_id, user_id) do update
   set role = 'junior_doctor', status = 'active', full_name = excluded.full_name;
 
@@ -119,17 +144,17 @@ insert into public.practitioners (
 )
 select id, 'dr-hina-shah', 'Dr. Hina Shah', 'female', 'doctor', 'PMDC-54321',
        'verified', now(), 'Dermatologist at Khan Skin Clinic.', array['en', 'ur']
-from auth.users where phone = '923002220000'
+from auth.users where id = '77777777-7777-7777-7777-777777777777'
 on conflict (id) do nothing;
 
 insert into public.branch_staff (branch_id, user_id, role, status, full_name)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', u.id, v.role::public.clinic_staff_role, 'active', v.full_name
 from (values
-  ('923002220000', 'doctor', 'Dr. Hina Shah'),
-  ('923003330000', 'nurse', 'Sadia Bibi'),
-  ('923004440000', 'billing', 'Imran Ali')
-) as v(phone, role, full_name)
-join auth.users u on u.phone = v.phone
+  ('77777777-7777-7777-7777-777777777777'::uuid, 'doctor', 'Dr. Hina Shah'),
+  ('88888888-8888-8888-8888-888888888888'::uuid, 'nurse', 'Sadia Bibi'),
+  ('99999999-9999-9999-9999-999999999999'::uuid, 'billing', 'Imran Ali')
+) as v(id, role, full_name)
+join auth.users u on u.id = v.id
 on conflict (branch_id, user_id) do update
   set role = excluded.role, status = 'active', full_name = excluded.full_name;
 
@@ -166,6 +191,18 @@ from (values
 ) as v(id, cnic)
 where p.id = v.id;
 
+-- Who pays, and where they live (the list's payer and city filters).
+update public.patients p set payer = v.payer::public.patient_payer, city = v.city
+from (values
+  ('dddddddd-0000-0000-0000-000000000001'::uuid, 'sehat_card', 'Islamabad'),
+  ('dddddddd-0000-0000-0000-000000000002'::uuid, 'self_pay', 'Karachi'),
+  ('dddddddd-0000-0000-0000-000000000003'::uuid, 'state_life', 'Rawalpindi'),
+  ('dddddddd-0000-0000-0000-000000000004'::uuid, 'jubilee', 'Lahore'),
+  ('dddddddd-0000-0000-0000-000000000005'::uuid, 'self_pay', 'Islamabad'),
+  ('22222222-2222-2222-2222-222222222222'::uuid, 'efu', 'Lahore')
+) as v(id, payer, city)
+where p.id = v.id and p.payer is null;
+
 insert into public.practice_patients (organisation_id, patient_id, acuity, primary_doctor_id, discharged_at)
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.patient_id, v.acuity::public.patient_acuity, d.id, v.discharged_at
 from (values
@@ -185,7 +222,7 @@ insert into public.patient_assignments (branch_id, junior_doctor_user_id, patien
 select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', u.id, p.id
 from auth.users u
 cross join (values ('dddddddd-0000-0000-0000-000000000001'::uuid), ('dddddddd-0000-0000-0000-000000000002'::uuid)) as p(id)
-where u.phone = '923005556666'
+where u.id = '55555555-5555-5555-5555-555555555555'
   and not exists (
     select 1 from public.patient_assignments a
     where a.branch_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb' and a.junior_doctor_user_id = u.id and a.patient_id = p.id
@@ -193,6 +230,20 @@ where u.phone = '923005556666'
 
 -- ---- today's queue, re-created around the current time ----
 delete from public.appointments where id::text like 'eeeeeeee-0000-0000-0000-%';
+
+-- A visit four months ago with vitals, so the data check's "vitals older
+-- than 90 days" has someone to show (Zubaida Khan).
+insert into public.appointments (
+  id, patient_id, subject_type, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, booked_by_user_id
+) values
+  ('eeeeeeee-0000-0000-0000-000000000103', 'dddddddd-0000-0000-0000-000000000003', 'self',
+   '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+   date_trunc('hour', now()) - interval '120 days', date_trunc('hour', now()) - interval '120 days' + interval '20 minutes',
+   'completed', '11111111-1111-1111-1111-111111111111');
+insert into public.vitals (appointment_id, systolic_mmhg, diastolic_mmhg, pulse_bpm, weight_kg, recorded_by, created_at)
+values ('eeeeeeee-0000-0000-0000-000000000103', 148, 92, 84, 71.5,
+        '11111111-1111-1111-1111-111111111111', now() - interval '120 days');
 
 -- Past visits for the duplicates above, so the clinic has seen both sides.
 insert into public.appointments (

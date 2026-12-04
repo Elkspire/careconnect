@@ -51,7 +51,13 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
             <div className="mb-5">
               <Alert
                 tone="danger"
-                title={profileError === "nationalId" ? t("nationalIdInvalid") : t("profileSaveError")}
+                title={
+                  profileError === "nationalId"
+                    ? t("nationalIdInvalid")
+                    : profileError === "phone"
+                      ? t("phoneInvalid")
+                      : t("profileSaveError")
+                }
               />
             </div>
           )}
@@ -68,6 +74,17 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                 name="fullName"
                 required
                 defaultValue={profile?.fullName}
+                className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+              />
+            </FormField>
+            <FormField label={t("mobileLabel")} hint={t("mobileHint")}>
+              <input
+                type="tel"
+                name="phone"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="0300 1234567"
+                defaultValue={profile?.phone ?? ""}
                 className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
               />
             </FormField>

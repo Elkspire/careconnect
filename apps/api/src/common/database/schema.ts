@@ -169,6 +169,16 @@ export const notificationStatusEnum = pgEnum('notification_status', [
 
 // ---- identity ----
 
+export const patientPayerEnum = pgEnum('patient_payer', [
+  'self_pay',
+  'sehat_card',
+  'state_life',
+  'jubilee',
+  'efu',
+  'adamjee',
+  'other',
+]);
+
 export const patients = pgTable('patients', {
   // Same value as the patient's auth.users id, but deliberately no FK (see
   // 0026_account_deletion.sql): a patient who deletes their account is
@@ -188,6 +198,15 @@ export const patients = pgTable('patients', {
     .default(sql`'CC-' || nextval('patient_mrn_seq')`),
   /** CNIC, 00000-0000000-0. */
   nationalId: text('national_id'),
+  /** Who pays: self-pay, Sehat Card or an insurer. */
+  payer: patientPayerEnum('payer'),
+  /** The household's city (family members live with their account holder). */
+  city: text('city'),
+  /**
+   * Contact mobile, E.164 (+92...): reminders, the clinic's lists, the
+   * duplicate check. Not a sign-in; that's email and password (0035).
+   */
+  phone: text('phone'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -337,6 +356,7 @@ export const familyMembers = pgTable(
       .default(sql`'CC-' || nextval('patient_mrn_seq')`),
     /** B-Form (a child) or CNIC, 00000-0000000-0. */
     nationalId: text('national_id'),
+    payer: patientPayerEnum('payer'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -376,6 +396,15 @@ export const practicePatients = pgTable(
       { onDelete: 'set null' },
     ),
     dischargedAt: timestamp('discharged_at', { withTimezone: true }),
+    /** Set when the clinic added them (Add patient): the branch that did, so they're on its list before a visit. */
+    registeredBranchId: uuid('registered_branch_id').references(
+      () => clinics.id,
+      { onDelete: 'set null' },
+    ),
+    registeredBy: uuid('registered_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    registeredAt: timestamp('registered_at', { withTimezone: true }),
     updatedBy: uuid('updated_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -426,6 +455,35 @@ export const practicePatientMerges = pgTable('practice_patient_merges', {
   }),
   undoneAt: timestamp('undone_at', { withTimezone: true }),
 });
+
+/** A staff member's starred patients at a practice (the plan's favourites). */
+export const staffPatientFavorites = pgTable(
+  'staff_patient_favorites',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique('staff_patient_favorites_unique')
+      .on(t.userId, t.organisationId, t.patientId, t.familyMemberId)
+      .nullsNotDistinct(),
+  ],
+);
 
 /** A pair staff said are different people; subjectA < subjectB, as "patientId:familyMemberId". */
 export const practiceDuplicateDismissals = pgTable(

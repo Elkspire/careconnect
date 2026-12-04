@@ -6,6 +6,9 @@ import {
   createPractitionerLeaveSchema,
   inviteStaffSchema,
   recordVitalsSchema,
+  addPatientSchema,
+  patientListQuerySchema,
+  patientSubjectSchema,
   dismissDuplicateSchema,
   mergePatientsSchema,
   updatePatientCareSchema,
@@ -50,4 +53,7 @@ export class UpdatePatientIdentityDto extends createZodDto(
 ) {}
 export class MergePatientsDto extends createZodDto(mergePatientsSchema) {}
 export class DismissDuplicateDto extends createZodDto(dismissDuplicateSchema) {}
+export class PatientListQueryDto extends createZodDto(patientListQuerySchema) {}
+export class AddPatientDto extends createZodDto(addPatientSchema) {}
+export class PatientSubjectDto extends createZodDto(patientSubjectSchema) {}
 export class UpdateQuietHoursDto extends createZodDto(updateQuietHoursSchema) {}

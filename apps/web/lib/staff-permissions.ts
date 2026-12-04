@@ -27,7 +27,6 @@ export const NOT_LIVE_YET: ReadonlySet<StaffPermissionKey> = new Set([
   "messagePatients",
   "billingPayments",
   "runCampaigns",
-  "exportData",
 ]);
 
 /** What a role starts with: "on", "off" (allowed, but off until switched on) or "none". */

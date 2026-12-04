@@ -1,10 +1,10 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   appointments,
-  authUsers,
   auditLog,
   clinicStaff,
   familyMembers,
+  patients,
   practicePatients,
 } from '../src/common/database/schema';
 import {
@@ -64,9 +64,9 @@ describe('Patient identifiers and care details (e2e)', () => {
     patient = await createPatient(t, 'Identifier Patient');
     as.patient = () => patient.token;
     await t.db
-      .update(authUsers)
-      .set({ phone: `9233${String(Date.now()).slice(-8)}` })
-      .where(eq(authUsers.id, patient.id));
+      .update(patients)
+      .set({ phone: `+9233${String(Date.now()).slice(-8)}` })
+      .where(eq(patients.id, patient.id));
     nurse = await createUser();
     await t.db.insert(clinicStaff).values({
       clinicId: SEED.clinicId,

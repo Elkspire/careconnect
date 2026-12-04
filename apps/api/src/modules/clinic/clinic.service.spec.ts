@@ -118,7 +118,7 @@ describe('ClinicService', () => {
   describe('inviting and removing staff', () => {
     const invitation = {
       clinicId: 'clinic-1',
-      phone: '+923001234567',
+      email: 'someone@example.com',
       fullName: 'Someone',
       role: 'receptionist' as const,
       deniedPermissions: [],
@@ -149,7 +149,7 @@ describe('ClinicService', () => {
       await request;
     });
 
-    it('the owner cannot lock themself out by inviting their own number', async () => {
+    it('the owner cannot lock themself out by inviting their own email', async () => {
       const { service, queries } = setup('owner');
       await expect(
         service.inviteStaff('clinic-1', 'user-1', invitation),

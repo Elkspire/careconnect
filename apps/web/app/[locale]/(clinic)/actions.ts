@@ -13,7 +13,10 @@ import {
 import {
   BLOOD_GROUP,
   ASSIGNABLE_STAFF_ROLES,
+  FAMILY_RELATIONSHIP,
+  GENDER,
   PATIENT_ACUITY,
+  PATIENT_PAYER,
   STAFF_PERMISSION_KEY,
   type AssignableStaffRole,
   type BloodGroup,
@@ -31,8 +34,10 @@ import {
   resetSecondStep,
   revokeStaff,
   unassignPatient,
+  addClinicPatient,
   dismissDuplicate,
   mergePatients,
+  setPatientFavorite,
   undoPatientMerge,
   updatePatientCare,
   updatePatientIdentity,
@@ -156,14 +161,13 @@ export async function inviteStaffAction(
   const role: AssignableStaffRole = (ASSIGNABLE_STAFF_ROLES as readonly unknown[]).includes(roleRaw)
     ? (roleRaw as AssignableStaffRole)
     : "receptionist";
-  // Same normalization the login page applies, so "0300 1234567" here
-  // finds the account created by logging in as +923001234567.
-  const phone = normalizePhone(String(formData.get("phone") ?? ""));
+  // Lower-cased like the sign-in, so it finds an account however it's typed.
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
 
   try {
     await inviteStaff(clinicId, {
       clinicId,
-      phone,
+      email,
       fullName: String(formData.get("fullName") ?? ""),
       role,
       deniedPermissions: formData
@@ -176,7 +180,7 @@ export async function inviteStaffAction(
     // JSON body (see parseJsonOrThrow) — e.g. "Invite staff failed: 404
     // {"message":"No CareConnect account found...",...}". Shown in the
     // invite dialog, which stays open: the invitee-facing reason (wrong
-    // phone, no practitioner profile for a junior doctor) next to the form.
+    // email, no practitioner profile for a doctor) next to the form.
     return { status: "error", message: extractApiErrorMessage(err) };
   }
   revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
@@ -515,12 +519,21 @@ export async function savePatientIdentityAction(
   formData: FormData,
 ): Promise<FormResult> {
   const t = await getTranslations({ locale, namespace: "clinic.patientCare" });
-  const parsed = nationalIdSchema.safeParse(String(formData.get("nationalId") ?? ""));
-  if (!parsed.success) {
+  // Empty clears it; anything else has to be 13 digits.
+  const raw = String(formData.get("nationalId") ?? "").trim();
+  const parsed = raw ? nationalIdSchema.safeParse(raw) : null;
+  if (parsed && !parsed.success) {
     return { status: "error", message: t("nationalIdInvalid") };
   }
+  const payer = PATIENT_PAYER.find((p) => p === formData.get("payer")) ?? null;
+  const city = formData.has("city") ? String(formData.get("city") ?? "").trim() || null : undefined;
   const result = await changeResult(
-    updatePatientIdentity(clinicId, patientId, familyMemberId, parsed.data).then(() => ({})),
+    updatePatientIdentity(clinicId, patientId, familyMemberId, {
+      // Empty: unchanged (a masked number can't be retyped).
+      ...(parsed ? { nationalId: parsed.data } : {}),
+      payer,
+      ...(city !== undefined ? { city } : {}),
+    }).then(() => ({})),
     t("nationalIdSaved"),
   );
   revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
@@ -582,6 +595,82 @@ export async function dismissDuplicateAction(
   return { status: "success", message: t("dismissed") };
 }
 
+/**
+ * The front desk registering a patient (Add patient). The API checks CNIC
+ * and mobile first; a refusal stays in the dialog, saying why.
+ */
+export async function addPatientAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations({ locale, namespace: "clinic.addPatient" });
+  const text = (key: string) => String(formData.get(key) ?? "").trim();
+  const rawNationalId = text("nationalId");
+  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
+  if (nationalId && !nationalId.success) {
+    return { status: "error", message: t("nationalIdInvalid") };
+  }
+  const householdId = text("household");
+  const relationship = FAMILY_RELATIONSHIP.find((r) => r === text("relationship"));
+  if (householdId && !relationship) {
+    return { status: "error", message: t("chooseRelationship") };
+  }
+  const rawPhone = text("phone");
+  const email = text("email").toLowerCase();
+  if (!householdId && !email) {
+    return { status: "error", message: t("emailRequired") };
+  }
+  const result = await addClinicPatient(clinicId, {
+    fullName: text("fullName"),
+    nationalId: nationalId?.data ?? null,
+    email: householdId ? undefined : email,
+    phone: rawPhone ? normalizePhone(rawPhone) : undefined,
+    dob: text("dob") || undefined,
+    gender: GENDER.find((g) => g === text("gender")),
+    payer: PATIENT_PAYER.find((p) => p === text("payer")),
+    city: text("city") || undefined,
+    household: householdId && relationship ? { patientId: householdId, relationship } : undefined,
+  }).catch((err: unknown) => {
+    console.error(err);
+    return null;
+  });
+  if (!result) {
+    return { status: "error", message: t("failed") };
+  }
+  if ("refused" in result) {
+    const r = result.refused;
+    return {
+      status: "error",
+      message:
+        r.code === "exists_here"
+          ? t("existsHere", { name: r.existing.fullName, mrn: r.existing.mrn })
+          : r.code === "email_has_account"
+            ? t("emailHasAccount")
+            : t("existsElsewhere"),
+    };
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
+  return { status: "success", message: t("added", { name: result.fullName, mrn: result.mrn }) };
+}
+
+/** Stars or unstars a patient on the list, for the signed-in staff member. */
+export async function togglePatientFavoriteAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<void> {
+  await setPatientFavorite(
+    clinicId,
+    subjectFrom(formData.get("subject")),
+    formData.get("favorite") === "1",
+  );
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`);
+}
+
+/** Saves the branch's quiet hours; unticking "enabled" turns them off. */
 export async function saveQuietHoursAction(
   locale: string, clinicSlug: string, clinicId: string, formData: FormData,
 ): Promise<void> { 

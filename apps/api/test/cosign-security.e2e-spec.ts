@@ -1,12 +1,12 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import {
-  authUsers,
   clinicalNotes,
   clinics,
   clinicStaff,
   notificationLog,
   organisationSettings,
   patientAssignments,
+  patients,
 } from '../src/common/database/schema';
 import {
   bookFirstSlot,
@@ -67,9 +67,9 @@ describe('Co-sign and security settings (e2e)', () => {
     patient = await createPatient(t, 'Cosign Patient');
     // Test users sign in by email; give this one a number to mask.
     await t.db
-      .update(authUsers)
-      .set({ phone: `9239${String(Date.now()).slice(-8)}` })
-      .where(eq(authUsers.id, patient.id));
+      .update(patients)
+      .set({ phone: `+9239${String(Date.now()).slice(-8)}` })
+      .where(eq(patients.id, patient.id));
     ({ appointmentId } = await bookFirstSlot(t, patient, daysAhead(15)));
     await t.db.insert(patientAssignments).values({
       clinicId: SEED.clinicId,
@@ -273,9 +273,9 @@ describe('Co-sign and security settings (e2e)', () => {
     });
 
     it('mask patient numbers for everyone but practitioners', async () => {
-      expect(await phoneIn('receptionist')).toMatch(/^\d{5}•+\d{3}$/);
+      expect(await phoneIn('receptionist')).toMatch(/^\+\d{5}•+\d{3}$/);
       const full = await phoneIn('doctor');
-      expect(full).toMatch(/^\d+$/);
+      expect(full).toMatch(/^\+\d+$/);
       expect(await phoneIn('staffDoctor')).toBe(full);
       expect(await phoneIn('juniorDoctor')).toBe(full);
 

@@ -65,7 +65,7 @@ export default async function AdminPractitionersPage(
                 </p>
                 <div className="mt-3 rounded-md border border-border">
                   <ListRow title={t("registrationNoLabel")} meta={p.councilRegistrationNo} />
-                  <ListRow title={t("phoneLabel")} meta={p.phone ?? "—"} />
+                  <ListRow title={t("emailLabel")} meta={p.email ?? "—"} />
                   <ListRow title={t("statusLabel")} meta={
                       <StatusBadge
                         kind="verification"

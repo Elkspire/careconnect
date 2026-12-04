@@ -173,7 +173,7 @@ export class AuditLogService {
         actorRole: auditLog.actorRole,
         actorName: sql<
           string | null
-        >`coalesce(${clinicStaff.fullName}, ${practitioners.fullName}, ${authUsers.phone})`,
+        >`coalesce(${clinicStaff.fullName}, ${practitioners.fullName}, ${authUsers.email})`,
         action: auditLog.action,
         resourceType: auditLog.resourceType,
         patientId: auditLog.patientId,

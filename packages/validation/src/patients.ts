@@ -1,8 +1,10 @@
 import { z } from "zod";
+import { emailSchema, phoneSchema } from "./auth";
 import {
   FAMILY_RELATIONSHIP,
   GENDER,
   PATIENT_ACUITY,
+  PATIENT_PAYER,
   PREFERRED_LANGUAGE,
 } from "@careconnect/shared-types";
 
@@ -36,6 +38,8 @@ export const updatePatientProfileSchema = z.object({
   email: z.string().email().optional(),
   /** Their CNIC. Left out: unchanged. */
   nationalId: optionalNationalId,
+  /** Contact mobile (E.164). Not a sign-in. Left out: unchanged; null clears. */
+  phone: phoneSchema.nullable().optional(),
 });
 export type UpdatePatientProfileInput = z.infer<typeof updatePatientProfileSchema>;
 
@@ -62,9 +66,15 @@ export type UpdatePatientCareInput = z.infer<typeof updatePatientCareSchema>;
 
 /** Staff recording a patient's CNIC or B-Form, e.g. at the front desk. */
 export const updatePatientIdentitySchema = z.object({
+  /** Left out: unchanged (staff may see it masked, so can't retype it). Null clears. */
   nationalId: z
     .union([z.literal(""), z.null(), nationalIdSchema])
-    .transform((v) => (v ? v : null)),
+    .transform((v) => (v ? v : null))
+    .optional(),
+  /** Left out: unchanged. Null clears. */
+  payer: z.enum(PATIENT_PAYER).nullable().optional(),
+  /** The household's city; ignored for a family member. */
+  city: z.string().trim().max(80).nullable().optional(),
 });
 export type UpdatePatientIdentityInput = z.infer<typeof updatePatientIdentitySchema>;
 
@@ -88,3 +98,51 @@ export const dismissDuplicateSchema = z.object({
   b: patientSubjectSchema,
 });
 export type DismissDuplicateInput = z.infer<typeof dismissDuplicateSchema>;
+
+/** The patients list's filters (Patients page and its CSV export). */
+export const patientListQuerySchema = z.object({
+  q: z.string().max(100).optional(),
+  tab: z.enum(["all", "current", "new", "discharged", "highPriority"]).optional(),
+  acuity: z.enum(PATIENT_ACUITY).optional(),
+  /** Primary doctor. */
+  doctorId: z.string().uuid().optional(),
+  payer: z.enum(PATIENT_PAYER).optional(),
+  city: z.string().max(80).optional(),
+  ageMin: z.coerce.number().int().min(0).max(130).optional(),
+  ageMax: z.coerce.number().int().min(0).max(130).optional(),
+  /** "1": only the caller's starred patients. */
+  favorites: z.enum(["1"]).optional(),
+});
+export type PatientListQuery = z.infer<typeof patientListQuerySchema>;
+
+/**
+ * Staff adding a patient (the plan's Add patient). A new household needs an
+ * email: it becomes the patient's sign-in (they're emailed a link to set a
+ * password). The mobile is a contact number. Linked to a family account
+ * instead, they're added as a family member of that patient.
+ */
+export const addPatientSchema = z
+  .object({
+    fullName: z.string().trim().min(1).max(120),
+    nationalId: z
+      .union([z.literal(""), z.null(), nationalIdSchema])
+      .transform((v) => (v ? v : null))
+      .optional(),
+    email: emailSchema.optional(),
+    phone: phoneSchema.optional(),
+    dob: z.string().date().optional(),
+    gender: z.enum(GENDER).optional(),
+    payer: z.enum(PATIENT_PAYER).optional(),
+    city: z.string().trim().max(80).optional(),
+    household: z
+      .object({
+        patientId: z.string().uuid(),
+        relationship: z.enum(FAMILY_RELATIONSHIP),
+      })
+      .optional(),
+  })
+  .refine((v) => v.household || v.email, {
+    message: "A new household needs an email address",
+    path: ["email"],
+  });
+export type AddPatientInput = z.infer<typeof addPatientSchema>;

@@ -29,7 +29,7 @@ pnpm dev                # runs apps/web and apps/api in watch mode
 
 To test by hand against a local database with demo accounts and today's queue, run `pnpm dev:local` instead; see [docs/local-testing.md](docs/local-testing.md).
 
-Local dev phone-OTP login: seeded numbers `+923001234567` (doctor), `+923007654321` (patient), `+923009876543` (receptionist) all accept OTP `123456` (see `supabase/config.toml`'s `[auth.sms.test_otp]`) — no real SMS provider needed locally.
+Local dev sign-in: email and password. Seeded accounts `ayesha.khan@example.com` (doctor), `bilal.ahmed@example.com` (patient), `nadia.hussain@example.com` (receptionist) use password `careconnect123`; sign-up, invite and reset emails land in Mailpit (http://127.0.0.1:54324). See docs/local-testing.md.
 
 ## Scripts (from repo root, via Turborepo)
 

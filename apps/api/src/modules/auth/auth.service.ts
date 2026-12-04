@@ -38,6 +38,8 @@ export interface MeResponse {
     status: string;
     /** What they can do there: their role's ceiling minus what's revoked. */
     permissions: StaffPermissionKey[];
+    /** Their name as the clinic invited them (staff without a practitioner profile). */
+    staffName: string | null;
     /** The organisation signs staff out after 10 idle minutes (Security settings). */
     autoLockIdle: boolean;
     /** The organisation asks for an authenticator code on new devices, and this one hasn't passed it. */
@@ -84,6 +86,7 @@ export class AuthService {
           clinicName: clinics.name,
           role: clinicStaff.role,
           status: clinicStaff.status,
+          staffName: clinicStaff.fullName,
           revokedPermissions: clinicStaff.revokedPermissions,
           // No settings row yet: the default, on.
           autoLockIdle: sql<boolean>`coalesce(${organisationSettings.autoLockIdle}, true)`,
@@ -159,15 +162,14 @@ export class AuthService {
    * receptionists can't sign themselves up, a clinic owner invites them.
    */
   async checkRoleEligibility(
-    phone: string,
+    email: string,
     role: LoginRole,
   ): Promise<{ ok: boolean; suggestedRole?: LoginRole }> {
-    // phoneSchema guarantees E.164 with a leading '+'; Supabase Auth stores
-    // auth.users.phone without it.
+    // emailSchema lower-cases it; Supabase Auth stores emails lower-case.
     const [authUser] = await this.db
       .select({ id: authUsers.id })
       .from(authUsers)
-      .where(eq(authUsers.phone, phone.replace(/^\+/, '')))
+      .where(eq(sql`lower(${authUsers.email})`, email))
       .limit(1);
     if (!authUser) {
       return { ok: role !== 'staff' };

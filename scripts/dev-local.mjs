@@ -20,9 +20,6 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const args = new Set(process.argv.slice(2));
 const WEB_PORT = Number(process.env.WEB_PORT ?? 3000);
 const API_PORT = Number(process.env.API_PORT ?? 3001);
-// The newest test number in supabase/config.toml: if Supabase doesn't
-// accept it, it was started before that file changed.
-const NEWEST_TEST_PHONE = "+923004440000";
 const PROJECT_ID = /^project_id\s*=\s*"([^"]+)"/m.exec(readFileSync(resolve(root, "supabase/config.toml"), "utf8"))[1];
 const DB_CONTAINER = `supabase_db_${PROJECT_ID}`;
 
@@ -90,20 +87,11 @@ const configChanged = () => {
   const started = authStartedAt();
   return started !== null && statSync(resolve(root, "supabase/config.toml")).mtimeMs > started;
 };
-const otpWorks = async (phone) => {
-  const r = await fetch(`${sb.url}/auth/v1/otp`, {
-    method: "POST",
-    headers: { apikey: sb.anon, "Content-Type": "application/json" },
-    body: JSON.stringify({ phone }),
-  }).catch(() => null);
-  return r?.ok ?? false;
-};
-if (configChanged() || !(await otpWorks(NEWEST_TEST_PHONE))) {
+if (configChanged()) {
   step("Restarting Supabase to load supabase/config.toml, which changed since it started (your data is kept)");
   run("supabase stop");
   if (run("supabase start").status !== 0) fail("supabase start failed (see above).");
   sb = status();
-  if (!(await otpWorks(NEWEST_TEST_PHONE))) fail(`Test sign-in for ${NEWEST_TEST_PHONE} still fails. Check [auth.sms.test_otp] in supabase/config.toml.`);
 }
 
 // ---- 3. Data
@@ -125,18 +113,21 @@ const banner = `
   API          http://127.0.0.1:${API_PORT}
   Studio       ${sb.url.replace(/:\d+$/, ":54323")}  (browse and edit the local tables)
 
-  Sign in with any of these numbers, code 123456:
-    0300 1234567   Dr. Ayesha Khan: owner of two branches (Gulberg, DHA)
-    0300 9876543   Receptionist at Gulberg: front desk at /desk/khan-skin-clinic-gulberg
-    0300 2220000   Dr. Hina Shah: doctor at Gulberg (all patients, prescribes)
-    0300 5556666   Dr. Usman Tariq: junior doctor at Gulberg (assigned patients, co-signed prescriptions)
-    0300 3330000   Nurse at Gulberg (records and vitals, no prescriptions)
-    0300 4440000   Billing at Gulberg (nothing to do until billing exists)
-    0300 1110000   Platform admin: /admin/practitioners
-    0300 7654321   Patient: Bilal Ahmed
+  Emails       ${sb.url.replace(/:\d+$/, ":54324")}  (Mailpit: sign-up confirmations, invites, password resets)
+
+  Sign in with any of these, password careconnect123:
+    ayesha.khan@example.com     Dr. Ayesha Khan: owner of two branches (Gulberg, DHA)
+    nadia.hussain@example.com   Nadia Hussain: receptionist, front desk at /desk/khan-skin-clinic-gulberg
+    hina.shah@example.com       Dr. Hina Shah: doctor at Gulberg (all patients, prescribes)
+    usman.tariq@example.com     Dr. Usman Tariq: junior doctor (assigned patients, co-signed prescriptions)
+    sadia.bibi@example.com      Sadia Bibi: nurse (records and vitals, no prescriptions)
+    imran.ali@example.com       Imran Ali: billing (nothing to do until billing exists)
+    admin@example.com           Platform admin: /admin/practitioners
+    bilal.ahmed@example.com     Patient: Bilal Ahmed
 
   Also: /ui-kit (light and dark), /partner (preview)
-  SMS, WhatsApp, email and push are switched off: nothing leaves your machine.
+  SMS, WhatsApp, push and the app's own emails are switched off; Supabase's
+  sign-in emails go to Mailpit above. Nothing leaves your machine.
 `;
 
 if (args.has("--seed")) {

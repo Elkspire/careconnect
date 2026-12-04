@@ -37,31 +37,37 @@ Studio, at http://127.0.0.1:54323, lets you look at and edit the local tables.
 
 ## Accounts
 
-Sign in with the phone number; the code is always **123456**.
+Sign in with the email; the password is always **careconnect123**.
 
-| Phone | Who | Where to start |
+| Email | Who | Where to start |
 | --- | --- | --- |
-| 0300 1234567 | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 9876543 | Nadia Hussain, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
-| 0300 2220000 | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 5556666 | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 3330000 | Nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
-| 0300 4440000 | Billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
-| 0300 1110000 | Platform admin | /admin/practitioners |
-| 0300 7654321 | Patient, Bilal Ahmed | / |
+| ayesha.khan@example.com | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
+| nadia.hussain@example.com | Nadia Hussain, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
+| hina.shah@example.com | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
+| usman.tariq@example.com | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
+| sadia.bibi@example.com | Sadia Bibi, nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
+| imran.ali@example.com | Imran Ali, billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
+| admin@example.com | Platform admin | /admin/practitioners |
+| bilal.ahmed@example.com | Patient, Bilal Ahmed | / |
 
 Each start re-creates today's demo queue around the current time: a completed
 visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA.
 Anything you did to those demo appointments (vitals, notes) is cleared then.
 Everything else you create stays until `--reset`.
 
-To test inviting staff, sign in as the owner and invite **0300 6667777** from
-Staff: it already accepts code 123456 and the demo doesn't use it. For more
-numbers, add them with code 123456 under `[auth.sms.test_otp]` in
-`supabase/config.toml`, then run `supabase stop` and `pnpm dev:local` so
-Supabase picks them up.
+**Emails.** Sign-up confirmations, staff and patient invites and password
+resets are real emails, caught locally by Mailpit at http://127.0.0.1:54324.
+Open the email there and click its link (it goes to http://localhost:3000).
+Any made-up address works, e.g. `new.nurse@example.com`.
 
 ## What to check
+
+**Signing in** (http://localhost:3000/login)
+- Email and password; the role cards still say which kind of account it is
+- "Create account": a patient or practitioner signs up, gets a confirmation email in Mailpit, and lands in the app after clicking it
+- "Forgot password?": a reset email in Mailpit, then choose a new password
+- Staff → Invite (as the owner) a new email: the invite email in Mailpit leads to "Choose your password", then their workspace
+- Phone numbers no longer sign anyone in; a patient's mobile is a contact number on their profile
 
 **Clinic workspace** (owner)
 - Navy sidebar on the left; today's date under the clinic name at the top
@@ -75,7 +81,14 @@ Supabase picks them up.
 - As the receptionist, CNICs are masked (61101-•••••••-3) but searching the full number still finds the patient
 - Open a patient: "Edit care details" sets acuity, primary doctor and discharge (doctors and nurses); the front desk can add the CNIC / B-Form
 - Status works itself out: New until the first visit, then Current; Discharged until they visit again
-- As the patient (0300 7654321): Home shows your MRN and a CNIC field; Family lets you add a child's B-Form
+- As the patient (bilal.ahmed@example.com): Home shows your MRN, mobile and CNIC; Family lets you add a child's B-Form
+
+**Patients list** (Patients in the sidebar)
+- Data check banner: possible duplicates, patients missing a CNIC, vitals older than 90 days (Zubaida Khan). "Review issues" lists each; the X hides it until the numbers change
+- Filters: search, provider, payer, city, age range, acuity, favorites (star a patient first); tab counts follow the filters
+- Click a name: the side panel shows phone, CNIC, next appointment, payer, city, family, and the latest vitals for staff who can see records
+- "Add patient" (front desk and clinical staff): a new household gets an account on their mobile; "Link to family account" adds them as a family member instead. A CNIC or mobile already on CareConnect is caught before anything is created
+- "Export" (owner only) downloads the filtered list as CSV; it appears under Exports in the Audit trail
 
 **Duplicates** (Patients, as the receptionist or a doctor)
 - The data check above the list counts possible duplicates and patients missing a CNIC; "Review duplicates" lists them side by side
@@ -117,11 +130,11 @@ Supabase picks them up.
 - Check a patient in here, then open the clinic's Today page: it shows there too
 - The junior doctor is refused at /desk/khan-skin-clinic-gulberg
 
-**Admin** (0300 1110000)
+**Admin** (admin@example.com)
 - Verification and Reported reviews in the sidebar, with how many are waiting
 - The patient opening /admin/practitioners gets the normal site header and an access message
 
-**Patient** (0300 7654321)
+**Patient** (bilal.ahmed@example.com)
 - Same navy sidebar: My account, Find a doctor, appointments, family, records, notifications
 - Top bar greets the patient by name with today's date
 - Booking (Find a doctor → a doctor → a clinic) ends on a booking page inside the sidebar frame
@@ -159,5 +172,5 @@ their own users and don't depend on the demo data.
   talking to different databases, usually because they were started with plain
   `pnpm dev` (which uses the `.env` files, i.e. staging). Use `pnpm dev:local`.
 - **Demo data fails to load after pulling new migrations**: `pnpm dev:local --reset`.
-- **A test number says the code is wrong**: run `supabase stop`, then `pnpm dev:local`.
-  Supabase only reads `config.toml` when it starts.
+- **A demo account's password is wrong**: run `pnpm dev:local --seed` to reset the demo accounts.
+- **No email in Mailpit**: Supabase reads `config.toml` only when it starts; run `supabase stop`, then `pnpm dev:local`.

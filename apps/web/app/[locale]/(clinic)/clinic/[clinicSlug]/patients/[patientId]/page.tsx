@@ -116,6 +116,8 @@ export default async function ClinicPatientDetailPage(
         mrn={patient.mrn}
         nationalId={patient.nationalId}
         dob={patient.dob}
+        payer={patient.payer}
+        city={patient.city}
         care={detail.care}
         canEditCare={canEditClinical}
         canEditIdentity={canEditClinical || can(staffCtx, "manageSchedule")}

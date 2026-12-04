@@ -29,3 +29,16 @@ export function nationalIdKind(dob: string | null): "cnic" | "bForm" | "either" 
   if (age === null) return "either";
   return age < 18 ? "bForm" : "cnic";
 }
+
+/** Vitals older than this are flagged by the patients list's data check. */
+export const STALE_VITALS_DAYS = 90;
+
+/** Has vitals, but the latest are more than STALE_VITALS_DAYS old. */
+export function isStaleVitals(p: { vitalsRecordedAt: string | null }, now = Date.now()): boolean {
+  return !!p.vitalsRecordedAt && now - new Date(p.vitalsRecordedAt).getTime() > STALE_VITALS_DAYS * 86_400_000;
+}
+
+/** Whether a time is still ahead (a booked appointment that hasn't happened). */
+export function isUpcoming(iso: string, now = Date.now()): boolean {
+  return new Date(iso).getTime() >= now;
+}

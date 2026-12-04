@@ -12,7 +12,10 @@ import type {
   CreatePractitionerLeaveInput,
   InviteStaffInput,
   RecordVitalsInput,
+  AddPatientInput,
+  PatientListQuery,
   UpdatePatientCareInput,
+  UpdatePatientIdentityInput,
   UpsertMedicalSummaryInput,
   UpsertPractitionerClinicInput,
 } from '@careconnect/validation';
@@ -57,6 +60,8 @@ import {
   vitals,
   waitlistEntries,
   organisations,
+  practicePatients,
+  staffPatientFavorites,
 } from '../../common/database/schema';
 import {
   EVENT_PATIENT_CHECKED_IN,
@@ -106,6 +111,39 @@ export class ClinicService {
     return (await this.securitySettings.masksFor(clinicId, callerId))
       ? maskNationalId
       : (nationalId) => nationalId;
+  }
+
+  /** The account signing in with this email, if there is one (emails are stored lower-case). */
+  private async accountByEmail(
+    email: string,
+  ): Promise<{ id: string } | undefined> {
+    const [row] = await this.db
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(eq(sql`lower(${authUsers.email})`, email.toLowerCase()))
+      .limit(1);
+    return row;
+  }
+
+  /**
+   * Creates an account for someone the clinic adds (staff, or a patient at
+   * the front desk): Supabase emails them a link to set their password
+   * (the invite email; it lands on /auth/confirm, then /set-password).
+   */
+  private async inviteAccount(
+    email: string,
+    fullName: string,
+  ): Promise<string> {
+    const { data, error } =
+      await this.supabaseAdmin.auth.admin.inviteUserByEmail(email, {
+        data: { full_name: fullName },
+      });
+    if (error || !data.user) {
+      throw new BadRequestException(
+        `Could not create an account for ${email}: ${error?.message ?? 'unknown error'}`,
+      );
+    }
+    return data.user.id;
   }
 
   private async isOwner(clinicId: string, userId: string): Promise<boolean> {
@@ -213,6 +251,28 @@ export class ClinicService {
    * member, and — if the caller is a junior doctor — are they specifically
    * assigned to this patient" gate.
    */
+  /** Whether this branch registered the person (Add patient), visit or not. */
+  private async registeredHere(
+    clinicId: string,
+    patientId: string,
+    familyMemberId?: string | null,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: practicePatients.id })
+      .from(practicePatients)
+      .where(
+        and(
+          eq(practicePatients.registeredBranchId, clinicId),
+          eq(practicePatients.patientId, patientId),
+          familyMemberId
+            ? eq(practicePatients.familyMemberId, familyMemberId)
+            : isNull(practicePatients.familyMemberId),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   /** Appointments for one person: the account holder's own, or one family member's. */
   private isSubject(s: { patientId: string; familyMemberId: string | null }) {
     return and(
@@ -345,7 +405,10 @@ export class ClinicService {
         ),
       )
       .limit(1);
-    if (!hasVisited) {
+    if (
+      !hasVisited &&
+      !(await this.registeredHere(clinicId, patientId, familyMemberId))
+    ) {
       throw notFound();
     }
 
@@ -474,22 +537,14 @@ export class ClinicService {
     invitedBy: string,
     input: InviteStaffInput,
   ) {
-    // input.phone is validated E.164 (leading '+'), but Supabase Auth
-    // stores auth.users.phone without it.
-    const phone = input.phone.replace(/^\+/, '');
-
-    const [existing] = await this.db
-      .select({ id: authUsers.id })
-      .from(authUsers)
-      .where(eq(authUsers.phone, phone))
-      .limit(1);
+    const existing = await this.accountByEmail(input.email);
     let user = existing;
 
     // The upsert below would otherwise turn the owner's own row into the
     // invited role, locking them out of their clinic.
     if (user && (await this.isOwner(clinicId, user.id))) {
       throw new ConflictException(
-        `${input.phone} is this clinic's owner and cannot be invited as staff`,
+        `${input.email} is this clinic's owner and cannot be invited as staff`,
       );
     }
 
@@ -510,7 +565,7 @@ export class ClinicService {
         : [];
       if (!practitioner) {
         throw new BadRequestException(
-          `No practitioner profile found for ${input.phone} — a doctor must register as a practitioner first, using this same phone number`,
+          `No practitioner profile found for ${input.email} — a doctor must register as a practitioner first, with this same email`,
         );
       }
     }
@@ -521,20 +576,7 @@ export class ClinicService {
       [];
 
     if (!user) {
-      // phone_confirm: true — they're trusted by the inviting clinic owner,
-      // not self-signed-up, so there's no confirmation step to make them go
-      // through before their first OTP login works.
-      const { data, error } = await this.supabaseAdmin.auth.admin.createUser({
-        phone,
-        phone_confirm: true,
-        user_metadata: { full_name: input.fullName },
-      });
-      if (error || !data.user) {
-        throw new BadRequestException(
-          `Could not create an account for ${input.phone}: ${error?.message ?? 'unknown error'}`,
-        );
-      }
-      user = { id: data.user.id };
+      user = { id: await this.inviteAccount(input.email, input.fullName) };
     }
 
     const [row] = await this.db
@@ -639,7 +681,7 @@ export class ClinicService {
         role: clinicStaff.role,
         fullName: sql<
           string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.phone})`,
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.email})`,
       })
       .from(clinicStaff)
       .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
@@ -674,22 +716,33 @@ export class ClinicService {
    * the patient's own visits) rather than being folded into the patient's
    * own row, so a family member shows up as a distinct patient to staff.
    */
-  async listPatients(clinicId: string, callerId: string, query?: string) {
-    const rows = await this.db
+  async listPatients(
+    clinicId: string,
+    callerId: string,
+    filters: PatientListQuery = {},
+  ) {
+    const query = filters.q;
+    const columns = {
+      patientId: patients.id,
+      guardianFullName: patients.fullName,
+      phone: patients.phone,
+      patientMrn: patients.mrn,
+      patientNationalId: patients.nationalId,
+      patientDob: patients.dob,
+      patientGender: patients.gender,
+      patientPayer: patients.payer,
+      city: patients.city,
+      familyMemberFullName: familyMembers.fullName,
+      familyMemberMrn: familyMembers.mrn,
+      familyMemberNationalId: familyMembers.nationalId,
+      familyMemberDob: familyMembers.dob,
+      familyMemberGender: familyMembers.gender,
+      familyMemberPayer: familyMembers.payer,
+    };
+    const seen = await this.db
       .select({
-        patientId: patients.id,
-        guardianFullName: patients.fullName,
-        phone: authUsers.phone,
-        patientMrn: patients.mrn,
-        patientNationalId: patients.nationalId,
-        patientDob: patients.dob,
-        patientGender: patients.gender,
+        ...columns,
         familyMemberId: appointments.familyMemberId,
-        familyMemberFullName: familyMembers.fullName,
-        familyMemberMrn: familyMembers.mrn,
-        familyMemberNationalId: familyMembers.nationalId,
-        familyMemberDob: familyMembers.dob,
-        familyMemberGender: familyMembers.gender,
         lastVisit: max(appointments.scheduledStart),
       })
       .from(appointments)
@@ -703,11 +756,31 @@ export class ClinicService {
       .groupBy(
         patients.id,
         patients.fullName,
-        authUsers.phone,
+        patients.phone,
         appointments.familyMemberId,
         familyMembers.id,
       )
       .orderBy(desc(max(appointments.scheduledStart)));
+    // Patients this branch registered (Add patient), not seen yet.
+    const registered = await this.db
+      .select({
+        ...columns,
+        familyMemberId: practicePatients.familyMemberId,
+        lastVisit: sql<Date | null>`null`,
+      })
+      .from(practicePatients)
+      .innerJoin(patients, eq(patients.id, practicePatients.patientId))
+      .leftJoin(authUsers, eq(authUsers.id, patients.id))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, practicePatients.familyMemberId),
+      )
+      .where(eq(practicePatients.registeredBranchId, clinicId));
+    const seenKeys = new Set(seen.map((r) => careKey(r)));
+    const rows = [
+      ...seen,
+      ...registered.filter((r) => !seenKeys.has(careKey(r))),
+    ];
 
     // A junior doctor only sees their assigned subset — filtered in JS
     // rather than a SQL join, since a per-row assignment match on a
@@ -752,6 +825,7 @@ export class ClinicService {
               nationalId: row.familyMemberNationalId,
               dob: row.familyMemberDob,
               gender: row.familyMemberGender,
+              payer: row.familyMemberPayer,
             }
           : {
               fullName: row.guardianFullName,
@@ -759,6 +833,7 @@ export class ClinicService {
               nationalId: row.patientNationalId,
               dob: row.patientDob,
               gender: row.patientGender,
+              payer: row.patientPayer,
             };
         return { ...row, ...own };
       });
@@ -801,30 +876,160 @@ export class ClinicService {
           ...person,
           guardianFullName: guardian?.fullName ?? members[0]!.guardianFullName,
           gender: null,
+          payer: null,
           lastVisit,
         };
       });
 
-    const care = await this.patientCare.careFor(clinicId, shown);
-    return shown.map((row) => {
-      const c = care.get(careKey(row))!;
-      return {
-        patientId: row.patientId,
-        familyMemberId: row.familyMemberId,
-        fullName: row.fullName,
-        guardianFullName: row.familyMemberId ? row.guardianFullName : null,
-        mrn: row.mrn,
-        nationalId: nationalId(row.nationalId),
-        dob: row.dob,
-        gender: row.gender,
-        phone: phone(row.phone),
-        lastVisit: row.lastVisit,
-        acuity: c.acuity,
-        status: c.status,
-        primaryDoctorId: c.primaryDoctorId,
-        primaryDoctorName: c.primaryDoctorName,
-      };
-    });
+    const [care, vitalsAt, favorites] = await Promise.all([
+      this.patientCare.careFor(clinicId, shown),
+      this.latestVitalsAt(clinicId, shown),
+      this.favoritesOf(organisationId, callerId),
+    ]);
+    const today = new Date();
+    const age = (dob: string | null) => {
+      if (!dob) return null;
+      const born = new Date(`${dob}T00:00:00+05:00`);
+      let years = today.getFullYear() - born.getFullYear();
+      const birthday = new Date(born);
+      birthday.setFullYear(today.getFullYear());
+      if (birthday > today) years--;
+      return years;
+    };
+    return shown
+      .map((row) => ({ row, c: care.get(careKey(row))! }))
+      .filter(({ row, c }) => {
+        const years = age(row.dob);
+        return (
+          (!filters.acuity || c.acuity === filters.acuity) &&
+          (!filters.doctorId || c.primaryDoctorId === filters.doctorId) &&
+          (!filters.payer || row.payer === filters.payer) &&
+          (!filters.city ||
+            (row.city ?? '').trim().toLowerCase() ===
+              filters.city.trim().toLowerCase()) &&
+          (filters.ageMin === undefined ||
+            (years !== null && years >= filters.ageMin)) &&
+          (filters.ageMax === undefined ||
+            (years !== null && years <= filters.ageMax)) &&
+          (!filters.favorites || favorites.has(careKey(row))) &&
+          (!filters.tab ||
+            filters.tab === 'all' ||
+            (filters.tab === 'highPriority'
+              ? c.acuity === 'high'
+              : c.status === filters.tab))
+        );
+      })
+      .map(({ row, c }) => {
+        return {
+          patientId: row.patientId,
+          familyMemberId: row.familyMemberId,
+          fullName: row.fullName,
+          guardianFullName: row.familyMemberId ? row.guardianFullName : null,
+          mrn: row.mrn,
+          nationalId: nationalId(row.nationalId),
+          dob: row.dob,
+          gender: row.gender,
+          phone: phone(row.phone),
+          lastVisit: row.lastVisit,
+          payer: row.payer,
+          city: row.city,
+          vitalsRecordedAt: vitalsAt.get(careKey(row)) ?? null,
+          favorite: favorites.has(careKey(row)),
+          acuity: c.acuity,
+          status: c.status,
+          primaryDoctorId: c.primaryDoctorId,
+          primaryDoctorName: c.primaryDoctorName,
+        };
+      });
+  }
+
+  /**
+   * When each person's vitals were last recorded at this branch (at any of
+   * their visits, or a merged record's): for the data check's "vitals older
+   * than 90 days". Only the date: no readings.
+   */
+  private async latestVitalsAt(
+    clinicId: string,
+    people: Array<{ patientId: string; familyMemberId: string | null }>,
+  ): Promise<Map<string, Date>> {
+    const result = new Map<string, Date>();
+    if (people.length === 0) return result;
+    const rows = await this.db
+      .select({
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+        at: max(vitals.createdAt),
+      })
+      .from(vitals)
+      .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
+      .where(
+        and(
+          eq(appointments.clinicId, clinicId),
+          inArray(appointments.patientId, [
+            ...new Set(people.map((p) => p.patientId)),
+          ]),
+        ),
+      )
+      .groupBy(appointments.patientId, appointments.familyMemberId);
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    for (const row of rows) {
+      if (!row.at) continue;
+      const key = shownAs(careKey(row));
+      const current = result.get(key);
+      if (!current || row.at > current) result.set(key, row.at);
+    }
+    return result;
+  }
+
+  /** The caller's starred patients at this practice, by `patientId:familyMemberId`. */
+  private async favoritesOf(
+    organisationId: string,
+    userId: string,
+  ): Promise<Set<string>> {
+    const rows = await this.db
+      .select({
+        patientId: staffPatientFavorites.patientId,
+        familyMemberId: staffPatientFavorites.familyMemberId,
+      })
+      .from(staffPatientFavorites)
+      .where(
+        and(
+          eq(staffPatientFavorites.organisationId, organisationId),
+          eq(staffPatientFavorites.userId, userId),
+        ),
+      );
+    return new Set(rows.map((r) => careKey(r)));
+  }
+
+  /** Stars or unstars a patient for the caller. */
+  async setFavorite(
+    clinicId: string,
+    callerId: string,
+    subject: Subject,
+    favorite: boolean,
+  ): Promise<void> {
+    await this.assertCanSee(clinicId, callerId, subject);
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    if (favorite) {
+      await this.db
+        .insert(staffPatientFavorites)
+        .values({ userId: callerId, organisationId, ...subject })
+        .onConflictDoNothing();
+    } else {
+      await this.db
+        .delete(staffPatientFavorites)
+        .where(
+          and(
+            eq(staffPatientFavorites.userId, callerId),
+            eq(staffPatientFavorites.organisationId, organisationId),
+            eq(staffPatientFavorites.patientId, subject.patientId),
+            subject.familyMemberId
+              ? eq(staffPatientFavorites.familyMemberId, subject.familyMemberId)
+              : isNull(staffPatientFavorites.familyMemberId),
+          ),
+        );
+    }
   }
 
   /** The practice's acuity, primary doctor and discharge for a patient or family member. */
@@ -854,7 +1059,7 @@ export class ClinicService {
     callerId: string,
     patientId: string,
     familyMemberId: string | undefined,
-    nationalId: string | null,
+    input: UpdatePatientIdentityInput,
   ): Promise<void> {
     await this.assertClinicHasTreated(
       clinicId,
@@ -862,10 +1067,13 @@ export class ClinicService {
       patientId,
       familyMemberId,
     );
+    const { nationalId, payer, city } = input;
+    const id = nationalId !== undefined ? { nationalId } : {};
     if (familyMemberId) {
+      if (nationalId === undefined && payer === undefined) return;
       await this.db
         .update(familyMembers)
-        .set({ nationalId })
+        .set({ ...id, ...(payer !== undefined ? { payer } : {}) })
         .where(
           and(
             eq(familyMembers.id, familyMemberId),
@@ -873,11 +1081,243 @@ export class ClinicService {
           ),
         );
     } else {
+      if (nationalId === undefined && payer === undefined && city === undefined)
+        return;
       await this.db
         .update(patients)
-        .set({ nationalId })
+        .set({
+          ...id,
+          ...(payer !== undefined ? { payer } : {}),
+          ...(city !== undefined ? { city: city || null } : {}),
+        })
         .where(eq(patients.id, patientId));
     }
+  }
+
+  /**
+   * The front desk registering a patient (the plan's Add patient). Checks
+   * CNIC / B-Form and mobile against existing records first: someone
+   * already here is shown, not created again; someone registered
+   * elsewhere on CareConnect is refused without saying who. A new household
+   * gets an account on their mobile (they sign in with it later, as invited
+   * staff do); linked to a family account, they're added to that account's
+   * family. Either way they're this practice's patient from now on.
+   */
+  async addPatient(clinicId: string, callerId: string, input: AddPatientInput) {
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const people = await this.patientMerges.practiceSubjects(organisationId);
+    const conflict = (
+      code: 'exists_here' | 'exists_elsewhere' | 'email_has_account',
+      message: string,
+      existing?: PracticeSubject,
+    ) =>
+      new ConflictException({
+        statusCode: 409,
+        code,
+        message,
+        existing: existing && {
+          patientId: existing.patientId,
+          familyMemberId: existing.familyMemberId,
+          fullName: existing.fullName,
+          mrn: existing.mrn,
+        },
+      });
+
+    const nationalId = input.nationalId ?? null;
+    if (nationalId) {
+      const here = people.find((p) => p.nationalId === nationalId);
+      if (here) {
+        throw conflict('exists_here', 'Already registered here', here);
+      }
+      const [elsewhere] = await this.db
+        .select({ id: patients.id })
+        .from(patients)
+        .where(eq(patients.nationalId, nationalId))
+        .union(
+          this.db
+            .select({ id: familyMembers.id })
+            .from(familyMembers)
+            .where(eq(familyMembers.nationalId, nationalId)),
+        )
+        .limit(1);
+      if (elsewhere) {
+        throw conflict(
+          'exists_elsewhere',
+          'Someone with this CNIC / B-Form already has a CareConnect record',
+        );
+      }
+    }
+
+    let subject: { patientId: string; familyMemberId: string | null };
+    let mrn: string;
+    if (input.household) {
+      const head = people.find(
+        (p) => p.patientId === input.household!.patientId && !p.familyMemberId,
+      );
+      if (!head) {
+        throw new NotFoundException(
+          'That family account is not at this practice',
+        );
+      }
+      const [member] = await this.db
+        .insert(familyMembers)
+        .values({
+          patientId: head.patientId,
+          fullName: input.fullName,
+          relationship: input.household.relationship,
+          dob: input.dob,
+          gender: input.gender,
+          nationalId,
+          payer: input.payer,
+        })
+        .returning({ id: familyMembers.id, mrn: familyMembers.mrn });
+      subject = { patientId: head.patientId, familyMemberId: member!.id };
+      mrn = member!.mrn;
+    } else {
+      // The email is their sign-in: one account per email.
+      const user = await this.accountByEmail(input.email!);
+      if (user) {
+        const here = people.find(
+          (p) => p.patientId === user.id && !p.familyMemberId,
+        );
+        throw here
+          ? conflict('exists_here', 'Already registered here', here)
+          : conflict(
+              'email_has_account',
+              'This email already has a CareConnect account',
+            );
+      }
+      const userId = await this.inviteAccount(input.email!, input.fullName);
+      const [patient] = await this.db
+        .insert(patients)
+        .values({
+          id: userId,
+          phone: input.phone,
+          fullName: input.fullName,
+          dob: input.dob,
+          gender: input.gender,
+          nationalId,
+          payer: input.payer,
+          city: input.city || null,
+        })
+        .returning({ mrn: patients.mrn });
+      subject = { patientId: userId, familyMemberId: null };
+      mrn = patient!.mrn;
+    }
+
+    const registered = {
+      registeredBranchId: clinicId,
+      registeredBy: callerId,
+      registeredAt: new Date(),
+    };
+    await this.db
+      .insert(practicePatients)
+      .values({ organisationId, ...subject, ...registered })
+      .onConflictDoUpdate({
+        target: [
+          practicePatients.organisationId,
+          practicePatients.patientId,
+          practicePatients.familyMemberId,
+        ],
+        set: registered,
+      });
+    return { ...subject, mrn, fullName: input.fullName };
+  }
+
+  /**
+   * The patients list as CSV, with the same filters as on screen
+   * (owner only: "Export data"). Identifiers as the caller sees them.
+   */
+  async exportPatients(
+    clinicId: string,
+    callerId: string,
+    filters: PatientListQuery,
+  ): Promise<{ csv: string; count: number }> {
+    const rows = await this.listPatients(clinicId, callerId, filters);
+    const cell = (value: string | null | undefined) => {
+      let text = value ?? '';
+      // A spreadsheet runs a cell starting with these as a formula.
+      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    };
+    const header = [
+      'MRN',
+      'Name',
+      'Family member of',
+      'Date of birth',
+      'Sex',
+      'CNIC / B-Form',
+      'Mobile',
+      'City',
+      'Payer',
+      'Acuity',
+      'Status',
+      'Primary doctor',
+      'Last visit',
+    ];
+    const lines = rows.map((r) =>
+      [
+        r.mrn,
+        r.fullName,
+        r.guardianFullName,
+        r.dob,
+        r.gender,
+        r.nationalId,
+        r.phone ? `+${r.phone.replace(/^\+/, '')}` : null,
+        r.city,
+        r.payer,
+        r.acuity,
+        r.status,
+        r.primaryDoctorName,
+        r.lastVisit ? r.lastVisit.toISOString().slice(0, 10) : null,
+      ]
+        .map(cell)
+        .join(','),
+    );
+    // BOM: Excel otherwise reads Urdu names as mojibake.
+    return {
+      csv: '\uFEFF' + [header.join(','), ...lines].join('\r\n') + '\r\n',
+      count: rows.length,
+    };
+  }
+
+  /** The side panel's latest vitals for one person (their own or a merged record's), at this branch. */
+  async latestVitals(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId?: string,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
+    const [row] = await this.db
+      .select({
+        systolicMmhg: vitals.systolicMmhg,
+        diastolicMmhg: vitals.diastolicMmhg,
+        pulseBpm: vitals.pulseBpm,
+        weightKg: vitals.weightKg,
+        temperatureF: vitals.temperatureF,
+        recordedAt: vitals.createdAt,
+      })
+      .from(vitals)
+      .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
+      .where(
+        and(
+          eq(appointments.clinicId, clinicId),
+          or(...subjects.map((s) => this.isSubject(s))),
+        ),
+      )
+      .orderBy(desc(vitals.createdAt))
+      .limit(1);
+    return row ?? null;
   }
 
   /** Possible duplicates at this practice, identifiers masked as on the list. */
@@ -972,7 +1412,9 @@ export class ClinicService {
         fullName: patients.fullName,
         mrn: patients.mrn,
         nationalId: patients.nationalId,
-        phone: authUsers.phone,
+        payer: patients.payer,
+        city: patients.city,
+        phone: patients.phone,
         email: patients.email,
         gender: patients.gender,
         dob: patients.dob,
@@ -1078,12 +1520,14 @@ export class ClinicService {
         fullName: familyMembers.fullName,
         mrn: familyMembers.mrn,
         nationalId: familyMembers.nationalId,
+        payer: familyMembers.payer,
+        guardianCity: patients.city,
         relationship: familyMembers.relationship,
         gender: familyMembers.gender,
         dob: familyMembers.dob,
         guardianPatientId: patients.id,
         guardianFullName: patients.fullName,
-        guardianPhone: authUsers.phone,
+        guardianPhone: patients.phone,
       })
       .from(familyMembers)
       .innerJoin(patients, eq(patients.id, familyMembers.patientId))
@@ -1346,7 +1790,7 @@ export class ClinicService {
         status: appointments.status,
         patientId: patients.id,
         patientFullName: patients.fullName,
-        patientPhone: authUsers.phone,
+        patientPhone: patients.phone,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1388,7 +1832,7 @@ export class ClinicService {
         practitionerFullName: practitioners.fullName,
         patientId: patients.id,
         patientFullName: patients.fullName,
-        patientPhone: authUsers.phone,
+        patientPhone: patients.phone,
         subjectType: waitlistEntries.subjectType,
         familyMemberFullName: familyMembers.fullName,
         requestedDate: waitlistEntries.requestedDate,
@@ -1687,7 +2131,7 @@ export class ClinicService {
         temperatureF: vitals.temperatureF,
         recordedBy: vitals.recordedBy,
         recordedByName: practitioners.fullName,
-        recordedByPhone: authUsers.phone,
+        recordedByEmail: authUsers.email,
         createdAt: vitals.createdAt,
         updatedAt: vitals.updatedAt,
       })

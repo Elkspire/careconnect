@@ -156,7 +156,7 @@ export default async function ClinicalNotePage(
               )}
             </div>
             <small className="mt-2 block text-xs text-text-muted">
-              {t("recordedByLabel", { name: vitals.recordedByName ?? vitals.recordedByPhone ?? "" })}
+              {t("recordedByLabel", { name: vitals.recordedByName ?? vitals.recordedByEmail ?? "" })}
             </small>
           </>
         ) : (

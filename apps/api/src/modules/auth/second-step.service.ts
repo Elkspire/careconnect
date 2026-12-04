@@ -95,11 +95,11 @@ export class SecondStepService {
       secret = row!.secret;
     }
     const [user] = await this.db
-      .select({ phone: authUsers.phone, email: authUsers.email })
+      .select({ email: authUsers.email })
       .from(authUsers)
       .where(eq(authUsers.id, userId))
       .limit(1);
-    const account = user?.phone ? `+${user.phone}` : (user?.email ?? 'staff');
+    const account = user?.email ?? 'staff';
     return { secret, otpauthUrl: otpauthUrl(secret, account) };
   }
 

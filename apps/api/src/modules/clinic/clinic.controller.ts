@@ -6,15 +6,17 @@ import {
   Get,
   Param,
   Post,
+  HttpCode,
   Put,
   Query,
   Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuditAction } from '@careconnect/shared-types';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
@@ -33,8 +35,11 @@ import {
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
+  AddPatientDto,
   DismissDuplicateDto,
   MergePatientsDto,
+  PatientListQueryDto,
+  PatientSubjectDto,
   UpdatePatientCareDto,
   UpdatePatientIdentityDto,
   UpdateSecuritySettingsDto,
@@ -267,13 +272,97 @@ export class ClinicController {
   listPatients(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
-    @Query('q') query?: string,
+    @Query() query: PatientListQueryDto,
   ) {
-    return this.clinicService.listPatients(
+    return this.clinicService.listPatients(clinicId, user.id, query);
+  }
+
+  /**
+   * The list as CSV, same filters as on screen. "Export data" is the
+   * owner's; the export is on the audit trail with its filters and size,
+   * recorded before the file is sent (no record, no file).
+   */
+  @Get(':clinicId/patients/export')
+  @RequireStaffPermission('exportData')
+  async exportPatients(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('clinicId') clinicId: string,
+    @Query() query: PatientListQueryDto,
+  ) {
+    const { csv, count } = await this.clinicService.exportPatients(
       clinicId,
       user.id,
-      typeof query === 'string' ? query.slice(0, 100) : undefined,
+      query,
     );
+    await this.recordPatientChange(
+      request,
+      clinicId,
+      'export',
+      'patient_list',
+      undefined,
+      undefined,
+      { filters: query, rows: count, format: 'csv' },
+    );
+    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    response.setHeader(
+      'Content-Disposition',
+      `attachment; filename="patients-${new Date().toISOString().slice(0, 10)}.csv"`,
+    );
+    return csv;
+  }
+
+  /**
+   * The front desk registering a patient (Add patient). They're on this
+   * branch's list from now on, visit or not.
+   */
+  @Post(':clinicId/patients')
+  @RequireStaffPermission('manageSchedule', 'editRecords')
+  async addPatient(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Param('clinicId') clinicId: string,
+    @Body() body: AddPatientDto,
+  ) {
+    const added = await this.clinicService.addPatient(clinicId, user.id, body);
+    await this.recordPatientChange(
+      request,
+      clinicId,
+      'create',
+      'patient',
+      added.familyMemberId ?? added.patientId,
+      added.patientId,
+      {
+        mrn: added.mrn,
+        fullName: added.fullName,
+        familyMemberId: added.familyMemberId,
+        newHousehold: !body.household,
+      },
+    );
+    return added;
+  }
+
+  /** Stars a patient for the caller (the list's favourites). */
+  @Put(':clinicId/patients/favorites')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  async addFavorite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: PatientSubjectDto,
+  ) {
+    await this.clinicService.setFavorite(clinicId, user.id, body, true);
+  }
+
+  @Delete(':clinicId/patients/favorites')
+  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  @HttpCode(204)
+  async removeFavorite(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: PatientSubjectDto,
+  ) {
+    await this.clinicService.setFavorite(clinicId, user.id, body, false);
   }
 
   /** The practice's doctors, to choose a patient's primary doctor from. */
@@ -477,7 +566,7 @@ export class ClinicController {
       user.id,
       patientId,
       undefined,
-      body.nationalId,
+      body,
     );
   }
 
@@ -496,7 +585,36 @@ export class ClinicController {
       user.id,
       patientId,
       familyMemberId,
-      body.nationalId,
+      body,
+    );
+  }
+
+  /** The side panel's latest vitals: clinical, so viewRecords, and audited. */
+  @Get(':clinicId/patients/:patientId/vitals/latest')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'vitals')
+  getLatestVitals(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+  ) {
+    return this.clinicService.latestVitals(clinicId, user.id, patientId);
+  }
+
+  @Get(':clinicId/patients/:patientId/family/:familyMemberId/vitals/latest')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'vitals')
+  getFamilyMemberLatestVitals(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+  ) {
+    return this.clinicService.latestVitals(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
     );
   }
 

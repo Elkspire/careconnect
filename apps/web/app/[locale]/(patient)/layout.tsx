@@ -23,7 +23,7 @@ export default async function PatientLayout(props: LayoutProps<"/[locale]">) {
       // page itself asks for a name.
       title={name ? t("greeting", { name }) : t("dashboardHeading")}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
-      user={{ name: name ?? me.practitioner?.fullName ?? me.phone ?? "", role: t("roleLabel") }}
+      user={{ name: name ?? me.practitioner?.fullName ?? me.email ?? "", role: t("roleLabel") }}
       nav={[
         { href: "/patient", label: t("dashboardHeading"), icon: <LayoutDashboard aria-hidden className={icon} />, exact: true },
         // Booking starts from the directory (pick a doctor, then a clinic),

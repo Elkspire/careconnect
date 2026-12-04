@@ -6,14 +6,14 @@ import {
   STAFF_PERMISSION_KEY,
   type AssignableStaffRole,
 } from "@careconnect/shared-types";
-import { phoneSchema } from "./auth";
+import { emailSchema } from "./auth";
 
 export const inviteStaffSchema = z
   .object({
     clinicId: z.string().uuid(),
-    // Phone is the only sign-in method, so it's also the only way to
-    // identify who's being invited.
-    phone: phoneSchema,
+    // Email is the sign-in, so it's also how the person invited is found
+    // (or their account created).
+    email: emailSchema,
     fullName: z.string().min(1).max(120),
     role: z.enum(CLINIC_STAFF_ROLE).refine((r) => r !== "owner", {
       message: "Cannot invite a second owner; owner is set at clinic creation",
