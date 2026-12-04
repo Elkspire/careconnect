@@ -343,6 +343,7 @@
       "notifications": "Notifications",
       "frontDesk": "Front desk",
       "security": "Security",
+      "quietHours": "Quiet hours",
       "audit": "Audit trail"
     },
     "workingHours": {
@@ -445,6 +446,16 @@
         "label": "Second sign-in step on new devices",
         "description": "Staff enter a code from an authenticator app the first time they sign in on a device, then every 30 days. You'll set yours up straight after saving."
       }
+    },
+    "quietHours": {
+      "heading": "Quiet hours",
+      "prompt": "Applies to this branch only. Messages created during these hours are sent when they end. 2-hour appointment reminders are always sent on time.",
+      "enabled": "Hold messages during quiet hours",
+      "start": "Starts at",
+      "end": "Ends at",
+      "hint": "Times are in Pakistan time. The hours can run past midnight, for example 22:00 to 08:00.",
+      "save": "Save quiet hours",
+      "saved": "Quiet hours saved."
     },
     "cosign": {
       "cosignedBadge": "Co-signed",

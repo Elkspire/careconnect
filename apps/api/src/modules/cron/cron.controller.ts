@@ -3,6 +3,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { CronSecretGuard } from '../../common/guards/cron-secret.guard';
 import { NoShowService } from '../booking/no-show.service';
 import { ReminderService } from '../notifications/reminder.service';
+import { NotificationQueueService } from '../notifications/notification-queue.service';
 
 /**
  * Called by Vercel Cron on the schedules in apps/api/vercel.json. GET because
@@ -16,6 +17,7 @@ export class CronController {
   constructor(
     private readonly reminderService: ReminderService,
     private readonly noShowService: NoShowService,
+    private readonly notificationQueue: NotificationQueueService,
   ) {}
 
   @Get('reminders')
@@ -31,5 +33,10 @@ export class CronController {
   @Get('reminders-2h')
   async twoHourReminders(): Promise<{ reminders: number }> {
     return { reminders: await this.reminderService.sendTwoHourReminders() };
+  }
+
+  @Get('notifications')
+  async notifications(): Promise<{ sent: number }> {
+    return { sent: await this.notificationQueue.flushDue() };
   }
 }

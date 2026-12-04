@@ -166,3 +166,31 @@ export function computeAvailableSlots(params: {
 
   return days;
 }
+
+function minutesOf(time: string): number {
+  const [h, m] = time.split(':');
+  return Number(h) * 60 + Number(m);
+}
+
+export function quietUntil(
+  quietStart: string | null,
+  quietEnd: string | null,
+  now: Date,
+): Date | null {
+  if (!quietStart || !quietEnd) return null;
+  const start = minutesOf(quietStart);
+  const end = minutesOf(quietEnd);
+  if (start === end) return null;
+  const local = new Date(now.getTime() + 5 * 60 * 60 * 1000);
+  const nowMin = local.getUTCHours() * 60 + local.getUTCMinutes();
+  const quiet =
+    start < end
+      ? nowMin >= start && nowMin < end
+      : nowMin >= start || nowMin < end;
+  if (!quiet) return null;
+  const endToday = combineDateAndTime(
+    toClinicDateString(now),
+    quietEnd.slice(0, 5),
+  );
+  return endToday > now ? endToday : new Date(endToday.getTime() + DAY_MS);
+}

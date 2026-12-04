@@ -343,6 +343,7 @@
       "notifications": "Notifications",
       "frontDesk": "Front desk",
       "security": "Security",
+      "quietHours": "Khamosh auqaat",
       "audit": "Audit trail"
     },
     "workingHours": {
@@ -445,6 +446,16 @@
         "label": "Nayi device par sign in ka doosra marhala",
         "description": "Kisi device par pehli baar sign in karte waqt, aur phir har 30 din baad, amla authenticator app ka code darj karta hai. Mehfooz karne ke foran baad aap apna setup karenge."
       }
+    },
+    "quietHours": {
+      "heading": "Khamosh auqaat",
+      "prompt": "Sirf is branch par laagu hota hai. In auqaat mein banne wale paighamaat inke khatam hone par bheje jate hain. Appointment se 2 ghante pehle ki yaad dehani hamesha waqt par bheji jati hai.",
+      "enabled": "Khamosh auqaat mein paighamaat rokein",
+      "start": "Shuru hone ka waqt",
+      "end": "Khatam hone ka waqt",
+      "hint": "Auqaat Pakistan ke waqt ke mutabiq hain. Yeh aadhi raat ke baad tak bhi ja sakte hain, maslan 22:00 se 08:00 tak.",
+      "save": "Khamosh auqaat mehfooz karein",
+      "saved": "Khamosh auqaat mehfooz ho gaye."
     },
     "cosign": {
       "cosignedBadge": "Tauseeq shuda",

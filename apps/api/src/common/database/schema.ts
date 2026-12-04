@@ -23,6 +23,7 @@ import {
   primaryKey,
   smallint,
   text,
+  time,
   timestamp,
   unique,
   uuid,
@@ -614,6 +615,8 @@ export const clinics = pgTable(
     lat: doublePrecision('lat'),
     lng: doublePrecision('lng'),
     phone: text('phone'),
+    quietStart: time('quiet_start'),
+    quietEnd: time('quiet_end'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1211,6 +1214,15 @@ export const notificationLog = pgTable(
     providerMessageId: text('provider_message_id'),
     // Added in 0003_notification_message.sql.
     message: text('message'),
+    sendAfter: timestamp('send_after', { withTimezone: true }),
+    templateKey: text('template_key'),
+    payload: jsonb('payload').$type<Record<string, string>>(),
+    locale: text('locale'),
+    recipient: jsonb('recipient').$type<{
+      userId: string;
+      phone?: string;
+      email?: string;
+    }>(),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
