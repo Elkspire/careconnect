@@ -87,7 +87,19 @@ describe('Clinic data isolation (e2e)', () => {
       '/staff',
       '/analytics',
       '/patient-assignments',
+      '/quiet-hours',
     ])('GET %s -> 403', (route) => asOwnerB('get', `${A}${route}`).expect(403));
+
+    it("cannot change clinic A's quiet hours -> 403", async () => {
+      await asOwnerB('put', `${A}/quiet-hours`)
+        .send({ quietStart: '00:00', quietEnd: '23:59' })
+        .expect(403);
+      const [row] = await t.db
+        .select({ quietStart: clinics.quietStart })
+        .from(clinics)
+        .where(eq(clinics.id, SEED.clinicId));
+      expect(row?.quietStart).toBeNull();
+    });
 
     it('cannot open the patient, their records or notes -> 403', async () => {
       await asOwnerB('get', `${A}/patients/${patient.id}`).expect(403);

@@ -40,6 +40,7 @@ import {
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
   upsertPractitionerConfig,
+  updateQuietHours,
 } from "@/lib/api/clinic";
 import {
   cosignPrescription,
@@ -579,4 +580,16 @@ export async function dismissDuplicateAction(
   await dismissDuplicate(clinicId, a!, b!);
   revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
   return { status: "success", message: t("dismissed") };
+}
+
+export async function saveQuietHoursAction(
+  locale: string, clinicSlug: string, clinicId: string, formData: FormData,
+): Promise<void> { 
+  const on = formData.get("enabled") === "on";
+  await updateQuietHours(clinicId, {
+    quietStart: on ? String(formData.get("quietStart")) : null,
+    quietEnd: on ? String(formData.get("quietEnd")) : null,
+  });
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  redirect(`/clinic/${clinicSlug}/quiet-hours?saved=1`);
 }

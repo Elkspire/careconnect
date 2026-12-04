@@ -10,18 +10,22 @@ import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import { NoShowService } from '../booking/no-show.service';
 import { ReminderService } from '../notifications/reminder.service';
 import { CronController } from './cron.controller';
+import { NotificationQueueService } from '../notifications/notification-queue.service';
 
 const SECRET = 'a-cron-secret-for-tests';
+// The "runs only …" tests below pick routes by position: add new ones at the end.
 const ROUTES = [
   '/internal/cron/reminders',
   '/internal/cron/no-shows',
   '/internal/cron/reminders-2h',
+  '/internal/cron/notifications',
 ];
 
 describe('CronController', () => {
   const sendTwoHourReminders = jest.fn(() => Promise.resolve(4));
   const sendReminders = jest.fn(() => Promise.resolve(3));
   const markNoShows = jest.fn(() => Promise.resolve(2));
+  const flushDue = jest.fn(() => Promise.resolve(5));
   let secret: string | undefined;
   let app: INestApplication<App>;
 
@@ -39,6 +43,7 @@ describe('CronController', () => {
         { provide: DRIZZLE, useValue: {} },
         { provide: APP_GUARD, useClass: SupabaseAuthGuard },
         { provide: APP_GUARD, useClass: ClinicRoleGuard },
+        { provide: NotificationQueueService, useValue: { flushDue } },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -64,6 +69,7 @@ describe('CronController', () => {
     expect(sendReminders).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
     expect(sendTwoHourReminders).not.toHaveBeenCalled();
+    expect(flushDue).not.toHaveBeenCalled();
   };
 
   describe.each(ROUTES)('%s', (path) => {
@@ -126,6 +132,14 @@ describe('CronController', () => {
       .expect({ reminders: 4 });
     expect(sendTwoHourReminders).toHaveBeenCalledTimes(1);
     expect(sendReminders).not.toHaveBeenCalled();
+    expect(markNoShows).not.toHaveBeenCalled();
+  });
+
+  it('runs only the held-notification release', async () => {
+    await call(ROUTES[3]!, `Bearer ${SECRET}`).expect(200).expect({ sent: 5 });
+    expect(flushDue).toHaveBeenCalledTimes(1);
+    expect(sendReminders).not.toHaveBeenCalled();
+    expect(sendTwoHourReminders).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
   });
 
