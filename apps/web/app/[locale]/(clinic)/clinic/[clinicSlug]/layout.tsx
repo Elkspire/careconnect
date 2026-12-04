@@ -11,6 +11,7 @@ import {
   UserCog,
   UserX,
   Users,
+  MoonStar,
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -66,7 +67,9 @@ export default async function ClinicLayout(
           { href: `${base}/staff`, label: t("nav.staff"), icon: <UserCog aria-hidden className={icon} /> },
           { href: `${base}/analytics`, label: t("nav.analytics"), icon: <BarChart3 aria-hidden className={icon} /> },
           { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
-          { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
+        { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
+        {
+          href: `${base}/quiet-hours`, label: t("nav.quietHours"), icon: <MoonStar aria-hidden className={icon} />},
           { href: `${base}/audit`, label: t("nav.audit"), icon: <ScrollText aria-hidden className={icon} /> },
         ]
       : []),

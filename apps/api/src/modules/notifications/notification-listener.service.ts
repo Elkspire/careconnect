@@ -84,6 +84,7 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -105,6 +106,7 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -129,6 +131,7 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -153,6 +156,8 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
+      bypassQuietHours: event.window === '2h',
     });
   }
 
@@ -175,6 +180,7 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -200,6 +206,7 @@ export class NotificationListenerService {
       payload: { patientName: patient.fullName },
       locale: ctx.practitionerLocale,
       relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -226,6 +233,7 @@ export class NotificationListenerService {
         requestedDate: event.requestedDate,
       },
       locale: ctx.patientLocale,
+      clinicId: event.clinicId,
     });
   }
 
@@ -262,6 +270,7 @@ export class NotificationListenerService {
         role: event.role,
       },
       locale: 'en',
+      clinicId: event.clinicId,
     });
   }
 
@@ -332,6 +341,7 @@ export class NotificationListenerService {
           },
           locale: toNotificationLocale(owner.languages?.[0]),
           relatedAppointmentId: event.appointmentId,
+          clinicId: event.clinicId,
         }),
       ),
     );

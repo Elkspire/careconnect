@@ -45,6 +45,7 @@ import {
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
   upsertPractitionerConfig,
+  updateQuietHours,
 } from "@/lib/api/clinic";
 import {
   cosignPrescription,
@@ -667,4 +668,17 @@ export async function togglePatientFavoriteAction(
     formData.get("favorite") === "1",
   );
   revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`);
+}
+
+/** Saves the branch's quiet hours; unticking "enabled" turns them off. */
+export async function saveQuietHoursAction(
+  locale: string, clinicSlug: string, clinicId: string, formData: FormData,
+): Promise<void> { 
+  const on = formData.get("enabled") === "on";
+  await updateQuietHours(clinicId, {
+    quietStart: on ? String(formData.get("quietStart")) : null,
+    quietEnd: on ? String(formData.get("quietEnd")) : null,
+  });
+  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
+  redirect(`/clinic/${clinicSlug}/quiet-hours?saved=1`);
 }

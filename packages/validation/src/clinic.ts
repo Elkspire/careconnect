@@ -59,6 +59,24 @@ export const updateSecuritySettingsSchema = z.object({
 });
 export type UpdateSecuritySettingsInput = z.infer<typeof updateSecuritySettingsSchema>;
 
+const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use HH:mm");
+
+/** A branch's quiet hours (clinic time). Both null turns them off. */
+export const updateQuietHoursSchema = z
+  .object({
+    quietStart: clockTime.nullable(),
+    quietEnd: clockTime.nullable(),
+  })
+  .refine((v) => (v.quietStart === null) === (v.quietEnd === null), {
+    message: "Set both times, or neither",
+    path: ["quietEnd"],
+  })
+  .refine((v) => v.quietStart === null || v.quietStart !== v.quietEnd, {
+    message: "Start and end must be different",
+    path: ["quietEnd"],
+  });
+export type UpdateQuietHoursInput = z.infer<typeof updateQuietHoursSchema>;
+
 /** The audit trail screen's filters, as query parameters. */
 export const auditTrailQuerySchema = z.object({
   category: z.enum(AUDIT_CATEGORY).optional(),

@@ -9,6 +9,7 @@ import type {
   UpdatePatientIdentityInput,
   UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
+  UpdateQuietHoursInput,
   WeeklyTimings,
 } from "@careconnect/validation";
 import type {
@@ -656,4 +657,20 @@ export async function dismissDuplicate(clinicId: string, a: SubjectRef, b: Subje
     body: JSON.stringify({ a, b }),
   });
   await parseJsonOrThrow(res, "Dismiss possible duplicate");
+}
+
+export async function getQuietHours(clinicId: string): Promise<UpdateQuietHoursInput> {
+  const res = await authedFetch(`/clinics/${clinicId}/quiet-hours`);
+  return parseJsonOrThrow(res, "Get Quiet Hours");
+}
+
+export async function updateQuietHours(
+  clinicId: string,
+  input: UpdateQuietHoursInput,
+): Promise<UpdateQuietHoursInput> {
+  const res = await authedFetch(`/clinics/${clinicId}/quiet-hours`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save Quiet Hours");
 }
