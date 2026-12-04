@@ -50,6 +50,9 @@ Sign in with the email; the password is always **careconnect123**.
 | admin@example.com | Platform admin | /admin/practitioners |
 | bilal.ahmed@example.com | Patient, Bilal Ahmed | / |
 
+These accounts exist only in your local database. To use them on the
+staging site, see [staging-demo.md](staging-demo.md).
+
 Each start re-creates today's demo queue around the current time: a completed
 visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA.
 Anything you did to those demo appointments (vitals, notes) is cleared then.
