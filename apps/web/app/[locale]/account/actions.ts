@@ -2,26 +2,22 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
-import type { FormResult } from "@/lib/form-result";
 import { deleteMyAccount } from "@/lib/api/account";
 import { createClient } from "@/lib/supabase/server";
 
 /** What the user must type to confirm. Kept in English in every language, like the button it unlocks. */
 const CONFIRM_WORD = "DELETE";
 
-/** Shown in the confirmation dialog: an error keeps it open; success leaves the site. */
-export async function deleteAccountAction(formData: FormData): Promise<FormResult> {
-  const t = await getTranslations("account");
+export async function deleteAccountAction(formData: FormData): Promise<void> {
   if (String(formData.get("confirm") ?? "").trim().toUpperCase() !== CONFIRM_WORD) {
-    return { status: "error", message: t("confirmMismatch") };
+    redirect("/account/delete?error=confirm");
   }
 
   try {
     await deleteMyAccount();
   } catch (err) {
     console.error(err);
-    return { status: "error", message: t("deleteFailed") };
+    redirect("/account/delete?error=failed");
   }
 
   // The login no longer exists, so Supabase may refuse to revoke the

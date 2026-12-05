@@ -1,127 +1,80 @@
 import {
-  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
 import type {
   CreateClinicalNoteInput,
   SavePrescriptionInput,
   UpdateClinicalNoteInput,
 } from '@careconnect/validation';
-import {
-  staffPermissions,
-  type AppointmentSubjectType,
-} from '@careconnect/shared-types';
-import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { AppointmentSubjectType } from '@careconnect/shared-types';
+import { and, asc, desc, eq, inArray, isNull } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
-  authUsers,
   clinicalNotes,
   clinics,
   clinicStaff,
   familyMembers,
   patientAssignments,
-  patients,
   practitioners,
   prescriptionItems,
 } from '../../common/database/schema';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
-import {
-  EVENT_PRESCRIPTION_AWAITING_COSIGN,
-  PrescriptionAwaitingCosignEvent,
-} from '../notifications/events';
 
 /**
  * Physically isolated: this is the only module that ever touches
- * clinical_notes. Who may read or write a note is decided in two layers:
- *
- * - ClinicRoleGuard checks the permission for the route (viewRecords to
- *   read, editRecords to write a note, writePrescriptions to prescribe)
- *   against the caller's role and any permissions the owner revoked.
- * - This service then checks the patient: the caller must be the
- *   appointment's treating practitioner, or active staff at the branch the
- *   appointment belongs to. A junior doctor only reaches patients assigned
- *   to them (patient_assignments).
- *
- * A note always keeps `practitionerId` as the treating doctor regardless of
- * who wrote it; `createdBy` records the actual author (a doctor, junior
- * doctor or nurse), so the owner always sees notes written by their staff
- * as part of their own patients' records.
- *
- * Co-sign: a prescription saved by someone without "Sign without co-sign"
- * (junior doctors, or a doctor the owner took it from) waits for the
- * owner. Until the owner co-signs, the patient doesn't see it — not in
- * their history, not in a share, not through RLS (0030) — while staff
- * see it marked as waiting.
+ * clinical_notes. Access is granted to exactly two people: the appointment's
+ * treating practitioner (`practitioner_id`, mirroring the clinical_notes RLS
+ * policy in supabase/migrations/0001_init.sql exactly — no clinic_staff
+ * reference there at all), or an active `junior_doctor` clinic_staff member
+ * of the clinic the appointment belongs to (a co-author, per product doc
+ * section 3.5 — "owner co-signs if the clinic requires it"). A note always
+ * keeps `practitionerId` as the treating doctor regardless of who wrote it;
+ * `createdBy` records the actual author, so the owner always sees notes
+ * written by their junior doctors as part of their own patients' records.
+ * ClinicRoleGuard already restricts the route to owner/junior_doctor before
+ * any of this runs — this is defense-in-depth so a misconfigured guard
+ * could never leak another clinic's or practitioner's notes.
  */
 @Injectable()
 export class ClinicalService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly medicalSummaryService: MedicalSummaryService,
-    private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  /** Whether this staff member's prescriptions go out without the owner's co-sign. */
-  private async signsWithoutCosign(
-    callerId: string,
-    clinicId: string,
-  ): Promise<boolean> {
-    const [staffRow] = await this.db
-      .select({
-        role: clinicStaff.role,
-        revokedPermissions: clinicStaff.revokedPermissions,
-      })
-      .from(clinicStaff)
-      .where(
-        and(
-          eq(clinicStaff.clinicId, clinicId),
-          eq(clinicStaff.userId, callerId),
-          eq(clinicStaff.status, 'active'),
-        ),
-      )
-      .limit(1);
-    return (
-      !!staffRow &&
-      staffPermissions(staffRow.role, staffRow.revokedPermissions).includes(
-        'signWithoutCosign',
-      )
-    );
-  }
-
   /**
-   * Whether this staff member may see or work on this patient's notes at
-   * this branch: any active staff member the guard let through, except
-   * that a junior doctor only reaches patients assigned to them ("a junior
-   * doctor sees the patients assigned to them, not the whole practice").
-   * Mirrors ClinicService's assignment check.
+   * "A junior doctor sees the patients assigned to them, not the whole
+   * practice" applies here too, not just the non-clinical patient list in
+   * ClinicService — otherwise any active junior doctor at the clinic could
+   * co-author/read notes and prescriptions for a patient they were never
+   * assigned, which is a bigger exposure than the patient-list gap it would
+   * leave inconsistent with. Mirrors patient_assignments the same way
+   * ClinicService.assertClinicHasTreated does.
    */
-  private async isBranchClinicianFor(
+  private async isAssignedJuniorDoctor(
     callerId: string,
     clinicId: string,
     patientId: string,
     familyMemberId?: string | null,
   ): Promise<boolean> {
     const [staffRow] = await this.db
-      .select({ role: clinicStaff.role })
+      .select({ id: clinicStaff.id })
       .from(clinicStaff)
       .where(
         and(
           eq(clinicStaff.clinicId, clinicId),
           eq(clinicStaff.userId, callerId),
+          eq(clinicStaff.role, 'junior_doctor'),
           eq(clinicStaff.status, 'active'),
         ),
       )
       .limit(1);
     if (!staffRow) {
       return false;
-    }
-    if (staffRow.role !== 'junior_doctor') {
-      return true;
     }
     const [assignmentRow] = await this.db
       .select({ id: patientAssignments.id })
@@ -166,7 +119,7 @@ export class ClinicalService {
     const isTreatingPractitioner = appointment.practitionerId === callerId;
     if (
       !isTreatingPractitioner &&
-      !(await this.isBranchClinicianFor(
+      !(await this.isAssignedJuniorDoctor(
         callerId,
         clinicId,
         appointment.patientId,
@@ -174,7 +127,7 @@ export class ClinicalService {
       ))
     ) {
       throw new ForbiddenException(
-        'You are not treating this patient at this clinic',
+        'You are not the treating practitioner for this appointment',
       );
     }
 
@@ -208,7 +161,7 @@ export class ClinicalService {
     }
     if (
       row.note.practitionerId !== callerId &&
-      !(await this.isBranchClinicianFor(
+      !(await this.isAssignedJuniorDoctor(
         callerId,
         clinicId,
         row.note.patientId,
@@ -217,32 +170,7 @@ export class ClinicalService {
     ) {
       throw new NotFoundException('Clinical note not found');
     }
-    return {
-      ...row.note,
-      prescribedByName: row.note.prescribedBy
-        ? await this.staffName(clinicId, row.note.prescribedBy)
-        : null,
-    };
-  }
-
-  /** A staff member's name as the branch knows it: their practitioner name, or the name given at invite. */
-  private async staffName(
-    clinicId: string,
-    userId: string,
-  ): Promise<string | null> {
-    const [row] = await this.db
-      .select({
-        name: sql<
-          string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName})`,
-      })
-      .from(clinicStaff)
-      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
-      .where(
-        and(eq(clinicStaff.clinicId, clinicId), eq(clinicStaff.userId, userId)),
-      )
-      .limit(1);
-    return row?.name ?? null;
+    return row.note;
   }
 
   async updateNote(
@@ -267,7 +195,7 @@ export class ClinicalService {
     }
     if (
       existing.practitionerId !== callerId &&
-      !(await this.isBranchClinicianFor(
+      !(await this.isAssignedJuniorDoctor(
         callerId,
         clinicId,
         existing.patientId,
@@ -319,7 +247,6 @@ export class ClinicalService {
     const visits = await this.db
       .select({
         noteId: clinicalNotes.id,
-        prescriptionAwaitingCosign: clinicalNotes.prescriptionAwaitingCosign,
         appointmentId: clinicalNotes.appointmentId,
         notes: clinicalNotes.notes,
         diagnosis: clinicalNotes.diagnosis,
@@ -347,25 +274,23 @@ export class ClinicalService {
       return [];
     }
 
-    // Not yet co-signed: it hasn't gone out to the patient.
-    const issuedNoteIds = visits
-      .filter((v) => !v.prescriptionAwaitingCosign)
-      .map((v) => v.noteId);
-    const items =
-      issuedNoteIds.length === 0
-        ? []
-        : await this.db
-            .select({
-              clinicalNoteId: prescriptionItems.clinicalNoteId,
-              drugName: prescriptionItems.drugName,
-              dosage: prescriptionItems.dosage,
-              frequency: prescriptionItems.frequency,
-              duration: prescriptionItems.duration,
-              instructions: prescriptionItems.instructions,
-            })
-            .from(prescriptionItems)
-            .where(inArray(prescriptionItems.clinicalNoteId, issuedNoteIds))
-            .orderBy(asc(prescriptionItems.sortOrder));
+    const items = await this.db
+      .select({
+        clinicalNoteId: prescriptionItems.clinicalNoteId,
+        drugName: prescriptionItems.drugName,
+        dosage: prescriptionItems.dosage,
+        frequency: prescriptionItems.frequency,
+        duration: prescriptionItems.duration,
+        instructions: prescriptionItems.instructions,
+      })
+      .from(prescriptionItems)
+      .where(
+        inArray(
+          prescriptionItems.clinicalNoteId,
+          visits.map((v) => v.noteId),
+        ),
+      )
+      .orderBy(asc(prescriptionItems.sortOrder));
     const itemsByNoteId = new Map<string, typeof items>();
     for (const item of items) {
       const list = itemsByNoteId.get(item.clinicalNoteId) ?? [];
@@ -407,7 +332,7 @@ export class ClinicalService {
     }
     if (
       appt.practitionerId !== callerId &&
-      !(await this.isBranchClinicianFor(
+      !(await this.isAssignedJuniorDoctor(
         callerId,
         clinicId,
         appt.patientId,
@@ -415,7 +340,7 @@ export class ClinicalService {
       ))
     ) {
       throw new ForbiddenException(
-        'You are not treating this patient at this clinic',
+        'You are not the treating practitioner for this appointment',
       );
     }
 
@@ -449,7 +374,7 @@ export class ClinicalService {
     }
     if (
       row.note.practitionerId !== callerId &&
-      !(await this.isBranchClinicianFor(
+      !(await this.isAssignedJuniorDoctor(
         callerId,
         clinicId,
         row.note.patientId,
@@ -512,9 +437,6 @@ export class ClinicalService {
       clinicId,
       appointmentId,
     );
-    const awaitingCosign =
-      input.items.length > 0 &&
-      !(await this.signsWithoutCosign(callerId, clinicId));
 
     const summary = await this.medicalSummaryService.get(
       note.patientId,
@@ -532,115 +454,19 @@ export class ClinicalService {
       )
       .map((item) => item.drugName);
 
-    await this.db.transaction(async (tx) => {
-      await tx
-        .delete(prescriptionItems)
-        .where(eq(prescriptionItems.clinicalNoteId, note.id));
-      if (input.items.length > 0) {
-        await tx.insert(prescriptionItems).values(
-          input.items.map((item, i) => ({
-            clinicalNoteId: note.id,
-            ...item,
-            sortOrder: i,
-          })),
-        );
-      }
-      // Any change starts over: an earlier co-sign covered the old items.
-      await tx
-        .update(clinicalNotes)
-        .set({
-          prescribedBy: input.items.length > 0 ? callerId : null,
-          prescriptionAwaitingCosign: awaitingCosign,
-          prescriptionCosignedBy: null,
-          prescriptionCosignedAt: null,
-          updatedAt: new Date(),
-        })
-        .where(eq(clinicalNotes.id, note.id));
-    });
-    if (awaitingCosign) {
-      this.eventEmitter.emit(
-        EVENT_PRESCRIPTION_AWAITING_COSIGN,
-        new PrescriptionAwaitingCosignEvent(clinicId, appointmentId, callerId),
+    await this.db
+      .delete(prescriptionItems)
+      .where(eq(prescriptionItems.clinicalNoteId, note.id));
+    if (input.items.length > 0) {
+      await this.db.insert(prescriptionItems).values(
+        input.items.map((item, i) => ({
+          clinicalNoteId: note.id,
+          ...item,
+          sortOrder: i,
+        })),
       );
     }
     const items = await this.getPrescriptionItems(note.id);
-    return { items, allergyWarnings, awaitingCosign };
-  }
-
-  /**
-   * The owner approves a prescription that was waiting for them; from now
-   * on the patient sees it. The owner can also change it first: saving it
-   * themself sends it out without a co-sign.
-   */
-  async cosignPrescription(
-    callerId: string,
-    clinicId: string,
-    appointmentId: string,
-  ) {
-    const { note } = await this.getAuthorizedNote(
-      callerId,
-      clinicId,
-      appointmentId,
-    );
-    const [row] = await this.db
-      .update(clinicalNotes)
-      .set({
-        prescriptionAwaitingCosign: false,
-        prescriptionCosignedBy: callerId,
-        prescriptionCosignedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(clinicalNotes.id, note.id),
-          eq(clinicalNotes.prescriptionAwaitingCosign, true),
-        ),
-      )
-      .returning({
-        appointmentId: clinicalNotes.appointmentId,
-        prescriptionCosignedAt: clinicalNotes.prescriptionCosignedAt,
-      });
-    if (!row) {
-      throw new ConflictException(
-        'This prescription is not waiting for a co-sign',
-      );
-    }
-    return row;
-  }
-
-  /** The owner's queue: prescriptions at this branch waiting for their co-sign, oldest first. */
-  async listAwaitingCosign(clinicId: string) {
-    return this.db
-      .select({
-        appointmentId: appointments.id,
-        scheduledStart: appointments.scheduledStart,
-        patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
-        prescribedByName: sql<
-          string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.email})`,
-        updatedAt: clinicalNotes.updatedAt,
-      })
-      .from(clinicalNotes)
-      .innerJoin(appointments, eq(appointments.id, clinicalNotes.appointmentId))
-      .innerJoin(patients, eq(patients.id, appointments.patientId))
-      .leftJoin(
-        familyMembers,
-        eq(familyMembers.id, appointments.familyMemberId),
-      )
-      .leftJoin(practitioners, eq(practitioners.id, clinicalNotes.prescribedBy))
-      .leftJoin(
-        clinicStaff,
-        and(
-          eq(clinicStaff.userId, clinicalNotes.prescribedBy),
-          eq(clinicStaff.clinicId, clinicId),
-        ),
-      )
-      .leftJoin(authUsers, eq(authUsers.id, clinicalNotes.prescribedBy))
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          eq(clinicalNotes.prescriptionAwaitingCosign, true),
-        ),
-      )
-      .orderBy(asc(clinicalNotes.updatedAt));
+    return { items, allergyWarnings };
   }
 }

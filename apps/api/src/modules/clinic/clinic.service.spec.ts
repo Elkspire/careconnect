@@ -1,22 +1,14 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getTableColumns } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Database } from '../../common/database/database.module';
 import type { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import type { VaultService } from '../vault/vault.service';
-import { appointments } from '../../common/database/schema';
 import { ClinicService } from './clinic.service';
-import type { SecuritySettingsService } from './security-settings.service';
-import type { PatientCareService } from './patient-care.service';
-import type { PatientMergeService } from './patient-merge.service';
 
 /** Drizzle builds the service's real SQL; only the round trip is scripted. */
-function setup(
-  caller: 'owner' | 'junior_doctor' | 'nobody',
-  emitAsync = jest.fn(() => Promise.resolve()),
-) {
+function setup(caller: 'owner' | 'junior_doctor' | 'nobody') {
   const queries: Array<{ sql: string; params: unknown[] }> = [];
   const db = drizzle((sql, params) => {
     queries.push({ sql, params });
@@ -24,67 +16,21 @@ function setup(
       return Promise.resolve({ rows: [['user-1']] });
     }
     const asksAboutCaller =
-      sql.startsWith('select "id" from "branch_staff"') &&
+      sql.startsWith('select "id" from "clinic_staff"') &&
       params.includes(caller);
     return Promise.resolve({ rows: asksAboutCaller ? [['staff-row']] : [] });
   });
   const service = new ClinicService(
     db as unknown as Database,
     {} as SupabaseClient,
-    { emitAsync } as unknown as EventEmitter2,
+    { emit: () => true } as unknown as EventEmitter2,
     {} as VaultService,
     {} as MedicalSummaryService,
-    {
-      masksFor: () => Promise.resolve(false),
-    } as unknown as SecuritySettingsService,
-    {} as PatientCareService,
-    {} as PatientMergeService,
   );
   return { service, queries };
 }
 
 describe('ClinicService', () => {
-  it('checking in waits for the notification to be sent', async () => {
-    const db = drizzle((sql) =>
-      Promise.resolve({
-        rows: sql.startsWith('update')
-          ? [Object.keys(getTableColumns(appointments)).map(() => null)]
-          : [['appointment-1', 'clinic-1', 'booked']],
-      }),
-    );
-    let finish = () => {};
-    const sending = new Promise<void>((resolve) => (finish = resolve));
-    const emitAsync = jest.fn(() => sending);
-    const service = new ClinicService(
-      db as unknown as Database,
-      {} as SupabaseClient,
-      { emitAsync } as unknown as EventEmitter2,
-      {} as VaultService,
-      {} as MedicalSummaryService,
-      {
-        masksFor: () => Promise.resolve(false),
-      } as unknown as SecuritySettingsService,
-      {} as PatientCareService,
-      {} as PatientMergeService,
-    );
-    let done = false;
-    const request = service
-      .checkIn('clinic-1', { appointmentId: 'appointment-1' })
-      .then(() => (done = true));
-
-    for (let i = 0; i < 20; i++) {
-      await new Promise((resolve) => setImmediate(resolve));
-    }
-    expect(emitAsync).toHaveBeenCalledWith(
-      'patient.checked_in',
-      expect.anything(),
-    );
-    expect(done).toBe(false);
-
-    finish();
-    await request;
-  });
-
   describe.each([
     ['listToday', 'appointments'],
     ['listClinicWaitlist', 'waitlist_entries'],
@@ -115,41 +61,18 @@ describe('ClinicService', () => {
     });
   });
 
-  describe('inviting and removing staff', () => {
+  describe('the owner cannot lock themself out', () => {
     const invitation = {
       clinicId: 'clinic-1',
-      email: 'someone@example.com',
+      phone: '+923001234567',
       fullName: 'Someone',
       role: 'receptionist' as const,
       deniedPermissions: [],
     };
     const inserts = (queries: Array<{ sql: string }>) =>
-      queries.filter((q) => q.sql.startsWith('insert into "branch_staff"'));
+      queries.filter((q) => q.sql.startsWith('insert into "clinic_staff"'));
 
-    it('an invitation waits for its message to be sent', async () => {
-      let finish = () => {};
-      const sending = new Promise<void>((resolve) => (finish = resolve));
-      const emitAsync = jest.fn(() => sending);
-      const { service } = setup('nobody', emitAsync);
-      let done = false;
-      const request = service
-        .inviteStaff('clinic-1', 'user-1', invitation)
-        .then(() => (done = true));
-
-      for (let i = 0; i < 20; i++) {
-        await new Promise((resolve) => setImmediate(resolve));
-      }
-      expect(emitAsync).toHaveBeenCalledWith(
-        'staff.invited',
-        expect.anything(),
-      );
-      expect(done).toBe(false);
-
-      finish();
-      await request;
-    });
-
-    it('the owner cannot lock themself out by inviting their own email', async () => {
+    it('by inviting their own number', async () => {
       const { service, queries } = setup('owner');
       await expect(
         service.inviteStaff('clinic-1', 'user-1', invitation),
@@ -157,18 +80,18 @@ describe('ClinicService', () => {
       expect(inserts(queries)).toEqual([]);
     });
 
-    it('anyone else can be invited', async () => {
+    it('while anyone else can still be invited', async () => {
       const { service, queries } = setup('nobody');
       await service.inviteStaff('clinic-1', 'user-1', invitation);
       expect(inserts(queries)).toHaveLength(1);
     });
 
-    it('the owner cannot lock themself out by removing their own membership', async () => {
+    it('by removing their own membership', async () => {
       const { service, queries } = setup('owner');
       await expect(
         service.revokeStaff('clinic-1', 'staff-row'),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(queries[0]!.sql).toContain('"branch_staff"."role" <> ');
+      expect(queries[0]!.sql).toContain('"clinic_staff"."role" <> ');
       expect(queries[0]!.params).toContain('owner');
     });
   });

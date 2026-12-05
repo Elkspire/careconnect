@@ -13,8 +13,7 @@ export type TemplateKey =
   | 'patient_checked_in'
   | 'appointment_no_show'
   | 'waitlist_slot_available'
-  | 'staff_invited'
-  | 'prescription_awaiting_cosign';
+  | 'staff_invited';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -40,27 +39,9 @@ export function toNotificationLocale(
 }
 
 const STAFF_ROLE_LABELS: Record<NotificationLocale, Record<string, string>> = {
-  en: {
-    doctor: 'Doctor',
-    junior_doctor: 'Junior Doctor',
-    nurse: 'Nurse',
-    receptionist: 'Receptionist',
-    billing: 'Billing staff member',
-  },
-  ur: {
-    doctor: 'ڈاکٹر',
-    junior_doctor: 'جونیئر ڈاکٹر',
-    nurse: 'نرس',
-    receptionist: 'ریسیپشنسٹ',
-    billing: 'بلنگ اسٹاف',
-  },
-  'ur-Latn': {
-    doctor: 'Doctor',
-    junior_doctor: 'Junior Doctor',
-    nurse: 'Nurse',
-    receptionist: 'Receptionist',
-    billing: 'Billing staff',
-  },
+  en: { receptionist: 'Receptionist', junior_doctor: 'Junior Doctor' },
+  ur: { receptionist: 'ریسیپشنسٹ', junior_doctor: 'جونیئر ڈاکٹر' },
+  'ur-Latn': { receptionist: 'Receptionist', junior_doctor: 'Junior Doctor' },
 };
 
 const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
@@ -141,14 +122,6 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.inviterName} نے آپ کو ${p.clinicName} میں ${STAFF_ROLE_LABELS.ur[p.role ?? ''] ?? p.role} کے طور پر شامل کیا ہے۔ اسی فون نمبر سے سائن ان کریں اور "میں کلینک اسٹاف ہوں" منتخب کریں۔`,
     'ur-Latn': (p) =>
       `${p.inviterName} ne aap ko ${p.clinicName} mein ${STAFF_ROLE_LABELS['ur-Latn'][p.role ?? ''] ?? p.role} ke taur par shaamil kiya hai. Isi phone number se sign in karein aur "Main clinic staff hoon" chunein.`,
-  },
-  prescription_awaiting_cosign: {
-    en: (p) =>
-      `${p.prescriberName} wrote a prescription for ${p.patientName} at ${p.clinicName}. It needs your co-sign before the patient gets it.`,
-    ur: (p) =>
-      `${p.prescriberName} نے ${p.clinicName} میں ${p.patientName} کے لیے نسخہ لکھا ہے۔ مریض تک پہنچنے سے پہلے اس پر آپ کی توثیق ضروری ہے۔`,
-    'ur-Latn': (p) =>
-      `${p.prescriberName} ne ${p.clinicName} mein ${p.patientName} ke liye nuskha likha hai. Mareez tak pohanchne se pehle is par aap ki tauseeq zaroori hai.`,
   },
 };
 

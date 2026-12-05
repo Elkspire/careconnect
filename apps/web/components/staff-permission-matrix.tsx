@@ -1,83 +1,60 @@
-import { Check, Minus } from "lucide-react";
+"use client";
+
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { ClinicStaffRole } from "@careconnect/shared-types";
-import { Badge } from "@/components/ui/badge";
 import {
-  ASSIGNABLE_ROLES,
-  NOT_LIVE_YET,
   STAFF_PERMISSION_KEYS,
-  defaultPermission,
+  isPermissionGranted,
+  type AssignableStaffRole,
 } from "@/lib/staff-permissions";
+import { ListRow } from "@/components/ui/list-row";
+import { Badge } from "@/components/ui/badge";
 
-const ROLES: ClinicStaffRole[] = ["owner", ...ASSIGNABLE_ROLES];
+const ROLES: AssignableStaffRole[] = ["receptionist", "junior_doctor"];
 
-/**
- * The plan's Team & access matrix: what each role starts with. Read-only:
- * the owner narrows (or, for a receptionist's clinical records, widens)
- * individual people when inviting them.
- */
+/** Lets a doctor pick a role and see exactly what it can and can't reach,
+ * before assigning it in the invite form below. */
 export function StaffPermissionMatrix() {
   const t = useTranslations("clinic");
+  const [role, setRole] = useState<AssignableStaffRole>("receptionist");
 
   return (
     <div>
-      <h2 className="text-lg font-bold text-text">{t("rolePermissionsHeading")}</h2>
-      <p className="mt-1 text-sm text-text-muted">{t("rolePermissionsPrompt")}</p>
-      <div className="mt-4 overflow-x-auto rounded-md border border-border">
-        <table className="w-full min-w-[720px] border-collapse text-sm">
-          <caption className="sr-only">{t("rolePermissionsHeading")}</caption>
-          <thead>
-            <tr className="bg-table-head text-xs font-semibold text-text-muted">
-              <th scope="col" className="px-3 py-2.5 text-start">
-                {t("permissionLabel")}
-              </th>
-              {ROLES.map((role) => (
-                <th key={role} scope="col" className="px-2 py-2.5 text-center">
-                  {t(`roles.${role}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {STAFF_PERMISSION_KEYS.map((key) => (
-              <tr key={key} className="border-t border-table-line">
-                <th scope="row" className="px-3 py-2.5 text-start font-normal">
-                  <span className="flex flex-wrap items-center gap-1.5 font-semibold text-text">
-                    {t(`permissions.${key}`)}
-                    {NOT_LIVE_YET.has(key) && <Badge tone="gray">{t("notLiveYet")}</Badge>}
-                  </span>
-                  <span className="block text-xs text-text-muted">{t(`permissionDescriptions.${key}`)}</span>
-                </th>
-                {ROLES.map((role) => {
-                  const state = defaultPermission(role, key);
-                  return (
-                    <td key={role} className="px-2 py-2.5 text-center">
-                      {state === "on" && (
-                        <span
-                          className={`inline-flex size-7 items-center justify-center rounded-md ${
-                            role === "owner"
-                              ? "bg-surface-muted text-text-muted"
-                              : "bg-primary-600 text-text-on-primary"
-                          }`}
-                        >
-                          <Check aria-hidden className="size-4" />
-                          <span className="sr-only">{t("permissionAllowed")}</span>
-                        </span>
-                      )}
-                      {state === "off" && <Badge tone="orange">{t("offByDefault")}</Badge>}
-                      {state === "none" && (
-                        <span className="inline-flex size-7 items-center justify-center rounded-md border border-border text-text-faint">
-                          <Minus aria-hidden className="size-4" />
-                          <span className="sr-only">{t("permissionBlocked")}</span>
-                        </span>
-                      )}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
+        {t("permissionsHeading")}
+      </p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {ROLES.map((r) => (
+          <button
+            key={r}
+            type="button"
+            className={`tap-target rounded-md border px-3 py-1.5 text-sm font-medium transition ${
+              r === role
+                ? "border-primary-600 bg-primary-600 text-white"
+                : "border-border text-text-muted hover:border-primary-500"
+            }`}
+            aria-pressed={r === role}
+            onClick={() => setRole(r)}
+          >
+            {t(`roles.${r}`)}
+          </button>
+        ))}
+      </div>
+      <div className="rounded-md border border-border">
+        {STAFF_PERMISSION_KEYS.map((key) => {
+          const allowed = isPermissionGranted(role, key);
+          return (
+            <ListRow
+              key={key}
+              title={t(`permissions.${key}`)}
+              meta={
+                <Badge tone={allowed ? "green" : "gray"}>
+                  {allowed ? t("permissionAllowed") : t("permissionBlocked")}
+                </Badge>
+              }
+            />
+          );
+        })}
       </div>
     </div>
   );

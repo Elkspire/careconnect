@@ -12,11 +12,10 @@ import {
   type TemplateKey,
   type NotificationLocale,
 } from '../templates';
-import {
-  type ChannelAdapter,
-  type DeliveryResult,
-  type NotificationRecipient,
-  SEND_TIMEOUT_MS,
+import type {
+  ChannelAdapter,
+  DeliveryResult,
+  NotificationRecipient,
 } from './channel-adapter.interface';
 
 /**
@@ -75,9 +74,7 @@ export class PushAdapter implements ChannelAdapter {
     const body = renderTemplate(templateKey as TemplateKey, locale, payload);
     const message = JSON.stringify({ title: 'CareConnect', body });
 
-    // allSettled: failing to delete one dead endpoint must not stop the wait
-    // for the others. It is tried again on the next send.
-    const results = await Promise.allSettled(
+    const results = await Promise.all(
       subscriptions.map(async (sub) => {
         try {
           await webpush.sendNotification(
@@ -86,7 +83,6 @@ export class PushAdapter implements ChannelAdapter {
               keys: { p256dh: sub.p256dh, auth: sub.auth },
             },
             message,
-            { timeout: SEND_TIMEOUT_MS },
           );
           return true;
         } catch (err) {
@@ -104,7 +100,7 @@ export class PushAdapter implements ChannelAdapter {
       }),
     );
 
-    return results.some((r) => r.status === 'fulfilled' && r.value)
+    return results.some(Boolean)
       ? { status: 'sent' }
       : { status: 'failed', error: 'delivery_failed' };
   }

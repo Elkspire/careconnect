@@ -9,37 +9,20 @@ import {
 import { Reflector } from '@nestjs/core';
 import { and, eq, inArray } from 'drizzle-orm';
 import type { Request } from 'express';
-import {
-  CLINIC_STAFF_ROLE,
-  type ClinicStaffRole,
-  DEVICE_TOKEN_HEADER,
-  SECOND_STEP_REQUIRED,
-  type StaffPermissionKey,
-  staffPermissions,
+import type {
+  ClinicStaffRole,
+  StaffPermissionKey,
 } from '@careconnect/shared-types';
 import { DRIZZLE, type Database } from '../database/database.module';
 import { clinicStaff } from '../database/schema';
-import {
-  branchRequiresSecondStep,
-  hasPassedSecondStep,
-} from '../security/second-step';
-
-/** The remembered-device token the web app forwards from its cookie. */
-export function deviceToken(request: Request): string | undefined {
-  const value = request.headers?.[DEVICE_TOKEN_HEADER];
-  return (Array.isArray(value) ? value[0] : value) || undefined;
-}
-
 import {
   CLINIC_PERMISSION_KEY,
   CLINIC_ROLES_KEY,
 } from '../decorators/require-clinic-role.decorator';
 
 /**
- * Enforces per-branch RBAC: the caller must be `active` staff at the clinic
- * branch this request targets, with one of the roles the route requires
- * (RequireClinicRole) and/or holding one of the permissions it requires
- * (RequireStaffPermission: in the role's ceiling, not revoked for them).
+ * Enforces per-clinic RBAC: the caller must be `active` clinic_staff at the
+ * clinic this request targets, with one of the roles the route requires.
  * Must be applied after SupabaseAuthGuard (needs request.user).
  *
  * Resolves the target clinic from `request.params.clinicId` by default. A
@@ -55,42 +38,22 @@ export class ClinicRoleGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const requiredRoles =
-      this.reflector.getAllAndOverride<ClinicStaffRole[] | undefined>(
-        CLINIC_ROLES_KEY,
-        [context.getHandler(), context.getClass()],
-      ) ?? [];
-    const requiredPermissions =
-      this.reflector.getAllAndOverride<StaffPermissionKey[] | undefined>(
-        CLINIC_PERMISSION_KEY,
-        [context.getHandler(), context.getClass()],
-      ) ?? [];
-    if (requiredRoles.length === 0 && requiredPermissions.length === 0) {
+    const requiredRoles = this.reflector.getAllAndOverride<ClinicStaffRole[]>(
+      CLINIC_ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (!requiredRoles || requiredRoles.length === 0) {
       return true;
     }
-    // Roles that could pass at all: the listed ones, or those whose
-    // ceiling holds one of the permissions. Revocations are checked below.
-    const eligibleRoles = (
-      requiredRoles.length > 0 ? requiredRoles : CLINIC_STAFF_ROLE
-    ).filter(
-      (role) =>
-        requiredPermissions.length === 0 ||
-        staffPermissions(role).some((p) => requiredPermissions.includes(p)),
-    );
+    const requiredPermission = this.reflector.getAllAndOverride<
+      StaffPermissionKey | undefined
+    >(CLINIC_PERMISSION_KEY, [context.getHandler(), context.getClass()]);
 
     const request = context
       .switchToHttp()
-      .getRequest<
-        Request & { resolvedClinicId?: string; clinicRole?: string }
-      >();
+      .getRequest<Request & { resolvedClinicId?: string }>();
     if (!request.user) {
       throw new UnauthorizedException('No authenticated user on request');
-    }
-
-    if (eligibleRoles.length === 0) {
-      throw new ForbiddenException(
-        'You do not have the required role at this clinic',
-      );
     }
 
     const rawClinicId = request.resolvedClinicId ?? request.params.clinicId;
@@ -112,7 +75,7 @@ export class ClinicRoleGuard implements CanActivate {
           eq(clinicStaff.clinicId, clinicId),
           eq(clinicStaff.userId, request.user.id),
           eq(clinicStaff.status, 'active'),
-          inArray(clinicStaff.role, eligibleRoles),
+          inArray(clinicStaff.role, requiredRoles),
         ),
       )
       .limit(1);
@@ -124,36 +87,15 @@ export class ClinicRoleGuard implements CanActivate {
     }
 
     if (
-      requiredPermissions.length > 0 &&
-      !staffPermissions(membership.role, membership.revokedPermissions).some(
-        (p) => requiredPermissions.includes(p),
-      )
+      requiredPermission &&
+      membership.role !== 'owner' &&
+      membership.revokedPermissions.includes(requiredPermission)
     ) {
       throw new ForbiddenException(
-        'This permission has been revoked for you at this clinic',
+        'This permission has been revoked for your role at this clinic',
       );
     }
 
-    // The organisation's "second sign-in step on new devices" (Security
-    // settings): checked here, not only in the web app, so calling the API
-    // directly with a fresh SMS sign-in doesn't get round it.
-    if (
-      (await branchRequiresSecondStep(this.db, clinicId)) &&
-      !(await hasPassedSecondStep(
-        this.db,
-        request.user.id,
-        deviceToken(request),
-      ))
-    ) {
-      throw new ForbiddenException({
-        statusCode: 403,
-        code: SECOND_STEP_REQUIRED,
-        message:
-          'This clinic asks for an authenticator code on new devices. Verify this device first.',
-      });
-    }
-
-    request.clinicRole = membership.role;
     return true;
   }
 }

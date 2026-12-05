@@ -1,22 +1,13 @@
-import {
-  type AuditAction,
-  staffPermissions,
-  type StaffPermissionKey,
-} from '@careconnect/shared-types';
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   authUsers,
   clinicStaff,
   clinics,
-  organisationSettings,
   patients,
   practitioners,
 } from '../../common/database/schema';
-import { hasPassedSecondStep } from '../../common/security/second-step';
-import type { RequestOrigin } from '../../common/util/request-origin';
-import { AuditLogService } from '../audit/audit.service';
 
 export type LoginRole = 'patient' | 'practitioner' | 'staff';
 
@@ -36,27 +27,15 @@ export interface MeResponse {
     clinicName: string;
     role: string;
     status: string;
-    /** What they can do there: their role's ceiling minus what's revoked. */
-    permissions: StaffPermissionKey[];
-    /** Their name as the clinic invited them (staff without a practitioner profile). */
-    staffName: string | null;
-    /** The organisation signs staff out after 10 idle minutes (Security settings). */
-    autoLockIdle: boolean;
-    /** The organisation asks for an authenticator code on new devices, and this one hasn't passed it. */
-    secondStepRequired: boolean;
   }>;
 }
 
 @Injectable()
 export class AuthService {
-  constructor(
-    @Inject(DRIZZLE) private readonly db: Database,
-    private readonly auditLog: AuditLogService,
-  ) {}
+  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
 
   async getMe(
     userId: string,
-    deviceToken?: string,
   ): Promise<Omit<MeResponse, 'id' | 'phone' | 'email'>> {
     const [patient, practitioner, staffRows] = await Promise.all([
       this.db
@@ -86,67 +65,13 @@ export class AuthService {
           clinicName: clinics.name,
           role: clinicStaff.role,
           status: clinicStaff.status,
-          staffName: clinicStaff.fullName,
-          revokedPermissions: clinicStaff.revokedPermissions,
-          // No settings row yet: the default, on.
-          autoLockIdle: sql<boolean>`coalesce(${organisationSettings.autoLockIdle}, true)`,
-          requireSecondStep: sql<boolean>`coalesce(${organisationSettings.requireSecondStep}, false)`,
         })
         .from(clinicStaff)
         .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
-        .leftJoin(
-          organisationSettings,
-          eq(organisationSettings.organisationId, clinics.organisationId),
-        )
         .where(eq(clinicStaff.userId, userId)),
     ]);
 
-    // Only looked up when some branch asks for it.
-    const passed = staffRows.some((row) => row.requireSecondStep)
-      ? await hasPassedSecondStep(this.db, userId, deviceToken)
-      : true;
-
-    return {
-      patient,
-      practitioner,
-      clinicStaff: staffRows.map(
-        ({ revokedPermissions, requireSecondStep, ...row }) => ({
-          ...row,
-          permissions: staffPermissions(row.role, revokedPermissions),
-          secondStepRequired: requireSecondStep && !passed,
-        }),
-      ),
-    };
-  }
-
-  /**
-   * Puts an event about this user's access (a sign-in, a verified device)
-   * on the audit trail of every branch they work at, so each owner sees it.
-   */
-  async recordAccessEvent(
-    userId: string,
-    origin: RequestOrigin,
-    action: AuditAction,
-    resourceType: 'session' | 'trusted_device',
-    metadata: Record<string, unknown> = {},
-  ): Promise<void> {
-    const branches = await this.db
-      .select({ clinicId: clinicStaff.clinicId, role: clinicStaff.role })
-      .from(clinicStaff)
-      .where(
-        and(eq(clinicStaff.userId, userId), eq(clinicStaff.status, 'active')),
-      );
-    await this.auditLog.recordMany(
-      branches.map((branch) => ({
-        ...origin,
-        actorUserId: userId,
-        actorRole: branch.role,
-        action,
-        resourceType,
-        clinicId: branch.clinicId,
-        metadata,
-      })),
-    );
+    return { patient, practitioner, clinicStaff: staffRows };
   }
 
   /**
@@ -162,14 +87,15 @@ export class AuthService {
    * receptionists can't sign themselves up, a clinic owner invites them.
    */
   async checkRoleEligibility(
-    email: string,
+    phone: string,
     role: LoginRole,
   ): Promise<{ ok: boolean; suggestedRole?: LoginRole }> {
-    // emailSchema lower-cases it; Supabase Auth stores emails lower-case.
+    // phoneSchema guarantees E.164 with a leading '+'; Supabase Auth stores
+    // auth.users.phone without it.
     const [authUser] = await this.db
       .select({ id: authUsers.id })
       .from(authUsers)
-      .where(eq(sql`lower(${authUsers.email})`, email))
+      .where(eq(authUsers.phone, phone.replace(/^\+/, '')))
       .limit(1);
     if (!authUser) {
       return { ok: role !== 'staff' };

@@ -1,4 +1,4 @@
-import { Star } from "lucide-react";
+import { ChevronDown, Star } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getPractitionerReviews } from "@/lib/api/reviews";
@@ -10,8 +10,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Alert } from "@/components/ui/alert";
-import { FormField } from "@/components/ui/form-field";
-import { Modal } from "@/components/ui/overlay";
+import { SubmitButton } from "@/components/ui/submit-button";
 
 export default async function ClinicReviewsPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/reviews">,
@@ -64,27 +63,31 @@ export default async function ClinicReviewsPage(
                   </span>
                 </div>
                 {review.comment && <p className="mt-1 text-sm text-text">{review.comment}</p>}
-                <div className="mt-2">
-                  <Modal
-                    trigger={t("reportReview")}
-                    triggerVariant="link"
-                    title={t("reportReview")}
-                    description={review.comment ?? undefined}
-                    formAction={report}
-                    submitLabel={t("submitReport")}
-                    submitTone="danger"
-                  >
+                <details className="group mt-2">
+                  <summary className="tap-target flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-semibold text-text-muted">
+                    {t("reportReview")}
+                    <ChevronDown aria-hidden className="size-3.5 transition group-open:rotate-180" />
+                  </summary>
+                  <form action={report} className="mt-2 flex flex-col gap-2">
                     <input type="hidden" name="reviewId" value={review.id} />
-                    <FormField label={t("reportReasonLabel")}>
+                    <label className="block">
+                      <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-muted">
+                        {t("reportReasonLabel")}
+                      </span>
                       <textarea
                         name="reason"
                         required
-                        rows={3}
-                        className="w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+                        rows={2}
+                        className="w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100"
                       />
-                    </FormField>
-                  </Modal>
-                </div>
+                    </label>
+                    <SubmitButton
+                      className="tap-target self-start rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-danger-fg hover:text-danger-fg"
+                    >
+                      {t("submitReport")}
+                    </SubmitButton>
+                  </form>
+                </details>
               </div>
             ))}
           </div>

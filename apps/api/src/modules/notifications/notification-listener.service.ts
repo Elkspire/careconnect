@@ -1,14 +1,11 @@
 import { toNotificationLocale, type NotificationLocale } from './templates';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
-import { and, eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
-  appointments,
   authUsers,
-  clinicStaff,
   clinics,
-  familyMembers,
   patients,
   practitioners,
 } from '../../common/database/schema';
@@ -26,9 +23,7 @@ import {
   EVENT_PATIENT_CHECKED_IN,
   EVENT_WAITLIST_OFFERED,
   EVENT_STAFF_INVITED,
-  EVENT_PRESCRIPTION_AWAITING_COSIGN,
   PatientCheckedInEvent,
-  PrescriptionAwaitingCosignEvent,
   StaffInvitedEvent,
   WaitlistOfferedEvent,
 } from './events';
@@ -44,14 +39,11 @@ function formatWhen(date: Date): string {
 
 interface AppointmentContext {
   patientId: string;
-  /** Contact mobile (SMS, WhatsApp). */
   patientPhone: string | undefined;
-  /** Sign-in email. */
-  patientEmail: string | undefined;
   patientLocale: NotificationLocale;
   practitionerName: string;
   practitionerUserId: string;
-  practitionerEmail: string | undefined;
+  practitionerPhone: string | undefined;
   practitionerLocale: NotificationLocale;
   clinicName: string;
 }
@@ -72,11 +64,7 @@ export class NotificationListenerService {
     await this.dispatcher.dispatch({
       eventType: EVENT_APPOINTMENT_BOOKED,
       templateKey: 'appointment_booked',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
@@ -84,7 +72,6 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -95,18 +82,13 @@ export class NotificationListenerService {
     await this.dispatcher.dispatch({
       eventType: EVENT_APPOINTMENT_RESCHEDULED,
       templateKey: 'appointment_rescheduled',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         when: formatWhen(event.appointment.scheduledStart),
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -119,11 +101,7 @@ export class NotificationListenerService {
       templateKey: event.cancelledByStaff
         ? 'appointment_cancelled_by_clinic'
         : 'appointment_cancelled_by_patient',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
@@ -131,7 +109,6 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -145,19 +122,13 @@ export class NotificationListenerService {
         event.window === '24h'
           ? 'appointment_reminder_24h'
           : 'appointment_reminder_2h',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         when: formatWhen(event.appointment.scheduledStart),
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
-      bypassQuietHours: event.window === '2h',
     });
   }
 
@@ -168,11 +139,7 @@ export class NotificationListenerService {
     await this.dispatcher.dispatch({
       eventType: EVENT_APPOINTMENT_NO_SHOW,
       templateKey: 'appointment_no_show',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
@@ -180,7 +147,6 @@ export class NotificationListenerService {
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -201,12 +167,11 @@ export class NotificationListenerService {
       templateKey: 'patient_checked_in',
       recipient: {
         userId: ctx.practitionerUserId,
-        email: ctx.practitionerEmail,
+        phone: ctx.practitionerPhone,
       },
       payload: { patientName: patient.fullName },
       locale: ctx.practitionerLocale,
       relatedAppointmentId: event.appointment.appointmentId,
-      clinicId: event.appointment.clinicId,
     });
   }
 
@@ -222,18 +187,13 @@ export class NotificationListenerService {
     await this.dispatcher.dispatch({
       eventType: EVENT_WAITLIST_OFFERED,
       templateKey: 'waitlist_slot_available',
-      recipient: {
-        userId: ctx.patientId,
-        phone: ctx.patientPhone,
-        email: ctx.patientEmail,
-      },
+      recipient: { userId: ctx.patientId, phone: ctx.patientPhone },
       payload: {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
         requestedDate: event.requestedDate,
       },
       locale: ctx.patientLocale,
-      clinicId: event.clinicId,
     });
   }
 
@@ -251,7 +211,7 @@ export class NotificationListenerService {
       .where(eq(practitioners.id, event.invitedBy))
       .limit(1);
     const [invitee] = await this.db
-      .select({ email: authUsers.email })
+      .select({ phone: authUsers.phone, email: authUsers.email })
       .from(authUsers)
       .where(eq(authUsers.id, event.userId))
       .limit(1);
@@ -262,6 +222,7 @@ export class NotificationListenerService {
       templateKey: 'staff_invited',
       recipient: {
         userId: event.userId,
+        phone: invitee?.phone ?? undefined,
         email: invitee?.email ?? undefined,
       },
       payload: {
@@ -270,81 +231,7 @@ export class NotificationListenerService {
         role: event.role,
       },
       locale: 'en',
-      clinicId: event.clinicId,
     });
-  }
-
-  /**
-   * Tells the branch's owner a prescription is waiting for their co-sign.
-   * In the app only (no SMS or WhatsApp): it's a work item, and the owner
-   * acts on it from the clinic dashboard.
-   */
-  @OnEvent(EVENT_PRESCRIPTION_AWAITING_COSIGN)
-  async onPrescriptionAwaitingCosign(
-    event: PrescriptionAwaitingCosignEvent,
-  ): Promise<void> {
-    const [visit] = await this.db
-      .select({
-        clinicName: clinics.name,
-        patientName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
-      })
-      .from(appointments)
-      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
-      .innerJoin(patients, eq(patients.id, appointments.patientId))
-      .leftJoin(
-        familyMembers,
-        eq(familyMembers.id, appointments.familyMemberId),
-      )
-      .where(eq(appointments.id, event.appointmentId))
-      .limit(1);
-    if (!visit) return;
-    const [prescriber] = await this.db
-      .select({
-        name: sql<
-          string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName})`,
-      })
-      .from(clinicStaff)
-      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
-      .where(
-        and(
-          eq(clinicStaff.clinicId, event.clinicId),
-          eq(clinicStaff.userId, event.prescribedBy),
-        ),
-      )
-      .limit(1);
-    const owners = await this.db
-      .select({
-        userId: clinicStaff.userId,
-        languages: practitioners.languages,
-      })
-      .from(clinicStaff)
-      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
-      .where(
-        and(
-          eq(clinicStaff.clinicId, event.clinicId),
-          eq(clinicStaff.role, 'owner'),
-          eq(clinicStaff.status, 'active'),
-        ),
-      );
-
-    await Promise.all(
-      owners.map((owner) =>
-        this.dispatcher.dispatch({
-          eventType: EVENT_PRESCRIPTION_AWAITING_COSIGN,
-          templateKey: 'prescription_awaiting_cosign',
-          recipient: { userId: owner.userId },
-          payload: {
-            prescriberName: prescriber?.name ?? 'A junior doctor',
-            patientName: visit.patientName,
-            clinicName: visit.clinicName,
-          },
-          locale: toNotificationLocale(owner.languages?.[0]),
-          relatedAppointmentId: event.appointmentId,
-          clinicId: event.clinicId,
-        }),
-      ),
-    );
   }
 
   private async loadContext(appointment: {
@@ -354,9 +241,7 @@ export class NotificationListenerService {
   }): Promise<AppointmentContext | null> {
     const [row] = await this.db
       .select({
-        // The contact mobile (sign-in is by email now).
-        patientPhone: patients.phone,
-        patientEmail: authUsers.email,
+        patientPhone: authUsers.phone,
         patientLocale: patients.preferredLanguage,
         practitionerName: practitioners.fullName,
         practitionerLanguages: practitioners.languages,
@@ -380,7 +265,7 @@ export class NotificationListenerService {
     }
 
     const [practitionerUser] = await this.db
-      .select({ email: authUsers.email })
+      .select({ phone: authUsers.phone })
       .from(authUsers)
       .where(eq(authUsers.id, appointment.practitionerId))
       .limit(1);
@@ -388,11 +273,10 @@ export class NotificationListenerService {
     return {
       patientId: appointment.patientId,
       patientPhone: row.patientPhone ?? undefined,
-      patientEmail: row.patientEmail ?? undefined,
       patientLocale: toNotificationLocale(row.patientLocale),
       practitionerName: row.practitionerName,
       practitionerUserId: appointment.practitionerId,
-      practitionerEmail: practitionerUser?.email ?? undefined,
+      practitionerPhone: practitionerUser?.phone ?? undefined,
       practitionerLocale: toNotificationLocale(row.practitionerLanguages[0]),
       clinicName: row.clinicName,
     };

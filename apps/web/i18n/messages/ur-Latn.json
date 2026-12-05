@@ -55,49 +55,23 @@
     "loginToReview": "Review dene ke liye log in karein"
   },
   "auth": {
-    "heading": "Sign in",
-    "subtitle": "Apni email aur password se sign in karein",
-    "emailLabel": "Email",
-    "emailPlaceholder": "you@example.com",
-    "passwordLabel": "Password",
-    "forgotPassword": "Password bhool gaye?",
-    "signIn": "Sign in",
-    "noAccount": "CareConnect par naye hain?",
-    "createAccount": "Account banayein",
-    "invalidCredentials": "Yeh email aur password mail nahin khate. Check kar ke dobara koshish karein.",
-    "emailNotConfirmed": "Pehle apni email ki tasdeeq karein: hamara bheja hua link kholein.",
-    "resendConfirmation": "Link dobara bhejein",
-    "confirmationResent": "Bhej diya. Apna inbox (aur spam) dekhein.",
-    "linkExpired": "Yeh link khatam ho chuka hai ya istemal ho chuka hai. Sign in karein, ya naya link mangwayein.",
-    "signUpHeading": "Apna account banayein",
-    "signUpSubtitle": "Doctor book karein, khandan ke records rakhein, aur bohat kuch.",
-    "accountType": "Account ki qism",
-    "staffAreInvited": "Clinic ka amla yahan sign up nahin karta: aap ka clinic aap ko shamil karta hai aur password banane ki email aati hai.",
-    "passwordHint": "Kam az kam {min} huroof.",
-    "confirmPasswordLabel": "Password ki tasdeeq",
-    "newPasswordLabel": "Naya password",
-    "passwordTooShort": "Kam az kam {min} huroof istemal karein.",
-    "passwordsDontMatch": "Dono passwords ek jaise nahin.",
-    "signUpFailed": "Account nahin ban saka. Email check kar ke dobara koshish karein.",
-    "checkEmailHeading": "Apni email dekhein",
-    "checkEmailBody": "Hum ne {email} par ek link bheja hai. Email ki tasdeeq aur account mukammal karne ke liye ise kholein.",
-    "haveAccount": "Pehle se account hai?",
-    "forgotHeading": "Password reset karein",
-    "forgotPrompt": "Apne account ki email darj karein, hum naya password banane ka link bhejenge.",
-    "sendResetLink": "Reset link bhejein",
-    "resetSent": "Agar {email} ka CareConnect account hai to reset link bhej diya gaya hai.",
-    "backToSignIn": "Sign in par wapas",
-    "setPasswordHeading": "Apna password chunein",
-    "setPasswordPrompt": "Ab se aap apni email aur is password se sign in karenge.",
-    "savePassword": "Password mehfooz karein",
-    "samePassword": "Yeh aap ka maujooda password hai. Naya chunein.",
-    "setPasswordFailed": "Password mehfooz nahin ho saka. Email wala link dobara kholein.",
-    "error": "Kuch ghalat ho gaya. Baraye meharbani dobara koshish karein.",
-    "roleUsePatient": "Yeh email mareez ke account ki hai. \"Main doctor talash kar raha hoon\" chunein.",
-    "roleUseProvider": "Yeh email doctor ke account ki hai. \"Main healthcare provider hoon\" chunein.",
-    "roleUseStaff": "Yeh email clinic ke amle ke account ki hai. \"Main clinic staff hoon\" chunein.",
-    "roleNotInvitedStaff": "Abhi tak kisi clinic ne is email ko amle mein shamil nahin kiya. Apne clinic ke maalik se kahein ke Staff page se isi email par aap ko madu karein.",
-    "signedOutIdle": "10 minute tak koi sargarmi na hone par aap sign out ho gaye. Jaari rakhne ke liye dobara sign in karein."
+    "heading": "Log in ya sign up karein",
+    "subtitle": "Apna phone number likhein, hum aap ko ek dafa ka code bhejenge",
+    "phoneLabel": "Phone number",
+    "phoneHint": "Pakistani number 03 ya +92 se shuru ho sakte hain",
+    "phonePlaceholder": "0300 1234567",
+    "sendCode": "Code bhejein",
+    "codeLabel": "Verification code",
+    "codePlaceholder": "123456",
+    "verify": "Verify karein",
+    "changeNumber": "Doosra number istemal karein",
+    "sentCodeTo": "Hum ne {identifier} par code bhej diya hai",
+    "error": "Kuch ghalat ho gaya. Dobara koshish karein.",
+    "invalidCode": "Yeh code sahi nahin hai.",
+    "roleUsePatient": "Yeh number ek mareez ke account ka hai. Is ki jagah \"Mujhe doctor ki talaash hai\" chunein.",
+    "roleUseProvider": "Yeh number ek doctor ke account ka hai. Is ki jagah \"Main healthcare provider hoon\" chunein.",
+    "roleUseStaff": "Yeh number ek receptionist ke account ka hai. Is ki jagah \"Main clinic staff hoon\" chunein.",
+    "roleNotInvitedStaff": "Abhi tak kisi clinic ne is number ko receptionist ke taur par shaamil nahin kiya. Apne clinic ke maalik se kahein ke woh apne Staff page se isi number par aap ko invite karein, phir dobara koshish karein."
   },
   "patient": {
     "dashboardHeading": "Mera account",
@@ -169,31 +143,7 @@
       "completed": "Mukammal",
       "cancelled": "Cancel",
       "no_show": "Nahin aaye"
-    },
-    "appointmentCancelled": "Mulaqat mansookh kar di gayi.",
-    "appointmentMoved": "Mulaqat ka waqt badal diya gaya.",
-    "cancelAppointment": "Mulaqat mansookh karein",
-    "cancelConfirmTitle": "Yeh mulaqat mansookh karein?",
-    "cancelConfirmBody": "Clinic ko itlaa di jaye gi aur yeh waqt kisi aur ko de diya jaye ga.",
-    "familyMemberAdded": "Ahl-e-khana ka fard shamil kar diya gaya.",
-    "tabPast": "Guzishta",
-    "tabUpcoming": "Aane wali",
-    "workspaceLabel": "Meri sehat",
-    "greeting": "Assalam-o-Alaikum, {name}",
-    "roleLabel": "Mareez",
-    "mrnLabel": "CareConnect number (MRN)",
-    "cnicLabel": "CNIC",
-    "cnicHint": "Aap ke shanakhti card ka 13 hindson ka number. Clinic isi se aap ka record dhoondte hain.",
-    "nationalIdInvalid": "CNIC ya B-Form ke 13 hindse darj karein.",
-    "nationalIdSaved": "Mehfooz ho gaya.",
-    "bFormOrCnicLabel": "B-Form ya CNIC",
-    "bFormHint": "Bachche ka B-Form number ya baligh ka CNIC: 13 hindse.",
-    "addBForm": "B-Form ya CNIC shamil karein",
-    "changeBForm": "B-Form ya CNIC badlein",
-    "save": "Mehfooz karein",
-    "mobileLabel": "Mobile",
-    "mobileHint": "SMS aur WhatsApp par appointment ki yaad dihaniyon ke liye. Sign in aap ki email se hota hai.",
-    "phoneInvalid": "Mobile number is tarah darj karein: 0300 1234567"
+    }
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -233,7 +183,7 @@
     "guardianPhoneLabel": "Sarparast ka phone",
     "familyMemberOfLabel": "{name} ke ghar ke fard",
     "staffHeading": "Staff",
-    "invitePrompt": "Amle ke rukn ko email se madu karein. Inhein password banane ki email aayegi, phir woh isi email se sign in karenge. Doctor ya junior doctor ke liye pehle isi email se practitioner profile zaroori hai.",
+    "invitePrompt": "Receptionist ya junior doctor ko phone number se invite karein. Invite ke baad woh isi number se CareConnect mein sign in karte hain. Junior doctor ke liye practitioner profile bhi zaroori hai.",
     "inviteSuccess": "Invite bhej diya — ab woh CareConnect mein log in kar sakte hain.",
     "phoneLabel": "Phone number",
     "fullNameLabel": "Poora naam",
@@ -241,28 +191,25 @@
     "switcherHeading": "Aap ke clinics",
     "roles": {
       "owner": "Maalik",
-      "doctor": "Doctor",
-      "junior_doctor": "Junior doctor",
-      "nurse": "Nurse",
       "receptionist": "Receptionist",
-      "billing": "Billing"
+      "junior_doctor": "Junior doctor",
+      "assistant": "Assistant"
     },
-    "permissionsToggleHeading": "Muntakhib karein ke yeh kya kar sakte hain",
+    "permissionsHeading": "Role chunein aur dekhein ke woh kya kya kar sakta hai",
+    "permissionsToggleHeading": "Jo kaam unhein nahin karna chahiye, woh band kar dein",
     "permissionAllowed": "Ijazat hai",
     "permissionBlocked": "Band",
-    "customPermissionsNote": "Band: {permissions}",
+    "customPermissionsNote": "Khaas: {permissions}",
     "permissions": {
-      "viewRecords": "Mareez ka record dekhein",
-      "editRecords": "Record aur vitals mein tarmeem",
-      "writePrescriptions": "Nuskhe likhein",
-      "signWithoutCosign": "Tauseeq ke baghair dastakhat",
-      "manageSchedule": "Schedule sambhalein",
-      "acceptAppointmentRequests": "Appointment ki darkhwastein qubool karein",
-      "messagePatients": "Mareezon ko paigham",
-      "billingPayments": "Billing aur adaigiyan",
-      "runCampaigns": "Muhimmat chalayein",
-      "exportData": "Data download karein",
-      "manageTeam": "Team sambhalein"
+      "viewPatientList": "Mareezon ke naam, number aur visit ki tareekhein dekhna",
+      "viewTodayQueue": "Aaj ki appointments ki line dekhna",
+      "checkInPatients": "Mareezon ko check in karna",
+      "viewRecords": "Upload kiye gaye medical records dekhna",
+      "clinicalNotes": "Clinical notes parhna aur likhna",
+      "manageStaff": "Staff ko invite ya remove karna",
+      "manageFeesSchedule": "Fee ya schedule badalna",
+      "recordVitals": "Mareez ke vitals likhna",
+      "attachRecords": "Appointments ke saath records lagana"
     },
     "invite": "Invite karein",
     "revoke": "Access khatam karein",
@@ -340,11 +287,7 @@
       "analytics": "Analytics",
       "reviews": "Reviews",
       "verification": "Verification",
-      "notifications": "Notifications",
-      "frontDesk": "Front desk",
-      "security": "Security",
-      "quietHours": "Khamosh auqaat",
-      "audit": "Audit trail"
+      "notifications": "Notifications"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -382,368 +325,7 @@
       "errorHalfRange": "{day}: shuru aur khatam dono ka waqt likhein, ya dono khaali karein.",
       "errorNoTimes": "{day} khula chuna gaya hai lekin koi waqt nahin. Waqt shaamil karein ya din se nishaan hata dein.",
       "save": "Kaam ke auqaat save karein"
-    },
-    "dayLabel": "Din",
-    "patientLabel": "Mareez",
-    "practitionerLabel": "Moalij",
-    "recordAttached": "Report mulaqat ke saath laga di gayi.",
-    "reportSent": "Report bhej di gayi. Hamari team is ka jaiza le gi.",
-    "revokeConfirmTitle": "{name} ki rasai khatam karein?",
-    "revokeConfirmBody": "Woh yeh clinic mazeed nahi khol sakenge. Aap unhein baad mein dobara madu kar sakte hain.",
-    "staffRevoked": "Rasai khatam kar di gayi.",
-    "statusLabel": "Haisiyat",
-    "staffStatus": {
-      "invited": "Madu",
-      "active": "Faal",
-      "revoked": "Khatam"
-    },
-    "verificationStatus": {
-      "unverified": "Tasdeeq shuda nahi",
-      "pending": "Jaiza jaari hai",
-      "verified": "Tasdeeq shuda"
-    },
-    "workspaceLabel": "Clinic workspace",
-    "branchLabel": "Branch",
-    "accessLoggedNote": "Record tak rasai darj ki jati hai",
-    "permissionDescriptions": {
-      "viewRecords": "Profile, history, vitals, dastavezat",
-      "editRecords": "Notes, vitals, dastavezat shamil karein",
-      "writePrescriptions": "E-nuskhe banayein",
-      "signWithoutCosign": "Nuskhe maalik ki manzoori ke baghair jaari hon",
-      "manageSchedule": "Booking, waqt ki tabdeeli, check-in",
-      "acceptAppointmentRequests": "App ki bookings manzoor karein",
-      "messagePatients": "Mehfooz chat aur calls",
-      "billingPayments": "Invoice, raqam ki wapsi, Sehat Card claims",
-      "runCampaigns": "Ek saath bohat se SMS / WhatsApp paighamat",
-      "exportData": "Mareezon ki fehristein aur reports download karein",
-      "manageTeam": "Amle ko madu karein aur kirdar badlein"
-    },
-    "rolePermissionsHeading": "Kirdaron ki ijazatein",
-    "rolePermissionsPrompt": "Har kirdar ko shuru mein kya milta hai. Maalik ke paas hamesha sab kuch hota hai. Kisi ek fard ki ijazatein unhein madu karte waqt badlein.",
-    "permissionLabel": "Ijazat",
-    "offByDefault": "Shuru mein band",
-    "notLiveYet": "Abhi dastiyab nahin",
-    "extraPermissionsNote": "Khula: {permissions}",
-    "security": {
-      "heading": "Security",
-      "prompt": "Aap ke clinic ki har branch par laagu hota hai.",
-      "save": "Security settings mehfooz karein",
-      "saved": "Security settings mehfooz ho gayin.",
-      "notLiveYet": "Abhi dastiyab nahin",
-      "maskPatientIdentifiers": {
-        "label": "CNIC aur phone number chhupayein",
-        "description": "Poora number sirf doctors ko dikhayein. Nurse, receptionist aur billing staff ko 92300••••567 nazar aayega."
-      },
-      "autoLockIdle": {
-        "label": "10 minute ghair faal rehne par khudkaar lock",
-        "description": "Mushtarka front desk computers ke liye: 10 minute tak koi sargarmi na ho to staff sign out ho jata hai."
-      },
-      "recordingConsentPrompt": {
-        "label": "Recording ki ijazat",
-        "description": "Video mashwara record karne se pehle mareez se poochein. Video mashwara shuru hone par laagu hoga."
-      },
-      "requireSecondStep": {
-        "label": "Nayi device par sign in ka doosra marhala",
-        "description": "Kisi device par pehli baar sign in karte waqt, aur phir har 30 din baad, amla authenticator app ka code darj karta hai. Mehfooz karne ke foran baad aap apna setup karenge."
-      }
-    },
-    "quietHours": {
-      "heading": "Khamosh auqaat",
-      "prompt": "Sirf is branch par laagu hota hai. In auqaat mein banne wale paighamaat inke khatam hone par bheje jate hain. Appointment se 2 ghante pehle ki yaad dehani hamesha waqt par bheji jati hai.",
-      "enabled": "Khamosh auqaat mein paighamaat rokein",
-      "start": "Shuru hone ka waqt",
-      "end": "Khatam hone ka waqt",
-      "hint": "Auqaat Pakistan ke waqt ke mutabiq hain. Yeh aadhi raat ke baad tak bhi ja sakte hain, maslan 22:00 se 08:00 tak.",
-      "save": "Khamosh auqaat mehfooz karein",
-      "saved": "Khamosh auqaat mehfooz ho gaye."
-    },
-    "cosign": {
-      "cosignedBadge": "Tauseeq shuda",
-      "awaitingTitle": "Maalik ki tauseeq ka intezar",
-      "awaitingBody": "Clinic ke maalik ki tauseeq ke baad yeh nuskha mareez tak pohanchega.",
-      "awaitingBodyBy": "{name} ne likha. Clinic ke maalik ki tauseeq ke baad yeh mareez tak pohanchega.",
-      "cosignButton": "Tauseeq karein aur mareez ko bhejein",
-      "ownerEditHint": "Ya is mein tabdeeli kar ke mehfooz karein: aap ka apna nuskha foran bhej diya jata hai.",
-      "needsCosignHint": "Aap ke nuskhe mareez tak pohanchne se pehle clinic ke maalik ki tauseeq ke liye jaate hain.",
-      "queueHeading": "{count, plural, one {# nuskha} other {# nuskhe}} aap ki tauseeq ke muntazir",
-      "queuePrompt": "Aap ki tauseeq ke baghair yeh mareezon tak nahin pohanchte.",
-      "queueMeta": "{name} · {date} ka visit",
-      "review": "Dekhein"
-    },
-    "audit": {
-      "heading": "Audit trail",
-      "prompt": "Is branch mein mareezon ke record ko dekhne, badalne aur download karne ka har amal, aur har sign in aur amle ya security ki har tabdeeli. Koi in indirajat mein tarmeem ya inhein hazf nahin kar sakta.",
-      "filtersLabel": "Dikhayein",
-      "categories": {
-        "all": "Sab",
-        "views": "Dekha",
-        "edits": "Tarameem",
-        "exports": "Download",
-        "security": "Security"
-      },
-      "personLabel": "Fard",
-      "everyone": "Sab",
-      "fromLabel": "Se",
-      "toLabel": "Tak",
-      "apply": "Laagu karein",
-      "clear": "Saaf karein",
-      "columns": {
-        "time": "Waqt",
-        "user": "Sarif",
-        "action": "Amal",
-        "record": "Record",
-        "device": "Device · IP"
-      },
-      "empty": "In filters ke liye kuch darj nahin.",
-      "unknownUser": "Na-maloom sarif",
-      "otherRole": "Deegar",
-      "on": "on",
-      "off": "off",
-      "newest": "Taza tareen par wapas",
-      "older": "Purane indirajat",
-      "actions": {
-        "viewed": "Dekha",
-        "exported": "Download kiya",
-        "prescribed": "Nuskha likha",
-        "cosigned": "Tauseeq ki",
-        "wroteNote": "Note likha",
-        "uploaded": "Upload kiya",
-        "signedIn": "Sign in",
-        "deviceVerified": "Device ki tasdeeq",
-        "authenticatorReset": "Authenticator reset",
-        "staffInvited": "Amla madu",
-        "staffRemoved": "Amla hataya",
-        "settingsChanged": "Security tabdeeli",
-        "deleted": "Hazf kiya",
-        "added": "Shamil kiya",
-        "edited": "Tarmeem ki",
-        "merged": "Records milaye",
-        "unmerged": "Milana wapas",
-        "notDuplicate": "Dohra nahin"
-      },
-      "records": {
-        "session": "Email aur password",
-        "trustedDevice": "Authenticator code · 30 din ke liye yaad",
-        "setting": "{name}: {state}",
-        "merge": "{merged} → {kept}",
-        "notDuplicate": "{a} ≠ {b}"
-      },
-      "resources": {
-        "patient_record": "record",
-        "medical_summary": "tibbi khulasa",
-        "vitals": "vitals",
-        "clinical_note": "clinical note",
-        "prescription": "nuskha",
-        "prescription_cosign": "nuskha",
-        "patient_care": "ilaaj ki tafseelat",
-        "patient_identity": "CNIC / B-Form"
-      }
-    },
-    "resetSecondStep": "Authenticator reset karein",
-    "resetSecondStepTitle": "{name} ka authenticator reset karein?",
-    "resetSecondStepBody": "Gum shuda ya naye phone ke liye. Un ki devices bhula di jati hain, aur agli baar sign in par woh authenticator app dobara setup karte hain.",
-    "secondStepReset": "Authenticator reset ho gaya.",
-    "patientCare": {
-      "tabsLabel": "Haisiyat ke lihaz se mareez",
-      "tabs": {
-        "all": "Sab",
-        "current": "Maujooda",
-        "new": "Naye",
-        "discharged": "Farigh",
-        "highPriority": "Aala tarjeeh"
-      },
-      "searchLabel": "Talash",
-      "searchPlaceholder": "Naam, MRN, CNIC ya phone",
-      "search": "Talash karein",
-      "acuityLabel": "Shiddat",
-      "allAcuity": "Sab",
-      "clearFilters": "Filters saaf karein",
-      "noMatches": "In filters se koi mareez nahin mila.",
-      "mrnLabel": "MRN",
-      "nationalIdLabel": "CNIC / B-Form",
-      "statusLabel": "Haisiyat",
-      "primaryDoctorLabel": "Bunyadi doctor",
-      "acuity": {
-        "high": "Zyada",
-        "medium": "Darmiyani",
-        "low": "Kam"
-      },
-      "acuityBadge": {
-        "high": "Zyada shiddat",
-        "medium": "Darmiyani shiddat",
-        "low": "Kam shiddat"
-      },
-      "status": {
-        "new": "Naya",
-        "current": "Maujooda",
-        "discharged": "Farigh"
-      },
-      "ageShort": "{age} saal",
-      "genderShort": {
-        "male": "M",
-        "female": "F",
-        "other": "Deegar"
-      },
-      "missing": {
-        "cnic": "CNIC nahin",
-        "bForm": "B-Form nahin",
-        "either": "Darj nahin"
-      },
-      "dischargedOn": "{date} ko farigh",
-      "nationalIdKind": {
-        "cnic": "CNIC",
-        "bForm": "B-Form",
-        "either": "CNIC / B-Form"
-      },
-      "notRecorded": "Darj nahin",
-      "notSet": "Tay nahin",
-      "editCare": "Ilaaj ki tafseelat mein tarmeem",
-      "save": "Mehfooz karein",
-      "dischargedLabel": "Farigh",
-      "dischargedHint": "Agle visit tak farigh dikhaya jayega.",
-      "addNationalId": {
-        "cnic": "CNIC shamil karein",
-        "bForm": "B-Form shamil karein",
-        "either": "CNIC / B-Form shamil karein"
-      },
-      "changeNationalId": {
-        "cnic": "CNIC badlein",
-        "bForm": "B-Form badlein",
-        "either": "CNIC / B-Form badlein"
-      },
-      "nationalIdHint": "13 hindse, dash ke saath ya baghair",
-      "saved": "Ilaaj ki tafseelat mehfooz ho gayin.",
-      "nationalIdInvalid": "CNIC ya B-Form ke 13 hindse darj karein.",
-      "nationalIdSaved": "Mehfooz ho gaya.",
-      "payerLabel": "Adaigi",
-      "cityLabel": "Shehar",
-      "editDetails": "Tafseelat mein tarmeem",
-      "nationalIdKeepHint": "Abhi {current}. Rakhne ke liye khaali chhorein.",
-      "payers": {
-        "self_pay": "Khud adaigi",
-        "sehat_card": "Sehat Card",
-        "state_life": "State Life",
-        "jubilee": "Jubilee Health",
-        "efu": "EFU Health",
-        "adamjee": "Adamjee",
-        "other": "Deegar insurance"
-      }
-    },
-    "duplicates": {
-      "heading": "Mumkina dohre records",
-      "prompt": "Ek jaise CNIC / B-Form, ya ek jaise mobile aur tareekh-e-paidaish wale records. Inhein milayein, ya alag afraad qarar dein.",
-      "none": "Koi mumkina dohra record nahin.",
-      "fields": {
-        "name": "Naam",
-        "mrn": "MRN",
-        "nationalId": "CNIC / B-Form",
-        "dob": "Tareekh-e-paidaish",
-        "phone": "Mobile"
-      },
-      "reasons": {
-        "nationalId": "Ek jaisa CNIC / B-Form",
-        "phoneDob": "Ek jaisa mobile aur tareekh-e-paidaish",
-        "both": "Ek jaisa CNIC / B-Form, mobile aur tareekh-e-paidaish"
-      },
-      "possibleDuplicate": "Mumkina dohra record: {name}. {reason}.",
-      "openOther": "Woh record kholein",
-      "reviewMerge": "Dekhein aur milayein",
-      "mergePrompt": "Rakhne wala record chunein. Doosra is clinic mein isi mein mila diya jayega: fehriston mein ek qataar, dono tareekhein ek record par.",
-      "keepThis": "Yeh record rakhein",
-      "merge": "Milayein",
-      "mergeNote": "Mareezon ki apni app mein kuch nahin badalta, aur aap kisi bhi record se ise wapas kar sakte hain.",
-      "dismiss": "Yeh ek fard nahin",
-      "dismissTitle": "Yeh ek fard nahin?",
-      "dismissPrompt": "{a} aur {b} ko dobara dohra record nahin dikhaya jayega.",
-      "dismissConfirm": "Yeh alag afraad hain",
-      "mergedInto": "{name} mein mila diya gaya",
-      "openKept": "Woh record kholein",
-      "mergedHereTitle": "Is record mein milaye gaye records",
-      "undo": "Milana wapas karein",
-      "undoTitle": "Yeh milana wapas karein?",
-      "undoPrompt": "{a} aur {b} dobara alag records dikhai denge.",
-      "fromRecord": "{mrn} se",
-      "chooseKept": "Rakhne wala record chunein.",
-      "mergeFailed": "Yeh records milaye nahin ja sake. Safha dobara load kar ke koshish karein.",
-      "merged": "Records mila diye gaye.",
-      "unmerged": "Milana wapas ho gaya.",
-      "dismissed": "Alag afraad qarar diye gaye."
-    },
-    "patientList": {
-      "prompt": "Mareezon ke records talash karein, filter karein aur sambhalein",
-      "dataCheck": "Data ki jaanch: {duplicates, plural, one {# mumkina dohra record} other {# mumkina dohre records}}, {missing, plural, one {# mareez ka CNIC darj nahin} other {# mareezon ka CNIC darj nahin}}, {stale, plural, one {# ke vitals 90 din se purane} other {# ke vitals 90 din se purane}}.",
-      "reviewIssues": "Masail dekhein",
-      "dismiss": "Kuch badalne tak chhupayein",
-      "provider": "Doctor",
-      "allProviders": "Tamam doctors",
-      "allPayers": "Tamam payers",
-      "allCities": "Tamam shehar",
-      "ageRange": "Umar ki had",
-      "ageFrom": "Kam se kam umar",
-      "ageTo": "Zyada se zyada umar",
-      "favorites": "Pasandeeda",
-      "count": "{count, plural, one {# mareez} other {# mareez}}",
-      "matchFilters": "aap ke filters se milte hain",
-      "sortedByAcuity": "shiddat ke lihaz se tarteeb",
-      "export": "Download",
-      "star": "{name} ko pasandeeda banayein",
-      "unstar": "{name} ko pasandeeda se hatayein",
-      "notSeenYet": "Abhi visit nahin hua",
-      "issuesHeading": "Data ke masail",
-      "issuesPrompt": "Data ki jaanch mein jo mila. Har ek mareez ke record se durust karein.",
-      "missingHeading": "CNIC ya B-Form darj nahin",
-      "missingPrompt": "Record se shamil karein (Tafseelat mein tarmeem), ya agle visit par poochein.",
-      "noneMissing": "Sab ka CNIC ya B-Form darj hai.",
-      "lastSeen": "Aakhri visit {date}",
-      "staleHeading": "{days} din se purane vitals",
-      "stalePrompt": "Agle visit par vitals dobara darj karein.",
-      "noneStale": "Koi vitals 90 din se purane nahin.",
-      "vitalsOn": "Vitals {date}"
-    },
-    "panel": {
-      "heading": "Mareez ki tafseelat",
-      "close": "Tafseelat band karein",
-      "accountHolder": "account holder",
-      "familyMember": "khandan ka fard",
-      "nextAppointment": "Agli appointment",
-      "noneBooked": "Koi book nahin",
-      "family": "Khandan aur dekh bhaal karne wale",
-      "vitalsRecorded": "Vitals {date} ko darj hue",
-      "openRecord": "Poora record kholein"
-    },
-    "addPatient": {
-      "title": "Mareez shamil karein",
-      "prompt": "Naya record banane se pehle hum CNIC aur mobile se maujooda records check karte hain.",
-      "submit": "Record banayein",
-      "fullName": "Poora naam",
-      "fullNamePlaceholder": "Maslan Saima Riaz",
-      "relationship": "Rishta",
-      "chooseRelationship": "Rishta chunein",
-      "mobile": "Mobile (ikhtiyari)",
-      "mobileHint": "Yaad dihaniyon ke liye rabta number.",
-      "dob": "Tareekh-e-paidaish",
-      "sex": "Jins",
-      "genders": {
-        "male": "Mard",
-        "female": "Aurat",
-        "other": "Deegar"
-      },
-      "payer": "Adaigi",
-      "household": "Khandani account se jorein",
-      "newHousehold": "Koi nahin — naya gharana",
-      "city": "Shehar",
-      "cityPlaceholder": "Maslan Islamabad",
-      "nationalIdInvalid": "CNIC ya B-Form ke 13 hindse darj karein, ya khaali chhorein.",
-      "failed": "Mareez shamil nahin ho saka. Tafseelat check kar ke dobara koshish karein.",
-      "existsHere": "Pehle se yahan darj hain: {name} ({mrn}). Inhein talash karein.",
-      "existsElsewhere": "Is CNIC / B-Form ka CareConnect record pehle se hai. Mareez se us record wali email se sign in karne ko kahein.",
-      "added": "{name} ({mrn}) shamil ho gaye.",
-      "email": "Email",
-      "emailHint": "Yahi in ka sign in hai. Inhein password banane ki email aayegi.",
-      "emailRequired": "Naye gharane ke liye email zaroori hai: yahi in ka sign in hai.",
-      "emailHasAccount": "Is email ka CareConnect account pehle se hai. Mareez se isi se booking karne ko kahein, ya yahan kisi khandani account se jorein."
-    },
-    "inviteEmailHint": "Woh isi email se sign in karenge."
+    }
   },
   "notifications": {
     "heading": "Notifications",
@@ -844,11 +426,7 @@
     "cornerTopLeft": "Oopar baayan kona",
     "cornerTopRight": "Oopar daayan kona",
     "cornerBottomRight": "Neeche daayan kona",
-    "cornerBottomLeft": "Neeche baayan kona",
-    "shareCreated": "Share link ban gaya.",
-    "summarySaved": "Tibbi khulasa mehfooz ho gaya.",
-    "uploaded": "Record upload ho gaya.",
-    "prescriptionAwaitingCosign": "Nuskha likha ja chuka hai. Clinic ki manzoori ke baad yeh yahan nazar aayega."
+    "cornerBottomLeft": "Neeche baayan kona"
   },
   "sharedRecord": {
     "heading": "Share kiya gaya medical record",
@@ -887,7 +465,7 @@
     "reject": "Rad karein",
     "rejectReasonLabel": "Wajah",
     "confirmReject": "Rad karna confirm karein",
-    "navPractitioners": "Tasdeeq",
+    "navPractitioners": "Doctors ki verification",
     "navReviews": "Report kiye gaye reviews",
     "reviewsHeading": "Report kiye gaye reviews",
     "reviewsScopeNote": "Doctor apne bare mein kisi review ko report kar sakta hai; chhupane se woh public directory se hat jaata hai, delete nahin hota — yeh moderation ka *tareeqa* hai, is baat ki policy nahin ke kya report ho sakta hai (woh faisla abhi baaqi hai).",
@@ -896,21 +474,7 @@
     "hide": "Directory se chhupayein",
     "hiddenReviewsHeading": "Chhupaye gaye reviews",
     "noHiddenReviews": "Koi chhupaya gaya review nahin.",
-    "unhide": "Directory mein wapas layein",
-    "navLabel": "Admin fehristein",
-    "rejectTitle": "{name} ko mustarad karein?",
-    "rejectBody": "Unhein aap ki wajah dikhai jaye gi aur woh dobara jama karwa sakte hain.",
-    "rejected": "Moalij mustarad kar diya gaya.",
-    "view": "Dekhein",
-    "verificationStatus": {
-      "unverified": "Tasdeeq shuda nahi",
-      "pending": "Jaiza jaari hai",
-      "verified": "Tasdeeq shuda"
-    },
-    "workspaceLabel": "Platform admin",
-    "workspaceDescription": "Muaalijeen ki tasdeeq aur reviews ki nigrani",
-    "roleLabel": "Platform admin",
-    "emailLabel": "Email"
+    "unhide": "Directory mein wapas layein"
   },
   "onboarding": {
     "roleHeading": "Aap CareConnect kaise istemal karna chahenge?",
@@ -920,7 +484,7 @@
     "practitionerOptionDesc": "Apni practice register karein aur apne qareeb ke mareezon tak pohanchein.",
     "staffOption": "Main clinic staff hoon",
     "staffOptionDesc": "Clinic ki taraf se invite kiye gaye receptionists.",
-    "staffNote": "Clinic ka amla? Aap khud sign up nahin kar sakte. Aap ke clinic ka maalik Staff page se aap ko shamil karta hai, aur aap ko password banane ki email aati hai.",
+    "staffNote": "Clinic staff? Aap khud sign up nahin kar sakte. Aap ka clinic maalik apne Staff page se aap ko shaamil karta hai, phir aap isi phone number se sign in karein aur \"Main clinic staff hoon\" chunein.",
     "practitionerHeading": "Healthcare provider ke taur par register karein",
     "fullNameLabel": "Poora naam",
     "genderLabel": "Jins",
@@ -954,17 +518,12 @@
       "lab_diagnostic": "Lab / Diagnostic Center"
     },
     "error": "Kuch ghalat ho gaya. Dobara koshish karein.",
-    "becomeProviderLink": "Is ki jagah healthcare provider ke taur par register karein",
-    "setupStepsLabel": "Aap ki practice ki fehrist saazi",
-    "setupStepRole": "Account ki qisam",
-    "setupStepPractice": "Aap ki practice",
-    "setupStepHours": "Auqaat-e-kaar",
-    "setupStepVerification": "Tasdeeq"
+    "becomeProviderLink": "Is ki jagah healthcare provider ke taur par register karein"
   },
   "account": {
     "heading": "Apna account delete karein",
     "permanentTitle": "Yeh mustaqil hai",
-    "permanentBody": "Aap ka account foran hazf ho jata hai aur wapas nahin aa sakta. Agar aap isi email se dobara sign up karein to bilkul naya account banega.",
+    "permanentBody": "Aap ka account foran delete ho jaayega aur wapas nahin aa sakta. Agar aap isi number se dobara sign up karenge to bilkul naya account banega.",
     "whatHappens": "Kya hoga",
     "ownerClinics": "Aap ka clinic ({clinics}) band kar ke CareConnect se hata diya jaayega, us ki appointments aur staff ki access samait.",
     "ownerUpcoming": "Aap ke clinic ki {count, plural, one {# aane wali appointment} other {# aane wali appointments}} cancel kar di jaayengi aur un mareezon ko ittila di jaayegi.",
@@ -981,62 +540,5 @@
     "cancel": "Cancel",
     "link": "Account delete karein",
     "deletedNotice": "Aap ka account delete kar diya gaya hai."
-  },
-  "audit": {
-    "refused": {
-      "title": "Maloomat nahi dikhai gayin",
-      "body": "Hum is rasai ka indraj nahi kar sake, is liye tibbi maloomat nahi dikhai gayin. Barah-e-karam kuch dair baad dobara koshish karein."
-    },
-    "saved": {
-      "title": "Mehfooz ho gaya, magar indraj nahi hua",
-      "body": "Aap ki tabdeeli mehfooz ho gayi hai, magar hum is ka indraj nahi kar sake. Barah-e-karam isay dobara submit na karein."
-    }
-  },
-  "ui": {
-    "cancel": "Mansookh karein",
-    "close": "Band karein",
-    "stepDone": "mukammal",
-    "stepOf": "Marhala {n} az {total}"
-  },
-  "desk": {
-    "workspaceLabel": "Front desk",
-    "title": "Front desk · {clinic}",
-    "nav": {
-      "queue": "Qataar",
-      "patients": "Mareez",
-      "clinic": "Clinic"
-    }
-  },
-  "partner": {
-    "workspaceLabel": "Partner portal",
-    "previewNote": "Pesh-e-nazara: partner accounts abhi faal nahi",
-    "previewUser": "Pesh-e-nazara",
-    "previewRole": "Lab / pharmacy partner",
-    "nav": {
-      "overview": "Jaiza"
-    },
-    "overviewHeading": "CareConnect par labs aur pharmacies",
-    "overviewBody": "Partners ko clinics se order milenge aur woh nataij aur tarseel ki maloomat mareez ke record mein wapas bhejenge.",
-    "labTitle": "Labs",
-    "labItems": "Test ke naye order · Namoona lena aur us ki surat-e-haal · Nataij mareez ke record mein upload karna",
-    "pharmacyTitle": "Pharmacies",
-    "pharmacyItems": "Naye nuskhe · Mutabadil dawaiyan · Tarseel aur delivery ki surat-e-haal"
-  },
-  "verifyDevice": {
-    "setUpHeading": "Apna authenticator setup karein",
-    "setUpPrompt": "Nayi device par sign in karte waqt aap ka clinic doosra marhala maangta hai. Yeh code kisi authenticator app (Google Authenticator, Microsoft Authenticator waghera) se scan karein, phir us mein dikhaya gaya 6 hindson ka code darj karein.",
-    "verifyHeading": "Is device ki tasdeeq karein",
-    "verifyPrompt": "Aap ka clinic nayi device par doosra marhala maangta hai. Apni authenticator app se 6 hindson ka code darj karein.",
-    "loading": "Load ho raha hai",
-    "unavailable": "Doosra marhala abhi dastiyab nahin. Thori der baad koshish karein, ya apne clinic ke maalik se poochein.",
-    "qrAlt": "Aap ki authenticator app ke liye QR code",
-    "manualKey": "Scan nahin ho raha? Yeh key app mein darj karein:",
-    "codeLabel": "6 hindson ka code",
-    "rememberNote": "Yeh device 30 din tak yaad rakhi jati hai.",
-    "submit": "Tasdeeq karein",
-    "wrongCode": "Yeh code kaam nahin kiya. Apne phone ka waqt check karein aur taza tareen code aazmayein.",
-    "lostDevice": "Phone gum ho gaya? Apne clinic ke maalik se kahein ke Staff page se aap ka authenticator reset karein.",
-    "signOut": "Sign out",
-    "locked": "Bohat zyada ghalat code. 15 minute baad dobara koshish karein, ya apne clinic ke maalik se apna authenticator reset karwayein."
   }
 }

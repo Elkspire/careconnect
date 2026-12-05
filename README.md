@@ -1,10 +1,6 @@
 # CareConnect
 
-Doctor appointment booking and medical-records platform for Pakistan. Product context lives in [resources/](resources/):
-
-- [SCREENS.md](resources/SCREENS.md) — every screen across the five products, with what each one shows
-- [prototypes/](resources/prototypes/) — clickable HTML prototypes, and the source of the web app's palette, type and global styles (see `packages/config/tailwind-preset.css`)
-- one folder of screen PNGs per product, and [the system architecture diagram](resources/CareConnect-System-architecture.png)
+Doctor appointment booking and medical-records platform for Pakistan. Product context lives in [resources/](resources/) — the v1 product doc and UX journeys this build follows.
 
 ## Stack
 
@@ -27,9 +23,7 @@ pnpm db:gen-types       # regenerate packages/shared-types/src/database.types.ts
 pnpm dev                # runs apps/web and apps/api in watch mode
 ```
 
-To test by hand against a local database with demo accounts and today's queue, run `pnpm dev:local` instead; see [docs/local-testing.md](docs/local-testing.md).
-
-Local dev sign-in: email and password. Seeded accounts `ayesha.khan@example.com` (doctor), `bilal.ahmed@example.com` (patient), `nadia.hussain@example.com` (receptionist) use password `careconnect123`; sign-up, invite and reset emails land in Mailpit (http://127.0.0.1:54324). See docs/local-testing.md.
+Local dev phone-OTP login: seeded numbers `+923001234567` (doctor), `+923007654321` (patient), `+923009876543` (receptionist) all accept OTP `123456` (see `supabase/config.toml`'s `[auth.sms.test_otp]`) — no real SMS provider needed locally.
 
 ## Scripts (from repo root, via Turborepo)
 
@@ -38,4 +32,4 @@ Local dev sign-in: email and password. Seeded accounts `ayesha.khan@example.com`
 
 ## Scope
 
-v1 scope: single-city verified directory, in-clinic-only booking, patient accounts with family profiles and record upload, doctor accounts with an owner + receptionist role, WhatsApp/SMS/push notifications, Urdu + English. The prototypes in `resources/` go further (video consults, the front-desk queue, admin and partner portals) and show where the product is heading.
+Building to the v1 scope defined in the product doc: single-city verified directory, in-clinic-only booking, patient accounts with family profiles and record upload, doctor accounts with an owner + receptionist role, WhatsApp/SMS/push notifications, Urdu + English. See the product doc for what's deliberately deferred to v2.

@@ -2,13 +2,14 @@ import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { createClient } from '@supabase/supabase-js';
 
-// Seeded accounts (supabase/seed/seed.sql), all with the local password.
-const SEEDED_EMAILS = {
-  DOCTOR: 'ayesha.khan@example.com',
-  PATIENT: 'bilal.ahmed@example.com',
-  RECEPTIONIST: 'nadia.hussain@example.com',
+// Seeded phone identities (supabase/seed/seed.sql) and their fixed OTP
+// (supabase/config.toml's [auth.sms.test_otp]).
+const SEEDED_PHONES = {
+  DOCTOR: '+923001234567',
+  PATIENT: '+923007654321',
+  RECEPTIONIST: '+923009876543',
 };
-const SEED_PASSWORD = 'careconnect123';
+const TEST_OTP = '123456';
 
 // Blanked so a developer's apps/api/.env can't make the tests send real
 // messages. Nest's ConfigModule never overrides a variable that is already
@@ -63,15 +64,18 @@ export default async function globalSetup(): Promise<void> {
     process.env[key] = '';
   }
 
-  for (const [name, email] of Object.entries(SEEDED_EMAILS)) {
+  for (const [name, phone] of Object.entries(SEEDED_PHONES)) {
     const client = createClient(supabase('API_URL'), supabase('ANON_KEY'), {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await client.auth.signInWithPassword({
-      email,
-      password: SEED_PASSWORD,
+    const otp = await client.auth.signInWithOtp({ phone });
+    if (otp.error) throw otp.error;
+    const { data, error } = await client.auth.verifyOtp({
+      phone,
+      token: TEST_OTP,
+      type: 'sms',
     });
     if (error) throw error;
-    process.env[`E2E_${name}_TOKEN`] = data.session.access_token;
+    process.env[`E2E_${name}_TOKEN`] = data.session!.access_token;
   }
 }

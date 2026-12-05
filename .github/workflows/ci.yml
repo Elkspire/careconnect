@@ -55,10 +55,8 @@ jobs:
           version: 2.115.0                  # same as your local CLI
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=@careconnect/api^... --ui=stream
-      # Mailpit stays on: inviting staff and registering patients at the front
-      # desk send a Supabase invite email, which fails without a mail server.
       - name: Start local Supabase (applies migrations + seed)
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor,mailpit
       - name: Point the API at local Supabase
         run: |
           eval "$(supabase status -o env)"
