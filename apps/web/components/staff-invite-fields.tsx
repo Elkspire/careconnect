@@ -7,19 +7,19 @@ import {
   type AssignableStaffRole,
   type StaffPermissionKey,
 } from "@careconnect/shared-types";
-import { Badge } from "@/components/ui/badge";
 import { FormField } from "@/components/ui/form-field";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { ASSIGNABLE_ROLES, NOT_LIVE_YET, defaultDenied } from "@/lib/staff-permissions";
+
+const ROLES: AssignableStaffRole[] = ["receptionist", "junior_doctor"];
 
 const selectClasses =
-  "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
+  "tap-target w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100";
 
 /**
- * Role picker + per-permission toggles for the invite form. Only the
- * selected role's own permissions show up (ROLE_PERMISSION_CEILING), each
- * starting at the role's default — a receptionist's clinical records start
- * off. The API never lets a toggle grant anything outside the ceiling. Submits as plain
+ * Role picker + per-permission toggles for the invite form. A toggle can
+ * only turn OFF something the selected role would otherwise get — never
+ * grant something outside its ceiling (see ROLE_PERMISSION_CEILING) — so
+ * only that role's own permissions ever show up here. Submits as plain
  * form fields (role select + one hidden "deniedPermissions" input per
  * toggled-off permission) so the surrounding <form action={...}> server
  * action needs no changes to read it.
@@ -27,15 +27,13 @@ const selectClasses =
 export function StaffInviteFields() {
   const t = useTranslations("clinic");
   const [role, setRole] = useState<AssignableStaffRole>("receptionist");
-  const [denied, setDenied] = useState<ReadonlySet<StaffPermissionKey>>(
-    () => new Set(defaultDenied("receptionist")),
-  );
+  const [denied, setDenied] = useState<ReadonlySet<StaffPermissionKey>>(new Set());
 
   function selectRole(next: AssignableStaffRole) {
     setRole(next);
     // A denial only makes sense within the role it was toggled under —
     // the other role's ceiling may not even include the same key.
-    setDenied(new Set(defaultDenied(next)));
+    setDenied(new Set());
   }
 
   function toggle(key: StaffPermissionKey) {
@@ -56,7 +54,7 @@ export function StaffInviteFields() {
           value={role}
           onChange={(e) => selectRole(e.target.value as AssignableStaffRole)}
         >
-          {ASSIGNABLE_ROLES.map((r) => (
+          {ROLES.map((r) => (
             <option key={r} value={r}>
               {t(`roles.${r}`)}
             </option>
@@ -65,7 +63,7 @@ export function StaffInviteFields() {
       </FormField>
 
       <div className="w-full">
-        <span className="mb-1.5 block text-xs font-semibold text-text-label">
+        <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-text-muted">
           {t("permissionsToggleHeading")}
         </span>
         <div className="flex flex-col divide-y divide-border rounded-md border border-border">
@@ -73,13 +71,7 @@ export function StaffInviteFields() {
             const allowed = !denied.has(key);
             return (
               <div key={key} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <span className="min-w-0 text-sm text-text">
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    {t(`permissions.${key}`)}
-                    {NOT_LIVE_YET.has(key) && <Badge tone="gray">{t("notLiveYet")}</Badge>}
-                  </span>
-                  <span className="block text-xs text-text-muted">{t(`permissionDescriptions.${key}`)}</span>
-                </span>
+                <span className="text-sm text-text">{t(`permissions.${key}`)}</span>
                 <ToggleSwitch
                   checked={allowed}
                   onChange={() => toggle(key)}

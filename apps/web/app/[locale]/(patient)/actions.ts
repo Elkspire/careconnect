@@ -6,11 +6,7 @@ import { cookies } from "next/headers";
 import { hasLocale } from "next-intl";
 import { LOCALE_COOKIE, routing, type AppLocale } from "@/i18n/routing";
 import { BLOOD_GROUP, type BloodGroup } from "@careconnect/shared-types";
-import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
-import { getTranslations } from "next-intl/server";
-import type { FormResult } from "@/lib/form-result";
-import { addFamilyMember, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
-import { nationalIdSchema, normalizePhone } from "@careconnect/validation";
+import { addFamilyMember, upsertMyProfile } from "@/lib/api/patients";
 import {
   cancelAppointment,
   createAppointment,
@@ -67,24 +63,10 @@ function bookingRefusal(err: unknown): "unavailable" | "window" {
 export async function saveProfileAction(locale: string, formData: FormData): Promise<void> {
   const requested = String(formData.get("preferredLanguage") ?? "");
   const preferredLanguage: AppLocale = hasLocale(routing.locales, requested) ? requested : locale as AppLocale;
-  // Empty clears it; anything else has to be 13 digits.
-  const rawNationalId = String(formData.get("nationalId") ?? "").trim();
-  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
-  if (nationalId && !nationalId.success) {
-    redirect("/patient?profileError=nationalId");
-  }
-  // A contact number for reminders, not a sign-in. Empty clears it.
-  const rawPhone = String(formData.get("phone") ?? "").trim();
-  const phone = rawPhone ? normalizePhone(rawPhone) : null;
-  if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
-    redirect("/patient?profileError=phone");
-  }
   try {
     await upsertMyProfile({
       fullName: String(formData.get("fullName") ?? ""),
       preferredLanguage,
-      nationalId: nationalId?.data ?? null,
-      phone,
     });
   } catch (err) {
     // Left uncaught this replaced the whole page with a bare "Update
@@ -107,15 +89,8 @@ export async function saveProfileAction(locale: string, formData: FormData): Pro
   }
 }
 
-export async function addFamilyMemberAction(locale: string, formData: FormData): Promise<FormResult> {
-  const t = await getTranslations("patient");
-  const rawNationalId = String(formData.get("nationalId") ?? "").trim();
-  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
-  if (nationalId && !nationalId.success) {
-    return { status: "error", message: t("nationalIdInvalid") };
-  }
+export async function addFamilyMemberAction(locale: string, formData: FormData): Promise<void> {
   await addFamilyMember({
-    nationalId: nationalId?.data ?? null,
     fullName: String(formData.get("fullName") ?? ""),
     relationship: formData.get("relationship") as
       | "husband"
@@ -126,24 +101,6 @@ export async function addFamilyMemberAction(locale: string, formData: FormData):
       | "father",
   });
   revalidatePath(`/${locale}/patient/family`);
-  return { status: "success", message: t("familyMemberAdded") };
-}
-
-/** A family member's B-Form or CNIC, added or corrected later. */
-export async function saveFamilyMemberNationalIdAction(
-  locale: string,
-  familyMemberId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations("patient");
-  const raw = String(formData.get("nationalId") ?? "").trim();
-  const parsed = raw ? nationalIdSchema.safeParse(raw) : null;
-  if (parsed && !parsed.success) {
-    return { status: "error", message: t("nationalIdInvalid") };
-  }
-  await updateFamilyMember(familyMemberId, { nationalId: parsed?.data ?? null });
-  revalidatePath(`/${locale}/patient/family`);
-  return { status: "success", message: t("nationalIdSaved") };
 }
 
 export async function createAppointmentAction(
@@ -191,35 +148,31 @@ export async function createAppointmentAction(
 export async function rescheduleAppointmentAction(
   locale: string,
   formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations("patient");
+): Promise<void> {
+  let refusal: string | undefined;
   try {
     await rescheduleAppointment({
       appointmentId: String(formData.get("appointmentId")),
       scheduledStart: toClinicIso(String(formData.get("scheduledStart"))),
     });
   } catch (err) {
-    return { status: "error", message: t(`bookingError.${bookingRefusal(err)}`) };
+    refusal = bookingRefusal(err);
   }
   revalidatePath(`/${locale}/patient/appointments`);
-  return { status: "success", message: t("appointmentMoved") };
+  // Redirects on success too, to clear an earlier attempt's ?error=.
+  redirect(`/patient/appointments${refusal ? `?error=${refusal}` : ""}`);
 }
 
-export async function cancelAppointmentAction(
-  locale: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations("patient");
+export async function cancelAppointmentAction(locale: string, formData: FormData): Promise<void> {
+  let refusal: string | undefined;
   try {
     await cancelAppointment({ appointmentId: String(formData.get("appointmentId")) });
   } catch (err) {
     // A 409 here is about the appointment (already cancelled, or over), not a time.
-    const refusal = bookingRefusal(err) === "window" ? "window" : "changed";
-    revalidatePath(`/${locale}/patient/appointments`);
-    return { status: "error", message: t(`bookingError.${refusal}`) };
+    refusal = bookingRefusal(err) === "window" ? "window" : "changed";
   }
   revalidatePath(`/${locale}/patient/appointments`);
-  return { status: "success", message: t("appointmentCancelled") };
+  redirect(`/patient/appointments${refusal ? `?error=${refusal}` : ""}`);
 }
 
 export async function joinWaitlistAction(locale: string, formData: FormData): Promise<void> {
@@ -249,8 +202,7 @@ export async function leaveWaitlistAction(locale: string, formData: FormData): P
   revalidatePath(`/${locale}/patient/appointments`);
 }
 
-/** Returns whether the upload could be recorded; it is saved either way. */
-async function uploadRecord(locale: string, formData: FormData): Promise<{ recorded: boolean }> {
+export async function uploadVaultRecordAction(locale: string, formData: FormData): Promise<void> {
   // The form only sends familyMemberId (empty = self); derive subjectType
   // here rather than a hidden field, same pattern as createAppointmentAction
   // above. An empty familyMemberId would otherwise be sent as "" and fail
@@ -262,39 +214,19 @@ async function uploadRecord(locale: string, formData: FormData): Promise<{ recor
     formData.set("subjectType", "self");
     formData.delete("familyMemberId");
   }
-  const saved = await orSavedUnrecorded(uploadVaultRecord(formData));
+  await uploadVaultRecord(formData);
   revalidatePath(`/${locale}/patient/vault`);
-  return { recorded: saved !== null };
-}
-
-export async function uploadVaultRecordAction(
-  locale: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const { recorded } = await uploadRecord(locale, formData);
-  if (!recorded) {
-    return { status: "warning", message: (await getTranslations("audit"))("saved.body") };
-  }
-  return { status: "success", message: (await getTranslations("vault"))("uploaded") };
-}
-
-/** For the scanner, which says what happened itself instead of leaving the page. */
-export async function uploadScanAction(
-  locale: string,
-  formData: FormData,
-): Promise<{ recorded: boolean }> {
-  return uploadRecord(locale, formData);
 }
 
 export async function viewVaultRecordAction(_locale: string, formData: FormData): Promise<void> {
-  const link = await unlessRefused(getVaultRecordSignedUrl(String(formData.get("recordId"))));
-  redirect(link?.url ?? "/patient/vault?audit=refused");
+  const { url } = await getVaultRecordSignedUrl(String(formData.get("recordId")));
+  redirect(url);
 }
 
 export async function upsertMedicalSummaryAction(
   locale: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   const bloodGroupRaw = String(formData.get("bloodGroup") ?? "");
   const bloodGroup = BLOOD_GROUP.includes(bloodGroupRaw as BloodGroup)
     ? (bloodGroupRaw as BloodGroup)
@@ -313,10 +245,9 @@ export async function upsertMedicalSummaryAction(
     await upsertMyMedicalSummary(input);
   }
   revalidatePath(`/${locale}/patient/vault`);
-  return { status: "success", message: (await getTranslations("vault"))("summarySaved") };
 }
 
-export async function createShareAction(locale: string, formData: FormData): Promise<FormResult> {
+export async function createShareAction(locale: string, formData: FormData): Promise<void> {
   const familyMemberId = formData.get("familyMemberId");
   await createShare({
     subjectType: familyMemberId ? "family_member" : "self",
@@ -327,7 +258,6 @@ export async function createShareAction(locale: string, formData: FormData): Pro
     duration: (formData.get("duration") as "24h" | "7d" | "forever") ?? "7d",
   });
   revalidatePath(`/${locale}/patient/vault`);
-  return { status: "success", message: (await getTranslations("vault"))("shareCreated") };
 }
 
 export async function revokeShareAction(locale: string, formData: FormData): Promise<void> {

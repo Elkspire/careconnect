@@ -1,122 +1,78 @@
-import {
-  BarChart3,
-  Bell,
-  CalendarDays,
-  Clock,
-  LockKeyhole,
-  ScrollText,
-  MonitorCheck,
-  ShieldCheck,
-  Star,
-  UserCog,
-  UserX,
-  Users,
-  MoonStar,
-} from "lucide-react";
-import { redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { BarChart3, Bell, CalendarDays, Clock, ShieldCheck, Star, UserCog, UserX, Users } from "lucide-react";
+import { getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
 import { Link } from "@/i18n/navigation";
-import { AppShell } from "@/components/shell/app-shell";
-import { BranchSwitcher } from "@/components/shell/branch-switcher";
-import { IdleSignOut } from "@/components/idle-sign-out";
-import type { StaffPermissionKey } from "@careconnect/shared-types";
-import { can, PRACTITIONER_ROLES, staffHome } from "@/lib/staff-access";
-
-const icon = "size-[18px] shrink-0";
+import { ClinicSwitcher } from "@/components/clinic-switcher";
+import { Sidebar, SidebarNav, SidebarLink, SidebarMain } from "@/components/ui/sidebar";
 
 export default async function ClinicLayout(
   props: LayoutProps<"/[locale]/clinic/[clinicSlug]">,
 ) {
   const { clinicSlug } = await props.params;
-  const [t, tAccount, format, me] = await Promise.all([
+  const [t, tAccount, me] = await Promise.all([
     getTranslations("clinic"),
     getTranslations("account"),
-    getFormatter(),
     getMe(),
   ]);
   // Same lookup resolveClinicStaffBySlug does, inlined so the one /me call
-  // also feeds the branch switcher below.
+  // also feeds the clinic switcher below.
   const activeClinics = me.clinicStaff.filter((s) => s.status === "active");
   const staffCtx = activeClinics.find((s) => s.clinicSlug === clinicSlug) ?? null;
-  // The clinic asks for an authenticator code on new devices (Security settings).
-  if (staffCtx?.secondStepRequired) {
-    redirect("/verify-device");
-  }
-  const role = staffCtx?.role;
-  const base = `/clinic/${clinicSlug}`;
-  // No membership here: show everything; each page says it has no access.
-  const has = (p: StaffPermissionKey) => !staffCtx || can(staffCtx, p);
 
-  // Pages someone can't use are left out rather than linking to an
-  // "access denied" page — each page still enforces this itself.
+  // Staff management is owner-only (per the product doc's role matrix), so
+  // the nav link is hidden for receptionist/junior doctor rather than
+  // linking to a page that just shows "access denied" — the page still
+  // enforces this itself independently, this is purely nav tidiness.
   const navItems = [
-    ...(has("manageSchedule")
-      ? [{ href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> }]
-      : []),
-    ...(has("viewRecords") || has("manageSchedule")
-      ? [{ href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> }]
-      : []),
-    ...(!role || role === "owner"
+    { href: `/clinic/${clinicSlug}/today`, label: t("nav.today"), icon: CalendarDays },
+    { href: `/clinic/${clinicSlug}/patients`, label: t("nav.patients"), icon: Users },
+    ...(!staffCtx || staffCtx.role === "owner"
       ? [
-          { href: `${base}/schedule`, label: t("nav.schedule"), icon: <Clock aria-hidden className={icon} /> },
-          { href: `${base}/staff`, label: t("nav.staff"), icon: <UserCog aria-hidden className={icon} /> },
-          { href: `${base}/analytics`, label: t("nav.analytics"), icon: <BarChart3 aria-hidden className={icon} /> },
-          { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
-        { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
-        {
-          href: `${base}/quiet-hours`, label: t("nav.quietHours"), icon: <MoonStar aria-hidden className={icon} />},
-          { href: `${base}/audit`, label: t("nav.audit"), icon: <ScrollText aria-hidden className={icon} /> },
+          { href: `/clinic/${clinicSlug}/schedule`, label: t("nav.schedule"), icon: Clock },
+          { href: `/clinic/${clinicSlug}/staff`, label: t("nav.staff"), icon: UserCog },
+          { href: `/clinic/${clinicSlug}/analytics`, label: t("nav.analytics"), icon: BarChart3 },
+          { href: `/clinic/${clinicSlug}/reviews`, label: t("nav.reviews"), icon: Star },
         ]
       : []),
-    // Practitioners (owner, doctor, junior doctor) have their own
-    // verification status; other staff don't.
-    ...(!role || PRACTITIONER_ROLES.includes(role)
-      ? [{ href: `${base}/verification`, label: t("nav.verification"), icon: <ShieldCheck aria-hidden className={icon} /> }]
+    // Every owner and junior doctor is a practitioner with their own
+    // verification status — receptionist isn't a practitioner at all, so
+    // the page (and the API underneath it) has nothing to show them.
+    ...(!staffCtx || staffCtx.role === "owner" || staffCtx.role === "junior_doctor"
+      ? [{ href: `/clinic/${clinicSlug}/verification`, label: t("nav.verification"), icon: ShieldCheck }]
       : []),
-    { href: `${base}/notifications`, label: t("nav.notifications"), icon: <Bell aria-hidden className={icon} /> },
-    // The front desk is its own workspace (queue and check-in on a rail).
-    ...(!role || role === "owner" || role === "receptionist"
-      ? [{ href: `/desk/${clinicSlug}`, label: t("nav.frontDesk"), icon: <MonitorCheck aria-hidden className={icon} /> }]
-      : []),
+    { href: `/clinic/${clinicSlug}/notifications`, label: t("nav.notifications"), icon: Bell },
   ];
 
   return (
-    <AppShell
-      subtitle={t("workspaceLabel")}
-      navLabel={t("workspaceLabel")}
-      nav={navItems}
-      home={staffCtx ? staffHome(staffCtx) : `${base}/today`}
-      title={staffCtx?.clinicName ?? ""}
-      description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
-      user={{
-        name: me.practitioner?.fullName ?? staffCtx?.staffName ?? me.patient?.fullName ?? me.email ?? "",
-        role: role ? t(`roles.${role}` as "roles.owner") : "",
-      }}
-      sidebarFooter={
-        <div className="flex flex-col gap-3">
-          <BranchSwitcher
-            heading={t("branchLabel")}
-            note={t("accessLoggedNote")}
-            current={clinicSlug}
-            branches={activeClinics.map((s) => ({
+    <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8">
+      <Sidebar>
+        <div className="flex min-w-0 shrink-0 flex-col gap-3 md:w-56">
+          <ClinicSwitcher
+            heading={t("switcherHeading")}
+            clinics={activeClinics.map((s) => ({
               clinicSlug: s.clinicSlug,
               clinicName: s.clinicName,
               roleLabel: t(`roles.${s.role}` as "roles.owner"),
             }))}
+            currentSlug={clinicSlug}
           />
-          <Link
-            href="/account/delete"
-            className="inline-flex items-center gap-1.5 px-1 text-xs font-medium text-navy-fg no-underline transition hover:text-white"
-          >
-            <UserX aria-hidden className="size-3.5" />
+          <SidebarNav>
+            {navItems.map((item) => (
+              <SidebarLink
+                key={item.href}
+                href={item.href}
+                icon={<item.icon aria-hidden className="size-4.5 shrink-0" />}
+                label={item.label}
+              />
+            ))}
+          </SidebarNav>
+          <Link href="/account/delete" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition hover:text-danger-fg px-3">
+            <UserX aria-hidden className="size-4" />
             {tAccount("link")}
           </Link>
         </div>
-      }
-    >
-      {staffCtx?.autoLockIdle && <IdleSignOut />}
-      {props.children}
-    </AppShell>
+        <SidebarMain>{props.children}</SidebarMain>
+      </Sidebar>
+    </div>
   );
 }

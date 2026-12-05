@@ -1,29 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import {
-  nationalIdSchema,
-  normalizePhone,
-  WEEKDAY_KEYS,
-  type WeeklyTimings,
-} from "@careconnect/validation";
+import { normalizePhone, WEEKDAY_KEYS, type WeeklyTimings } from "@careconnect/validation";
 import {
   BLOOD_GROUP,
-  ASSIGNABLE_STAFF_ROLES,
-  FAMILY_RELATIONSHIP,
-  GENDER,
-  PATIENT_ACUITY,
-  PATIENT_PAYER,
   STAFF_PERMISSION_KEY,
   type AssignableStaffRole,
   type BloodGroup,
   type StaffPermissionKey,
 } from "@careconnect/shared-types";
-import { type AuditNoticeKind, changeResult, orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
-import type { FormResult } from "@/lib/form-result";
 import {
   assignPatient,
   attachRecord,
@@ -31,24 +18,13 @@ import {
   getClinicRecordSignedUrl,
   inviteStaff,
   recordVitals,
-  resetSecondStep,
   revokeStaff,
   unassignPatient,
-  addClinicPatient,
-  dismissDuplicate,
-  mergePatients,
-  setPatientFavorite,
-  undoPatientMerge,
-  updatePatientCare,
-  updatePatientIdentity,
-  updateSecuritySettings,
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
   upsertPractitionerConfig,
-  updateQuietHours,
 } from "@/lib/api/clinic";
 import {
-  cosignPrescription,
   createClinicalNote,
   savePrescription,
   updateClinicalNote,
@@ -64,27 +40,6 @@ function linesToList(raw: FormDataEntryValue | null): string[] {
     .filter(Boolean);
 }
 
-/**
- * Reloads `path` and, if there is something to say about the audit log, says
- * it there. Otherwise leaves the page where it is — unless it is still
- * showing the notice from an earlier attempt, which this clears.
- */
-async function finish(locale: string, path: string, notice?: AuditNoticeKind): Promise<void> {
-  revalidatePath(`/${locale}${path}`);
-  if (notice) {
-    redirect(`${path}?audit=${notice}`);
-  }
-  if ((await headers()).get("referer")?.includes("audit=")) {
-    redirect(path);
-  }
-}
-
-/** Today's queue appears in two places: the clinic's Today page and the front desk. */
-function revalidateQueue(locale: string, clinicSlug: string): void {
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
-  revalidatePath(`/${locale}/desk/${clinicSlug}`);
-}
-
 export async function checkInAction(
   locale: string,
   clinicSlug: string,
@@ -92,7 +47,7 @@ export async function checkInAction(
   formData: FormData,
 ): Promise<void> {
   await checkIn(clinicId, String(formData.get("appointmentId")));
-  revalidateQueue(locale, clinicSlug);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
 }
 
 /** Empty string -> field omitted, not sent as 0 — recordVitalsSchema treats each measurement as optional. */
@@ -108,20 +63,16 @@ export async function recordVitalsAction(
   clinicSlug: string,
   clinicId: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   const appointmentId = String(formData.get("appointmentId"));
-  const result = await changeResult(
-    recordVitals(clinicId, appointmentId, {
-      systolicMmhg: optionalNumber(formData.get("systolicMmhg")),
-      diastolicMmhg: optionalNumber(formData.get("diastolicMmhg")),
-      pulseBpm: optionalNumber(formData.get("pulseBpm")),
-      weightKg: optionalNumber(formData.get("weightKg")),
-      temperatureF: optionalNumber(formData.get("temperatureF")),
-    }),
-    (await getTranslations("clinic"))("vitalsSaved"),
-  );
-  revalidateQueue(locale, clinicSlug);
-  return result;
+  await recordVitals(clinicId, appointmentId, {
+    systolicMmhg: optionalNumber(formData.get("systolicMmhg")),
+    diastolicMmhg: optionalNumber(formData.get("diastolicMmhg")),
+    pulseBpm: optionalNumber(formData.get("pulseBpm")),
+    weightKg: optionalNumber(formData.get("weightKg")),
+    temperatureF: optionalNumber(formData.get("temperatureF")),
+  });
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
 }
 
 export async function attachRecordAction(
@@ -129,13 +80,9 @@ export async function attachRecordAction(
   clinicSlug: string,
   clinicId: string,
   formData: FormData,
-): Promise<FormResult> {
-  const result = await changeResult(
-    attachRecord(clinicId, formData),
-    (await getTranslations("clinic"))("recordAttached"),
-  );
-  revalidateQueue(locale, clinicSlug);
-  return result;
+): Promise<void> {
+  await attachRecord(clinicId, formData);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
 }
 
 export async function reportReviewAction(
@@ -143,12 +90,11 @@ export async function reportReviewAction(
   clinicSlug: string,
   practitionerId: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   await reportReview(practitionerId, String(formData.get("reviewId")), {
     reason: String(formData.get("reason") ?? ""),
   });
   revalidatePath(`/${locale}/clinic/${clinicSlug}/reviews`);
-  return { status: "success", message: (await getTranslations("clinic"))("reportSent") };
 }
 
 export async function inviteStaffAction(
@@ -156,18 +102,18 @@ export async function inviteStaffAction(
   clinicSlug: string,
   clinicId: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   const roleRaw = formData.get("role");
-  const role: AssignableStaffRole = (ASSIGNABLE_STAFF_ROLES as readonly unknown[]).includes(roleRaw)
-    ? (roleRaw as AssignableStaffRole)
-    : "receptionist";
-  // Lower-cased like the sign-in, so it finds an account however it's typed.
-  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const role: AssignableStaffRole = roleRaw === "junior_doctor" ? roleRaw : "receptionist";
+  // Same normalization the login page applies, so "0300 1234567" here
+  // finds the account created by logging in as +923001234567.
+  const phone = normalizePhone(String(formData.get("phone") ?? ""));
+  const staffPage = `/clinic/${clinicSlug}/staff`;
 
   try {
     await inviteStaff(clinicId, {
       clinicId,
-      email,
+      phone,
       fullName: String(formData.get("fullName") ?? ""),
       role,
       deniedPermissions: formData
@@ -178,13 +124,19 @@ export async function inviteStaffAction(
   } catch (err) {
     // inviteStaff throws a plain Error whose message embeds the API's raw
     // JSON body (see parseJsonOrThrow) — e.g. "Invite staff failed: 404
-    // {"message":"No CareConnect account found...",...}". Shown in the
-    // invite dialog, which stays open: the invitee-facing reason (wrong
-    // email, no practitioner profile for a doctor) next to the form.
-    return { status: "error", message: extractApiErrorMessage(err) };
+    // {"message":"No CareConnect account found...",...}". Left uncaught,
+    // this crashed the whole page with a generic error screen instead of
+    // showing the invitee-facing reason (wrong phone/email, not signed up
+    // yet, no practitioner profile for a junior doctor) next to the form.
+    redirect(`${staffPage}?inviteError=${encodeURIComponent(extractApiErrorMessage(err))}`);
   }
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
-  return { status: "success", message: (await getTranslations("clinic"))("inviteSuccess") };
+  // A plain revalidatePath (no redirect) left a successful invite re-render
+  // at whatever URL the form was submitted from — if that still carried an
+  // ?inviteError= from a prior failed attempt, the error alert kept showing
+  // even though this submission succeeded. Redirecting to a clean "?invited"
+  // URL both clears that stale error and shows an explicit success alert.
+  revalidatePath(`/${locale}${staffPage}`);
+  redirect(`${staffPage}?invited=1`);
 }
 
 function extractApiErrorMessage(err: unknown): string {
@@ -229,21 +181,9 @@ export async function revokeStaffAction(
   clinicSlug: string,
   clinicId: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   await revokeStaff(clinicId, String(formData.get("staffId")));
   revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
-  return { status: "success", message: (await getTranslations("clinic"))("staffRevoked") };
-}
-
-export async function resetSecondStepAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  await resetSecondStep(clinicId, String(formData.get("staffId")));
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
-  return { status: "success", message: (await getTranslations("clinic"))("secondStepReset") };
 }
 
 export async function assignPatientAction(
@@ -274,22 +214,12 @@ export async function unassignPatientAction(
   revalidatePath(`/${locale}/clinic/${clinicSlug}/staff`);
 }
 
-function patientPath(clinicSlug: string, patientId: string, familyMemberId?: string): string {
-  const path = `/clinic/${clinicSlug}/patients/${patientId}`;
-  return familyMemberId ? `${path}/family/${familyMemberId}` : path;
-}
-
 export async function viewClinicRecordAction(
-  clinicSlug: string,
   clinicId: string,
-  patientId: string,
-  familyMemberId: string | undefined,
   formData: FormData,
 ): Promise<void> {
-  const link = await unlessRefused(
-    getClinicRecordSignedUrl(clinicId, String(formData.get("recordId"))),
-  );
-  redirect(link?.url ?? `${patientPath(clinicSlug, patientId, familyMemberId)}?audit=refused`);
+  const { url } = await getClinicRecordSignedUrl(clinicId, String(formData.get("recordId")));
+  redirect(url);
 }
 
 export async function upsertClinicMedicalSummaryAction(
@@ -298,7 +228,7 @@ export async function upsertClinicMedicalSummaryAction(
   clinicId: string,
   patientId: string,
   formData: FormData,
-): Promise<FormResult> {
+): Promise<void> {
   const bloodGroupRaw = String(formData.get("bloodGroup") ?? "");
   const bloodGroup = BLOOD_GROUP.includes(bloodGroupRaw as BloodGroup)
     ? (bloodGroupRaw as BloodGroup)
@@ -310,15 +240,16 @@ export async function upsertClinicMedicalSummaryAction(
     activeMedications: linesToList(formData.get("activeMedications")),
   };
 
-  const familyMemberId = String(formData.get("familyMemberId") ?? "") || undefined;
-  const result = await changeResult(
-    familyMemberId
-      ? upsertFamilyMemberMedicalSummary(clinicId, patientId, familyMemberId, input)
-      : upsertPatientMedicalSummary(clinicId, patientId, input),
-    (await getTranslations("vault"))("summarySaved"),
-  );
-  revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
-  return result;
+  const familyMemberId = formData.get("familyMemberId");
+  if (familyMemberId) {
+    await upsertFamilyMemberMedicalSummary(clinicId, patientId, String(familyMemberId), input);
+    revalidatePath(
+      `/${locale}/clinic/${clinicSlug}/patients/${patientId}/family/${String(familyMemberId)}`,
+    );
+  } else {
+    await upsertPatientMedicalSummary(clinicId, patientId, input);
+    revalidatePath(`/${locale}/clinic/${clinicSlug}/patients/${patientId}`);
+  }
 }
 
 export async function saveClinicalNoteAction(
@@ -332,16 +263,12 @@ export async function saveClinicalNoteAction(
   const notes = String(formData.get("notes") ?? "");
   const diagnosis = formData.get("diagnosis") ? String(formData.get("diagnosis")) : undefined;
 
-  const saved = await orSavedUnrecorded(
-    hasExisting
-      ? updateClinicalNote(clinicId, appointmentId, { notes, diagnosis })
-      : createClinicalNote(clinicId, { appointmentId, notes, diagnosis }),
-  );
-  await finish(
-    locale,
-    `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
-    saved ? undefined : "saved",
-  );
+  if (hasExisting) {
+    await updateClinicalNote(clinicId, appointmentId, { notes, diagnosis });
+  } else {
+    await createClinicalNote(clinicId, { appointmentId, notes, diagnosis });
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
 }
 
 const PRESCRIPTION_ROWS = 8;
@@ -366,46 +293,13 @@ export async function saveClinicalPrescriptionAction(
     });
   }
 
+  const { allergyWarnings } = await savePrescription(clinicId, appointmentId, items);
   const basePath = `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
-  const { allergyWarnings, recorded } = await savePrescription(clinicId, appointmentId, items);
-  const query = new URLSearchParams();
-  if (!recorded) query.set("audit", "saved");
-  if (allergyWarnings.length > 0) query.set("warned", allergyWarnings.join(","));
-  revalidatePath(`/${locale}${basePath}`);
-  redirect(query.size > 0 ? `${basePath}?${query}` : basePath);
-}
-
-/** The owner's co-sign: the prescription goes out to the patient. */
-export async function cosignPrescriptionAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  appointmentId: string,
-): Promise<void> {
-  const { recorded } = await cosignPrescription(clinicId, appointmentId);
-  await finish(
-    locale,
-    `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
-    recorded ? undefined : "saved",
+  redirect(
+    allergyWarnings.length > 0
+      ? `${basePath}?warned=${encodeURIComponent(allergyWarnings.join(","))}`
+      : basePath,
   );
-}
-
-/** The Security page's switches, all saved together. */
-export async function saveSecuritySettingsAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<void> {
-  await updateSecuritySettings(clinicId, {
-    maskPatientIdentifiers: formData.get("maskPatientIdentifiers") === "on",
-    autoLockIdle: formData.get("autoLockIdle") === "on",
-    recordingConsentPrompt: formData.get("recordingConsentPrompt") === "on",
-    requireSecondStep: formData.get("requireSecondStep") === "on",
-  });
-  const path = `/clinic/${clinicSlug}/security`;
-  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
-  redirect(`${path}?saved=1`);
 }
 
 export async function uploadVerificationDocumentAction(
@@ -481,204 +375,6 @@ export async function saveWorkingHoursAction(
   }
 
   revalidatePath(`/${locale}${schedulePage}`);
-  revalidateQueue(locale, clinicSlug);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
   redirect(`${schedulePage}?saved=1`);
-}
-
-/**
- * The practice's notes on a patient (or family member): acuity, primary
- * doctor, discharged. Empty selects clear them.
- */
-export async function savePatientCareAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  patientId: string,
-  familyMemberId: string | undefined,
-  formData: FormData,
-): Promise<FormResult> {
-  const acuity = PATIENT_ACUITY.find((a) => a === formData.get("acuity")) ?? null;
-  const primaryDoctorId = String(formData.get("primaryDoctorId") ?? "") || null;
-  const discharged = formData.get("discharged") === "on";
-  const t = await getTranslations({ locale, namespace: "clinic.patientCare" });
-  const result = await changeResult(
-    updatePatientCare(clinicId, patientId, familyMemberId, { acuity, primaryDoctorId, discharged }),
-    t("saved"),
-  );
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
-  return result;
-}
-
-/** CNIC or B-Form, checked here first so a typo stays in the dialog with a message. */
-export async function savePatientIdentityAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  patientId: string,
-  familyMemberId: string | undefined,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations({ locale, namespace: "clinic.patientCare" });
-  // Empty clears it; anything else has to be 13 digits.
-  const raw = String(formData.get("nationalId") ?? "").trim();
-  const parsed = raw ? nationalIdSchema.safeParse(raw) : null;
-  if (parsed && !parsed.success) {
-    return { status: "error", message: t("nationalIdInvalid") };
-  }
-  const payer = PATIENT_PAYER.find((p) => p === formData.get("payer")) ?? null;
-  const city = formData.has("city") ? String(formData.get("city") ?? "").trim() || null : undefined;
-  const result = await changeResult(
-    updatePatientIdentity(clinicId, patientId, familyMemberId, {
-      // Empty: unchanged (a masked number can't be retyped).
-      ...(parsed ? { nationalId: parsed.data } : {}),
-      payer,
-      ...(city !== undefined ? { city } : {}),
-    }).then(() => ({})),
-    t("nationalIdSaved"),
-  );
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
-  return result;
-}
-
-/** "patientId:familyMemberId" (empty for the account holder), as the merge forms post a record. */
-function subjectFrom(value: FormDataEntryValue | null) {
-  const [patientId, familyMemberId] = String(value ?? "").split(":");
-  return { patientId: patientId ?? "", familyMemberId: familyMemberId || null };
-}
-
-/** Merges two records inside the clinic: the form posts which to keep and which to merge into it. */
-export async function mergePatientsAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
-  const kept = String(formData.get("kept") ?? "");
-  const pair = formData.getAll("subject").map(String);
-  const merged = pair.find((s) => s !== kept);
-  if (!kept || !merged || !pair.includes(kept)) {
-    return { status: "error", message: t("chooseKept") };
-  }
-  try {
-    await mergePatients(clinicId, subjectFrom(kept), subjectFrom(merged));
-  } catch (err) {
-    console.error(err);
-    return { status: "error", message: t("mergeFailed") };
-  }
-  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
-  return { status: "success", message: t("merged") };
-}
-
-export async function undoPatientMergeAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
-  await undoPatientMerge(clinicId, String(formData.get("mergeId") ?? ""));
-  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
-  return { status: "success", message: t("unmerged") };
-}
-
-export async function dismissDuplicateAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations({ locale, namespace: "clinic.duplicates" });
-  const [a, b] = formData.getAll("subject").map(subjectFrom);
-  await dismissDuplicate(clinicId, a!, b!);
-  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
-  return { status: "success", message: t("dismissed") };
-}
-
-/**
- * The front desk registering a patient (Add patient). The API checks CNIC
- * and mobile first; a refusal stays in the dialog, saying why.
- */
-export async function addPatientAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<FormResult> {
-  const t = await getTranslations({ locale, namespace: "clinic.addPatient" });
-  const text = (key: string) => String(formData.get(key) ?? "").trim();
-  const rawNationalId = text("nationalId");
-  const nationalId = rawNationalId ? nationalIdSchema.safeParse(rawNationalId) : null;
-  if (nationalId && !nationalId.success) {
-    return { status: "error", message: t("nationalIdInvalid") };
-  }
-  const householdId = text("household");
-  const relationship = FAMILY_RELATIONSHIP.find((r) => r === text("relationship"));
-  if (householdId && !relationship) {
-    return { status: "error", message: t("chooseRelationship") };
-  }
-  const rawPhone = text("phone");
-  const email = text("email").toLowerCase();
-  if (!householdId && !email) {
-    return { status: "error", message: t("emailRequired") };
-  }
-  const result = await addClinicPatient(clinicId, {
-    fullName: text("fullName"),
-    nationalId: nationalId?.data ?? null,
-    email: householdId ? undefined : email,
-    phone: rawPhone ? normalizePhone(rawPhone) : undefined,
-    dob: text("dob") || undefined,
-    gender: GENDER.find((g) => g === text("gender")),
-    payer: PATIENT_PAYER.find((p) => p === text("payer")),
-    city: text("city") || undefined,
-    household: householdId && relationship ? { patientId: householdId, relationship } : undefined,
-  }).catch((err: unknown) => {
-    console.error(err);
-    return null;
-  });
-  if (!result) {
-    return { status: "error", message: t("failed") };
-  }
-  if ("refused" in result) {
-    const r = result.refused;
-    return {
-      status: "error",
-      message:
-        r.code === "exists_here"
-          ? t("existsHere", { name: r.existing.fullName, mrn: r.existing.mrn })
-          : r.code === "email_has_account"
-            ? t("emailHasAccount")
-            : t("existsElsewhere"),
-    };
-  }
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
-  return { status: "success", message: t("added", { name: result.fullName, mrn: result.mrn }) };
-}
-
-/** Stars or unstars a patient on the list, for the signed-in staff member. */
-export async function togglePatientFavoriteAction(
-  locale: string,
-  clinicSlug: string,
-  clinicId: string,
-  formData: FormData,
-): Promise<void> {
-  await setPatientFavorite(
-    clinicId,
-    subjectFrom(formData.get("subject")),
-    formData.get("favorite") === "1",
-  );
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`);
-}
-
-/** Saves the branch's quiet hours; unticking "enabled" turns them off. */
-export async function saveQuietHoursAction(
-  locale: string, clinicSlug: string, clinicId: string, formData: FormData,
-): Promise<void> { 
-  const on = formData.get("enabled") === "on";
-  await updateQuietHours(clinicId, {
-    quietStart: on ? String(formData.get("quietStart")) : null,
-    quietEnd: on ? String(formData.get("quietEnd")) : null,
-  });
-  revalidatePath(`/${locale}/clinic/${clinicSlug}`, "layout");
-  redirect(`/clinic/${clinicSlug}/quiet-hours?saved=1`);
 }

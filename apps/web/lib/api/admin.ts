@@ -9,7 +9,7 @@ export interface AdminPractitioner {
   verificationStatus: string;
   verificationNote: string | null;
   verifiedAt: string | null;
-  email: string | null;
+  phone: string | null;
   createdAt: string;
 }
 

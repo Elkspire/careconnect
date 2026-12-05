@@ -9,13 +9,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { FormField } from "@/components/ui/form-field";
 import { registerPractitionerAction } from "../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { PractitionerSetupSteps } from "@/components/practitioner-setup-steps";
 import { localizedName } from "@/i18n/routing";
 
 const GENDERS = ["male", "female", "other"] as const;
 
 const inputClasses =
-  "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
+  "tap-target w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100";
 
 export default async function PractitionerOnboardingPage(
   props: PageProps<"/[locale]/onboarding/practitioner">,
@@ -38,7 +37,6 @@ export default async function PractitionerOnboardingPage(
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center px-4 py-10">
       <Card padding="lg">
-        <PractitionerSetupSteps current={1} />
         <PageHeader icon={Stethoscope} title={t("practitionerHeading")} />
 
         <form action={action} className="flex flex-col gap-4">
@@ -111,7 +109,7 @@ export default async function PractitionerOnboardingPage(
             </>
           )}
 
-          <h2 className="text-base font-bold text-text">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-text-muted">
             {t("clinicSectionHeading")}
           </h2>
 

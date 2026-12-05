@@ -53,7 +53,7 @@ function combineDateAndTime(dateStr: string, hhmm: string): Date {
   return new Date(`${dateStr}T${hhmm}:00${CLINIC_UTC_OFFSET}`);
 }
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 function addDays(dateStr: string, days: number): string {
   const { year, month, day } = parseDateParts(dateStr);
@@ -71,11 +71,6 @@ export function toClinicDateString(date: Date): string {
   return new Date(date.getTime() + 5 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
-}
-
-/** Midnight in the clinic's timezone at the start of the day `date` falls on. */
-export function startOfClinicDay(date: Date): Date {
-  return combineDateAndTime(toClinicDateString(date), '00:00');
 }
 
 function isOnLeave(dateStr: string, leaveRanges: LeaveRange[]): boolean {
@@ -165,32 +160,4 @@ export function computeAvailableSlots(params: {
   }
 
   return days;
-}
-
-function minutesOf(time: string): number {
-  const [h, m] = time.split(':');
-  return Number(h) * 60 + Number(m);
-}
-
-export function quietUntil(
-  quietStart: string | null,
-  quietEnd: string | null,
-  now: Date,
-): Date | null {
-  if (!quietStart || !quietEnd) return null;
-  const start = minutesOf(quietStart);
-  const end = minutesOf(quietEnd);
-  if (start === end) return null;
-  const local = new Date(now.getTime() + 5 * 60 * 60 * 1000);
-  const nowMin = local.getUTCHours() * 60 + local.getUTCMinutes();
-  const quiet =
-    start < end
-      ? nowMin >= start && nowMin < end
-      : nowMin >= start || nowMin < end;
-  if (!quiet) return null;
-  const endToday = combineDateAndTime(
-    toClinicDateString(now),
-    quietEnd.slice(0, 5),
-  );
-  return endToday > now ? endToday : new Date(endToday.getTime() + DAY_MS);
 }

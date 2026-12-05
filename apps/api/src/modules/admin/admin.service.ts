@@ -34,7 +34,7 @@ export class AdminService {
         verificationStatus: practitioners.verificationStatus,
         verificationNote: practitioners.verificationNote,
         verifiedAt: practitioners.verifiedAt,
-        email: authUsers.email,
+        phone: authUsers.phone,
         createdAt: practitioners.createdAt,
       })
       .from(practitioners)

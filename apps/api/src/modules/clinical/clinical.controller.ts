@@ -23,22 +23,23 @@ import {
 import { ClinicalService } from './clinical.service';
 
 /**
- * Reading needs viewRecords, writing a note editRecords, and prescribing
- * writePrescriptions (see ROLE_PERMISSION_CEILING), checked by
- * ClinicRoleGuard; ClinicalService then checks the caller treats this
- * patient at this clinic. The RLS policy on clinical_notes still only
- * trusts `practitioner_id = auth.uid()`, since RLS doesn't run for
- * API-mediated traffic anyway — this API-side check is the real
- * enforcement.
+ * Every route here requires 'owner' or 'junior_doctor' — there is no
+ * route+role combination that lets a receptionist pass. A junior doctor
+ * co-authors notes under the clinic's own practitioner (see
+ * ClinicalService's clinic-membership fallback); the RLS policy on
+ * clinical_notes still only trusts `practitioner_id = auth.uid()`, since
+ * RLS doesn't run for API-mediated traffic anyway — this API-side check is
+ * the real enforcement.
  */
 @Controller('clinics/:clinicId/clinical-notes')
+@RequireClinicRole('owner', 'junior_doctor')
+@RequireStaffPermission('clinicalNotes')
 @UseInterceptors(AuditLogInterceptor)
 export class ClinicalController {
   constructor(private readonly clinicalService: ClinicalService) {}
 
   @Post()
-  @RequireStaffPermission('editRecords')
-  @Audit('create', 'clinical_note')
+  @Audit('create', 'clinical_note', 'owner')
   createNote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -47,19 +48,8 @@ export class ClinicalController {
     return this.clinicalService.createNote(user.id, clinicId, body);
   }
 
-  /**
-   * The owner's co-sign queue. Declared before ':appointmentId' so the
-   * router doesn't read "awaiting-cosign" as an appointment id.
-   */
-  @Get('awaiting-cosign')
-  @RequireClinicRole('owner')
-  listAwaitingCosign(@Param('clinicId') clinicId: string) {
-    return this.clinicalService.listAwaitingCosign(clinicId);
-  }
-
   @Get(':appointmentId')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'clinical_note')
+  @Audit('view', 'clinical_note', 'owner')
   getNote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -69,8 +59,7 @@ export class ClinicalController {
   }
 
   @Patch(':appointmentId')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'clinical_note')
+  @Audit('update', 'clinical_note', 'owner')
   updateNote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -86,8 +75,7 @@ export class ClinicalController {
   }
 
   @Get(':appointmentId/allergies')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'clinical_note')
+  @Audit('view', 'clinical_note', 'owner')
   getAppointmentAllergies(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -101,8 +89,7 @@ export class ClinicalController {
   }
 
   @Get(':appointmentId/prescription')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'clinical_note')
+  @Audit('view', 'clinical_note', 'owner')
   getPrescription(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -116,8 +103,7 @@ export class ClinicalController {
   }
 
   @Post(':appointmentId/prescription')
-  @RequireStaffPermission('writePrescriptions')
-  @Audit('update', 'prescription', undefined, ['allergyWarnings'])
+  @Audit('update', 'clinical_note', 'owner')
   savePrescription(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -129,22 +115,6 @@ export class ClinicalController {
       clinicId,
       appointmentId,
       body,
-    );
-  }
-
-  /** Only the owner co-signs ("Junior doctors can prescribe only with your co-sign"). */
-  @Post(':appointmentId/prescription/cosign')
-  @RequireClinicRole('owner')
-  @Audit('update', 'prescription_cosign')
-  cosignPrescription(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('appointmentId') appointmentId: string,
-  ) {
-    return this.clinicalService.cosignPrescription(
-      user.id,
-      clinicId,
-      appointmentId,
     );
   }
 }

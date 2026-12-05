@@ -23,39 +23,19 @@ export function normalizePhone(input: string): string {
   return p;
 }
 
+export const requestOtpSchema = z.object({
+  phone: phoneSchema,
+});
+export type RequestOtpInput = z.infer<typeof requestOtpSchema>;
 
-/** An email address as people type it: trimmed and lower-cased, since sign-in matches it exactly. */
-export const emailSchema = z.string().trim().toLowerCase().email("Enter a valid email address").max(254);
-
-/** Minimum password length; Supabase Auth checks the same (minimum_password_length). */
-export const PASSWORD_MIN_LENGTH = 8;
+export const verifyOtpSchema = z.object({
+  phone: phoneSchema,
+  code: z.string().length(6, "OTP code must be 6 digits"),
+});
+export type VerifyOtpInput = z.infer<typeof verifyOtpSchema>;
 
 export const checkRoleEligibilitySchema = z.object({
-  email: emailSchema,
+  phone: phoneSchema,
   role: z.enum(["patient", "practitioner", "staff"]),
 });
 export type CheckRoleEligibilityQuery = z.infer<typeof checkRoleEligibilitySchema>;
-
-/** A code from the staff member's authenticator app (the second sign-in step). */
-export const verifyAuthenticatorSchema = z.object({
-  code: z.string().regex(/^\s*\d{3}\s?\d{3}\s*$/, "Enter the 6-digit code"),
-});
-export type VerifyAuthenticatorInput = z.infer<typeof verifyAuthenticatorSchema>;
-
-export const signInSchema = z.object({
-  email: emailSchema,
-  password: z.string().min(1),
-});
-export type SignInInput = z.infer<typeof signInSchema>;
-
-/** A new password: sign-up, reset, or setting one after an invite. */
-export const newPasswordSchema = z
-  .string()
-  .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters`)
-  .max(72);
-
-export const signUpSchema = z.object({
-  email: emailSchema,
-  password: newPasswordSchema,
-});
-export type SignUpInput = z.infer<typeof signUpSchema>;

@@ -2,54 +2,57 @@
 -- one receptionist, and one patient — enough to smoke-test M1 through M5.
 -- Fixed UUIDs so scripts/tests can reference them directly.
 --
--- Accounts sign in by email and password (see below); patients' mobiles
--- are contact numbers on public.patients.phone, in E.164 ("+92...").
+-- Phone numbers are stored WITHOUT a leading "+" — GoTrue itself strips it
+-- (confirmed by inspecting a real /verify response), and auth.users.phone
+-- lookups during OTP verification are an exact string match. A seeded row
+-- with "+92..." silently fails to match and GoTrue provisions a brand new
+-- user instead of resolving to the seeded one. The API layer's phoneSchema
+-- (E.164, "+" required) still governs what patients type into forms; this
+-- is purely the storage convention for this table.
 --
 -- Run automatically by `supabase db reset`, or manually via:
 --   psql "$DATABASE_URL" -f supabase/seed/seed.sql
 
--- ---- auth.users (local dev only: email + password, pre-confirmed) ----
--- Every seeded and demo account signs in with password "careconnect123"
--- (supabase/seed/demo.sql repeats this list for databases seeded before
--- sign-in moved from phone to email).
+-- ---- auth.users (local dev only — phone/OTP identities, pre-confirmed) ----
 
 -- confirmation_token/recovery_token/email_change_token_new/email_change
 -- default to NULL at the schema level, but GoTrue's own Go SQL driver does
 -- a direct string Scan on them and errors on NULL ("converting NULL to
--- string is unsupported") the moment it looks up the user. Every other
--- *_token/*_change column already defaults to '' at the schema level; only
--- these four need to be set explicitly.
+-- string is unsupported") the moment it looks up the user — confirmed by
+-- hitting a real 500 from /auth/v1/otp against a row that omitted these.
+-- Every other *_token/*_change column already defaults to '' at the schema
+-- level; only these four need to be set explicitly.
 insert into auth.users (
-  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  instance_id, id, aud, role, phone, phone_confirmed_at,
   created_at, updated_at, raw_app_meta_data, raw_user_meta_data,
   is_sso_user, is_anonymous,
   confirmation_token, recovery_token, email_change_token_new, email_change
-)
-select
-  '00000000-0000-0000-0000-000000000000', v.id, 'authenticated', 'authenticated',
-  v.email, extensions.crypt('careconnect123', extensions.gen_salt('bf')), now(),
-  now(), now(), '{"provider":"email","providers":["email"]}', '{}',
-  false, false,
-  '', '', '', ''
-from (values
-  ('11111111-1111-1111-1111-111111111111'::uuid, 'ayesha.khan@example.com'),
-  ('22222222-2222-2222-2222-222222222222'::uuid, 'bilal.ahmed@example.com'),
-  ('33333333-3333-3333-3333-333333333333'::uuid, 'nadia.hussain@example.com')
-) as v(id, email)
+) values
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '11111111-1111-1111-1111-111111111111',
+    'authenticated', 'authenticated', '923001234567', now(),
+    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
+    false, false,
+    '', '', '', ''
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '22222222-2222-2222-2222-222222222222',
+    'authenticated', 'authenticated', '923007654321', now(),
+    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
+    false, false,
+    '', '', '', ''
+  ),
+  (
+    '00000000-0000-0000-0000-000000000000',
+    '33333333-3333-3333-3333-333333333333',
+    'authenticated', 'authenticated', '923009876543', now(),
+    now(), now(), '{"provider":"phone","providers":["phone"]}', '{}',
+    false, false,
+    '', '', '', ''
+  )
 on conflict (id) do nothing;
-
--- Password sign-in needs an email identity for each account.
-insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
-select u.id::text, u.id,
-       jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
-       'email', now(), now(), now()
-from auth.users u
-where u.id in (
-  '11111111-1111-1111-1111-111111111111',
-  '22222222-2222-2222-2222-222222222222',
-  '33333333-3333-3333-3333-333333333333'
-)
-on conflict (provider_id, provider) do nothing;
 
 -- ---- domain rows ----
 
@@ -65,10 +68,10 @@ insert into public.practitioners (
 )
 on conflict (id) do nothing;
 
-insert into public.patients (id, full_name, gender, preferred_language, phone)
+insert into public.patients (id, full_name, gender, preferred_language)
 values (
   '22222222-2222-2222-2222-222222222222',
-  'Bilal Ahmed', 'male', 'en', '+923007654321'
+  'Bilal Ahmed', 'male', 'en'
 )
 on conflict (id) do nothing;
 
@@ -86,28 +89,19 @@ values (
 )
 on conflict do nothing;
 
--- The practice (organisation) and its first branch. Same id for both, as
--- 0027_organisations.sql does for clinics that existed before organisations.
-insert into public.organisations (id, type, name, slug, owner_practitioner_id)
-values (
-  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'clinic', 'Khan Skin Clinic',
-  'khan-skin-clinic', '11111111-1111-1111-1111-111111111111'
-)
-on conflict (id) do nothing;
-
-insert into public.branches (
-  id, organisation_id, slug, name, city, area, address, phone
+insert into public.clinics (
+  id, slug, owner_practitioner_id, name, city, area, address, phone
 ) values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
-  'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   'khan-skin-clinic-gulberg',
+  '11111111-1111-1111-1111-111111111111',
   'Khan Skin Clinic', 'Lahore', 'Gulberg', '12 Main Boulevard, Gulberg III, Lahore',
   '+924235123456'
 )
 on conflict (id) do nothing;
 
 insert into public.practitioner_clinic (
-  practitioner_id, branch_id, consultation_fee, slot_length_minutes,
+  practitioner_id, clinic_id, consultation_fee, slot_length_minutes,
   daily_patient_cap, timings, is_active, cancellation_window_hours
 ) values (
   '11111111-1111-1111-1111-111111111111',
@@ -135,22 +129,20 @@ insert into public.practitioner_clinic (
   -- change to the real default or to booking.service.ts's enforcement.
   1
 )
-on conflict (practitioner_id, branch_id) do nothing;
+on conflict (practitioner_id, clinic_id) do nothing;
 
-insert into public.branch_staff (branch_id, user_id, role, status)
+insert into public.clinic_staff (clinic_id, user_id, role, status)
 values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   '11111111-1111-1111-1111-111111111111',
   'owner', 'active'
 )
-on conflict (branch_id, user_id) do nothing;
+on conflict (clinic_id, user_id) do nothing;
 
--- Clinical records start switched off for a receptionist
--- (ROLE_PERMISSION_OFF_BY_DEFAULT); the owner can turn them on.
-insert into public.branch_staff (branch_id, user_id, role, status, revoked_permissions)
+insert into public.clinic_staff (clinic_id, user_id, role, status)
 values (
   'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
   '33333333-3333-3333-3333-333333333333',
-  'receptionist', 'active', '{viewRecords}'
+  'receptionist', 'active'
 )
-on conflict (branch_id, user_id) do nothing;
+on conflict (clinic_id, user_id) do nothing;

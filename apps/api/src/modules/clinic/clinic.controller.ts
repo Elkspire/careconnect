@@ -6,25 +6,17 @@ import {
   Get,
   Param,
   Post,
-  HttpCode,
   Put,
-  Query,
-  Req,
-  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import type { AuditAction } from '@careconnect/shared-types';
-import type { Request, Response } from 'express';
-import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   RequireClinicRole,
   RequireStaffPermission,
 } from '../../common/decorators/require-clinic-role.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
-import { AuditLogInterceptor } from '../../common/interceptors/audit-log.interceptor';
 import type { UploadedFile as ClinicUploadedFile } from '../vault/vault.service';
 import {
   AssignPatientDto,
@@ -35,76 +27,13 @@ import {
   InviteStaffDto,
   RecordVitalsDto,
   UpsertMedicalSummaryDto,
-  AddPatientDto,
-  DismissDuplicateDto,
-  MergePatientsDto,
-  PatientListQueryDto,
-  PatientSubjectDto,
-  UpdatePatientCareDto,
-  UpdatePatientIdentityDto,
-  UpdateSecuritySettingsDto,
   UpsertPractitionerClinicDto,
-  UpdateQuietHoursDto,
 } from './clinic.dto';
 import { ClinicService } from './clinic.service';
-import { SecuritySettingsService } from './security-settings.service';
-import { AuditLogService } from '../audit/audit.service';
-import { requestOrigin } from '../../common/util/request-origin';
-import { QuietHoursService } from './quiet-hours.service';
 
 @Controller('clinics')
-@UseInterceptors(AuditLogInterceptor)
 export class ClinicController {
-  constructor(
-    private readonly clinicService: ClinicService,
-    private readonly securitySettings: SecuritySettingsService,
-    private readonly auditLog: AuditLogService,
-    private readonly quietHours: QuietHoursService,
-  ) {}
-
-  /** Puts a change to which records are the same patient on the branch's audit trail. */
-  private recordPatientChange(
-    request: Request & { clinicRole?: string },
-    clinicId: string,
-    action: AuditAction,
-    resourceType: string,
-    resourceId: string | undefined,
-    patientId: string | undefined,
-    metadata: Record<string, unknown>,
-  ) {
-    return this.auditLog.record({
-      ...requestOrigin(request),
-      actorUserId: request.user!.id,
-      actorRole: request.clinicRole ?? 'unknown',
-      action,
-      resourceType,
-      resourceId,
-      clinicId,
-      patientId,
-      metadata,
-    });
-  }
-
-  /** Puts a change to who can get in (staff, security) on the branch's audit trail. */
-  private recordAccessChange(
-    request: Request & { clinicRole?: string },
-    clinicId: string,
-    action: AuditAction,
-    resourceType: string,
-    resourceId: string | undefined,
-    metadata: Record<string, unknown>,
-  ) {
-    return this.auditLog.record({
-      ...requestOrigin(request),
-      actorUserId: request.user!.id,
-      actorRole: request.clinicRole ?? 'owner',
-      action,
-      resourceType,
-      resourceId,
-      clinicId,
-      metadata,
-    });
-  }
+  constructor(private readonly clinicService: ClinicService) {}
 
   @Post()
   createClinic(
@@ -117,54 +46,6 @@ export class ClinicController {
   @Get('mine')
   listMyClinics(@CurrentUser() user: AuthenticatedUser) {
     return this.clinicService.listMyClinics(user.id);
-  }
-
-  /** The organisation's Security switches (mask numbers, auto-lock, recording consent). */
-  @Get(':clinicId/security-settings')
-  @RequireClinicRole('owner')
-  getSecuritySettings(@Param('clinicId') clinicId: string) {
-    return this.securitySettings.get(clinicId);
-  }
-
-  @Put(':clinicId/security-settings')
-  @RequireClinicRole('owner')
-  async updateSecuritySettings(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Body() body: UpdateSecuritySettingsDto,
-  ) {
-    const { settings, changed } = await this.securitySettings.update(
-      clinicId,
-      user.id,
-      body,
-    );
-    if (Object.keys(changed).length > 0) {
-      await this.recordAccessChange(
-        request,
-        clinicId,
-        'update',
-        'security_settings',
-        undefined,
-        { changed },
-      );
-    }
-    return settings;
-  }
-
-  @Get(':clinicId/quiet-hours')
-  @RequireClinicRole('owner')
-  getQuietHours(@Param('clinicId') clinicId: string) {
-    return this.quietHours.get(clinicId);
-  }
-
-  @Put(':clinicId/quiet-hours')
-  @RequireClinicRole('owner')
-  updateQuietHours(
-    @Param('clinicId') clinicId: string,
-    @Body() body: UpdateQuietHoursDto,
-  ) {
-    return this.quietHours.update(clinicId, body);
   }
 
   /** The caller's own working hours / booking settings at this clinic, or null if never set. */
@@ -197,296 +78,44 @@ export class ClinicController {
   }
 
   @Post(':clinicId/staff')
-  @RequireStaffPermission('manageTeam')
-  async inviteStaff(
+  @RequireClinicRole('owner')
+  inviteStaff(
     @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Body() body: InviteStaffDto,
   ) {
-    const row = await this.clinicService.inviteStaff(clinicId, user.id, body);
-    await this.recordAccessChange(
-      request,
-      clinicId,
-      'create',
-      'staff',
-      row?.id,
-      {
-        fullName: body.fullName,
-        role: body.role,
-        revokedPermissions: row?.revokedPermissions,
-      },
-    );
-    return row;
+    return this.clinicService.inviteStaff(clinicId, user.id, body);
   }
 
   @Get(':clinicId/staff')
-  @RequireStaffPermission('manageTeam')
+  @RequireClinicRole('owner')
   listStaff(@Param('clinicId') clinicId: string) {
     return this.clinicService.listStaff(clinicId);
   }
 
   @Delete(':clinicId/staff/:staffId')
-  @RequireStaffPermission('manageTeam')
-  async revokeStaff(
-    @Req() request: Request,
+  @RequireClinicRole('owner')
+  revokeStaff(
     @Param('clinicId') clinicId: string,
     @Param('staffId') staffId: string,
   ) {
-    const member = await this.clinicService.revokeStaff(clinicId, staffId);
-    await this.recordAccessChange(
-      request,
-      clinicId,
-      'delete',
-      'staff',
-      staffId,
-      {
-        fullName: member.fullName,
-        role: member.role,
-      },
-    );
-  }
-
-  /** For a staff member who lost their authenticator: they set it up again at next sign-in. */
-  @Delete(':clinicId/staff/:staffId/second-step')
-  @RequireStaffPermission('manageTeam')
-  async resetSecondStep(
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Param('staffId') staffId: string,
-  ) {
-    const member = await this.clinicService.resetSecondStep(clinicId, staffId);
-    await this.recordAccessChange(
-      request,
-      clinicId,
-      'delete',
-      'second_step',
-      staffId,
-      { fullName: member.fullName, role: member.role },
-    );
+    return this.clinicService.revokeStaff(clinicId, staffId);
   }
 
   /** Non-clinical: name, phone, last visit only. See ClinicService.listPatients. */
   @Get(':clinicId/patients')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
+  @RequireStaffPermission('viewPatientList')
   listPatients(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
-    @Query() query: PatientListQueryDto,
   ) {
-    return this.clinicService.listPatients(clinicId, user.id, query);
-  }
-
-  /**
-   * The list as CSV, same filters as on screen. "Export data" is the
-   * owner's; the export is on the audit trail with its filters and size,
-   * recorded before the file is sent (no record, no file).
-   */
-  @Get(':clinicId/patients/export')
-  @RequireStaffPermission('exportData')
-  async exportPatients(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Res({ passthrough: true }) response: Response,
-    @Param('clinicId') clinicId: string,
-    @Query() query: PatientListQueryDto,
-  ) {
-    const { csv, count } = await this.clinicService.exportPatients(
-      clinicId,
-      user.id,
-      query,
-    );
-    await this.recordPatientChange(
-      request,
-      clinicId,
-      'export',
-      'patient_list',
-      undefined,
-      undefined,
-      { filters: query, rows: count, format: 'csv' },
-    );
-    response.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    response.setHeader(
-      'Content-Disposition',
-      `attachment; filename="patients-${new Date().toISOString().slice(0, 10)}.csv"`,
-    );
-    return csv;
-  }
-
-  /**
-   * The front desk registering a patient (Add patient). They're on this
-   * branch's list from now on, visit or not.
-   */
-  @Post(':clinicId/patients')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  async addPatient(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Body() body: AddPatientDto,
-  ) {
-    const added = await this.clinicService.addPatient(clinicId, user.id, body);
-    await this.recordPatientChange(
-      request,
-      clinicId,
-      'create',
-      'patient',
-      added.familyMemberId ?? added.patientId,
-      added.patientId,
-      {
-        mrn: added.mrn,
-        fullName: added.fullName,
-        familyMemberId: added.familyMemberId,
-        newHousehold: !body.household,
-      },
-    );
-    return added;
-  }
-
-  /** Stars a patient for the caller (the list's favourites). */
-  @Put(':clinicId/patients/favorites')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
-  async addFavorite(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Body() body: PatientSubjectDto,
-  ) {
-    await this.clinicService.setFavorite(clinicId, user.id, body, true);
-  }
-
-  @Delete(':clinicId/patients/favorites')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
-  @HttpCode(204)
-  async removeFavorite(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Body() body: PatientSubjectDto,
-  ) {
-    await this.clinicService.setFavorite(clinicId, user.id, body, false);
-  }
-
-  /** The practice's doctors, to choose a patient's primary doctor from. */
-  @Get(':clinicId/primary-doctors')
-  @RequireStaffPermission('editRecords')
-  listPrimaryDoctors(@Param('clinicId') clinicId: string) {
-    return this.clinicService.listPrimaryDoctors(clinicId);
-  }
-
-  /**
-   * Possible duplicates at this practice: the same CNIC / B-Form, or the
-   * same mobile and date of birth. Declared before ':patientId' so
-   * "duplicates" isn't read as a patient id.
-   */
-  @Get(':clinicId/patients/duplicates')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
-  listDuplicates(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-  ) {
-    return this.clinicService.listDuplicates(clinicId, user.id);
-  }
-
-  /**
-   * Merges two records inside the practice: the clinic shows the kept one,
-   * with both histories. The front desk (where duplicates start) and
-   * clinical staff can; it can be undone.
-   */
-  @Post(':clinicId/patient-merges')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  async mergePatients(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Body() body: MergePatientsDto,
-  ) {
-    const result = await this.clinicService.mergePatients(
-      clinicId,
-      user.id,
-      body.kept,
-      body.merged,
-    );
-    await this.recordPatientChange(
-      request,
-      clinicId,
-      'create',
-      'patient_merge',
-      result.id,
-      result.kept.patientId,
-      {
-        kept: {
-          mrn: result.kept.mrn,
-          fullName: result.kept.fullName,
-          familyMemberId: result.kept.familyMemberId,
-        },
-        merged: {
-          mrn: result.merged.mrn,
-          fullName: result.merged.fullName,
-          patientId: result.merged.patientId,
-          familyMemberId: result.merged.familyMemberId,
-        },
-      },
-    );
-    return { id: result.id };
-  }
-
-  @Delete(':clinicId/patient-merges/:mergeId')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  async undoPatientMerge(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Param('mergeId') mergeId: string,
-  ) {
-    const { kept, merged } = await this.clinicService.undoPatientMerge(
-      clinicId,
-      user.id,
-      mergeId,
-    );
-    await this.recordPatientChange(
-      request,
-      clinicId,
-      'delete',
-      'patient_merge',
-      mergeId,
-      kept?.patientId,
-      {
-        kept: kept && { mrn: kept.mrn, fullName: kept.fullName },
-        merged: merged && { mrn: merged.mrn, fullName: merged.fullName },
-      },
-    );
-  }
-
-  /** "These are different people": the pair isn't flagged again. */
-  @Post(':clinicId/patient-duplicates/dismissals')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  async dismissDuplicate(
-    @CurrentUser() user: AuthenticatedUser,
-    @Req() request: Request,
-    @Param('clinicId') clinicId: string,
-    @Body() body: DismissDuplicateDto,
-  ) {
-    const { a, b } = await this.clinicService.dismissDuplicate(
-      clinicId,
-      user.id,
-      body.a,
-      body.b,
-    );
-    await this.recordPatientChange(
-      request,
-      clinicId,
-      'create',
-      'duplicate_dismissal',
-      undefined,
-      a.patientId,
-      {
-        a: { mrn: a.mrn, fullName: a.fullName },
-        b: { mrn: b.mrn, fullName: b.fullName },
-      },
-    );
+    return this.clinicService.listPatients(clinicId, user.id);
   }
 
   @Get(':clinicId/patients/:patientId')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
+  @RequireStaffPermission('viewPatientList')
   getPatientDetail(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -496,7 +125,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId')
-  @RequireStaffPermission('viewRecords', 'manageSchedule')
+  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
+  @RequireStaffPermission('viewPatientList')
   getFamilyMemberDetail(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -511,113 +141,6 @@ export class ClinicController {
     );
   }
 
-  /** Acuity, primary doctor and discharge: clinical judgement, so editRecords. */
-  @Put(':clinicId/patients/:patientId/care')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'patient_care')
-  async updatePatientCare(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-    @Body() body: UpdatePatientCareDto,
-  ) {
-    const { after } = await this.clinicService.updatePatientCare(
-      clinicId,
-      user.id,
-      patientId,
-      undefined,
-      body,
-    );
-    return after;
-  }
-
-  @Put(':clinicId/patients/:patientId/family/:familyMemberId/care')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'patient_care')
-  async updateFamilyMemberCare(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-    @Param('familyMemberId') familyMemberId: string,
-    @Body() body: UpdatePatientCareDto,
-  ) {
-    const { after } = await this.clinicService.updatePatientCare(
-      clinicId,
-      user.id,
-      patientId,
-      familyMemberId,
-      body,
-    );
-    return after;
-  }
-
-  /** CNIC / B-Form: the front desk takes it at registration, clinical staff can too. */
-  @Put(':clinicId/patients/:patientId/identity')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  @Audit('update', 'patient_identity')
-  updatePatientIdentity(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-    @Body() body: UpdatePatientIdentityDto,
-  ) {
-    return this.clinicService.updatePatientIdentity(
-      clinicId,
-      user.id,
-      patientId,
-      undefined,
-      body,
-    );
-  }
-
-  @Put(':clinicId/patients/:patientId/family/:familyMemberId/identity')
-  @RequireStaffPermission('manageSchedule', 'editRecords')
-  @Audit('update', 'patient_identity')
-  updateFamilyMemberIdentity(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-    @Param('familyMemberId') familyMemberId: string,
-    @Body() body: UpdatePatientIdentityDto,
-  ) {
-    return this.clinicService.updatePatientIdentity(
-      clinicId,
-      user.id,
-      patientId,
-      familyMemberId,
-      body,
-    );
-  }
-
-  /** The side panel's latest vitals: clinical, so viewRecords, and audited. */
-  @Get(':clinicId/patients/:patientId/vitals/latest')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'vitals')
-  getLatestVitals(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-  ) {
-    return this.clinicService.latestVitals(clinicId, user.id, patientId);
-  }
-
-  @Get(':clinicId/patients/:patientId/family/:familyMemberId/vitals/latest')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'vitals')
-  getFamilyMemberLatestVitals(
-    @CurrentUser() user: AuthenticatedUser,
-    @Param('clinicId') clinicId: string,
-    @Param('patientId') patientId: string,
-    @Param('familyMemberId') familyMemberId: string,
-  ) {
-    return this.clinicService.latestVitals(
-      clinicId,
-      user.id,
-      patientId,
-      familyMemberId,
-    );
-  }
-
   /**
    * Vault records the patient linked to a visit here — prescriptions/lab
    * reports reveal medical info, so this excludes receptionist, same as
@@ -625,8 +148,8 @@ export class ClinicController {
    * visibility on this clinic's patients.
    */
   @Get(':clinicId/patients/:patientId/records')
+  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
-  @Audit('view', 'patient_record')
   getPatientRecords(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -636,8 +159,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId/records')
+  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
-  @Audit('view', 'patient_record')
   getFamilyMemberRecords(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -653,8 +176,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/records/:recordId/signed-url')
+  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
-  @Audit('view', 'patient_record')
   getRecordSignedUrl(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -664,8 +187,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/medical-summary')
+  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
-  @Audit('view', 'medical_summary')
   getPatientMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -679,8 +202,8 @@ export class ClinicController {
   }
 
   @Put(':clinicId/patients/:patientId/medical-summary')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'medical_summary')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('clinicalNotes')
   upsertPatientMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -696,8 +219,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/patients/:patientId/family/:familyMemberId/medical-summary')
+  @RequireClinicRole('owner', 'junior_doctor')
   @RequireStaffPermission('viewRecords')
-  @Audit('view', 'medical_summary')
   getFamilyMemberMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -713,8 +236,8 @@ export class ClinicController {
   }
 
   @Put(':clinicId/patients/:patientId/family/:familyMemberId/medical-summary')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'medical_summary')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('clinicalNotes')
   upsertFamilyMemberMedicalSummary(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -732,9 +255,10 @@ export class ClinicController {
   }
 
   /**
-   * Owner-only, deliberately not a permission — visit counts and
-   * estimated revenue are practice-level business data that no staff
-   * permission grants.
+   * Owner-only, deliberately no @RequireStaffPermission ceiling to narrow
+   * it by — visit counts and estimated revenue are practice-level
+   * business data, not something any staff permission grants a
+   * receptionist/junior_doctor access to.
    */
   @Get(':clinicId/analytics')
   @RequireClinicRole('owner')
@@ -744,7 +268,8 @@ export class ClinicController {
 
   /** Default landing screen for the clinic dashboard. */
   @Get(':clinicId/today')
-  @RequireStaffPermission('manageSchedule')
+  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
+  @RequireStaffPermission('viewTodayQueue')
   listToday(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -753,7 +278,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/waitlist')
-  @RequireStaffPermission('manageSchedule')
+  @RequireClinicRole('owner', 'receptionist', 'junior_doctor')
+  @RequireStaffPermission('viewTodayQueue')
   listWaitlist(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -762,7 +288,8 @@ export class ClinicController {
   }
 
   @Post(':clinicId/check-in')
-  @RequireStaffPermission('manageSchedule')
+  @RequireClinicRole('owner', 'receptionist')
+  @RequireStaffPermission('checkInPatients')
   checkIn(
     @Param('clinicId') clinicId: string,
     @Body() body: CheckInAppointmentDto,
@@ -775,13 +302,13 @@ export class ClinicController {
    * practice" — owner-only, same trust level as staff invite/revoke above.
    */
   @Get(':clinicId/patient-assignments')
-  @RequireStaffPermission('manageTeam')
+  @RequireClinicRole('owner')
   listPatientAssignments(@Param('clinicId') clinicId: string) {
     return this.clinicService.listPatientAssignments(clinicId);
   }
 
   @Post(':clinicId/patient-assignments')
-  @RequireStaffPermission('manageTeam')
+  @RequireClinicRole('owner')
   assignPatient(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -797,7 +324,7 @@ export class ClinicController {
   }
 
   @Delete(':clinicId/patient-assignments/:assignmentId')
-  @RequireStaffPermission('manageTeam')
+  @RequireClinicRole('owner')
   unassignPatient(
     @Param('clinicId') clinicId: string,
     @Param('assignmentId') assignmentId: string,
@@ -812,8 +339,8 @@ export class ClinicController {
    * ClinicService.recordVitals.
    */
   @Put(':clinicId/appointments/:appointmentId/vitals')
-  @RequireStaffPermission('editRecords')
-  @Audit('update', 'vitals')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('recordVitals')
   recordVitals(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -829,8 +356,8 @@ export class ClinicController {
   }
 
   @Get(':clinicId/appointments/:appointmentId/vitals')
-  @RequireStaffPermission('viewRecords')
-  @Audit('view', 'vitals')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('recordVitals')
   getVitals(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -844,7 +371,8 @@ export class ClinicController {
    * search box, so staff match a report to "the pending order."
    */
   @Get(':clinicId/appointments/recent')
-  @RequireStaffPermission('editRecords')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('attachRecords')
   listAppointmentsForAttach(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -858,11 +386,11 @@ export class ClinicController {
    * patient.
    */
   @Post(':clinicId/records')
-  @RequireStaffPermission('editRecords')
+  @RequireClinicRole('owner', 'junior_doctor')
+  @RequireStaffPermission('attachRecords')
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }),
   )
-  @Audit('create', 'patient_record')
   attachRecord(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,

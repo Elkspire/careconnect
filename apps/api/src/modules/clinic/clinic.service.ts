@@ -12,17 +12,10 @@ import type {
   CreatePractitionerLeaveInput,
   InviteStaffInput,
   RecordVitalsInput,
-  AddPatientInput,
-  PatientListQuery,
-  UpdatePatientCareInput,
-  UpdatePatientIdentityInput,
   UpsertMedicalSummaryInput,
   UpsertPractitionerClinicInput,
 } from '@careconnect/validation';
-import {
-  ROLE_PERMISSION_OFF_BY_DEFAULT,
-  type RecordType,
-} from '@careconnect/shared-types';
+import type { RecordType } from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -36,19 +29,15 @@ import {
   lt,
   max,
   ne,
-  or,
   type SQL,
   sql,
 } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import { SUPABASE_ADMIN } from '../../common/supabase/supabase-admin.module';
-import { maskNationalId, maskPhone } from '../../common/util/mask';
 import {
   appointments,
   authUsers,
   clinicStaff,
-  staffAuthenticators,
-  trustedDevices,
   clinics,
   familyMembers,
   patientAssignments,
@@ -59,9 +48,6 @@ import {
   practitioners,
   vitals,
   waitlistEntries,
-  organisations,
-  practicePatients,
-  staffPatientFavorites,
 } from '../../common/database/schema';
 import {
   EVENT_PATIENT_CHECKED_IN,
@@ -71,13 +57,6 @@ import {
 } from '../notifications/events';
 import { slugify } from '../../common/util/slug';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
-import { SecuritySettingsService } from './security-settings.service';
-import { careKey, PatientCareService } from './patient-care.service';
-import {
-  PatientMergeService,
-  type PracticeSubject,
-} from './patient-merge.service';
-import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
 @Injectable()
@@ -88,63 +67,7 @@ export class ClinicService {
     private readonly eventEmitter: EventEmitter2,
     private readonly vaultService: VaultService,
     private readonly medicalSummaryService: MedicalSummaryService,
-    private readonly securitySettings: SecuritySettingsService,
-    private readonly patientCare: PatientCareService,
-    private readonly patientMerges: PatientMergeService,
   ) {}
-
-  /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
-  private async phoneFor(
-    clinicId: string,
-    callerId: string,
-  ): Promise<(phone: string | null) => string | null> {
-    return (await this.securitySettings.masksFor(clinicId, callerId))
-      ? maskPhone
-      : (phone) => phone;
-  }
-
-  /** Same rule for CNIC / B-Form numbers. */
-  private async nationalIdFor(
-    clinicId: string,
-    callerId: string,
-  ): Promise<(nationalId: string | null) => string | null> {
-    return (await this.securitySettings.masksFor(clinicId, callerId))
-      ? maskNationalId
-      : (nationalId) => nationalId;
-  }
-
-  /** The account signing in with this email, if there is one (emails are stored lower-case). */
-  private async accountByEmail(
-    email: string,
-  ): Promise<{ id: string } | undefined> {
-    const [row] = await this.db
-      .select({ id: authUsers.id })
-      .from(authUsers)
-      .where(eq(sql`lower(${authUsers.email})`, email.toLowerCase()))
-      .limit(1);
-    return row;
-  }
-
-  /**
-   * Creates an account for someone the clinic adds (staff, or a patient at
-   * the front desk): Supabase emails them a link to set their password
-   * (the invite email; it lands on /auth/confirm, then /set-password).
-   */
-  private async inviteAccount(
-    email: string,
-    fullName: string,
-  ): Promise<string> {
-    const { data, error } =
-      await this.supabaseAdmin.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: fullName },
-      });
-    if (error || !data.user) {
-      throw new BadRequestException(
-        `Could not create an account for ${email}: ${error?.message ?? 'unknown error'}`,
-      );
-    }
-    return data.user.id;
-  }
 
   private async isOwner(clinicId: string, userId: string): Promise<boolean> {
     const [row] = await this.db
@@ -251,132 +174,6 @@ export class ClinicService {
    * member, and — if the caller is a junior doctor — are they specifically
    * assigned to this patient" gate.
    */
-  /** Whether this branch registered the person (Add patient), visit or not. */
-  private async registeredHere(
-    clinicId: string,
-    patientId: string,
-    familyMemberId?: string | null,
-  ): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: practicePatients.id })
-      .from(practicePatients)
-      .where(
-        and(
-          eq(practicePatients.registeredBranchId, clinicId),
-          eq(practicePatients.patientId, patientId),
-          familyMemberId
-            ? eq(practicePatients.familyMemberId, familyMemberId)
-            : isNull(practicePatients.familyMemberId),
-        ),
-      )
-      .limit(1);
-    return !!row;
-  }
-
-  /** Appointments for one person: the account holder's own, or one family member's. */
-  private isSubject(s: { patientId: string; familyMemberId: string | null }) {
-    return and(
-      eq(appointments.patientId, s.patientId),
-      s.familyMemberId
-        ? eq(appointments.familyMemberId, s.familyMemberId)
-        : eq(appointments.subjectType, 'self'),
-    )!;
-  }
-
-  /** This person, and any records merged into theirs at this practice. */
-  private async withMergedRecords(
-    clinicId: string,
-    subject: { patientId: string; familyMemberId: string | null },
-  ) {
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const { mergedHere } = await this.patientMerges.resolver(organisationId);
-    return [
-      subject,
-      ...(mergedHere.get(careKey(subject)) ?? []).map((m) => m.merged),
-    ];
-  }
-
-  /** Marks visits that came from a record merged into this one with that record's MRN. */
-  private async labelMergedVisits<
-    T extends { patientId: string; familyMemberId: string | null },
-  >(
-    clinicId: string,
-    patientId: string,
-    familyMemberId: string | null,
-    visits: T[],
-  ) {
-    const own = careKey({ patientId, familyMemberId });
-    const others = visits.filter((v) => careKey(v) !== own);
-    const people = others.length
-      ? await this.patientMerges.practiceSubjects(
-          await this.patientMerges.organisationOf(clinicId),
-        )
-      : [];
-    return visits.map(({ patientId: _p, familyMemberId: _f, ...visit }) => ({
-      ...visit,
-      fromMrn:
-        careKey({ patientId: _p, familyMemberId: _f }) === own
-          ? null
-          : (people.find(
-              (p) =>
-                careKey(p) === careKey({ patientId: _p, familyMemberId: _f }),
-            )?.mrn ?? null),
-    }));
-  }
-
-  /**
-   * A record's merge state at this practice, and its possible duplicates:
-   * what it was merged into (if anything), what was merged into it, and
-   * other records that look like the same person. Identifiers masked as
-   * for the rest of the record.
-   */
-  private async mergeView(
-    clinicId: string,
-    callerId: string,
-    subject: { patientId: string; familyMemberId: string | null },
-  ) {
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const [{ mergedInto, mergedHere }, people, duplicates, nationalId, phone] =
-      await Promise.all([
-        this.patientMerges.resolver(organisationId),
-        this.patientMerges.practiceSubjects(organisationId),
-        this.patientMerges.duplicates(clinicId),
-        this.nationalIdFor(clinicId, callerId),
-        this.phoneFor(clinicId, callerId),
-      ]);
-    const key = careKey(subject);
-    const describe = (s: {
-      patientId: string;
-      familyMemberId: string | null;
-    }) => {
-      const person = people.find((p) => careKey(p) === careKey(s));
-      return {
-        patientId: s.patientId,
-        familyMemberId: s.familyMemberId,
-        fullName: person?.fullName ?? null,
-        mrn: person?.mrn ?? null,
-        nationalId: nationalId(person?.nationalId ?? null),
-        dob: person?.dob ?? null,
-        phone: phone(person?.phone ?? null),
-      };
-    };
-    const into = mergedInto.get(key);
-    return {
-      mergedInto: into ? { mergeId: into.id, ...describe(into.kept) } : null,
-      mergedHere: (mergedHere.get(key) ?? []).map((m) => ({
-        mergeId: m.id,
-        mergedAt: m.mergedAt,
-        ...describe(m.merged),
-      })),
-      possibleDuplicates: duplicates
-        .filter((d) => careKey(d.a) === key || careKey(d.b) === key)
-        .map((d) => ({
-          ...describe(careKey(d.a) === key ? d.b : d.a),
-          reasons: d.reasons,
-        })),
-    };
-  }
-
   private async assertClinicHasTreated(
     clinicId: string,
     callerId: string,
@@ -390,25 +187,20 @@ export class ClinicService {
           : 'Patient not found at this clinic',
       );
 
-    // Seen here, themself or as a record since merged into theirs.
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId: familyMemberId ?? null,
-    });
     const [hasVisited] = await this.db
       .select({ id: appointments.id })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
+          eq(appointments.patientId, patientId),
+          familyMemberId
+            ? eq(appointments.familyMemberId, familyMemberId)
+            : eq(appointments.subjectType, 'self'),
         ),
       )
       .limit(1);
-    if (
-      !hasVisited &&
-      !(await this.registeredHere(clinicId, patientId, familyMemberId))
-    ) {
+    if (!hasVisited) {
       throw notFound();
     }
 
@@ -422,28 +214,16 @@ export class ClinicService {
   }
 
   /**
-   * A new practice: a clinic organisation owned by this practitioner, with
-   * this clinic as its first branch.
-   *
-   * Also seats the owner as staff — every /clinic/:clinicSlug/* page and
-   * endpoint gates on a branch_staff row (see resolveClinicStaffBySlug),
-   * not on organisations.ownerPractitionerId, so without this an owner
-   * could create a clinic and then immediately fail to reach its own
-   * dashboard.
+   * Also seats the owner as clinic_staff — every /clinic/:clinicSlug/* page
+   * and endpoint gates on a clinic_staff row (see resolveClinicStaffBySlug),
+   * not on clinics.ownerPractitionerId, so without this an owner could
+   * create a clinic and then immediately fail to reach its own dashboard.
    */
   async createClinic(ownerPractitionerId: string, input: CreateClinicInput) {
     return this.db.transaction(async (tx) => {
-      const slug = slugify(input.name);
-      const [organisation] = await tx
-        .insert(organisations)
-        .values({ type: 'clinic', name: input.name, slug, ownerPractitionerId })
-        .returning({ id: organisations.id });
-      if (!organisation) {
-        throw new Error('Organisation insert returned no row');
-      }
       const [row] = await tx
         .insert(clinics)
-        .values({ organisationId: organisation.id, slug, ...input })
+        .values({ ownerPractitionerId, slug: slugify(input.name), ...input })
         .returning();
       if (!row) {
         throw new Error('Clinic insert returned no row');
@@ -458,14 +238,11 @@ export class ClinicService {
     });
   }
 
-  /** Every branch of the practices this practitioner owns. */
-  async listMyClinics(ownerPractitionerId: string) {
-    const rows = await this.db
-      .select({ clinic: clinics })
+  listMyClinics(ownerPractitionerId: string) {
+    return this.db
+      .select()
       .from(clinics)
-      .innerJoin(organisations, eq(organisations.id, clinics.organisationId))
-      .where(eq(organisations.ownerPractitionerId, ownerPractitionerId));
-    return rows.map((r) => r.clinic);
+      .where(eq(clinics.ownerPractitionerId, ownerPractitionerId));
   }
 
   /**
@@ -537,25 +314,32 @@ export class ClinicService {
     invitedBy: string,
     input: InviteStaffInput,
   ) {
-    const existing = await this.accountByEmail(input.email);
+    // input.phone is validated E.164 (leading '+'), but Supabase Auth
+    // stores auth.users.phone without it.
+    const phone = input.phone.replace(/^\+/, '');
+
+    const [existing] = await this.db
+      .select({ id: authUsers.id })
+      .from(authUsers)
+      .where(eq(authUsers.phone, phone))
+      .limit(1);
     let user = existing;
 
     // The upsert below would otherwise turn the owner's own row into the
     // invited role, locking them out of their clinic.
     if (user && (await this.isOwner(clinicId, user.id))) {
       throw new ConflictException(
-        `${input.email} is this clinic's owner and cannot be invited as staff`,
+        `${input.phone} is this clinic's owner and cannot be invited as staff`,
       );
     }
 
-    // A doctor or junior doctor writes notes and prescriptions under this
-    // clinic (see ClinicalService), which requires a real practitioner
-    // profile — catch
+    // A junior doctor co-authors clinical notes under this clinic (see
+    // ClinicalService), which requires a real practitioner profile — catch
     // the mismatch here with a clear message instead of a raw FK error
     // later when they try to write their first note. Checked before any
     // account creation below: a brand-new account can never have a
     // practitioner profile, so creating one would only leave an orphan.
-    if (input.role === 'junior_doctor' || input.role === 'doctor') {
+    if (input.role === 'junior_doctor') {
       const [practitioner] = user
         ? await this.db
             .select({ id: practitioners.id })
@@ -565,18 +349,26 @@ export class ClinicService {
         : [];
       if (!practitioner) {
         throw new BadRequestException(
-          `No practitioner profile found for ${input.email} — a doctor must register as a practitioner first, with this same email`,
+          `No practitioner profile found for ${input.phone} — a junior doctor must register as a practitioner first, using this same phone number`,
         );
       }
     }
 
-    const revokedPermissions =
-      input.deniedPermissions ??
-      ROLE_PERMISSION_OFF_BY_DEFAULT[input.role] ??
-      [];
-
     if (!user) {
-      user = { id: await this.inviteAccount(input.email, input.fullName) };
+      // phone_confirm: true — they're trusted by the inviting clinic owner,
+      // not self-signed-up, so there's no confirmation step to make them go
+      // through before their first OTP login works.
+      const { data, error } = await this.supabaseAdmin.auth.admin.createUser({
+        phone,
+        phone_confirm: true,
+        user_metadata: { full_name: input.fullName },
+      });
+      if (error || !data.user) {
+        throw new BadRequestException(
+          `Could not create an account for ${input.phone}: ${error?.message ?? 'unknown error'}`,
+        );
+      }
+      user = { id: data.user.id };
     }
 
     const [row] = await this.db
@@ -588,7 +380,7 @@ export class ClinicService {
         status: 'active',
         invitedBy,
         fullName: input.fullName,
-        revokedPermissions,
+        revokedPermissions: input.deniedPermissions,
       })
       .onConflictDoUpdate({
         target: [clinicStaff.clinicId, clinicStaff.userId],
@@ -596,13 +388,12 @@ export class ClinicService {
           role: input.role,
           status: 'active',
           fullName: input.fullName,
-          revokedPermissions,
+          revokedPermissions: input.deniedPermissions,
         },
       })
       .returning();
 
-    // Awaited: Vercel can freeze the function once the response is sent.
-    await this.eventEmitter.emitAsync(
+    this.eventEmitter.emit(
       EVENT_STAFF_INVITED,
       new StaffInvitedEvent(clinicId, user.id, input.role, invitedBy),
     );
@@ -642,7 +433,7 @@ export class ClinicService {
       .where(eq(clinicStaff.clinicId, clinicId));
   }
 
-  async revokeStaff(clinicId: string, staffId: string) {
+  async revokeStaff(clinicId: string, staffId: string): Promise<void> {
     const [row] = await this.db
       .update(clinicStaff)
       .set({ status: 'revoked' })
@@ -654,56 +445,10 @@ export class ClinicService {
           ne(clinicStaff.role, 'owner'),
         ),
       )
-      .returning({
-        id: clinicStaff.id,
-        userId: clinicStaff.userId,
-        role: clinicStaff.role,
-        fullName: clinicStaff.fullName,
-      });
+      .returning({ id: clinicStaff.id });
     if (!row) {
       throw new NotFoundException('Staff member not found at this clinic');
     }
-    return row;
-  }
-
-  /**
-   * The owner's way back in for a staff member who lost their authenticator
-   * (a new phone, a reinstalled app): removes their authenticator and
-   * forgets every device they verified, so their next sign-in sets up the
-   * second step again. Not for the owner's own account.
-   */
-  async resetSecondStep(clinicId: string, staffId: string) {
-    // Named as on the Staff page, so the audit trail says who it was.
-    const [member] = await this.db
-      .select({
-        id: clinicStaff.id,
-        userId: clinicStaff.userId,
-        role: clinicStaff.role,
-        fullName: sql<
-          string | null
-        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName}, ${authUsers.email})`,
-      })
-      .from(clinicStaff)
-      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
-      .leftJoin(authUsers, eq(authUsers.id, clinicStaff.userId))
-      .where(
-        and(
-          eq(clinicStaff.id, staffId),
-          eq(clinicStaff.clinicId, clinicId),
-          ne(clinicStaff.role, 'owner'),
-        ),
-      )
-      .limit(1);
-    if (!member) {
-      throw new NotFoundException('Staff member not found at this clinic');
-    }
-    await this.db
-      .delete(staffAuthenticators)
-      .where(eq(staffAuthenticators.userId, member.userId));
-    await this.db
-      .delete(trustedDevices)
-      .where(eq(trustedDevices.userId, member.userId));
-    return member;
   }
 
   /**
@@ -716,33 +461,14 @@ export class ClinicService {
    * the patient's own visits) rather than being folded into the patient's
    * own row, so a family member shows up as a distinct patient to staff.
    */
-  async listPatients(
-    clinicId: string,
-    callerId: string,
-    filters: PatientListQuery = {},
-  ) {
-    const query = filters.q;
-    const columns = {
-      patientId: patients.id,
-      guardianFullName: patients.fullName,
-      phone: patients.phone,
-      patientMrn: patients.mrn,
-      patientNationalId: patients.nationalId,
-      patientDob: patients.dob,
-      patientGender: patients.gender,
-      patientPayer: patients.payer,
-      city: patients.city,
-      familyMemberFullName: familyMembers.fullName,
-      familyMemberMrn: familyMembers.mrn,
-      familyMemberNationalId: familyMembers.nationalId,
-      familyMemberDob: familyMembers.dob,
-      familyMemberGender: familyMembers.gender,
-      familyMemberPayer: familyMembers.payer,
-    };
-    const seen = await this.db
+  async listPatients(clinicId: string, callerId: string) {
+    const rows = await this.db
       .select({
-        ...columns,
+        patientId: patients.id,
+        guardianFullName: patients.fullName,
+        phone: authUsers.phone,
         familyMemberId: appointments.familyMemberId,
+        familyMemberFullName: familyMembers.fullName,
         lastVisit: max(appointments.scheduledStart),
       })
       .from(appointments)
@@ -756,31 +482,11 @@ export class ClinicService {
       .groupBy(
         patients.id,
         patients.fullName,
-        patients.phone,
+        authUsers.phone,
         appointments.familyMemberId,
-        familyMembers.id,
+        familyMembers.fullName,
       )
       .orderBy(desc(max(appointments.scheduledStart)));
-    // Patients this branch registered (Add patient), not seen yet.
-    const registered = await this.db
-      .select({
-        ...columns,
-        familyMemberId: practicePatients.familyMemberId,
-        lastVisit: sql<Date | null>`null`,
-      })
-      .from(practicePatients)
-      .innerJoin(patients, eq(patients.id, practicePatients.patientId))
-      .leftJoin(authUsers, eq(authUsers.id, patients.id))
-      .leftJoin(
-        familyMembers,
-        eq(familyMembers.id, practicePatients.familyMemberId),
-      )
-      .where(eq(practicePatients.registeredBranchId, clinicId));
-    const seenKeys = new Set(seen.map((r) => careKey(r)));
-    const rows = [
-      ...seen,
-      ...registered.filter((r) => !seenKeys.has(careKey(r))),
-    ];
 
     // A junior doctor only sees their assigned subset — filtered in JS
     // rather than a SQL join, since a per-row assignment match on a
@@ -806,589 +512,20 @@ export class ClinicService {
       );
     }
 
-    const [phone, nationalId] = await Promise.all([
-      this.phoneFor(clinicId, callerId),
-      this.nationalIdFor(clinicId, callerId),
-    ]);
-    const visible = rows
+    return rows
       .filter(
         (row) =>
           !assignedKeys ||
           assignedKeys.has(`${row.patientId}:${row.familyMemberId ?? ''}`),
       )
-      .map((row) => {
-        const own = row.familyMemberId
-          ? {
-              fullName: row.familyMemberFullName ?? row.guardianFullName,
-              // Always set for a family member; the join just can't say so.
-              mrn: row.familyMemberMrn ?? row.patientMrn,
-              nationalId: row.familyMemberNationalId,
-              dob: row.familyMemberDob,
-              gender: row.familyMemberGender,
-              payer: row.familyMemberPayer,
-            }
-          : {
-              fullName: row.guardianFullName,
-              mrn: row.patientMrn,
-              nationalId: row.patientNationalId,
-              dob: row.patientDob,
-              gender: row.patientGender,
-              payer: row.patientPayer,
-            };
-        return { ...row, ...own };
-      });
-
-    // A record merged into another shows as that one: one row, the latest
-    // visit of either, found by either's name, MRN, CNIC or phone.
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const { shownAs } = await this.patientMerges.resolver(organisationId);
-    const groups = new Map<string, typeof visible>();
-    for (const row of visible) {
-      const key = shownAs(careKey(row));
-      groups.set(key, [...(groups.get(key) ?? []), row]);
-    }
-    const missingKept = [...groups.entries()].filter(
-      ([key, members]) => !members.some((m) => careKey(m) === key),
-    );
-    const practicePeople = missingKept.length
-      ? await this.patientMerges.practiceSubjects(organisationId)
-      : [];
-    const shown = [...groups.entries()]
-      // Searched before masking, so a full CNIC or number still finds them.
-      .filter(([, members]) =>
-        members.some((m) => matchesPatientSearch(m, query)),
-      )
-      .map(([key, members]) => {
-        const lastVisit =
-          members
-            .map((m) => m.lastVisit)
-            .filter((d): d is Date => d !== null)
-            .sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
-        const own = members.find((m) => careKey(m) === key);
-        if (own) return { ...own, lastVisit };
-        // Kept record never seen at this branch: its details, this branch's visits.
-        const person = practicePeople.find((p) => careKey(p) === key)!;
-        const guardian = practicePeople.find(
-          (p) => p.patientId === person.patientId && !p.familyMemberId,
-        );
-        return {
-          ...members[0]!,
-          ...person,
-          guardianFullName: guardian?.fullName ?? members[0]!.guardianFullName,
-          gender: null,
-          payer: null,
-          lastVisit,
-        };
-      });
-
-    const [care, vitalsAt, favorites] = await Promise.all([
-      this.patientCare.careFor(clinicId, shown),
-      this.latestVitalsAt(clinicId, shown),
-      this.favoritesOf(organisationId, callerId),
-    ]);
-    const today = new Date();
-    const age = (dob: string | null) => {
-      if (!dob) return null;
-      const born = new Date(`${dob}T00:00:00+05:00`);
-      let years = today.getFullYear() - born.getFullYear();
-      const birthday = new Date(born);
-      birthday.setFullYear(today.getFullYear());
-      if (birthday > today) years--;
-      return years;
-    };
-    return shown
-      .map((row) => ({ row, c: care.get(careKey(row))! }))
-      .filter(({ row, c }) => {
-        const years = age(row.dob);
-        return (
-          (!filters.acuity || c.acuity === filters.acuity) &&
-          (!filters.doctorId || c.primaryDoctorId === filters.doctorId) &&
-          (!filters.payer || row.payer === filters.payer) &&
-          (!filters.city ||
-            (row.city ?? '').trim().toLowerCase() ===
-              filters.city.trim().toLowerCase()) &&
-          (filters.ageMin === undefined ||
-            (years !== null && years >= filters.ageMin)) &&
-          (filters.ageMax === undefined ||
-            (years !== null && years <= filters.ageMax)) &&
-          (!filters.favorites || favorites.has(careKey(row))) &&
-          (!filters.tab ||
-            filters.tab === 'all' ||
-            (filters.tab === 'highPriority'
-              ? c.acuity === 'high'
-              : c.status === filters.tab))
-        );
-      })
-      .map(({ row, c }) => {
-        return {
-          patientId: row.patientId,
-          familyMemberId: row.familyMemberId,
-          fullName: row.fullName,
-          guardianFullName: row.familyMemberId ? row.guardianFullName : null,
-          mrn: row.mrn,
-          nationalId: nationalId(row.nationalId),
-          dob: row.dob,
-          gender: row.gender,
-          phone: phone(row.phone),
-          lastVisit: row.lastVisit,
-          payer: row.payer,
-          city: row.city,
-          vitalsRecordedAt: vitalsAt.get(careKey(row)) ?? null,
-          favorite: favorites.has(careKey(row)),
-          acuity: c.acuity,
-          status: c.status,
-          primaryDoctorId: c.primaryDoctorId,
-          primaryDoctorName: c.primaryDoctorName,
-        };
-      });
-  }
-
-  /**
-   * When each person's vitals were last recorded at this branch (at any of
-   * their visits, or a merged record's): for the data check's "vitals older
-   * than 90 days". Only the date: no readings.
-   */
-  private async latestVitalsAt(
-    clinicId: string,
-    people: Array<{ patientId: string; familyMemberId: string | null }>,
-  ): Promise<Map<string, Date>> {
-    const result = new Map<string, Date>();
-    if (people.length === 0) return result;
-    const rows = await this.db
-      .select({
-        patientId: appointments.patientId,
-        familyMemberId: appointments.familyMemberId,
-        at: max(vitals.createdAt),
-      })
-      .from(vitals)
-      .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          inArray(appointments.patientId, [
-            ...new Set(people.map((p) => p.patientId)),
-          ]),
-        ),
-      )
-      .groupBy(appointments.patientId, appointments.familyMemberId);
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const { shownAs } = await this.patientMerges.resolver(organisationId);
-    for (const row of rows) {
-      if (!row.at) continue;
-      const key = shownAs(careKey(row));
-      const current = result.get(key);
-      if (!current || row.at > current) result.set(key, row.at);
-    }
-    return result;
-  }
-
-  /** The caller's starred patients at this practice, by `patientId:familyMemberId`. */
-  private async favoritesOf(
-    organisationId: string,
-    userId: string,
-  ): Promise<Set<string>> {
-    const rows = await this.db
-      .select({
-        patientId: staffPatientFavorites.patientId,
-        familyMemberId: staffPatientFavorites.familyMemberId,
-      })
-      .from(staffPatientFavorites)
-      .where(
-        and(
-          eq(staffPatientFavorites.organisationId, organisationId),
-          eq(staffPatientFavorites.userId, userId),
-        ),
-      );
-    return new Set(rows.map((r) => careKey(r)));
-  }
-
-  /** Stars or unstars a patient for the caller. */
-  async setFavorite(
-    clinicId: string,
-    callerId: string,
-    subject: Subject,
-    favorite: boolean,
-  ): Promise<void> {
-    await this.assertCanSee(clinicId, callerId, subject);
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    if (favorite) {
-      await this.db
-        .insert(staffPatientFavorites)
-        .values({ userId: callerId, organisationId, ...subject })
-        .onConflictDoNothing();
-    } else {
-      await this.db
-        .delete(staffPatientFavorites)
-        .where(
-          and(
-            eq(staffPatientFavorites.userId, callerId),
-            eq(staffPatientFavorites.organisationId, organisationId),
-            eq(staffPatientFavorites.patientId, subject.patientId),
-            subject.familyMemberId
-              ? eq(staffPatientFavorites.familyMemberId, subject.familyMemberId)
-              : isNull(staffPatientFavorites.familyMemberId),
-          ),
-        );
-    }
-  }
-
-  /** The practice's acuity, primary doctor and discharge for a patient or family member. */
-  async updatePatientCare(
-    clinicId: string,
-    callerId: string,
-    patientId: string,
-    familyMemberId: string | undefined,
-    input: UpdatePatientCareInput,
-  ) {
-    await this.assertClinicHasTreated(
-      clinicId,
-      callerId,
-      patientId,
-      familyMemberId,
-    );
-    const subject = { patientId, familyMemberId: familyMemberId ?? null };
-    const before = await this.patientCare.careOf(clinicId, subject);
-    await this.patientCare.save(clinicId, subject, callerId, input);
-    const after = await this.patientCare.careOf(clinicId, subject);
-    return { before, after };
-  }
-
-  /** Staff recording a patient's CNIC or a family member's B-Form / CNIC. */
-  async updatePatientIdentity(
-    clinicId: string,
-    callerId: string,
-    patientId: string,
-    familyMemberId: string | undefined,
-    input: UpdatePatientIdentityInput,
-  ): Promise<void> {
-    await this.assertClinicHasTreated(
-      clinicId,
-      callerId,
-      patientId,
-      familyMemberId,
-    );
-    const { nationalId, payer, city } = input;
-    const id = nationalId !== undefined ? { nationalId } : {};
-    if (familyMemberId) {
-      if (nationalId === undefined && payer === undefined) return;
-      await this.db
-        .update(familyMembers)
-        .set({ ...id, ...(payer !== undefined ? { payer } : {}) })
-        .where(
-          and(
-            eq(familyMembers.id, familyMemberId),
-            eq(familyMembers.patientId, patientId),
-          ),
-        );
-    } else {
-      if (nationalId === undefined && payer === undefined && city === undefined)
-        return;
-      await this.db
-        .update(patients)
-        .set({
-          ...id,
-          ...(payer !== undefined ? { payer } : {}),
-          ...(city !== undefined ? { city: city || null } : {}),
-        })
-        .where(eq(patients.id, patientId));
-    }
-  }
-
-  /**
-   * The front desk registering a patient (the plan's Add patient). Checks
-   * CNIC / B-Form and mobile against existing records first: someone
-   * already here is shown, not created again; someone registered
-   * elsewhere on CareConnect is refused without saying who. A new household
-   * gets an account on their mobile (they sign in with it later, as invited
-   * staff do); linked to a family account, they're added to that account's
-   * family. Either way they're this practice's patient from now on.
-   */
-  async addPatient(clinicId: string, callerId: string, input: AddPatientInput) {
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const people = await this.patientMerges.practiceSubjects(organisationId);
-    const conflict = (
-      code: 'exists_here' | 'exists_elsewhere' | 'email_has_account',
-      message: string,
-      existing?: PracticeSubject,
-    ) =>
-      new ConflictException({
-        statusCode: 409,
-        code,
-        message,
-        existing: existing && {
-          patientId: existing.patientId,
-          familyMemberId: existing.familyMemberId,
-          fullName: existing.fullName,
-          mrn: existing.mrn,
-        },
-      });
-
-    const nationalId = input.nationalId ?? null;
-    if (nationalId) {
-      const here = people.find((p) => p.nationalId === nationalId);
-      if (here) {
-        throw conflict('exists_here', 'Already registered here', here);
-      }
-      const [elsewhere] = await this.db
-        .select({ id: patients.id })
-        .from(patients)
-        .where(eq(patients.nationalId, nationalId))
-        .union(
-          this.db
-            .select({ id: familyMembers.id })
-            .from(familyMembers)
-            .where(eq(familyMembers.nationalId, nationalId)),
-        )
-        .limit(1);
-      if (elsewhere) {
-        throw conflict(
-          'exists_elsewhere',
-          'Someone with this CNIC / B-Form already has a CareConnect record',
-        );
-      }
-    }
-
-    let subject: { patientId: string; familyMemberId: string | null };
-    let mrn: string;
-    if (input.household) {
-      const head = people.find(
-        (p) => p.patientId === input.household!.patientId && !p.familyMemberId,
-      );
-      if (!head) {
-        throw new NotFoundException(
-          'That family account is not at this practice',
-        );
-      }
-      const [member] = await this.db
-        .insert(familyMembers)
-        .values({
-          patientId: head.patientId,
-          fullName: input.fullName,
-          relationship: input.household.relationship,
-          dob: input.dob,
-          gender: input.gender,
-          nationalId,
-          payer: input.payer,
-        })
-        .returning({ id: familyMembers.id, mrn: familyMembers.mrn });
-      subject = { patientId: head.patientId, familyMemberId: member!.id };
-      mrn = member!.mrn;
-    } else {
-      // The email is their sign-in: one account per email.
-      const user = await this.accountByEmail(input.email!);
-      if (user) {
-        const here = people.find(
-          (p) => p.patientId === user.id && !p.familyMemberId,
-        );
-        throw here
-          ? conflict('exists_here', 'Already registered here', here)
-          : conflict(
-              'email_has_account',
-              'This email already has a CareConnect account',
-            );
-      }
-      const userId = await this.inviteAccount(input.email!, input.fullName);
-      const [patient] = await this.db
-        .insert(patients)
-        .values({
-          id: userId,
-          phone: input.phone,
-          fullName: input.fullName,
-          dob: input.dob,
-          gender: input.gender,
-          nationalId,
-          payer: input.payer,
-          city: input.city || null,
-        })
-        .returning({ mrn: patients.mrn });
-      subject = { patientId: userId, familyMemberId: null };
-      mrn = patient!.mrn;
-    }
-
-    const registered = {
-      registeredBranchId: clinicId,
-      registeredBy: callerId,
-      registeredAt: new Date(),
-    };
-    await this.db
-      .insert(practicePatients)
-      .values({ organisationId, ...subject, ...registered })
-      .onConflictDoUpdate({
-        target: [
-          practicePatients.organisationId,
-          practicePatients.patientId,
-          practicePatients.familyMemberId,
-        ],
-        set: registered,
-      });
-    return { ...subject, mrn, fullName: input.fullName };
-  }
-
-  /**
-   * The patients list as CSV, with the same filters as on screen
-   * (owner only: "Export data"). Identifiers as the caller sees them.
-   */
-  async exportPatients(
-    clinicId: string,
-    callerId: string,
-    filters: PatientListQuery,
-  ): Promise<{ csv: string; count: number }> {
-    const rows = await this.listPatients(clinicId, callerId, filters);
-    const cell = (value: string | null | undefined) => {
-      let text = value ?? '';
-      // A spreadsheet runs a cell starting with these as a formula.
-      if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-      return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-    };
-    const header = [
-      'MRN',
-      'Name',
-      'Family member of',
-      'Date of birth',
-      'Sex',
-      'CNIC / B-Form',
-      'Mobile',
-      'City',
-      'Payer',
-      'Acuity',
-      'Status',
-      'Primary doctor',
-      'Last visit',
-    ];
-    const lines = rows.map((r) =>
-      [
-        r.mrn,
-        r.fullName,
-        r.guardianFullName,
-        r.dob,
-        r.gender,
-        r.nationalId,
-        r.phone ? `+${r.phone.replace(/^\+/, '')}` : null,
-        r.city,
-        r.payer,
-        r.acuity,
-        r.status,
-        r.primaryDoctorName,
-        r.lastVisit ? r.lastVisit.toISOString().slice(0, 10) : null,
-      ]
-        .map(cell)
-        .join(','),
-    );
-    // BOM: Excel otherwise reads Urdu names as mojibake.
-    return {
-      csv: '\uFEFF' + [header.join(','), ...lines].join('\r\n') + '\r\n',
-      count: rows.length,
-    };
-  }
-
-  /** The side panel's latest vitals for one person (their own or a merged record's), at this branch. */
-  async latestVitals(
-    clinicId: string,
-    callerId: string,
-    patientId: string,
-    familyMemberId?: string,
-  ) {
-    await this.assertClinicHasTreated(
-      clinicId,
-      callerId,
-      patientId,
-      familyMemberId,
-    );
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId: familyMemberId ?? null,
-    });
-    const [row] = await this.db
-      .select({
-        systolicMmhg: vitals.systolicMmhg,
-        diastolicMmhg: vitals.diastolicMmhg,
-        pulseBpm: vitals.pulseBpm,
-        weightKg: vitals.weightKg,
-        temperatureF: vitals.temperatureF,
-        recordedAt: vitals.createdAt,
-      })
-      .from(vitals)
-      .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
-        ),
-      )
-      .orderBy(desc(vitals.createdAt))
-      .limit(1);
-    return row ?? null;
-  }
-
-  /** Possible duplicates at this practice, identifiers masked as on the list. */
-  async listDuplicates(clinicId: string, callerId: string) {
-    const [pairs, phone, nationalId] = await Promise.all([
-      this.patientMerges.duplicates(clinicId),
-      this.phoneFor(clinicId, callerId),
-      this.nationalIdFor(clinicId, callerId),
-    ]);
-    const show = (p: PracticeSubject) => ({
-      ...p,
-      nationalId: nationalId(p.nationalId),
-      phone: phone(p.phone),
-    });
-    return pairs.map((pair) => ({
-      a: show(pair.a),
-      b: show(pair.b),
-      reasons: pair.reasons,
-    }));
-  }
-
-  /** Both records must be ones this caller may see (a junior doctor: assigned). */
-  private async assertCanSee(
-    clinicId: string,
-    callerId: string,
-    subject: Subject,
-  ) {
-    const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const seenHere = (
-      await this.patientMerges.practiceSubjects(organisationId)
-    ).some((p) => careKey(p) === careKey(subject));
-    if (!seenHere) {
-      throw new NotFoundException('Patient not found at this practice');
-    }
-    await this.assertJuniorDoctorAssigned(
-      clinicId,
-      callerId,
-      subject.patientId,
-      subject.familyMemberId ?? undefined,
-      () => new NotFoundException('Patient not found at this practice'),
-    );
-  }
-
-  async mergePatients(
-    clinicId: string,
-    callerId: string,
-    kept: Subject,
-    merged: Subject,
-  ) {
-    await this.assertCanSee(clinicId, callerId, kept);
-    await this.assertCanSee(clinicId, callerId, merged);
-    return this.patientMerges.merge(clinicId, callerId, kept, merged);
-  }
-
-  undoPatientMerge(clinicId: string, callerId: string, mergeId: string) {
-    return this.patientMerges.undo(clinicId, callerId, mergeId);
-  }
-
-  async dismissDuplicate(
-    clinicId: string,
-    callerId: string,
-    a: Subject,
-    b: Subject,
-  ) {
-    await this.assertCanSee(clinicId, callerId, a);
-    await this.assertCanSee(clinicId, callerId, b);
-    return this.patientMerges.dismiss(clinicId, callerId, a, b);
-  }
-
-  listPrimaryDoctors(clinicId: string) {
-    return this.patientCare.primaryDoctors(clinicId);
+      .map((row) => ({
+        patientId: row.patientId,
+        familyMemberId: row.familyMemberId,
+        fullName: row.familyMemberFullName ?? row.guardianFullName,
+        guardianFullName: row.familyMemberId ? row.guardianFullName : null,
+        phone: row.phone,
+        lastVisit: row.lastVisit,
+      }));
   }
 
   /**
@@ -1410,11 +547,7 @@ export class ClinicService {
       .select({
         patientId: patients.id,
         fullName: patients.fullName,
-        mrn: patients.mrn,
-        nationalId: patients.nationalId,
-        payer: patients.payer,
-        city: patients.city,
-        phone: patients.phone,
+        phone: authUsers.phone,
         email: patients.email,
         gender: patients.gender,
         dob: patients.dob,
@@ -1427,23 +560,18 @@ export class ClinicService {
       throw new NotFoundException('Patient not found at this clinic');
     }
 
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId: null,
-    });
     const history = await this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
-        patientId: appointments.patientId,
-        familyMemberId: appointments.familyMemberId,
       })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
+          eq(appointments.patientId, patientId),
+          eq(appointments.subjectType, 'self'),
         ),
       )
       .orderBy(desc(appointments.scheduledStart));
@@ -1469,28 +597,9 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
-    const [phone, nationalId, care] = await Promise.all([
-      this.phoneFor(clinicId, callerId),
-      this.nationalIdFor(clinicId, callerId),
-      this.patientCare.careOf(clinicId, { patientId, familyMemberId: null }),
-    ]);
     return {
-      patient: {
-        ...patient,
-        phone: phone(patient.phone),
-        nationalId: nationalId(patient.nationalId),
-      },
-      care,
-      ...(await this.mergeView(clinicId, callerId, {
-        patientId,
-        familyMemberId: null,
-      })),
-      appointments: await this.labelMergedVisits(
-        clinicId,
-        patientId,
-        null,
-        history,
-      ),
+      patient,
+      appointments: history,
       familyMembers: familyMembersAtClinic,
     };
   }
@@ -1518,16 +627,12 @@ export class ClinicService {
       .select({
         familyMemberId: familyMembers.id,
         fullName: familyMembers.fullName,
-        mrn: familyMembers.mrn,
-        nationalId: familyMembers.nationalId,
-        payer: familyMembers.payer,
-        guardianCity: patients.city,
         relationship: familyMembers.relationship,
         gender: familyMembers.gender,
         dob: familyMembers.dob,
         guardianPatientId: patients.id,
         guardianFullName: patients.fullName,
-        guardianPhone: patients.phone,
+        guardianPhone: authUsers.phone,
       })
       .from(familyMembers)
       .innerJoin(patients, eq(patients.id, familyMembers.patientId))
@@ -1550,50 +655,22 @@ export class ClinicService {
       throw new NotFoundException('Family member not found at this clinic');
     }
 
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId,
-    });
     const history = await this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
-        patientId: appointments.patientId,
-        familyMemberId: appointments.familyMemberId,
       })
       .from(appointments)
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
+          eq(appointments.familyMemberId, familyMemberId),
         ),
       )
       .orderBy(desc(appointments.scheduledStart));
 
-    const [phone, nationalId, care] = await Promise.all([
-      this.phoneFor(clinicId, callerId),
-      this.nationalIdFor(clinicId, callerId),
-      this.patientCare.careOf(clinicId, { patientId, familyMemberId }),
-    ]);
-    return {
-      familyMember: {
-        ...familyMember,
-        guardianPhone: phone(familyMember.guardianPhone),
-        nationalId: nationalId(familyMember.nationalId),
-      },
-      care,
-      ...(await this.mergeView(clinicId, callerId, {
-        patientId,
-        familyMemberId,
-      })),
-      appointments: await this.labelMergedVisits(
-        clinicId,
-        patientId,
-        familyMemberId,
-        history,
-      ),
-    };
+    return { familyMember, appointments: history };
   }
 
   /**
@@ -1782,15 +859,14 @@ export class ClinicService {
     const startOfToday = sql<Date>`date_trunc('day', now())`;
     const startOfTomorrow = sql<Date>`date_trunc('day', now()) + interval '1 day'`;
 
-    const phone = await this.phoneFor(clinicId, callerId);
-    const rows = await this.db
+    return this.db
       .select({
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
         patientId: patients.id,
         patientFullName: patients.fullName,
-        patientPhone: patients.phone,
+        patientPhone: authUsers.phone,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1805,10 +881,6 @@ export class ClinicService {
         ),
       )
       .orderBy(appointments.scheduledStart);
-    return rows.map((row) => ({
-      ...row,
-      patientPhone: phone(row.patientPhone),
-    }));
   }
 
   /**
@@ -1824,15 +896,14 @@ export class ClinicService {
       callerId,
       waitlistEntries,
     );
-    const phone = await this.phoneFor(clinicId, callerId);
-    const rows = await this.db
+    return this.db
       .select({
         id: waitlistEntries.id,
         practitionerId: waitlistEntries.practitionerId,
         practitionerFullName: practitioners.fullName,
         patientId: patients.id,
         patientFullName: patients.fullName,
-        patientPhone: patients.phone,
+        patientPhone: authUsers.phone,
         subjectType: waitlistEntries.subjectType,
         familyMemberFullName: familyMembers.fullName,
         requestedDate: waitlistEntries.requestedDate,
@@ -1858,10 +929,6 @@ export class ClinicService {
         ),
       )
       .orderBy(waitlistEntries.requestedDate, waitlistEntries.createdAt);
-    return rows.map((row) => ({
-      ...row,
-      patientPhone: phone(row.patientPhone),
-    }));
   }
 
   async checkIn(clinicId: string, input: CheckInAppointmentInput) {
@@ -1897,8 +964,7 @@ export class ClinicService {
       throw new Error('Update did not return the checked-in appointment');
     }
 
-    // Awaited: Vercel can freeze the function once the response is sent.
-    await this.eventEmitter.emitAsync(
+    this.eventEmitter.emit(
       EVENT_PATIENT_CHECKED_IN,
       new PatientCheckedInEvent({
         appointmentId: row.id,
@@ -2131,7 +1197,7 @@ export class ClinicService {
         temperatureF: vitals.temperatureF,
         recordedBy: vitals.recordedBy,
         recordedByName: practitioners.fullName,
-        recordedByEmail: authUsers.email,
+        recordedByPhone: authUsers.phone,
         createdAt: vitals.createdAt,
         updatedAt: vitals.updatedAt,
       })
@@ -2313,36 +1379,4 @@ export class ClinicService {
       file,
     );
   }
-}
-
-/**
- * The patients list's search box: name, MRN, phone or CNIC / B-Form.
- * Numbers match on their digits (so 0300 1234567, +92300... and 92300...
- * all work), from 4 digits up so a short number doesn't match everyone.
- */
-export function matchesPatientSearch(
-  row: {
-    fullName: string;
-    guardianFullName: string;
-    mrn: string;
-    nationalId: string | null;
-    phone: string | null;
-  },
-  query: string | undefined,
-): boolean {
-  const q = query?.trim().toLowerCase();
-  if (!q) return true;
-  if (
-    row.fullName.toLowerCase().includes(q) ||
-    row.guardianFullName.toLowerCase().includes(q) ||
-    row.mrn.toLowerCase().includes(q)
-  ) {
-    return true;
-  }
-  let digits = q.replace(/\D/g, '');
-  if (digits.length < 4) return false;
-  if (digits.startsWith('0')) digits = digits.slice(1); // 0300... -> 300...
-  return [row.mrn, row.nationalId, row.phone].some((value) =>
-    (value ?? '').replace(/\D/g, '').includes(digits),
-  );
 }

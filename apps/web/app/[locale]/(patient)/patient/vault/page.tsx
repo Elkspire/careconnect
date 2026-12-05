@@ -1,4 +1,4 @@
-import { FolderHeart, Share2, Upload } from "lucide-react";
+import { ChevronDown, FolderHeart, Share2, Upload } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { listVaultRecords, type VaultRecord } from "@/lib/api/vault";
 import { listFamilyMembers, type FamilyMember } from "@/lib/api/patients";
@@ -20,25 +20,21 @@ import { EmptyState } from "@/components/ui/empty-state";
 import {
   createShareAction,
   revokeShareAction,
-  uploadScanAction,
   upsertMedicalSummaryAction,
   uploadVaultRecordAction,
   viewVaultRecordAction,
 } from "../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { AuditNotice } from "@/components/audit-notice";
-import { auditNoticeFrom } from "@/lib/api/audit";
 import { DocumentScanner } from "@/components/document-scanner";
-import { MedicalSummaryModal } from "@/components/medical-summary-modal";
-import { Modal } from "@/components/ui/overlay";
-import { StatusBadge } from "@/components/ui/status-badge";
-import type { FormResult } from "@/lib/form-result";
 
+const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const inputClasses =
-  "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
+  "tap-target w-full rounded-md border border-border px-3 py-2 text-sm text-text focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-100";
 const secondaryButtonClasses =
   "tap-target rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-primary-500 hover:text-primary-700";
+const primaryButtonClasses =
+  "tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800";
 
 function RecordGroup({
   heading,
@@ -53,7 +49,7 @@ function RecordGroup({
 }) {
   return (
     <div className="mt-6">
-      <h2 className="mb-2 text-base font-bold text-text">
+      <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
         {heading}
       </h2>
       <Card>
@@ -88,7 +84,7 @@ function MedicalSummaryCard({
   summary: MedicalSummary | null;
   familyMemberId?: string;
   t: Awaited<ReturnType<typeof getTranslations<"vault">>>;
-  save: (formData: FormData) => Promise<FormResult>;
+  save: (formData: FormData) => Promise<void>;
 }) {
   const hasFlags =
     !!summary &&
@@ -133,12 +129,57 @@ function MedicalSummaryCard({
         </div>
       )}
 
-      <MedicalSummaryModal
-        summary={summary}
-        action={save}
-        familyMemberId={familyMemberId}
-        subjectName={heading}
-      />
+      <details className="group mt-4">
+        <summary className="tap-target flex w-fit cursor-pointer list-none items-center gap-1 text-xs font-semibold text-primary-700">
+          {t("editMedicalSummary")}
+          <ChevronDown aria-hidden className="size-3.5 transition group-open:rotate-180" />
+        </summary>
+        <form action={save} className="mt-3 flex flex-col gap-3">
+          {familyMemberId && (
+            <input type="hidden" name="familyMemberId" value={familyMemberId} />
+          )}
+          <FormField label={t("bloodGroupLabel")}>
+            <select name="bloodGroup" defaultValue={summary?.bloodGroup ?? ""} className={inputClasses}>
+              <option value="">{t("unknown")}</option>
+              {BLOOD_GROUPS.map((bg) => (
+                <option key={bg} value={bg}>
+                  {bg}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField label={t("allergiesLabel")}>
+            <textarea
+              name="allergies"
+              rows={3}
+              defaultValue={summary?.allergies.join("\n")}
+              placeholder={t("oneItemPerLine")}
+              className={inputClasses}
+            />
+          </FormField>
+          <FormField label={t("chronicConditionsLabel")}>
+            <textarea
+              name="chronicConditions"
+              rows={3}
+              defaultValue={summary?.chronicConditions.join("\n")}
+              placeholder={t("oneItemPerLine")}
+              className={inputClasses}
+            />
+          </FormField>
+          <FormField label={t("activeMedicationsLabel")}>
+            <textarea
+              name="activeMedications"
+              rows={3}
+              defaultValue={summary?.activeMedications.join("\n")}
+              placeholder={t("oneItemPerLine")}
+              className={inputClasses}
+            />
+          </FormField>
+          <SubmitButton className={primaryButtonClasses}>
+            {t("saveMedicalSummary")}
+          </SubmitButton>
+        </form>
+      </details>
     </Card>
   );
 }
@@ -154,7 +195,7 @@ function HistorySection({
 }) {
   return (
     <div className="mt-8">
-      <h2 className="mb-3 text-base font-bold text-text">
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
         {t("visitHistoryHeading")}
       </h2>
       <Timeline>
@@ -176,9 +217,6 @@ function HistorySection({
                 : ""}
             </p>
             {entry.notes && <p>{entry.notes}</p>}
-            {entry.prescriptionAwaitingCosign && (
-              <p className="mt-2 text-sm text-text-muted">{t("prescriptionAwaitingCosign")}</p>
-            )}
             {entry.prescriptionItems.length > 0 && (
               <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-surface-muted p-3">
                 {entry.prescriptionItems.map((item, i) => (
@@ -226,82 +264,14 @@ function ShareSection({
   familyMembers: FamilyMember[];
   locale: string;
   t: Awaited<ReturnType<typeof getTranslations<"vault">>>;
-  create: (formData: FormData) => Promise<FormResult>;
+  create: (formData: FormData) => Promise<void>;
   revoke: (formData: FormData) => Promise<void>;
 }) {
   return (
     <div className="mt-8">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-bold text-text">{t("shareHeading")}</h2>
-        <div>
-          <Modal
-            trigger={
-              <>
-                <Share2 aria-hidden className="size-4" />
-                {t("createShare")}
-              </>
-            }
-            triggerVariant="primary"
-            title={t("createShare")}
-            formAction={create}
-            submitLabel={t("createShare")}
-          >
-            <div className="flex flex-col gap-3">
-              {familyMembers.length > 0 && (
-                <FormField label={t("shareSubjectLabel")}>
-                  <select name="familyMemberId" className={inputClasses}>
-                    <option value="">{t("forSelf")}</option>
-                    {familyMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.fullName}
-                      </option>
-                    ))}
-                  </select>
-                </FormField>
-              )}
-              <label className="flex items-center gap-3 py-1">
-                <input
-                  type="checkbox"
-                  name="includeClinicalHistory"
-                  defaultChecked
-                  className="size-4 accent-primary-600"
-                />
-                <span className="text-sm text-text">
-                  {t("shareIncludeClinicalHistory")}
-                  <small className="block text-xs text-text-muted">
-                    {t("shareIncludeClinicalHistoryHint")}
-                  </small>
-                </span>
-              </label>
-              <label className="flex items-center gap-3 py-1">
-                <input
-                  type="checkbox"
-                  name="includeLabReports"
-                  defaultChecked
-                  className="size-4 accent-primary-600"
-                />
-                <span className="text-sm text-text">{t("shareIncludeLabReports")}</span>
-              </label>
-              <label className="flex items-center gap-3 py-1">
-                <input type="checkbox" name="includeOtherRecords" className="size-4 accent-primary-600" />
-                <span className="text-sm text-text">
-                  {t("shareIncludeOtherRecords")}
-                  <small className="block text-xs text-text-muted">
-                    {t("shareIncludeOtherRecordsHint")}
-                  </small>
-                </span>
-              </label>
-              <FormField label={t("shareDurationLabel")}>
-                <select name="duration" defaultValue="7d" className={inputClasses}>
-                  <option value="24h">{t("duration24h")}</option>
-                  <option value="7d">{t("duration7d")}</option>
-                  <option value="forever">{t("durationForever")}</option>
-                </select>
-              </FormField>
-            </div>
-          </Modal>
-        </div>
-      </div>
+      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wide text-text-muted">
+        {t("shareHeading")}
+      </h2>
 
       {shares.length === 0 ? (
         <EmptyState icon={Share2} title={t("noShares")} />
@@ -313,22 +283,7 @@ function ShareSection({
             return (
               <ListRow
                 key={s.id}
-                title={
-                  <span className="flex flex-wrap items-center gap-2">
-                    {s.familyMemberFullName ?? t("forSelf")}
-                    <StatusBadge
-                      kind="share"
-                      status={status}
-                      label={
-                        status === "revoked"
-                          ? t("shareRevoked")
-                          : status === "expired"
-                            ? t("shareExpired")
-                            : t("shareActive")
-                      }
-                    />
-                  </span>
-                }
+                title={s.familyMemberFullName ?? t("forSelf")}
                 subtitle={
                   <>
                     {status === "active" && (
@@ -342,13 +297,16 @@ function ShareSection({
                       </a>
                     )}
                     <span>
-                      {status === "active" &&
-                        (s.expiresAt
-                          ? t("shareExpiresLabel", {
-                              date: `${formatClinicDate(s.expiresAt, locale)} ${formatClinicTime(s.expiresAt, locale)}`,
-                            })
-                          : t("shareNeverExpires"))}
-                      {status === "active" && " · "}
+                      {status === "revoked"
+                        ? t("shareRevoked")
+                        : status === "expired"
+                          ? t("shareExpired")
+                          : s.expiresAt
+                            ? t("shareExpiresLabel", {
+                                date: `${formatClinicDate(s.expiresAt, locale)} ${formatClinicTime(s.expiresAt, locale)}`,
+                              })
+                            : t("shareNeverExpires")}
+                      {" · "}
                       {t("shareOpenedCount", { count: s.accessCount })}
                     </span>
                   </>
@@ -369,13 +327,70 @@ function ShareSection({
         </Card>
       )}
 
+      <Card padding="lg" className="mt-4 max-w-xl">
+        <form action={create} className="flex flex-col gap-3">
+          {familyMembers.length > 0 && (
+            <FormField label={t("shareSubjectLabel")}>
+              <select name="familyMemberId" className={inputClasses}>
+                <option value="">{t("forSelf")}</option>
+                {familyMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+          <label className="flex items-center gap-3 py-1">
+            <input
+              type="checkbox"
+              name="includeClinicalHistory"
+              defaultChecked
+              className="size-4 accent-primary-600"
+            />
+            <span className="text-sm text-text">
+              {t("shareIncludeClinicalHistory")}
+              <small className="block text-xs text-text-muted">
+                {t("shareIncludeClinicalHistoryHint")}
+              </small>
+            </span>
+          </label>
+          <label className="flex items-center gap-3 py-1">
+            <input
+              type="checkbox"
+              name="includeLabReports"
+              defaultChecked
+              className="size-4 accent-primary-600"
+            />
+            <span className="text-sm text-text">{t("shareIncludeLabReports")}</span>
+          </label>
+          <label className="flex items-center gap-3 py-1">
+            <input type="checkbox" name="includeOtherRecords" className="size-4 accent-primary-600" />
+            <span className="text-sm text-text">
+              {t("shareIncludeOtherRecords")}
+              <small className="block text-xs text-text-muted">
+                {t("shareIncludeOtherRecordsHint")}
+              </small>
+            </span>
+          </label>
+          <FormField label={t("shareDurationLabel")}>
+            <select name="duration" defaultValue="7d" className={inputClasses}>
+              <option value="24h">{t("duration24h")}</option>
+              <option value="7d">{t("duration7d")}</option>
+              <option value="forever">{t("durationForever")}</option>
+            </select>
+          </FormField>
+          <SubmitButton className={primaryButtonClasses}>
+            {t("createShare")}
+          </SubmitButton>
+        </form>
+      </Card>
     </div>
   );
 }
 
 export default async function VaultPage(props: PageProps<"/[locale]/patient/vault">) {
   const { locale } = await props.params;
-  const notice = auditNoticeFrom((await props.searchParams).audit);
   const [t, records, familyMembers, myMedicalSummary, history, shares] = await Promise.all([
     getTranslations("vault"),
     listVaultRecords(),
@@ -392,7 +407,6 @@ export default async function VaultPage(props: PageProps<"/[locale]/patient/vaul
   );
 
   const upload = uploadVaultRecordAction.bind(null, locale);
-  const uploadScan = uploadScanAction.bind(null, locale);
   const view = viewVaultRecordAction.bind(null, locale);
   const saveSummary = upsertMedicalSummaryAction.bind(null, locale);
   const createShareBound = createShareAction.bind(null, locale);
@@ -413,8 +427,6 @@ export default async function VaultPage(props: PageProps<"/[locale]/patient/vaul
   return (
     <div>
       <PageHeader icon={FolderHeart} kicker="CareConnect" title={t("heading")} />
-
-      {notice && <AuditNotice kind={notice} />}
 
       <MedicalSummaryCard
         heading={t("forSelf")}
@@ -466,56 +478,44 @@ export default async function VaultPage(props: PageProps<"/[locale]/patient/vaul
           <div className="shrink-0">
             <DocumentScanner
               familyMembers={familyMembers.map((m) => ({ id: m.id, fullName: m.fullName }))}
-              uploadAction={uploadScan}
+              uploadAction={upload}
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-start gap-3 border-t border-border pt-5">
-          <div>
-            <Modal
-              trigger={
-                <>
-                  <Upload aria-hidden className="size-4" />
-                  {t("upload")}
-                </>
-              }
-              title={t("addRecordHeading")}
-              formAction={upload}
-              submitLabel={t("upload")}
-            >
-              <div className="flex flex-col gap-4">
-                <FormField label={t("recordTypeLabel")}>
-                  <select name="recordType" className={inputClasses}>
-                    <option value="prescription_photo">{t("types.prescription_photo")}</option>
-                    <option value="lab_report">{t("types.lab_report")}</option>
-                    <option value="other_document">{t("types.other_document")}</option>
-                  </select>
-                </FormField>
-                {familyMembers.length > 0 && (
-                  <FormField label={t("familyMemberLabel")}>
-                    <select name="familyMemberId" className={inputClasses}>
-                      <option value="">{t("forSelf")}</option>
-                      {familyMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.fullName}
-                        </option>
-                      ))}
-                    </select>
-                  </FormField>
-                )}
-                <FormField label={t("fileLabel")}>
-                  <input
-                    type="file"
-                    name="file"
-                    required
-                    accept="application/pdf,image/jpeg,image/png,image/heic"
-                    className="tap-target text-sm"
-                  />
-                </FormField>
-              </div>
-            </Modal>
-          </div>
-        </div>
+        <form action={upload} className="flex flex-wrap items-end gap-3 border-t border-border pt-5">
+          <FormField label={t("recordTypeLabel")}>
+            <select name="recordType" className={inputClasses}>
+              <option value="prescription_photo">{t("types.prescription_photo")}</option>
+              <option value="lab_report">{t("types.lab_report")}</option>
+              <option value="other_document">{t("types.other_document")}</option>
+            </select>
+          </FormField>
+          {familyMembers.length > 0 && (
+            <FormField label={t("familyMemberLabel")}>
+              <select name="familyMemberId" className={inputClasses}>
+                <option value="">{t("forSelf")}</option>
+                {familyMembers.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          )}
+          <FormField label={t("fileLabel")}>
+            <input
+              type="file"
+              name="file"
+              required
+              accept="application/pdf,image/jpeg,image/png,image/heic"
+              className="tap-target text-sm"
+            />
+          </FormField>
+          <SubmitButton className="tap-target flex items-center gap-2 rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800">
+            <Upload aria-hidden className="size-4" />
+            {t("upload")}
+          </SubmitButton>
+        </form>
       </Card>
 
       {history.length > 0 && <HistorySection entries={history} t={t} locale={locale} />}

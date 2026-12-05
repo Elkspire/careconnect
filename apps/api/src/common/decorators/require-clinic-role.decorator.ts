@@ -5,24 +5,25 @@ import type {
 } from '@careconnect/shared-types';
 
 export const CLINIC_ROLES_KEY = 'clinicRoles';
-export const CLINIC_PERMISSION_KEY = 'clinicPermissions';
+export const CLINIC_PERMISSION_KEY = 'clinicPermission';
 
 /**
- * Limits a route to active staff with one of these roles at the clinic
- * branch resolved for this request (see ClinicRoleGuard). Used for the
- * owner's practice settings (working hours, leave, analytics), which no
- * permission can hand to anyone else.
+ * Marks a route as requiring the caller to be active clinic_staff at the
+ * clinic resolved for this request (see ClinicRoleGuard), with one of the
+ * given roles. Clinical endpoints must only ever specify 'owner' — see
+ * modules/clinical, which mirrors the clinical_notes RLS policy that never
+ * references clinic_staff at all.
  */
 export const RequireClinicRole = (...roles: ClinicStaffRole[]) =>
   SetMetadata(CLINIC_ROLES_KEY, roles);
 
 /**
- * Limits a route to active staff at the clinic branch who hold at least one
- * of these permissions: in their role's ceiling (ROLE_PERMISSION_CEILING)
- * and not revoked for them (branch_staff.revoked_permissions). The owner
- * holds every permission. Which roles that lets in follows from the
- * ceilings; routes don't list roles.
+ * Narrows RequireClinicRole further: even a caller whose role is in the
+ * required list is rejected if a doctor has explicitly revoked this
+ * permission for them (clinic_staff.revoked_permissions — see
+ * ROLE_PERMISSION_CEILING and the Staff page's invite-time toggles).
+ * Owner is always exempt. Routes that are already owner-only don't need
+ * this — there's nothing to narrow when only the owner can pass.
  */
-export const RequireStaffPermission = (
-  ...permissions: [StaffPermissionKey, ...StaffPermissionKey[]]
-) => SetMetadata(CLINIC_PERMISSION_KEY, permissions);
+export const RequireStaffPermission = (permission: StaffPermissionKey) =>
+  SetMetadata(CLINIC_PERMISSION_KEY, permission);

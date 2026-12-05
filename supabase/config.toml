@@ -156,11 +156,11 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-site_url = "http://localhost:3000"
+site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://localhost:3000", "http://127.0.0.1:3000", "http://localhost:3100"]
+additional_redirect_urls = ["https://127.0.0.1:3000"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -179,7 +179,7 @@ enable_anonymous_sign_ins = false
 # Allow/disallow testing manual linking of accounts
 enable_manual_linking = false
 # Passwords shorter than this value will be rejected as weak. Minimum 6, recommended 8 or more.
-minimum_password_length = 8
+minimum_password_length = 6
 # Passwords that do not meet the following requirements will be rejected as weak. Supported values
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
 password_requirements = ""
@@ -223,9 +223,7 @@ enable_signup = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-# On: someone signing up proves the email is theirs. Locally the emails land
-# in Mailpit (http://127.0.0.1:54324).
-enable_confirmations = true
+enable_confirmations = false
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
@@ -245,21 +243,10 @@ otp_expiry = 3600
 # admin_email = "admin@email.com"
 # sender_name = "Admin"
 
-# CareConnect's emails link to the web app's /auth/confirm, which signs the
-# person in on the server (the SSR way) and moves on: confirming a sign-up
-# goes to the app, an invite or a password reset to /set-password. Hosted
-# projects need the same templates (Dashboard -> Authentication -> Emails).
-[auth.email.template.confirmation]
-subject = "Confirm your CareConnect email"
-content_path = "./supabase/templates/confirmation.html"
-
-[auth.email.template.invite]
-subject = "You've been added to CareConnect"
-content_path = "./supabase/templates/invite.html"
-
-[auth.email.template.recovery]
-subject = "Reset your CareConnect password"
-content_path = "./supabase/templates/recovery.html"
+# Uncomment to customize email template
+# [auth.email.template.invite]
+# subject = "You have been invited"
+# content_path = "./supabase/templates/invite.html"
 
 # Uncomment to customize notification email template
 # [auth.email.notification.password_changed]
@@ -268,15 +255,24 @@ content_path = "./supabase/templates/recovery.html"
 # content_path = "./supabase/templates/password_changed_notification.html"
 
 [auth.sms]
-# Off: sign-in is by email and password; phone numbers are only contact
-# numbers now (patients.phone).
-enable_signup = false
+# Allow/disallow new user signups via SMS to your project.
+enable_signup = true
 # If enabled, users need to confirm their phone number before signing in.
 enable_confirmations = false
 # Template for sending OTP to users
 template = "Your CareConnect code is {{ .Code }}"
 # Controls the minimum amount of time that must pass before sending another sms otp.
 max_frequency = "5s"
+
+# Use pre-defined map of phone number to OTP for local dev/testing, so M2's
+# phone-OTP smoke test doesn't need a real SMS provider configured. Do not
+# rely on this outside local development.
+[auth.sms.test_otp]
+923001234567 = "123456"
+923007654321 = "123456"
+923009876543 = "123456"
+923005556666 = "123456"
+923006667777 = "123456"
 
 # Configure logged in session timeouts.
 # [auth.sessions]
