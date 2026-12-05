@@ -242,7 +242,14 @@ export const SECURITY_AUDIT_RESOURCES = [
   "second_step",
   "staff",
   "security_settings",
+  "screen_lock",
+  "staff_pin",
 ] as const;
+
+/** `code` on the API's 423 when this sign-in session's screen is locked (the web shows the PIN pad). */
+export const SCREEN_LOCKED = "screen_locked";
+/** Wrong PINs in a row before a locked session is signed out. */
+export const MAX_PIN_ATTEMPTS = 5;
 
 /**
  * `code` on the API's 403 when the organisation requires the second sign-in

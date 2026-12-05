@@ -2,6 +2,8 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   Inject,
   Injectable,
   UnauthorizedException,
@@ -13,6 +15,7 @@ import {
   CLINIC_STAFF_ROLE,
   type ClinicStaffRole,
   DEVICE_TOKEN_HEADER,
+  SCREEN_LOCKED,
   SECOND_STEP_REQUIRED,
   type StaffPermissionKey,
   staffPermissions,
@@ -23,6 +26,7 @@ import {
   branchRequiresSecondStep,
   hasPassedSecondStep,
 } from '../security/second-step';
+import { isSessionLocked } from '../security/screen-lock';
 
 /** The remembered-device token the web app forwards from its cookie. */
 export function deviceToken(request: Request): string | undefined {
@@ -131,6 +135,20 @@ export class ClinicRoleGuard implements CanActivate {
     ) {
       throw new ForbiddenException(
         'This permission has been revoked for you at this clinic',
+      );
+    }
+
+    // A locked screen (the front desk's PIN lock): nothing for this session
+    // until the PIN is entered. Checked here so a reload or a direct API
+    // call can't read past the lock screen.
+    if (await isSessionLocked(this.db, request.user.sessionId)) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.LOCKED,
+          code: SCREEN_LOCKED,
+          message: 'This screen is locked. Enter your PIN to continue.',
+        },
+        HttpStatus.LOCKED,
       );
     }
 

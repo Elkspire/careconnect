@@ -85,7 +85,11 @@ export default async function ClinicAuditPage(
     const m = entry.metadata;
     switch (entry.resourceType) {
       case "session":
-        return t("audit.records.session");
+        return entry.action === "delete" ? t("audit.records.pinAttempts") : t("audit.records.session");
+      case "screen_lock":
+        return t("audit.records.screenLock");
+      case "staff_pin":
+        return t("audit.records.staffPin");
       case "trusted_device":
         return t("audit.records.trustedDevice");
       case "staff":

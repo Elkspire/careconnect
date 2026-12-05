@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Post,
+  Put,
   Query,
   Req,
 } from '@nestjs/common';
@@ -16,9 +17,12 @@ import { Public } from '../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
 import {
   CheckRoleEligibilityQueryDto,
+  SetPinDto,
+  UnlockDto,
   VerifyAuthenticatorDto,
 } from './auth.dto';
 import { SecondStepService } from './second-step.service';
+import { ScreenLockService } from './screen-lock.service';
 import { AccountService, type DeletionPreview } from './account.service';
 import { AuthService, type LoginRole, type MeResponse } from './auth.service';
 
@@ -28,7 +32,52 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly accountService: AccountService,
     private readonly secondStep: SecondStepService,
+    private readonly screenLock: ScreenLockService,
   ) {}
+
+  /** Sets or changes the caller's lock-screen PIN (from an unlocked session). */
+  @Put('me/pin')
+  @HttpCode(204)
+  async setPin(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Body() body: SetPinDto,
+  ): Promise<void> {
+    await this.screenLock.setPin(
+      user.id,
+      user.sessionId,
+      body.pin,
+      requestOrigin(request),
+    );
+  }
+
+  /** Locks this sign-in session's screen (the front desk's Lock, or 10 idle minutes). */
+  @Post('me/lock')
+  @HttpCode(204)
+  async lock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+  ): Promise<void> {
+    await this.screenLock.lock(user.id, user.sessionId, requestOrigin(request));
+  }
+
+  /** The PIN pad: unlocks this session, or signs it out after too many wrong PINs. */
+  @Post('me/unlock')
+  @HttpCode(200)
+  unlock(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
+    @Body() body: UnlockDto,
+  ) {
+    const token = (request.headers.authorization ?? '').replace(/^Bearer /, '');
+    return this.screenLock.unlock(
+      user.id,
+      user.sessionId,
+      body.pin,
+      token,
+      requestOrigin(request),
+    );
+  }
 
   /** Profile-bootstrap: tells the web/mobile client whether this session is a patient, a practitioner, and/or clinic staff, and where to route/onboard them. */
   @Get('me')
@@ -36,8 +85,19 @@ export class AuthController {
     @CurrentUser() user: AuthenticatedUser,
     @Req() request: Request,
   ): Promise<MeResponse> {
-    const profile = await this.authService.getMe(user.id, deviceToken(request));
-    return { id: user.id, phone: user.phone, email: user.email, ...profile };
+    const [profile, hasPin, screenLocked] = await Promise.all([
+      this.authService.getMe(user.id, deviceToken(request)),
+      this.screenLock.hasPin(user.id),
+      this.screenLock.isLocked(user.sessionId),
+    ]);
+    return {
+      id: user.id,
+      phone: user.phone,
+      email: user.email,
+      hasPin,
+      screenLocked,
+      ...profile,
+    };
   }
 
   /** Called by the web app right after sign-in: puts it on the audit trail of each branch the caller works at. */

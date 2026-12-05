@@ -97,7 +97,8 @@
     "roleUseProvider": "This email belongs to a doctor account. Select \"I'm a healthcare provider\" instead.",
     "roleUseStaff": "This email belongs to a clinic staff account. Select \"I'm clinic staff\" instead.",
     "roleNotInvitedStaff": "No clinic has added this email as staff yet. Ask your clinic owner to invite you from their Staff page using this exact email.",
-    "signedOutIdle": "You were signed out after 10 minutes without activity. Sign in again to continue."
+    "signedOutIdle": "You were signed out after 10 minutes without activity. Sign in again to continue.",
+    "pinSignedOut": "You were signed out after too many wrong PINs. Sign in with your password."
   },
   "patient": {
     "dashboardHeading": "My account",
@@ -519,14 +520,21 @@
         "edited": "Edited",
         "merged": "Merged records",
         "unmerged": "Unmerged",
-        "notDuplicate": "Not a duplicate"
+        "notDuplicate": "Not a duplicate",
+        "screenLocked": "Screen locked",
+        "screenUnlocked": "Unlocked",
+        "pinSet": "PIN set",
+        "signedOutPin": "Signed out"
       },
       "records": {
         "session": "Email and password",
         "trustedDevice": "Authenticator code · remembered for 30 days",
         "setting": "{name}: {state}",
         "merge": "{merged} → {kept}",
-        "notDuplicate": "{a} ≠ {b}"
+        "notDuplicate": "{a} ≠ {b}",
+        "screenLock": "PIN lock",
+        "staffPin": "Lock-screen PIN",
+        "pinAttempts": "Too many wrong PINs"
       },
       "resources": {
         "patient_record": "records",
@@ -1038,5 +1046,26 @@
     "lostDevice": "Lost your phone? Ask your clinic owner to reset your authenticator from the Staff page.",
     "signOut": "Sign out",
     "locked": "Too many wrong codes. Try again in 15 minutes, or ask your clinic owner to reset your authenticator."
+  },
+  "lock": {
+    "heading": "Screen locked",
+    "prompt": "{name}, enter your 4-digit PIN to continue.",
+    "digitsEntered": "{count} of 4 digits entered",
+    "checking": "Checking",
+    "deleteDigit": "Delete a digit",
+    "wrongPin": "Wrong PIN. {left, plural, one {# try} other {# tries}} left.",
+    "unlockFailed": "Couldn't check the PIN. Try again.",
+    "notYou": "Not you? Sign out",
+    "lock": "Lock",
+    "setPin": "Set your PIN",
+    "changePin": "Change PIN",
+    "setPinPrompt": "4 digits you'll type to unlock this screen. Not 1111 or 1234: something only you know.",
+    "newPin": "New PIN",
+    "confirmPin": "Type it again",
+    "savePin": "Save PIN",
+    "pinsDontMatch": "The two PINs don't match.",
+    "pinFourDigits": "Use exactly 4 digits.",
+    "pinTooEasy": "That PIN is too easy to guess. Choose another.",
+    "pinSaved": "PIN saved. Use Lock when you step away."
   }
 }

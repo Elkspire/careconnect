@@ -30,6 +30,10 @@ export interface MeResponse {
     fullName: string;
     verificationStatus: string;
   } | null;
+  /** A lock-screen PIN is set (the front desk can lock). */
+  hasPin?: boolean;
+  /** This sign-in session's screen is locked: show the PIN pad. */
+  screenLocked?: boolean;
   clinicStaff: Array<{
     clinicId: string;
     clinicSlug: string;
@@ -127,7 +131,7 @@ export class AuthService {
     userId: string,
     origin: RequestOrigin,
     action: AuditAction,
-    resourceType: 'session' | 'trusted_device',
+    resourceType: 'session' | 'trusted_device' | 'screen_lock' | 'staff_pin',
     metadata: Record<string, unknown> = {},
   ): Promise<void> {
     const branches = await this.db

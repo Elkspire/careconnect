@@ -48,6 +48,8 @@ export interface AuthenticatedUser {
   id: string;
   phone?: string;
   email?: string;
+  /** The auth.sessions row: what a screen lock applies to. */
+  sessionId?: string;
 }
 
 declare module 'express' {
@@ -132,6 +134,7 @@ export class SupabaseAuthGuard implements CanActivate {
       id: payload.sub,
       phone: payload.phone,
       email: payload.email,
+      sessionId: payload.session_id,
     };
     return true;
   }
