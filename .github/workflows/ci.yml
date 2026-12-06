@@ -58,7 +58,7 @@ jobs:
       # Mailpit stays on: inviting staff and registering patients at the front
       # desk send a Supabase invite email, which fails without a mail server.
       - name: Start local Supabase (applies migrations + seed)
-        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,postgres-meta,supavisor
+        run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,supavisor
       - name: Point the API at local Supabase
         run: |
           eval "$(supabase status -o env)"

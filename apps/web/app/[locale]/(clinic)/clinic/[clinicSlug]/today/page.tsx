@@ -24,6 +24,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
+import { LiveQueue } from "@/components/live-queue";
 
 const wideInputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -309,6 +310,7 @@ export default async function ClinicTodayPage(
           </Card>
         </>
       )}
+      <LiveQueue branchId={ clinicId } />
     </div>
   );
 }
