@@ -40,6 +40,8 @@ interface World {
   sending?: (event: string) => Promise<void>;
   /** The guarded UPDATE matches nothing: someone changed the row first. */
   lostRace?: boolean;
+  /** The database refuses the write: it would double-book the doctor. */
+  dbRefuses?: boolean;
 }
 
 const rowOf = (table: Table, values: Record<string, unknown>) =>
@@ -115,6 +117,18 @@ function setup(world: World = {}) {
 
   const db = drizzle((sql, params) => {
     queries.push({ sql, params });
+    if (world.dbRefuses && /^(insert into|update) "appointments"/.test(sql)) {
+      // What postgres-js reports for an exclusion constraint.
+      return Promise.reject(
+        Object.assign(
+          new Error('conflicting key value violates exclusion constraint'),
+          {
+            code: '23P01',
+            constraint_name: 'appointments_no_double_booking',
+          },
+        ),
+      );
+    }
     return Promise.resolve({ rows: answer(sql) });
   });
   // The proxy driver has no transactions; mark where one starts and ends.
@@ -253,6 +267,14 @@ describe('BookingService', () => {
       expect(t.events).toEqual([]);
     });
 
+    it('reads the database refusing a double booking as the slot being taken', async () => {
+      const t = setup({ dbRefuses: true });
+      await expect(t.book(at('09:20'))).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(t.events).toEqual([]);
+    });
+
     it('404s where the practitioner does not practise', async () => {
       const t = setup({ practises: false });
       await expect(t.book(at('09:20'))).rejects.toBeInstanceOf(
@@ -296,6 +318,14 @@ describe('BookingService', () => {
       )!;
       expect(busy.sql).toContain('"appointments"."id" <> ');
       expect(busy.params).toContain('appointment-1');
+    });
+
+    it('reads the database refusing a double booking as the slot being taken', async () => {
+      const t = setup({ dbRefuses: true });
+      await expect(t.reschedule(PATIENT, at('09:40'))).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(t.events).toEqual([]);
     });
 
     it('refuses a time availability would not offer', async () => {

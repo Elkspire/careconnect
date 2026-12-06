@@ -11,6 +11,7 @@ import {
 import {
   createPatient,
   createTestApp,
+  freeVisitWindow,
   SEED,
   type TestApp,
   tokens,
@@ -288,15 +289,17 @@ describe('Patients list: registering, filters, favourites, export (e2e)', () => 
       city: 'Islamabad',
     });
 
-    const start = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const when = await freeVisitWindow(
+      t,
+      new Date(Date.now() - 2 * 60 * 60 * 1000),
+    );
     const [appt] = await t.db
       .insert(appointments)
       .values({
         clinicId: SEED.clinicId,
         practitionerId: SEED.doctorId,
         patientId: household.patientId,
-        scheduledStart: start,
-        scheduledEnd: new Date(start.getTime() + 20 * 60 * 1000),
+        ...when,
         status: 'checked_in',
       })
       .returning({ id: appointments.id });

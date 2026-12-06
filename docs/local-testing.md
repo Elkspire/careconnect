@@ -191,5 +191,17 @@ their own users and don't depend on the demo data.
   talking to different databases, usually because they were started with plain
   `pnpm dev` (which uses the `.env` files, i.e. staging). Use `pnpm dev:local`.
 - **Demo data fails to load after pulling new migrations**: `pnpm dev:local --reset`.
+- **Migration 0039 stops with "pair(s) of active appointments overlap"**: the
+  database now refuses double bookings, and some already exist. Find them
+  (Supabase Studio → SQL editor):
+  ```sql
+  select a.id, b.id, a.scheduled_start, b.scheduled_start
+  from appointments a join appointments b
+    on b.practitioner_id = a.practitioner_id and b.branch_id = a.branch_id and b.id > a.id
+   and b.scheduled_start < a.scheduled_end and a.scheduled_start < b.scheduled_end
+  where a.status in ('booked', 'checked_in') and b.status in ('booked', 'checked_in');
+  ```
+  Cancel or move one of each pair, then run the migration again. Locally,
+  `pnpm dev:local --reset` also works.
 - **A demo account's password is wrong**: run `pnpm dev:local --seed` to reset the demo accounts.
 - **No email in Mailpit**: Supabase reads `config.toml` only when it starts; run `supabase stop`, then `pnpm dev:local`.
