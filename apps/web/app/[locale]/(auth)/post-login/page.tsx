@@ -45,6 +45,12 @@ export default async function PostLoginPage(props: PageProps<"/[locale]/post-log
 
   const toClinic = (s: ClinicStaffRow) => redirect(staffHome(s));
 
+  // A platform admin who is nothing else (no clinic, no patient or
+  // practitioner profile) has one place to go, whichever card they picked.
+  if (me.isPlatformAdmin && !me.patient && !me.practitioner && active.length === 0) {
+    redirect("/admin/practitioners");
+  }
+
   if (roleHint === "staff" && receptionistClinic) {
     toClinic(receptionistClinic);
   }

@@ -11,6 +11,7 @@ export interface MeResponse {
   hasPin?: boolean;
   /** This sign-in session's screen is locked: only the PIN pad until it's entered. */
   screenLocked?: boolean;
+  isPlatformAdmin?: boolean;
   clinicStaff: Array<{
     clinicId: string;
     clinicSlug: string;

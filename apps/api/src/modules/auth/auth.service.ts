@@ -12,6 +12,7 @@ import {
   clinics,
   organisationSettings,
   patients,
+  platformAdmins,
   practitioners,
 } from '../../common/database/schema';
 import { hasPassedSecondStep } from '../../common/security/second-step';
@@ -34,6 +35,8 @@ export interface MeResponse {
   hasPin?: boolean;
   /** This sign-in session's screen is locked: show the PIN pad. */
   screenLocked?: boolean;
+  /** A CareConnect platform admin (platform_admins): lands on the admin panel. */
+  isPlatformAdmin: boolean;
   clinicStaff: Array<{
     clinicId: string;
     clinicSlug: string;
@@ -62,7 +65,7 @@ export class AuthService {
     userId: string,
     deviceToken?: string,
   ): Promise<Omit<MeResponse, 'id' | 'phone' | 'email'>> {
-    const [patient, practitioner, staffRows] = await Promise.all([
+    const [patient, practitioner, staffRows, admin] = await Promise.all([
       this.db
         .select({
           id: patients.id,
@@ -103,6 +106,12 @@ export class AuthService {
           eq(organisationSettings.organisationId, clinics.organisationId),
         )
         .where(eq(clinicStaff.userId, userId)),
+      this.db
+        .select({ id: platformAdmins.id })
+        .from(platformAdmins)
+        .where(eq(platformAdmins.id, userId))
+        .limit(1)
+        .then((rows) => rows[0] ?? null),
     ]);
 
     // Only looked up when some branch asks for it.
@@ -113,6 +122,7 @@ export class AuthService {
     return {
       patient,
       practitioner,
+      isPlatformAdmin: !!admin,
       clinicStaff: staffRows.map(
         ({ revokedPermissions, requireSecondStep, ...row }) => ({
           ...row,
