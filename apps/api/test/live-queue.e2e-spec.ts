@@ -154,15 +154,20 @@ describe('Live queue (e2e)', () => {
   it('carries no patient data', async () => {
     const since = await dbNow();
     await bookFirstSlot(t, patient, DATE);
-    const rows = await t.db.execute<{ payload: Record<string, unknown> }>(sql`
-      select payload from realtime.messages
+    const rows = await t.db.execute<{
+      id: string;
+      payload: Record<string, unknown>;
+    }>(sql`
+      select id::text as id, payload from realtime.messages
       where topic = ${topic(SEED.clinicId)} and inserted_at >= ${since}::timestamptz
     `);
     expect(rows.length).toBeGreaterThan(0);
-    for (const { payload } of rows) {
-      // Only which table changed: no ids, names or statuses.
-      expect(Object.keys(payload)).toEqual(['source']);
-      expect(typeof payload.source).toBe('string');
+    for (const { id, payload } of rows) {
+      // Only which table changed: no patient, appointment or status.
+      // realtime.send adds the message's own id; nothing else is allowed.
+      const { id: messageId, ...rest } = payload;
+      expect(rest).toEqual({ source: expect.any(String) as unknown });
+      if (messageId !== undefined) expect(messageId).toBe(id);
     }
   });
 
@@ -220,8 +225,8 @@ describe('Live queue (e2e)', () => {
   });
 
   it('browsers can’t send on a branch’s channel', async () => {
-    await expect(
-      t.db.transaction(async (tx) => {
+    const error: unknown = await t.db
+      .transaction(async (tx) => {
         await tx.execute(sql`set local role authenticated`);
         await tx.execute(sql`select
           set_config('request.jwt.claims', ${JSON.stringify({ sub: SEED.doctorId, role: 'authenticated' })}, true),
@@ -230,7 +235,15 @@ describe('Live queue (e2e)', () => {
           insert into realtime.messages (topic, extension, event, payload, private)
           values (${topic(SEED.clinicId)}, 'broadcast', 'changed', '{}'::jsonb, true)
         `);
-      }),
-    ).rejects.toThrow(/row-level security|permission denied/);
+      })
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    // drizzle wraps it as "Failed query: ..."; Postgres's reason is the cause.
+    expect(error).toBeInstanceOf(Error);
+    expect(String((error as Error).cause)).toMatch(
+      /row-level security|permission denied/,
+    );
   });
 });
