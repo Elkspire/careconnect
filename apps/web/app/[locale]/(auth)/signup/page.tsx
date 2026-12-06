@@ -96,7 +96,7 @@ export default function SignUpPage() {
                 <label
                   key={value}
                   className={`cursor-pointer rounded-xl border-2 p-4 text-center text-sm font-semibold transition ${
-                    role === value ? "border-primary-600 bg-primary-50 text-primary-900" : "border-border text-text hover:border-primary-300"
+                    role === value ? "border-primary-600 bg-primary-50 text-primary-900" : "border-border text-text hover:border-primary-600"
                   }`}
                 >
                   <input type="radio" name="role" value={value} checked={role === value} onChange={() => setRole(value)} className="sr-only" />
