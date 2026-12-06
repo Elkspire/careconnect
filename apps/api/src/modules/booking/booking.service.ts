@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -12,7 +13,7 @@ import type {
   JoinWaitlistInput,
   RescheduleAppointmentInput,
 } from '@careconnect/validation';
-import { staffPermissions } from '@careconnect/shared-types';
+import { staffPermissions, type VisitType } from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   and,
@@ -39,6 +40,7 @@ import {
   practitionerClinic,
   practitionerLeave,
   practitioners,
+  scheduleBlocks,
   waitlistEntries,
 } from '../../common/database/schema';
 import {
@@ -56,8 +58,10 @@ import {
   computeAvailableSlots,
   type DayAvailability,
   toClinicDateString,
+  type WeeklyBreak,
   type WeeklyTimings,
 } from './availability';
+import { offeredVisitTypes } from './visit-types';
 
 /** Statuses that occupy a slot and therefore block new bookings. */
 const ACTIVE_APPOINTMENT_STATUSES = ['booked', 'checked_in'] as const;
@@ -73,6 +77,7 @@ interface SlotParams {
   practitionerId: string;
   clinicId: string;
   scheduledStart: Date;
+  visitType: VisitType;
   /** The appointment being moved, which must not block its own new time. */
   excludeAppointmentId?: string;
 }
@@ -87,7 +92,15 @@ export class BookingService {
 
   async getAvailability(query: AvailabilityQuery) {
     const practice = await this.getPracticeOrThrow(this.db, query);
-    return this.computeAvailability(this.db, practice, query);
+    const visitType = query.visitType ?? 'in_clinic';
+    const offered = await offeredVisitTypes(this.db, practice);
+    if (!offered.some((o) => o.visitType === visitType)) {
+      throw new BadRequestException({
+        code: 'visit_type_not_offered',
+        message: 'This doctor does not offer this visit type here',
+      });
+    }
+    return this.computeAvailability(this.db, practice, query, visitType);
   }
 
   private async getPracticeOrThrow(
@@ -117,12 +130,13 @@ export class BookingService {
     db: Database | Transaction,
     practice: PracticeConfig,
     query: { fromDate: string; toDate: string },
+    visitType: VisitType,
     excludeAppointmentId?: string,
   ): Promise<DayAvailability[]> {
     const fromStart = new Date(`${query.fromDate}T00:00:00+05:00`);
     const toEnd = new Date(`${query.toDate}T23:59:59+05:00`);
 
-    const [busy, leave] = await Promise.all([
+    const [busy, leave, blocks] = await Promise.all([
       db
         .select({
           scheduledStart: appointments.scheduledStart,
@@ -157,6 +171,20 @@ export class BookingService {
             ),
           ),
         ),
+      db
+        .select({
+          startsAt: scheduleBlocks.startsAt,
+          endsAt: scheduleBlocks.endsAt,
+        })
+        .from(scheduleBlocks)
+        .where(
+          and(
+            eq(scheduleBlocks.practitionerId, practice.practitionerId),
+            eq(scheduleBlocks.clinicId, practice.clinicId),
+            lte(scheduleBlocks.startsAt, toEnd),
+            gte(scheduleBlocks.endsAt, fromStart),
+          ),
+        ),
     ]);
 
     return computeAvailableSlots({
@@ -170,6 +198,9 @@ export class BookingService {
         end: b.scheduledEnd,
       })),
       leaveRanges: leave,
+      breaks: (practice.breaks as WeeklyBreak[] | null) ?? [],
+      blockedRanges: blocks.map((b) => ({ start: b.startsAt, end: b.endsAt })),
+      visitType,
     });
   }
 
@@ -182,13 +213,15 @@ export class BookingService {
     }
 
     const scheduledStart = new Date(input.scheduledStart);
+    const visitType = input.visitType ?? 'in_clinic';
     const row = await this.withOpenSlot(
       {
         practitionerId: input.practitionerId,
         clinicId: input.clinicId,
         scheduledStart,
+        visitType,
       },
-      async (tx, scheduledEnd) => {
+      async (tx, scheduledEnd, fee) => {
         const [inserted] = await tx
           .insert(appointments)
           .values({
@@ -202,6 +235,9 @@ export class BookingService {
             clinicId: input.clinicId,
             scheduledStart,
             scheduledEnd,
+            visitType,
+            fee: String(fee),
+            visitAddress: visitType === 'home' ? input.visitAddress : null,
             status: 'booked',
             bookedByUserId: callerId,
           })
@@ -247,6 +283,7 @@ export class BookingService {
         practitionerId: appointment.practitionerId,
         clinicId: appointment.clinicId,
         scheduledStart,
+        visitType: appointment.visitType,
         excludeAppointmentId: appointment.id,
       },
       async (tx, scheduledEnd) => {
@@ -360,6 +397,9 @@ export class BookingService {
         scheduledEnd: appointments.scheduledEnd,
         status: appointments.status,
         cancellationReason: appointments.cancellationReason,
+        visitType: appointments.visitType,
+        fee: appointments.fee,
+        visitAddress: appointments.visitAddress,
       })
       .from(appointments)
       .innerJoin(
@@ -596,7 +636,7 @@ export class BookingService {
    */
   private withOpenSlot<T>(
     params: SlotParams,
-    write: (tx: Transaction, scheduledEnd: Date) => Promise<T>,
+    write: (tx: Transaction, scheduledEnd: Date, fee: number) => Promise<T>,
   ): Promise<T> {
     const lockKey = `${params.practitionerId}:${params.clinicId}`;
     const date = toClinicDateString(params.scheduledStart);
@@ -607,17 +647,27 @@ export class BookingService {
         sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
       );
       const practice = await this.getPracticeOrThrow(tx, params);
+      const offer = (await offeredVisitTypes(tx, practice)).find(
+        (o) => o.visitType === params.visitType,
+      );
+      if (!offer) {
+        throw new BadRequestException({
+          code: 'visit_type_not_offered',
+          message: 'This doctor does not offer this visit type here',
+        });
+      }
       const [day] = await this.computeAvailability(
         tx,
         practice,
         { fromDate: date, toDate: date },
+        params.visitType,
         params.excludeAppointmentId,
       );
       const slot = day?.slots.find((s) => s.start === start);
       if (!slot) {
         throw new ConflictException('This slot is not available');
       }
-      return write(tx, new Date(slot.end));
+      return write(tx, new Date(slot.end), offer.fee);
     });
     return run.catch((err: unknown) => {
       if (violatesConstraint(err, NO_DOUBLE_BOOKING)) {

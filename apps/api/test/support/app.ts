@@ -180,7 +180,7 @@ export async function releaseAppointments(
 /**
  * A visit window for the seeded doctor at the seeded clinic, as near
  * `around` as possible but clear of every active appointment: the database
- * refuses double bookings (0039_no_double_booking.sql), and other suites
+ * refuses double bookings (0040_no_double_booking.sql), and other suites
  * and earlier runs leave theirs. It moves away from now (earlier for a
  * past visit, later for a future one), so a past visit stays past.
  */

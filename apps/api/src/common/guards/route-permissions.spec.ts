@@ -141,6 +141,10 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/practitioner-config`]: OWNER_ONLY,
   [`PUT ${C}/practitioner-config`]: OWNER_ONLY,
   [`POST ${C}/leave`]: OWNER_ONLY,
+  // One-off blocks in a doctor's diary: whoever runs the schedule.
+  [`GET ${C}/schedule-blocks`]: SCHEDULE,
+  [`POST ${C}/schedule-blocks`]: SCHEDULE,
+  [`DELETE ${C}/schedule-blocks/:blockId`]: SCHEDULE,
   [`GET ${C}/analytics`]: OWNER_ONLY,
   [`GET ${C}/security-settings`]: OWNER_ONLY,
   [`PUT ${C}/security-settings`]: OWNER_ONLY,

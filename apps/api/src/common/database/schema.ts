@@ -99,6 +99,13 @@ export const appointmentStatusEnum = pgEnum('appointment_status', [
   'cancelled',
   'no_show',
 ]);
+// Same values as packages/shared-types VISIT_TYPE.
+export const visitTypeEnum = pgEnum('visit_type', [
+  'in_clinic',
+  'video',
+  'audio',
+  'home',
+]);
 export const waitlistStatusEnum = pgEnum('waitlist_status', [
   'waiting',
   'offered',
@@ -645,6 +652,8 @@ export const practitionerClinic = pgTable(
     slotLengthMinutes: integer('slot_length_minutes').notNull(),
     dailyPatientCap: integer('daily_patient_cap'),
     timings: jsonb('timings').notNull().default({}),
+    // Weekly breaks (0038): [{ label, days, start, end }].
+    breaks: jsonb('breaks').notNull().default([]),
     isActive: boolean('is_active').notNull().default(true),
     // Added in 0002_cancellation_window.sql.
     cancellationWindowHours: integer('cancellation_window_hours')
@@ -658,6 +667,54 @@ export const practitionerClinic = pgTable(
     ),
     index('practitioner_clinic_clinic_idx').on(t.clinicId),
     index('practitioner_clinic_practitioner_idx').on(t.practitionerId),
+  ],
+);
+
+/**
+ * The visit types a doctor offers at a branch, each at its own fee. None
+ * at all (a row saved before 0038 by the seed, say) means in-clinic only
+ * at practitioner_clinic.consultation_fee, which otherwise holds the
+ * lowest of these fees.
+ */
+export const practiceVisitTypes = pgTable(
+  'practice_visit_types',
+  {
+    practitionerClinicId: uuid('practitioner_clinic_id')
+      .notNull()
+      .references(() => practitionerClinic.id, { onDelete: 'cascade' }),
+    visitType: visitTypeEnum('visit_type').notNull(),
+    fee: numeric('fee', { precision: 10, scale: 2 }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.practitionerClinicId, t.visitType] })],
+);
+
+/** One-off blocks in a doctor's diary at a branch (0038). */
+export const scheduleBlocks = pgTable(
+  'schedule_blocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    practitionerId: uuid('practitioner_id')
+      .notNull()
+      .references(() => practitioners.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    endsAt: timestamp('ends_at', { withTimezone: true }).notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('schedule_blocks_practitioner_idx').on(
+      t.practitionerId,
+      t.clinicId,
+      t.startsAt,
+    ),
   ],
 );
 
@@ -707,6 +764,11 @@ export const appointments = pgTable(
     }).notNull(),
     scheduledEnd: timestamp('scheduled_end', { withTimezone: true }).notNull(),
     status: appointmentStatusEnum('status').notNull().default('booked'),
+    // 0038: how the visit happens, the fee quoted at booking (null before
+    // 0038) and, for a home visit, the address.
+    visitType: visitTypeEnum('visit_type').notNull().default('in_clinic'),
+    fee: numeric('fee', { precision: 10, scale: 2 }),
+    visitAddress: text('visit_address'),
     bookedByUserId: uuid('booked_by_user_id').references(() => authUsers.id, {
       onDelete: 'set null',
     }),

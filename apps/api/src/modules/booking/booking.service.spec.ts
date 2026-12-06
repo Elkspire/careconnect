@@ -68,6 +68,7 @@ function setup(world: World = {}) {
       scheduledStart: world.scheduledStart ?? at('09:00'),
       scheduledEnd: twentyMinutesAfter(world.scheduledStart ?? at('09:00')),
       status: world.status ?? 'booked',
+      visitType: 'in_clinic',
       createdAt: NOW.toISOString(),
       updatedAt: NOW.toISOString(),
       ...over,

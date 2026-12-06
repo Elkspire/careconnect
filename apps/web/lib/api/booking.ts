@@ -5,6 +5,7 @@ import type {
   JoinWaitlistInput,
   RescheduleAppointmentInput,
 } from "@careconnect/validation";
+import type { VisitType } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import { apiFetch } from "./config";
 
@@ -24,6 +25,10 @@ export interface Appointment {
   scheduledEnd: string;
   status: string;
   cancellationReason: string | null;
+  visitType: VisitType;
+  /** The fee quoted at booking; null for appointments from before fees were kept. */
+  fee: string | null;
+  visitAddress: string | null;
 }
 
 export interface MyAppointment extends Appointment {
@@ -53,6 +58,7 @@ export async function getAvailability(query: AvailabilityQuery): Promise<DayAvai
     fromDate: query.fromDate,
     toDate: query.toDate,
   });
+  if (query.visitType) params.set("visitType", query.visitType);
   const res = await apiFetch(`/booking/availability?${params.toString()}`, {
     cache: "no-store",
   });

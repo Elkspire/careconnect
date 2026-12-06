@@ -7,6 +7,7 @@ import { SecuritySettingsService } from './security-settings.service';
 import { PatientCareService } from './patient-care.service';
 import { PatientMergeService } from './patient-merge.service';
 import { QuietHoursService } from './quiet-hours.service';
+import { ScheduleBlocksService } from './schedule-blocks.service';
 
 @Module({
   imports: [VaultModule, MedicalSummaryModule],
@@ -17,6 +18,7 @@ import { QuietHoursService } from './quiet-hours.service';
     PatientCareService,
     PatientMergeService,
     QuietHoursService,
+    ScheduleBlocksService,
   ],
   exports: [SecuritySettingsService],
 })

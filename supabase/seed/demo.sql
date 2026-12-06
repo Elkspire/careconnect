@@ -295,3 +295,31 @@ from demo, slot,
 -- A real booking made while testing may already hold one of these times:
 -- skip that demo booking rather than double-book the doctor.
 on conflict do nothing;
+
+-- ---- visit types, breaks ----
+-- Gulberg: in-clinic, video and audio, each at its own fee. Only when the
+-- owner hasn't set up anything beyond in-clinic, so their own changes stay.
+insert into public.practice_visit_types (practitioner_clinic_id, visit_type, fee)
+select pc.id, v.visit_type::public.visit_type, v.fee
+from public.practitioner_clinic pc
+cross join (values ('in_clinic', 2500), ('video', 1500), ('audio', 1000)) as v (visit_type, fee)
+where pc.practitioner_id = '11111111-1111-1111-1111-111111111111'
+  and pc.branch_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  and not exists (
+    select 1 from public.practice_visit_types x
+    where x.practitioner_clinic_id = pc.id and x.visit_type <> 'in_clinic'
+  )
+on conflict do nothing;
+
+-- DHA: a lunch & prayer break, Monday to Saturday. Not at Gulberg: the
+-- booking e2e tests count its open slots.
+update public.practitioner_clinic
+set breaks = '[{"label": "Lunch & prayer break", "days": ["mon", "tue", "wed", "thu", "fri", "sat"], "start": "13:00", "end": "14:00"}]'
+where practitioner_id = '11111111-1111-1111-1111-111111111111'
+  and branch_id = 'cccccccc-0000-0000-0000-0000000000d5'
+  and breaks = '[]'::jsonb;
+
+-- One of today's bookings is a video visit.
+update public.appointments
+set visit_type = 'video', fee = 1500
+where id = 'eeeeeeee-0000-0000-0000-000000000005';

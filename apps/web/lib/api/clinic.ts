@@ -1,5 +1,8 @@
 import type {
   CreateClinicInput,
+  CreateScheduleBlockInput,
+  ScheduleBreak,
+  VisitTypeFee,
   InviteStaffInput,
   RecordVitalsInput,
   UpsertMedicalSummaryInput,
@@ -17,6 +20,7 @@ import type {
   PatientAcuity,
   PatientPayer,
   PatientStatus,
+  VisitType,
 } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import type { MedicalSummary } from "./medical-summary";
@@ -48,6 +52,9 @@ export interface TodayAppointment {
   patientId: string;
   patientFullName: string;
   patientPhone: string | null;
+  visitType: VisitType;
+  /** Where to go, for a home visit. */
+  visitAddress: string | null;
 }
 
 /** The practice's own notes on a patient (shared by its branches). */
@@ -582,12 +589,55 @@ export async function attachRecord(
 export interface PractitionerConfig {
   clinicId: string;
   practitionerId: string;
+  /** The lowest fee offered: the directory's "from" fee. */
   consultationFee: number;
+  /** What can be booked, each at its own fee. */
+  visitTypes: VisitTypeFee[];
   slotLengthMinutes: number;
   dailyPatientCap: number | null;
   timings: WeeklyTimings;
+  breaks: ScheduleBreak[];
   isActive: boolean;
   cancellationWindowHours: number;
+}
+
+/** A one-off block in a doctor's diary, with any bookings already inside it. */
+export interface ScheduleBlock {
+  id: string;
+  practitionerId: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  clashes: Array<{ appointmentId: string; scheduledStart: string; patientName: string }>;
+}
+
+/** A doctor's upcoming blocks at this clinic (default: the caller's own). */
+export async function listScheduleBlocks(
+  clinicId: string,
+  practitionerId?: string,
+): Promise<ScheduleBlock[]> {
+  const query = practitionerId ? `?practitionerId=${encodeURIComponent(practitionerId)}` : "";
+  const res = await authedFetch(`/clinics/${clinicId}/schedule-blocks${query}`);
+  return parseJsonOrThrow(res, "List schedule blocks");
+}
+
+export async function createScheduleBlock(
+  clinicId: string,
+  input: CreateScheduleBlockInput,
+): Promise<ScheduleBlock> {
+  const res = await authedFetch(`/clinics/${clinicId}/schedule-blocks`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Block time");
+}
+
+export async function deleteScheduleBlock(clinicId: string, blockId: string): Promise<void> {
+  const res = await authedFetch(
+    `/clinics/${clinicId}/schedule-blocks/${encodeURIComponent(blockId)}`,
+    { method: "DELETE" },
+  );
+  if (!res.ok) await parseJsonOrThrow(res, "Remove block");
 }
 
 /** The signed-in owner's own config at this clinic, or null if never set. */

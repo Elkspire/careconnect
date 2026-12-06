@@ -24,6 +24,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
+import { LiveQueue } from "@/components/live-queue";
 
 const wideInputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -35,8 +36,9 @@ export default async function ClinicTodayPage(
 ) {
   const { locale, clinicSlug } = await props.params;
   const notice = auditNoticeFrom((await props.searchParams).audit);
-  const [t, staffCtx] = await Promise.all([
+  const [t, tVisit, staffCtx] = await Promise.all([
     getTranslations("clinic"),
+    getTranslations("visitTypes"),
     resolveClinicStaffBySlug(clinicSlug),
   ]);
   if (!staffCtx) {
@@ -201,12 +203,22 @@ export default async function ClinicTodayPage(
                     {String(i + 1).padStart(2, "0")}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <b className="block truncate font-semibold text-text">
-                      {appt.patientFullName}
+                    <b className="flex items-center gap-2 font-semibold text-text">
+                      <span className="truncate">{appt.patientFullName}</span>
+                      {appt.visitType !== "in_clinic" && (
+                        <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">
+                          {tVisit(appt.visitType)}
+                        </span>
+                      )}
                     </b>
                     <small className="block truncate text-xs text-text-muted">
                       {formatClinicTime(appt.scheduledStart, locale)} · {appt.patientPhone}
                     </small>
+                    {appt.visitType === "home" && appt.visitAddress && (
+                      <small className="block truncate text-xs text-text-muted">
+                        {appt.visitAddress}
+                      </small>
+                    )}
                   </div>
                   {appt.status === "checked_in" ? (
                     <StatusBadge kind="appointment" status="checked_in" label={t("checkedIn")} />
@@ -298,6 +310,7 @@ export default async function ClinicTodayPage(
           </Card>
         </>
       )}
+      <LiveQueue branchId={ clinicId } />
     </div>
   );
 }

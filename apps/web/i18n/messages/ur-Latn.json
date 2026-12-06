@@ -36,7 +36,8 @@
     "feeLabel": "Fee",
     "viewProfile": "Profile dekhein",
     "empty": "Is search ke liye koi doctor nahin mila.",
-    "resultCount": "{count, plural, =0 {Koi result nahin} one {# result} other {# results}}"
+    "resultCount": "{count, plural, =0 {Koi result nahin} one {# result} other {# results}}",
+    "feeFrom": "{fee} se shuru"
   },
   "practitionerProfile": {
     "notFound": "Yeh doctor nahin mil saka.",
@@ -149,7 +150,9 @@
     "bookingError": {
       "unavailable": "Yeh waqt available nahin hai. Barah-e-karam koi khali slot chunein.",
       "window": "Appointment ka waqt bohat qareeb hai, ise online tabdeel nahin kiya ja sakta. Barah-e-karam clinic ko call karein.",
-      "changed": "Is appointment mein ab tabdeeli nahin ho sakti."
+      "changed": "Is appointment mein ab tabdeeli nahin ho sakti.",
+      "address": "Ghar par visit ka pata likhein.",
+      "visitType": "Yeh doctor yahan is qism ka visit pesh nahin karte. Koi aur chunein."
     },
     "confirmBooking": "Booking confirm karein",
     "bookingConfirmed": "Appointment book ho gayi.",
@@ -194,7 +197,13 @@
     "save": "Mehfooz karein",
     "mobileLabel": "Mobile",
     "mobileHint": "SMS aur WhatsApp par appointment ki yaad dihaniyon ke liye. Sign in aap ki email se hota hai.",
-    "phoneInvalid": "Mobile number is tarah darj karein: 0300 1234567"
+    "phoneInvalid": "Mobile number is tarah darj karein: 0300 1234567",
+    "visitTypeLabel": "Visit ki qism",
+    "homeAddressLabel": "Ghar par visit ka pata",
+    "homeAddressHint": "Doctor kahan aayein, kisi nishani ke saath.",
+    "noVisitTypes": "Yeh doctor abhi yahan booking nahin le rahe.",
+    "visitAt": "Ghar par visit: {address}",
+    "feeQuoted": "Fees {fee}"
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -356,8 +365,6 @@
       "setUpLink": "Apne kaam ke auqaat rakhein taa ke mareez aap se booking kar sakein →",
       "saved": "Kaam ke auqaat save ho gaye. Mareez ab yeh waqt book kar sakte hain.",
       "bookingHeading": "Booking settings",
-      "feeLabel": "Consultation fee (Rs.)",
-      "feeHint": "Booking se pehle mareezon ko dikhayi jaati hai.",
       "slotLengthLabel": "Appointment ka dauraniya",
       "slotLengthHint": "Har din ke auqaat isi dauraniye ke slots mein taqseem hote hain.",
       "minutes": "{count} minute",
@@ -382,7 +389,37 @@
       "rangeEnd": "{day} nashist {n} khatam",
       "errorHalfRange": "{day}: shuru aur khatam dono ka waqt likhein, ya dono khaali karein.",
       "errorNoTimes": "{day} khula chuna gaya hai lekin koi waqt nahin. Waqt shaamil karein ya din se nishaan hata dein.",
-      "save": "Kaam ke auqaat save karein"
+      "save": "Kaam ke auqaat save karein",
+      "visitTypesHeading": "Visit ki aqsaam aur fees",
+      "visitTypesHint": "Jo aap is clinic par dete hain use chunein. Har ek ki apni fees hai, jo mareez booking se pehle dekhte hain.",
+      "feeFor": "{type} ki fees (Rs)",
+      "errorNoVisitType": "Kam az kam ek qism ka visit pesh karein.",
+      "errorFee": "{type} ki fees likhein.",
+      "sittingTypes": "Visit ki aqsaam, {day} nishist {n}",
+      "sittingAny": "Kisi bhi qism ka visit",
+      "sittingInClinic": "Sirf clinic mein",
+      "sittingOnline": "Sirf video aur audio",
+      "sittingHome": "Sirf ghar par visit",
+      "errorSittingType": "{day}: ek nishist aisi qism tak mehdood hai jo aap pesh nahin karte.",
+      "breaksHeading": "Waqfay",
+      "breaksHint": "Yeh har hafte dohraaye jaate hain. Waqfay ke dauran koi booking nahin ho sakti, jaise khana aur namaz, ya Jummah.",
+      "breakName": "Naam",
+      "breakNamePlaceholder": "Khane aur namaz ka waqfa",
+      "breakFrom": "Se",
+      "breakTo": "Tak",
+      "breakDays": "Din",
+      "breakDay": "{day}, waqfa {n}",
+      "errorBreak": "Waqfa {n}: naam, shuru aur khatam hone ka waqt, aur kam az kam ek din dein.",
+      "errorBreakOrder": "Waqfa {n} shuru hone ke baad khatam hona chahiye.",
+      "daysShort": {
+        "mon": "Peer",
+        "tue": "Mangal",
+        "wed": "Budh",
+        "thu": "Jumeraat",
+        "fri": "Juma",
+        "sat": "Hafta",
+        "sun": "Itwaar"
+      }
     },
     "dayLabel": "Din",
     "patientLabel": "Mareez",
@@ -751,7 +788,26 @@
       "emailRequired": "Naye gharane ke liye email zaroori hai: yahi in ka sign in hai.",
       "emailHasAccount": "Is email ka CareConnect account pehle se hai. Mareez se isi se booking karne ko kahein, ya yahan kisi khandani account se jorein."
     },
-    "inviteEmailHint": "Woh isi email se sign in karenge."
+    "inviteEmailHint": "Woh isi email se sign in karenge.",
+    "blocks": {
+      "heading": "Band waqt",
+      "intro": "Aap ki diary se ek baar ka waqt, jaise operation ya meeting. Mareez yeh waqt book nahin kar sakte. Us waqt pehle se booked appointments barqarar rehti hain, aur muntaqil karne ke liye yahan likhi hain.",
+      "none": "Koi waqt band nahin.",
+      "date": "Tareekh",
+      "from": "Se",
+      "to": "Tak",
+      "reason": "Wajah",
+      "reasonPlaceholder": "OT — elective C-section",
+      "add": "Waqt band karein",
+      "remove": "Hatayein",
+      "removeLabel": "Band waqt hatayein: {reason}",
+      "clashes": "Is waqt mein {count, plural, one {# booked appointment} other {# booked appointments}} hain. Waqt badlein ya call karein:",
+      "added": "Waqt band kar diya gaya.",
+      "removed": "Band waqt hata diya gaya.",
+      "errorOrder": "Band waqt shuru hone ke baad khatam hona chahiye.",
+      "errorMissing": "Tareekh, shuru aur khatam hone ka waqt, aur wajah dein.",
+      "errorPast": "Yeh waqt guzar chuka hai."
+    }
   },
   "notifications": {
     "heading": "Notifications",
@@ -1067,5 +1123,11 @@
     "pinFourDigits": "Bilkul 4 hindse istemal karein.",
     "pinTooEasy": "Yeh PIN aasani se andaza lagaya ja sakta hai. Koi aur chunein.",
     "pinSaved": "PIN mehfooz ho gaya. Uthte waqt lock kar dein."
+  },
+  "visitTypes": {
+    "in_clinic": "Clinic mein",
+    "video": "Video",
+    "audio": "Audio call",
+    "home": "Ghar par visit"
   }
 }

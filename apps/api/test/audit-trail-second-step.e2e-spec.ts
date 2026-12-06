@@ -363,7 +363,13 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
     });
 
     it('filters by kind, person and day, a page at a time', async () => {
-      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const day = new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString(
+        'en-CA',
+        { timeZone: 'Asia/Karachi' },
+      );
+      // Just after midnight in Pakistan (still the previous day in UTC), so
+      // the day filter must count the whole Pakistan day, not from 5am.
+      const yesterday = new Date(`${day}T00:02:00+05:00`);
       await t.db.insert(auditLog).values(
         Array.from({ length: 55 }, (_, i) => ({
           actorUserId: staff.id,
@@ -376,9 +382,6 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
         })),
       );
       try {
-        const day = yesterday.toLocaleDateString('en-CA', {
-          timeZone: 'Asia/Karachi',
-        });
         const query = `?category=views&actorUserId=${staff.id}&from=${day}&to=${day}`;
         const first = await trail(query);
         expect(first.entries).toHaveLength(50);

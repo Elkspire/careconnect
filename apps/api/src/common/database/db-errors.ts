@@ -1,4 +1,4 @@
-/** The database's own guard against double-booking (0039_no_double_booking.sql). */
+/** The database's own guard against double-booking (0040_no_double_booking.sql). */
 export const NO_DOUBLE_BOOKING = 'appointments_no_double_booking';
 
 /**

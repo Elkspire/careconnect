@@ -139,16 +139,15 @@ export class AuditLogService {
     if (filters.actorUserId) {
       conditions.push(eq(auditLog.actorUserId, filters.actorUserId));
     }
+    // A bare date means the whole day, in Pakistan time. (new Date() alone
+    // would read it as UTC midnight, 5am in Pakistan, and skip the night.)
     if (filters.from) {
-      // A bare date means from the start of that day, in Pakistan time (as
-      // a plain Date it would be midnight UTC: 5 am there).
       const from = /^\d{4}-\d{2}-\d{2}$/.test(filters.from)
-        ? new Date(`${filters.from}T00:00:00+05:00`)
+        ? new Date(`${filters.from}T00:00:00.000+05:00`)
         : new Date(filters.from);
       conditions.push(gte(auditLog.createdAt, from));
     }
     if (filters.to) {
-      // A bare date means the whole day, in Pakistan time.
       const to = /^\d{4}-\d{2}-\d{2}$/.test(filters.to)
         ? new Date(`${filters.to}T23:59:59.999+05:00`)
         : new Date(filters.to);
