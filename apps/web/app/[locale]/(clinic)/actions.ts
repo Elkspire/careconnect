@@ -1,13 +1,17 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
+  MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
   normalizePhone,
   WEEKDAY_KEYS,
+  type ScheduleBreak,
+  type VisitTypeFee,
+  type WeekdayKey,
   type WeeklyTimings,
 } from "@careconnect/validation";
 import {
@@ -18,6 +22,7 @@ import {
   PATIENT_ACUITY,
   PATIENT_PAYER,
   STAFF_PERMISSION_KEY,
+  VISIT_TYPE,
   type AssignableStaffRole,
   type BloodGroup,
   type StaffPermissionKey,
@@ -45,6 +50,8 @@ import {
   upsertFamilyMemberMedicalSummary,
   upsertPatientMedicalSummary,
   upsertPractitionerConfig,
+  createScheduleBlock,
+  deleteScheduleBlock,
   updateQuietHours,
 } from "@/lib/api/clinic";
 import {
@@ -55,6 +62,8 @@ import {
 } from "@/lib/api/clinical";
 import { reportReview } from "@/lib/api/reviews";
 import { deleteVerificationDocument, uploadVerificationDocument } from "@/lib/api/verification";
+import { sittingVisitTypes } from "@/lib/schedule-sittings";
+import { PRACTITIONER_PROFILE_TAG } from "@/lib/api/directory";
 
 /** One item per non-empty line — how the medical summary form's textareas encode a string list. */
 function linesToList(raw: FormDataEntryValue | null): string[] {
@@ -427,11 +436,14 @@ export async function deleteVerificationDocumentAction(
 }
 
 /**
- * The Working hours form posts, per weekday, an "open" checkbox plus up to
- * two start/end pairs (e.g. a morning and an evening sitting). Closed days
- * and blank pairs are dropped; a half-filled pair or an open day with no
- * times is sent back with a message rather than silently ignored, since
- * either would quietly remove bookable slots the doctor thinks they have.
+ * The Working hours form posts:
+ * - per visit type, an "offer" checkbox and a fee;
+ * - per weekday, an "open" checkbox plus up to two sittings (e.g. morning
+ *   and evening), each with start/end and which visit types it takes;
+ * - up to MAX_SCHEDULE_BREAKS weekly breaks: name, start/end and days.
+ * Closed days and blank rows are dropped; anything half-filled is sent back
+ * with a message rather than silently ignored, since either would quietly
+ * change what patients can book.
  */
 export async function saveWorkingHoursAction(
   locale: string,
@@ -439,10 +451,28 @@ export async function saveWorkingHoursAction(
   clinicId: string,
   formData: FormData,
 ): Promise<void> {
-  const t = await getTranslations({ locale, namespace: "clinic.workingHours" });
+  const [t, tVisit] = await Promise.all([
+    getTranslations({ locale, namespace: "clinic.workingHours" }),
+    getTranslations({ locale, namespace: "visitTypes" }),
+  ]);
   const schedulePage = `/clinic/${clinicSlug}/schedule`;
   const fail = (message: string) =>
     redirect(`${schedulePage}?error=${encodeURIComponent(message)}`);
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+
+  const visitTypes: VisitTypeFee[] = [];
+  for (const visitType of VISIT_TYPE) {
+    if (formData.get(`visit.${visitType}`) !== "on") continue;
+    const fee = text(`visit.${visitType}.fee`);
+    if (!fee || !Number.isFinite(Number(fee)) || Number(fee) < 0) {
+      fail(t("errorFee", { type: tVisit(visitType) }));
+    }
+    visitTypes.push({ visitType, fee: Number(fee) });
+  }
+  if (visitTypes.length === 0) {
+    fail(t("errorNoVisitType"));
+  }
+  const offered = new Set(visitTypes.map((v) => v.visitType));
 
   const timings = {} as WeeklyTimings;
   for (const day of WEEKDAY_KEYS) {
@@ -452,29 +482,51 @@ export async function saveWorkingHoursAction(
       continue;
     }
     for (const n of [1, 2]) {
-      const start = String(formData.get(`${day}.start${n}`) ?? "");
-      const end = String(formData.get(`${day}.end${n}`) ?? "");
+      const start = text(`${day}.start${n}`);
+      const end = text(`${day}.end${n}`);
       if (!start && !end) continue;
       if (!start || !end) {
         fail(t("errorHalfRange", { day: dayName }));
       }
-      timings[day].push({ start, end });
+      const only = sittingVisitTypes(text(`${day}.types${n}`));
+      if (only && !only.some((v) => offered.has(v))) {
+        fail(t("errorSittingType", { day: dayName }));
+      }
+      timings[day].push(only ? { start, end, visitTypes: only } : { start, end });
     }
     if (timings[day].length === 0) {
       fail(t("errorNoTimes", { day: dayName }));
     }
   }
 
-  const dailyCapRaw = String(formData.get("dailyPatientCap") ?? "").trim();
+  const breaks: ScheduleBreak[] = [];
+  for (let n = 1; n <= MAX_SCHEDULE_BREAKS; n++) {
+    const label = text(`break${n}.label`);
+    const start = text(`break${n}.start`);
+    const end = text(`break${n}.end`);
+    // Blank rows tick Mon-Sat to start with; no name or times means unused.
+    if (!label && !start && !end) continue;
+    const days = WEEKDAY_KEYS.filter((d: WeekdayKey) => formData.get(`break${n}.${d}`) === "on");
+    if (!label || !start || !end || days.length === 0) {
+      fail(t("errorBreak", { n }));
+    }
+    if (end <= start) {
+      fail(t("errorBreakOrder", { n }));
+    }
+    breaks.push({ label, start, end, days });
+  }
+
+  const dailyCapRaw = text("dailyPatientCap");
   try {
     await upsertPractitionerConfig(clinicId, {
       clinicId,
-      consultationFee: Number(formData.get("consultationFee")),
+      visitTypes,
       slotLengthMinutes: Number(formData.get("slotLengthMinutes")),
       dailyPatientCap: dailyCapRaw ? Number(dailyCapRaw) : undefined,
       cancellationWindowHours: Number(formData.get("cancellationWindowHours")),
       isActive: formData.get("isActive") === "on",
       timings,
+      breaks,
     });
   } catch (err) {
     fail(extractApiErrorMessage(err));
@@ -482,7 +534,68 @@ export async function saveWorkingHoursAction(
 
   revalidatePath(`/${locale}${schedulePage}`);
   revalidateQueue(locale, clinicSlug);
+  // Patients see the new fees and visit types straight away.
+  updateTag(PRACTITIONER_PROFILE_TAG);
   redirect(`${schedulePage}?saved=1`);
+}
+
+/**
+ * Blocks one-off time in the signed-in doctor's own diary: a date, a start
+ * and end (Pakistan time) and a reason.
+ */
+export async function createScheduleBlockAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<void> {
+  const t = await getTranslations({ locale, namespace: "clinic.blocks" });
+  const back = `/clinic/${clinicSlug}/schedule`;
+  const fail = (message: string) =>
+    redirect(`${back}?blockError=${encodeURIComponent(message)}#blocks`);
+  const text = (name: string) => String(formData.get(name) ?? "").trim();
+
+  const date = text("date");
+  const from = text("from");
+  const to = text("to");
+  const reason = text("reason");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !from || !to || !reason) {
+    fail(t("errorMissing"));
+  }
+  if (to <= from) {
+    fail(t("errorOrder"));
+  }
+  const endsAt = `${date}T${to}:00+05:00`;
+  if (Date.parse(endsAt) <= Date.now()) {
+    fail(t("errorPast"));
+  }
+  try {
+    await createScheduleBlock(clinicId, {
+      startsAt: `${date}T${from}:00+05:00`,
+      endsAt,
+      reason,
+    });
+  } catch (err) {
+    fail(extractApiErrorMessage(err));
+  }
+  revalidatePath(`/${locale}${back}`);
+  redirect(`${back}?block=added#blocks`);
+}
+
+export async function deleteScheduleBlockAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<void> {
+  const back = `/clinic/${clinicSlug}/schedule`;
+  try {
+    await deleteScheduleBlock(clinicId, String(formData.get("blockId") ?? ""));
+  } catch (err) {
+    redirect(`${back}?blockError=${encodeURIComponent(extractApiErrorMessage(err))}#blocks`);
+  }
+  revalidatePath(`/${locale}${back}`);
+  redirect(`${back}?block=removed#blocks`);
 }
 
 /**

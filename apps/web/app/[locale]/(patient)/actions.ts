@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { hasLocale } from "next-intl";
 import { LOCALE_COOKIE, routing, type AppLocale } from "@/i18n/routing";
-import { BLOOD_GROUP, type BloodGroup } from "@careconnect/shared-types";
+import { BLOOD_GROUP, VISIT_TYPE, type BloodGroup } from "@careconnect/shared-types";
 import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
@@ -57,9 +57,12 @@ function toClinicIso(datetimeLocal: string): string {
  * before. Returned rather than redirected to: redirect() works by throwing,
  * so it has to happen outside the caller's try.
  */
-function bookingRefusal(err: unknown): "unavailable" | "window" {
+function bookingRefusal(err: unknown): "unavailable" | "window" | "visitType" {
   const status = err instanceof Error ? / failed: (\d{3}) /.exec(err.message)?.[1] : undefined;
   if (status === "409") return "unavailable";
+  // The form only sends checked values, so a 400 is a visit type the
+  // doctor stopped offering since the page loaded.
+  if (status === "400") return "visitType";
   if (status === "403") return "window";
   throw err;
 }
@@ -156,27 +159,43 @@ export async function createAppointmentAction(
   const practitionerId = String(formData.get("practitionerId"));
   const clinicId = String(formData.get("clinicId"));
   const scheduledStart = String(formData.get("scheduledStart"));
+  const visitType =
+    VISIT_TYPE.find((v) => v === formData.get("visitType")) ?? "in_clinic";
+  const visitAddress = String(formData.get("visitAddress") ?? "").trim() || undefined;
+  const visit = { visitType, ...(visitType === "home" ? { visitAddress } : {}) };
 
   let refusal: string | undefined;
-  try {
-    if (familyMemberId) {
-      await createAppointment({
-        subjectType: "family_member",
-        familyMemberId: String(familyMemberId),
-        practitionerId,
-        clinicId,
-        scheduledStart,
-      });
-    } else {
-      await createAppointment({ subjectType: "self", practitionerId, clinicId, scheduledStart });
+  if (visitType === "home" && !visitAddress) {
+    refusal = "address";
+  } else {
+    try {
+      if (familyMemberId) {
+        await createAppointment({
+          subjectType: "family_member",
+          familyMemberId: String(familyMemberId),
+          practitionerId,
+          clinicId,
+          scheduledStart,
+          ...visit,
+        });
+      } else {
+        await createAppointment({
+          subjectType: "self",
+          practitionerId,
+          clinicId,
+          scheduledStart,
+          ...visit,
+        });
+      }
+    } catch (err) {
+      refusal = bookingRefusal(err);
     }
-  } catch (err) {
-    refusal = bookingRefusal(err);
   }
   if (refusal) {
-    // Back to the same day, which reloads what is still open.
+    // Back to the same day and visit type, which reloads what is still open.
     const query = new URLSearchParams({
       date: String(formData.get("requestedDate") ?? ""),
+      type: visitType,
       error: refusal,
     });
     redirect(

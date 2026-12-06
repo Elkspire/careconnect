@@ -135,6 +135,15 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Sign in as anyone through the sign-in page: Security shows it, with browser and IP
 - Inviting or removing staff, security changes, verified devices and resets all appear under Security
 
+**Visit types, breaks and blocks** (owner, Working hours in the sidebar)
+- Visit types and fees: tick what you offer (In-clinic, Video, Audio call, Home visit), each with its own fee. Gulberg starts with in-clinic Rs 2,500, video Rs 1,500 and audio Rs 1,000
+- Each sitting can be limited, e.g. Saturday "Video & audio only". Limiting a sitting to a type you don't offer is refused
+- Breaks: name, times and days, e.g. "Lunch & prayer break" 13:00-14:00 Mon-Sat (the DHA branch has one already). Nothing can be booked across it
+- Blocked time (below the form): a date, from/to and a reason ("OT — elective C-section"). Those slots disappear from booking. Booked appointments already in that time stay, and are listed under the block to move
+- As the patient, book this doctor: pick a visit type (each shows its fee), and the slots change with it. A home visit asks for the address. My appointments shows the visit type and the fee quoted
+- Today's queue tags video, audio and home visits; one of today's demo bookings is a video visit
+- Find a doctor shows "From Rs 1,500" (the lowest fee); the doctor's page lists each visit type with its fee
+
 **Front desk** (receptionist, or owner via "Front desk" in the sidebar)
 - Narrow icon rail: Queue, Patients, Clinic
 - Check a patient in here, then open the clinic's Today page: it shows there too

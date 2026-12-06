@@ -54,6 +54,14 @@ export const APPOINTMENT_STATUS = [
 ] as const;
 export type AppointmentStatus = (typeof APPOINTMENT_STATUS)[number];
 
+/**
+ * How a visit happens: at the clinic, a video or audio call, or the doctor
+ * visiting the patient's home. Each doctor offers some of these at a
+ * branch, each with its own fee (practice_visit_types).
+ */
+export const VISIT_TYPE = ["in_clinic", "video", "audio", "home"] as const;
+export type VisitType = (typeof VISIT_TYPE)[number];
+
 export const WAITLIST_STATUS = [
   "waiting",
   "offered",

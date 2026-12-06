@@ -17,12 +17,15 @@ export function BookingDatePicker({
   date,
   minDate,
   className,
+  keep = {},
 }: {
   label: string;
   loadingLabel: string;
   date: string;
   minDate: string;
   className: string;
+  /** Other query parameters to keep, like the chosen visit type. */
+  keep?: Record<string, string>;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -32,7 +35,8 @@ export function BookingDatePicker({
     // A date input reports "" while a date is only partly typed.
     if (!value || value === date) return;
     startTransition(() => {
-      router.replace(`${pathname}?date=${value}`, { scroll: false });
+      const query = new URLSearchParams({ date: value, ...keep });
+      router.replace(`${pathname}?${query}`, { scroll: false });
     });
   }
 

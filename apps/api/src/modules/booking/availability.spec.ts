@@ -33,6 +33,121 @@ const starts = (days: ReturnType<typeof slots>) =>
   days.flatMap((d) => d.slots.map((s) => s.start));
 
 describe('computeAvailableSlots', () => {
+  describe('visit types, breaks and blocks', () => {
+    const day = { mon: [{ start: '12:00', end: '15:00' }] };
+
+    it('skips a weekly break and starts again when it ends', () => {
+      const result = slots({
+        timings: day,
+        slotLengthMinutes: 30,
+        breaks: [{ days: ['mon'], start: '13:00', end: '14:00' }],
+      });
+      expect(starts(result)).toEqual([
+        at(MON, '12:00'),
+        at(MON, '12:30'),
+        at(MON, '14:00'),
+        at(MON, '14:30'),
+      ]);
+    });
+
+    it('a break on other days leaves this one alone', () => {
+      const result = slots({
+        timings: day,
+        slotLengthMinutes: 60,
+        breaks: [{ days: ['fri'], start: '13:00', end: '14:00' }],
+      });
+      expect(starts(result)).toHaveLength(3);
+    });
+
+    it('a break that is not on the slot grid still clears every slot it touches', () => {
+      const result = slots({
+        timings: day,
+        slotLengthMinutes: 30,
+        breaks: [{ days: ['mon'], start: '13:15', end: '13:45' }],
+      });
+      expect(starts(result)).toEqual([
+        at(MON, '12:00'),
+        at(MON, '12:30'),
+        at(MON, '13:45'),
+        at(MON, '14:15'),
+      ]);
+    });
+
+    it('a one-off block removes its slots, and the next starts at its end', () => {
+      const result = slots({
+        timings: day,
+        slotLengthMinutes: 30,
+        blockedRanges: [
+          {
+            start: new Date(at(MON, '12:30')),
+            end: new Date(at(MON, '14:00')),
+          },
+        ],
+      });
+      expect(starts(result)).toEqual([
+        at(MON, '12:00'),
+        at(MON, '14:00'),
+        at(MON, '14:30'),
+      ]);
+    });
+
+    it('a block running over several days empties the days in between', () => {
+      const result = slots({
+        timings: { mon: day.mon, tue: day.mon },
+        fromDate: MON,
+        toDate: TUE,
+        slotLengthMinutes: 60,
+        blockedRanges: [
+          {
+            start: new Date(at(MON, '14:00')),
+            end: new Date(at(TUE, '13:00')),
+          },
+        ],
+      });
+      expect(starts(result)).toEqual([
+        at(MON, '12:00'),
+        at(MON, '13:00'),
+        at(TUE, '13:00'),
+        at(TUE, '14:00'),
+      ]);
+    });
+
+    it('blocks do not count towards the daily cap; bookings do', () => {
+      const result = slots({
+        timings: day,
+        slotLengthMinutes: 60,
+        dailyPatientCap: 1,
+        blockedRanges: [
+          {
+            start: new Date(at(MON, '12:00')),
+            end: new Date(at(MON, '13:00')),
+          },
+        ],
+      });
+      expect(starts(result)).toEqual([at(MON, '13:00'), at(MON, '14:00')]);
+    });
+
+    it('a sitting limited to some visit types only offers those', () => {
+      const timings: WeeklyTimings = {
+        mon: [
+          { start: '09:00', end: '10:00' },
+          { start: '17:00', end: '18:00', visitTypes: ['video', 'audio'] },
+        ],
+      };
+      const opts = { timings, slotLengthMinutes: 60 };
+      expect(starts(slots({ ...opts, visitType: 'in_clinic' }))).toEqual([
+        at(MON, '09:00'),
+      ]);
+      expect(starts(slots({ ...opts, visitType: 'video' }))).toEqual([
+        at(MON, '09:00'),
+        at(MON, '17:00'),
+      ]);
+      expect(starts(slots({ ...opts, visitType: 'home' }))).toEqual([
+        at(MON, '09:00'),
+      ]);
+    });
+  });
+
   it('splits a working range into slots of the configured length', () => {
     expect(slots()).toEqual([
       {
