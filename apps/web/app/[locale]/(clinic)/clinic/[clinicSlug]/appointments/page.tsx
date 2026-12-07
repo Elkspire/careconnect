@@ -373,6 +373,18 @@ function DayGrid({
       { timeZone: "Asia/Karachi", hour: "numeric" },
     );
   const top = (minutes: number) => (minutes - gridStart) * PX_PER_MIN;
+  // Minutes from this day's midnight (PKT), so a block that began the day
+  // before, or runs past midnight, is cut to the part on this grid.
+  const dayStartMs = Date.parse(`${date}T00:00:00+05:00`);
+  const minutesInDay = (iso: string) => (Date.parse(iso) - dayStartMs) / 60_000;
+  const clampToGrid = (m: number) => Math.min(Math.max(m, gridStart), gridEnd);
+  const bandsOf = (d: ScheduleDoctor) =>
+    [
+      ...d.breaks.map((b) => ({ key: `b-${b.start}`, from: hhmmMinutes(b.start), to: hhmmMinutes(b.end), label: b.label })),
+      ...d.blocks.map((b) => ({ key: `x-${b.startsAt}`, from: minutesInDay(b.startsAt), to: minutesInDay(b.endsAt), label: b.reason })),
+    ]
+      .map((band) => ({ ...band, from: clampToGrid(band.from), to: clampToGrid(band.to) }))
+      .filter((band) => band.to > band.from);
   const columns = `3.5rem repeat(${doctors.length}, minmax(11rem, 1fr))`;
   const hatch =
     "bg-[repeating-linear-gradient(135deg,var(--color-surface-muted)_0_6px,var(--color-surface)_6px_12px)]";
@@ -417,6 +429,17 @@ function DayGrid({
                     className="absolute inset-x-0 bg-surface"
                     style={{ top: top(hhmmMinutes(h.start)), height: (hhmmMinutes(h.end) - hhmmMinutes(h.start)) * PX_PER_MIN }}
                   />
+                ))}
+              {/* Weekly breaks and one-off blocks: hatched again, with what they're for. */}
+              {!d.onLeave &&
+                bandsOf(d).map((band) => (
+                  <div
+                    key={band.key}
+                    className={`absolute inset-x-0 flex items-center justify-center overflow-hidden ${hatch}`}
+                    style={{ top: top(band.from), height: (band.to - band.from) * PX_PER_MIN }}
+                  >
+                    <span className="truncate px-2 text-xs font-medium text-text-muted">{band.label}</span>
+                  </div>
                 ))}
               {hours.map((m) => (
                 <div key={m} aria-hidden className="absolute inset-x-0 border-t border-border/70" style={{ top: top(m) }} />

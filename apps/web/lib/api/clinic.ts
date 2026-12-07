@@ -772,6 +772,8 @@ export interface ScheduleDoctor {
   requiresApproval: boolean;
   /** Still bookable (not past, not taken, under the daily cap). */
   openSlots: Array<{ start: string; end: string }>;
+  breaks: Array<{ label: string; start: string; end: string }>;
+  blocks: Array<{ startsAt: string; endsAt: string; reason: string }>;
 }
 
 export interface ScheduleAppointment {
