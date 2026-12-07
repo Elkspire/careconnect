@@ -6,6 +6,7 @@ import {
   createPractitionerLeaveSchema,
   createScheduleBlockSchema,
   inviteStaffSchema,
+  moveVisitStageSchema,
   recordVitalsSchema,
   addPatientSchema,
   patientListQuerySchema,
@@ -32,6 +33,7 @@ export class InviteStaffDto extends createZodDto(inviteStaffSchema) {}
 export class CheckInAppointmentDto extends createZodDto(
   checkInAppointmentSchema,
 ) {}
+export class MoveVisitStageDto extends createZodDto(moveVisitStageSchema) {}
 export class UpsertMedicalSummaryDto extends createZodDto(
   upsertMedicalSummarySchema,
 ) {}

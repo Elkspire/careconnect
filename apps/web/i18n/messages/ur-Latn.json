@@ -924,6 +924,31 @@
         "pickDoctor": "Doctor chunein.",
         "pickSlot": "Waqt chunein."
       }
+    },
+    "queue": {
+      "arriving": "Aane wale",
+      "arrivingHint": "Aaj ki booking, abhi check in nahin hue",
+      "done": "Mukammal",
+      "inClinic": "Clinic mein",
+      "toArrive": "Abhi aane hain",
+      "doneToday": "Aaj mukammal",
+      "stages": {
+        "waiting": "Intezar",
+        "vitals": "Vitals",
+        "ready": "Doctor ke liye tayyar",
+        "with_doctor": "Doctor ke paas",
+        "billing": "Billing"
+      },
+      "next": {
+        "waiting": "Vitals ke liye bhejein",
+        "vitals": "Vitals ho gaye",
+        "ready": "Andar bulayein",
+        "with_doctor": "Muaina mukammal",
+        "billing": "Visit mukammal karein"
+      },
+      "back": "Wapas: {stage}",
+      "minutes": "{minutes} min",
+      "empty": "Koi nahin"
     }
   },
   "notifications": {

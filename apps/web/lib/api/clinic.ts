@@ -24,6 +24,7 @@ import type {
   PractitionerType,
   PatientPayer,
   PatientStatus,
+  VisitStage,
   VisitType,
 } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
@@ -52,7 +53,14 @@ export async function createClinic(input: CreateClinicInput): Promise<Clinic> {
 export interface TodayAppointment {
   appointmentId: string;
   scheduledStart: string;
+  /** booked (still to arrive), checked_in or completed. */
   status: string;
+  /** Where a checked-in patient is in the clinic; null otherwise. */
+  visitStage: VisitStage | null;
+  /** When they moved to that stage. */
+  stageChangedAt: string | null;
+  reason: string | null;
+  practitionerFullName: string;
   patientId: string;
   patientFullName: string;
   patientPhone: string | null;
@@ -274,6 +282,24 @@ export async function checkIn(clinicId: string, appointmentId: string): Promise<
     body: JSON.stringify({ appointmentId }),
   });
   await parseJsonOrThrow(res, "Check in patient");
+}
+
+/**
+ * Moves a checked-in patient along the queue; "done" completes the visit.
+ * `from` is the stage on screen: the API refuses (409) if someone else has
+ * moved them since.
+ */
+export async function moveVisitStage(
+  clinicId: string,
+  appointmentId: string,
+  stage: VisitStage | "done",
+  from?: VisitStage,
+): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments/${appointmentId}/stage`, {
+    method: "POST",
+    body: JSON.stringify({ stage, from }),
+  });
+  await parseJsonOrThrow(res, "Move patient along the queue");
 }
 
 /** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone and CNIC / B-Form. */

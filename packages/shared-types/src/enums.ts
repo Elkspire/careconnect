@@ -56,6 +56,13 @@ export const APPOINTMENT_STATUS = [
 export type AppointmentStatus = (typeof APPOINTMENT_STATUS)[number];
 
 /**
+ * Where a checked-in patient is in the clinic, in order (the front-desk
+ * queue board). Finishing at billing completes the appointment.
+ */
+export const VISIT_STAGE = ["waiting", "vitals", "ready", "with_doctor", "billing"] as const;
+export type VisitStage = (typeof VISIT_STAGE)[number];
+
+/**
  * How a visit happens: at the clinic, a video or audio call, or the doctor
  * visiting the patient's home. Each doctor offers some of these at a
  * branch, each with its own fee (practice_visit_types).

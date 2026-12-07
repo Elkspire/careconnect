@@ -11,6 +11,7 @@ import type {
   CreateClinicInput,
   CreatePractitionerLeaveInput,
   InviteStaffInput,
+  MoveVisitStageInput,
   RecordVitalsInput,
   AddPatientInput,
   PatientListQuery,
@@ -1815,9 +1816,9 @@ export class ClinicService {
 
   /**
    * Today's appointment list — the clinic dashboard's default landing
-   * screen. Only appointments staff still need to act on: cancelled/
-   * completed/no-show ones would just clutter the check-in queue with
-   * nothing useful to do about them (and a "Check in" button on a
+   * screen, as a queue board: still to arrive, each checked-in patient at
+   * their visit stage, and the visits finished today. Cancelled and
+   * no-show ones would only clutter it (and a "Check in" button on a
    * cancelled appointment would be actively misleading, not just noise).
    * A junior doctor only sees their assigned patients.
    */
@@ -1836,21 +1837,29 @@ export class ClinicService {
         appointmentId: appointments.id,
         scheduledStart: appointments.scheduledStart,
         status: appointments.status,
+        visitStage: appointments.visitStage,
+        stageChangedAt: appointments.stageChangedAt,
         visitType: appointments.visitType,
         visitAddress: appointments.visitAddress,
+        reason: appointments.reason,
+        practitionerFullName: practitioners.fullName,
         patientId: patients.id,
         patientFullName: patients.fullName,
         patientPhone: patients.phone,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
       .leftJoin(authUsers, eq(authUsers.id, patients.id))
       .where(
         and(
           eq(appointments.clinicId, clinicId),
           gte(appointments.scheduledStart, startOfToday),
           lt(appointments.scheduledStart, startOfTomorrow),
-          inArray(appointments.status, ['booked', 'checked_in']),
+          inArray(appointments.status, ['booked', 'checked_in', 'completed']),
           assignedOnly,
         ),
       )
@@ -1959,6 +1968,77 @@ export class ClinicService {
       }),
     );
     return row;
+  }
+
+  /**
+   * Moves a checked-in patient along the queue board (waiting, vitals,
+   * ready, with the doctor, billing); "done" completes the visit. Any
+   * stage can be picked, so a wrong click can be put right. With `from`,
+   * a patient someone else has just moved is left where they put them.
+   */
+  async moveVisitStage(
+    clinicId: string,
+    callerId: string,
+    appointmentId: string,
+    input: MoveVisitStageInput,
+  ) {
+    const [appointment] = await this.db
+      .select({
+        clinicId: appointments.clinicId,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+      })
+      .from(appointments)
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    if (!appointment || appointment.clinicId !== clinicId) {
+      throw new NotFoundException('Appointment not found at this clinic');
+    }
+    await this.assertJuniorDoctorAssigned(
+      clinicId,
+      callerId,
+      appointment.patientId,
+      appointment.familyMemberId,
+      () => new NotFoundException('Appointment not found at this clinic'),
+    );
+
+    // Guarded on the row as it is now, so two desks can't both move the
+    // same patient from what each saw. The stage itself (and when it
+    // changed) is kept by a trigger: see 0043_visit_stages.sql.
+    const [row] = await this.db
+      .update(appointments)
+      .set(
+        input.stage === 'done'
+          ? { status: 'completed' }
+          : { visitStage: input.stage },
+      )
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.status, 'checked_in'),
+          input.from ? eq(appointments.visitStage, input.from) : undefined,
+        ),
+      )
+      .returning();
+    if (row) {
+      return row;
+    }
+    const [now] = await this.db
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    throw new ConflictException(
+      now?.status === 'checked_in'
+        ? {
+            code: 'stage_changed',
+            message: 'Someone else has just moved this patient',
+          }
+        : {
+            code: 'not_checked_in',
+            message: 'This patient is not checked in',
+          },
+    );
   }
 
   /**
@@ -2153,6 +2233,16 @@ export class ClinicService {
         set: { ...measurements, recordedBy, updatedAt: new Date() },
       })
       .returning();
+    // Vitals taken: the patient is ready for the doctor.
+    await this.db
+      .update(appointments)
+      .set({ visitStage: 'ready' })
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          inArray(appointments.visitStage, ['waiting', 'vitals']),
+        ),
+      );
     return row;
   }
 

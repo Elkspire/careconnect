@@ -324,6 +324,22 @@ update public.appointments
 set visit_type = 'video', fee = 1500
 where id = 'eeeeeeee-0000-0000-0000-000000000005';
 
+-- Where today's checked-in patients are in the clinic (Today's queue board).
+-- Two steps: the trigger stamps the stage change with now(), then the wait
+-- is backdated so the board shows how long each has been there.
+update public.appointments a set visit_stage = v.stage::public.visit_stage
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000002'::uuid, 'with_doctor'),
+  ('eeeeeeee-0000-0000-0000-000000000003'::uuid, 'ready')
+) as v(id, stage)
+where a.id = v.id and a.status = 'checked_in';
+update public.appointments a set stage_changed_at = now() - make_interval(mins => v.minutes)
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000002'::uuid, 12),
+  ('eeeeeeee-0000-0000-0000-000000000003'::uuid, 34)
+) as v(id, minutes)
+where a.id = v.id and a.status = 'checked_in';
+
 -- ---- the Schedule: a second doctor's column, and booking requests ----
 -- Dr. Hina Shah also sees patients at Gulberg, so the day view has a column
 -- each, and she has the front desk accept app bookings first (Working
