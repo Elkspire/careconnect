@@ -563,6 +563,7 @@
         "screenUnlocked": "Unlock",
         "pinSet": "PIN banaya",
         "signedOutPin": "Sign out",
+        "failedSignIn": "Sign-in nakam",
         "patientAssigned": "Mareez tafweez",
         "patientUnassigned": "Tafweez khatam"
       },
@@ -575,6 +576,7 @@
         "screenLock": "PIN lock",
         "staffPin": "Lock screen PIN",
         "pinAttempts": "Bohat zyada ghalat PIN",
+        "codeLockout": "{minutes} minute ke liye band - {count} ghalat authenticator code",
         "permissionsChanged": "ijazatein tabdeel"
       },
       "resources": {

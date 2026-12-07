@@ -141,7 +141,12 @@ export class AuthService {
     userId: string,
     origin: RequestOrigin,
     action: AuditAction,
-    resourceType: 'session' | 'trusted_device' | 'screen_lock' | 'staff_pin',
+    resourceType:
+      | 'session'
+      | 'trusted_device'
+      | 'screen_lock'
+      | 'staff_pin'
+      | 'failed_sign_in',
     metadata: Record<string, unknown> = {},
   ): Promise<void> {
     const branches = await this.db

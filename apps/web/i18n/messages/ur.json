@@ -563,6 +563,7 @@
         "screenUnlocked": "اَن لاک",
         "pinSet": "PIN بنایا",
         "signedOutPin": "سائن آؤٹ",
+        "failedSignIn": "سائن اِن ناکام",
         "patientAssigned": "مریض تفویض",
         "patientUnassigned": "مریض کی تفویض ختم"
       },
@@ -575,6 +576,7 @@
         "screenLock": "PIN لاک",
         "staffPin": "لاک اسکرین PIN",
         "pinAttempts": "بہت زیادہ غلط PIN",
+        "codeLockout": "{minutes} منٹ کے لیے بند - {count} غلط آتھنٹیکیٹر کوڈ",
         "permissionsChanged": "اجازتیں تبدیل"
       },
       "resources": {

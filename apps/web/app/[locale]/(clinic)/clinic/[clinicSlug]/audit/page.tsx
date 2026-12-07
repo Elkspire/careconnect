@@ -131,6 +131,11 @@ export default async function ClinicAuditPage(
           )
           .join("; ");
       }
+      case "failed_sign_in":
+        return t("audit.records.codeLockout", {
+          count: typeof m.wrongCodes === "number" ? m.wrongCodes : 5,
+          minutes: typeof m.lockedMinutes === "number" ? m.lockedMinutes : 15,
+        });
     }
     const what = t(`audit.resources.${entry.resourceType}` as "audit.resources.clinical_note");
     return entry.patientName ? `${entry.patientName} · ${what}` : what;
