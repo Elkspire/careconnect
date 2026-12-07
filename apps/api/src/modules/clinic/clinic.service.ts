@@ -610,6 +610,23 @@ export class ClinicService {
       user = { id: await this.inviteAccount(input.email, input.fullName) };
     }
 
+    // Their access before this, if they're already on the team (the audit
+    // trail shows a re-invite as a change from this).
+    const [previous] = await this.db
+      .select({
+        role: clinicStaff.role,
+        status: clinicStaff.status,
+        revokedPermissions: clinicStaff.revokedPermissions,
+      })
+      .from(clinicStaff)
+      .where(
+        and(
+          eq(clinicStaff.clinicId, clinicId),
+          eq(clinicStaff.userId, user.id),
+        ),
+      )
+      .limit(1);
+
     const [row] = await this.db
       .insert(clinicStaff)
       .values({
@@ -637,7 +654,7 @@ export class ClinicService {
       EVENT_STAFF_INVITED,
       new StaffInvitedEvent(clinicId, user.id, input.role, invitedBy),
     );
-    return row;
+    return { row, previous: previous ?? null };
   }
 
   /**
@@ -2052,7 +2069,7 @@ export class ClinicService {
     return row;
   }
 
-  async unassignPatient(clinicId: string, assignmentId: string): Promise<void> {
+  async unassignPatient(clinicId: string, assignmentId: string) {
     const [row] = await this.db
       .delete(patientAssignments)
       .where(
@@ -2061,10 +2078,16 @@ export class ClinicService {
           eq(patientAssignments.clinicId, clinicId),
         ),
       )
-      .returning({ id: patientAssignments.id });
+      .returning({
+        id: patientAssignments.id,
+        juniorDoctorUserId: patientAssignments.juniorDoctorUserId,
+        patientId: patientAssignments.patientId,
+        familyMemberId: patientAssignments.familyMemberId,
+      });
     if (!row) {
       throw new NotFoundException('Assignment not found');
     }
+    return row;
   }
 
   /** Shared by recordVitals/getVitals: confirm the appointment is this clinic's. */

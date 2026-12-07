@@ -550,6 +550,7 @@
         "deviceVerified": "Device verified",
         "authenticatorReset": "Authenticator reset",
         "staffInvited": "Staff invited",
+        "staffAccessChanged": "Staff access changed",
         "staffRemoved": "Staff removed",
         "settingsChanged": "Security change",
         "deleted": "Deleted",
@@ -561,7 +562,9 @@
         "screenLocked": "Screen locked",
         "screenUnlocked": "Unlocked",
         "pinSet": "PIN set",
-        "signedOutPin": "Signed out"
+        "signedOutPin": "Signed out",
+        "patientAssigned": "Patient assigned",
+        "patientUnassigned": "Patient unassigned"
       },
       "records": {
         "session": "Email and password",
@@ -571,7 +574,8 @@
         "notDuplicate": "{a} ≠ {b}",
         "screenLock": "PIN lock",
         "staffPin": "Lock-screen PIN",
-        "pinAttempts": "Too many wrong PINs"
+        "pinAttempts": "Too many wrong PINs",
+        "permissionsChanged": "permissions changed"
       },
       "resources": {
         "patient_record": "records",
@@ -581,7 +585,8 @@
         "prescription": "prescription",
         "prescription_cosign": "prescription",
         "patient_care": "care details",
-        "patient_identity": "CNIC / B-Form"
+        "patient_identity": "CNIC / B-Form",
+        "patient_assignment": "junior doctor's patients"
       }
     },
     "resetSecondStep": "Reset authenticator",

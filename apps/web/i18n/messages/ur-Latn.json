@@ -550,6 +550,7 @@
         "deviceVerified": "Device ki tasdeeq",
         "authenticatorReset": "Authenticator reset",
         "staffInvited": "Amla madu",
+        "staffAccessChanged": "Amle ki rasai tabdeel",
         "staffRemoved": "Amla hataya",
         "settingsChanged": "Security tabdeeli",
         "deleted": "Hazf kiya",
@@ -561,7 +562,9 @@
         "screenLocked": "Screen lock",
         "screenUnlocked": "Unlock",
         "pinSet": "PIN banaya",
-        "signedOutPin": "Sign out"
+        "signedOutPin": "Sign out",
+        "patientAssigned": "Mareez tafweez",
+        "patientUnassigned": "Tafweez khatam"
       },
       "records": {
         "session": "Email aur password",
@@ -571,7 +574,8 @@
         "notDuplicate": "{a} ≠ {b}",
         "screenLock": "PIN lock",
         "staffPin": "Lock screen PIN",
-        "pinAttempts": "Bohat zyada ghalat PIN"
+        "pinAttempts": "Bohat zyada ghalat PIN",
+        "permissionsChanged": "ijazatein tabdeel"
       },
       "resources": {
         "patient_record": "record",
@@ -581,7 +585,8 @@
         "prescription": "nuskha",
         "prescription_cosign": "nuskha",
         "patient_care": "ilaaj ki tafseelat",
-        "patient_identity": "CNIC / B-Form"
+        "patient_identity": "CNIC / B-Form",
+        "patient_assignment": "junior doctor ke mareez"
       }
     },
     "resetSecondStep": "Authenticator reset karein",

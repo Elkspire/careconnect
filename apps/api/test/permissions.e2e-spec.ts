@@ -400,6 +400,40 @@ describe('Permissions (e2e)', () => {
       await get('juniorDoctor', note()).expect(404);
     });
 
+    it('puts assigning and unassigning on the security audit trail', async () => {
+      await t
+        .http()
+        .delete(`${CLINIC}/patient-assignments/${assignmentId}`)
+        .auth(tokens.doctor(), { type: 'bearer' })
+        .expect(200);
+      const res = await get(
+        'doctor',
+        `${CLINIC}/audit-log?category=security`,
+      ).expect(200);
+      // Newest first: this test's unassign, then the assign in beforeEach.
+      const entries = (
+        res.body as {
+          entries: Array<{
+            action: string;
+            resourceType: string;
+            metadata: Record<string, unknown>;
+          }>;
+        }
+      ).entries
+        .filter((e) => e.metadata.juniorDoctorUserId === juniorDoctor.id)
+        .slice(0, 2);
+      expect(entries.map((e) => [e.action, e.resourceType])).toEqual([
+        ['delete', 'patient_assignment'],
+        ['create', 'patient_assignment'],
+      ]);
+      for (const entry of entries) {
+        expect(entry.metadata).toMatchObject({
+          juniorDoctorUserId: juniorDoctor.id,
+          patientId: patient.id,
+        });
+      }
+    });
+
     it('cannot be assigned the same patient twice', () => assign().expect(409));
   });
 

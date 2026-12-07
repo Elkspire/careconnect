@@ -26,6 +26,8 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "authenticatorReset", tone: "orange" };
     case "create:staff":
       return { key: "staffInvited", tone: "orange" };
+    case "update:staff":
+      return { key: "staffAccessChanged", tone: "orange" };
     case "delete:staff":
       return { key: "staffRemoved", tone: "red" };
     case "update:security_settings":
@@ -44,6 +46,10 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "pinSet", tone: "orange" };
     case "delete:session":
       return { key: "signedOutPin", tone: "red" };
+    case "create:patient_assignment":
+      return { key: "patientAssigned", tone: "orange" };
+    case "delete:patient_assignment":
+      return { key: "patientUnassigned", tone: "orange" };
   }
   if (action === "delete") return { key: "deleted", tone: "red" };
   if (action === "create") return { key: "added", tone: "teal" };
