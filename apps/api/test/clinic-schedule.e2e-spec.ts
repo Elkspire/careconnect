@@ -5,7 +5,9 @@ import {
   notificationLog,
   patientAssignments,
   practitionerClinic,
+  scheduleBlocks,
 } from '../src/common/database/schema';
+import { weekdayKeyOf } from '../src/modules/booking/availability';
 import {
   createClinicWithOwner,
   createPatient,
@@ -32,6 +34,8 @@ interface ScheduleDay {
     onLeave: boolean;
     requiresApproval: boolean;
     openSlots: Array<{ start: string; end: string }>;
+    breaks: Array<{ label: string; start: string; end: string }>;
+    blocks: Array<{ startsAt: string; endsAt: string; reason: string }>;
   }>;
   appointments: Array<{
     id: string;
@@ -173,6 +177,71 @@ describe('Clinic schedule (e2e)', () => {
       expect(first!.openSlots.map((s) => s.start)).toEqual(
         await openSlots(t, DATE),
       );
+    });
+
+    it('shows the weekly breaks and one-off blocks that day', async () => {
+      const where = and(
+        eq(practitionerClinic.practitionerId, SEED.doctorId),
+        eq(practitionerClinic.clinicId, SEED.clinicId),
+      );
+      const [current] = await t.db
+        .select({ breaks: practitionerClinic.breaks })
+        .from(practitionerClinic)
+        .where(where);
+      const weekday = weekdayKeyOf(DATE);
+      const otherDay = weekday === 'mon' ? 'tue' : 'mon';
+      await t.db
+        .update(practitionerClinic)
+        .set({
+          breaks: [
+            {
+              label: 'Lunch & prayer break',
+              days: [weekday],
+              start: '13:00',
+              end: '14:00',
+            },
+            {
+              label: 'Not today',
+              days: [otherDay],
+              start: '11:00',
+              end: '11:30',
+            },
+          ],
+        })
+        .where(where);
+      const [block] = await t.db
+        .insert(scheduleBlocks)
+        .values({
+          practitionerId: SEED.doctorId,
+          clinicId: SEED.clinicId,
+          startsAt: new Date(`${DATE}T15:00:00+05:00`),
+          endsAt: new Date(`${DATE}T16:00:00+05:00`),
+          reason: 'OT — elective C-section',
+        })
+        .returning({ id: scheduleBlocks.id });
+      try {
+        const doctor = (await day(tokens.receptionist())).doctors.find(
+          (d) => d.practitionerId === SEED.doctorId,
+        )!;
+        expect(doctor.breaks).toEqual([
+          { label: 'Lunch & prayer break', start: '13:00', end: '14:00' },
+        ]);
+        expect(doctor.blocks).toEqual([
+          {
+            startsAt: new Date(`${DATE}T15:00:00+05:00`).toISOString(),
+            endsAt: new Date(`${DATE}T16:00:00+05:00`).toISOString(),
+            reason: 'OT — elective C-section',
+          },
+        ]);
+      } finally {
+        await t.db
+          .delete(scheduleBlocks)
+          .where(eq(scheduleBlocks.id, block!.id));
+        await t.db
+          .update(practitionerClinic)
+          .set({ breaks: current!.breaks })
+          .where(where);
+      }
     });
 
     it("lists the day's appointments, not cancelled ones", async () => {

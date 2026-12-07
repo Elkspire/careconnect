@@ -35,6 +35,7 @@ import {
   practitionerClinic,
   practitionerLeave,
   practitioners,
+  scheduleBlocks,
 } from '../../common/database/schema';
 import {
   AppointmentBookedEvent,
@@ -48,6 +49,7 @@ import {
   isOnLeave,
   toClinicDateString,
   weekdayKeyOf,
+  type WeeklyBreak,
   type WeeklyTimings,
 } from './availability';
 import { BookingService } from './booking.service';
@@ -169,6 +171,25 @@ export class ClinicScheduleService {
               ),
             );
 
+    const blocks =
+      doctors.length === 0
+        ? []
+        : await this.db
+            .select({
+              practitionerId: scheduleBlocks.practitionerId,
+              startsAt: scheduleBlocks.startsAt,
+              endsAt: scheduleBlocks.endsAt,
+              reason: scheduleBlocks.reason,
+            })
+            .from(scheduleBlocks)
+            .where(
+              and(
+                eq(scheduleBlocks.clinicId, clinicId),
+                lt(scheduleBlocks.startsAt, dayEnd),
+                gt(scheduleBlocks.endsAt, dayStart),
+              ),
+            );
+
     const weekday = weekdayKeyOf(date);
     // The same open slots patients are offered (breaks and one-off blocks
     // included), for any visit type.
@@ -200,6 +221,26 @@ export class ClinicScheduleService {
             slotLengthMinutes: practice.slotLengthMinutes,
             requiresApproval: practice.requiresApproval,
             openSlots: open[i]?.[0]?.slots ?? [],
+            // Shown on the day view; computeAvailability already keeps
+            // them out of openSlots.
+            breaks: (
+              (practice.breaks as Array<
+                WeeklyBreak & { label?: string }
+              > | null) ?? []
+            )
+              .filter((b) => b.days.includes(weekday))
+              .map((b) => ({
+                label: b.label ?? '',
+                start: b.start,
+                end: b.end,
+              })),
+            blocks: blocks
+              .filter((b) => b.practitionerId === practice.practitionerId)
+              .map(({ startsAt, endsAt, reason }) => ({
+                startsAt,
+                endsAt,
+                reason,
+              })),
           };
         })
         .sort((a, b) => Number(b.isYou) - Number(a.isYou)),
