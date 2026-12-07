@@ -17,8 +17,12 @@ import {
   AppointmentCancelledEvent,
   AppointmentNoShowEvent,
   AppointmentReminderEvent,
+  AppointmentRequestDeclinedEvent,
+  AppointmentRequestedEvent,
   AppointmentRescheduledEvent,
   EVENT_APPOINTMENT_BOOKED,
+  EVENT_APPOINTMENT_REQUEST_DECLINED,
+  EVENT_APPOINTMENT_REQUESTED,
   EVENT_APPOINTMENT_CANCELLED,
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REMINDER,
@@ -81,6 +85,55 @@ export class NotificationListenerService {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
         when: formatWhen(event.appointment.scheduledStart),
+      },
+      locale: ctx.patientLocale,
+      relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
+    });
+  }
+
+  @OnEvent(EVENT_APPOINTMENT_REQUESTED)
+  async onRequested(event: AppointmentRequestedEvent): Promise<void> {
+    const ctx = await this.loadContext(event.appointment);
+    if (!ctx) return;
+    await this.dispatcher.dispatch({
+      eventType: EVENT_APPOINTMENT_REQUESTED,
+      templateKey: 'appointment_requested',
+      recipient: {
+        userId: ctx.patientId,
+        phone: ctx.patientPhone,
+        email: ctx.patientEmail,
+      },
+      payload: {
+        practitionerName: ctx.practitionerName,
+        clinicName: ctx.clinicName,
+        when: formatWhen(event.appointment.scheduledStart),
+      },
+      locale: ctx.patientLocale,
+      relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
+    });
+  }
+
+  @OnEvent(EVENT_APPOINTMENT_REQUEST_DECLINED)
+  async onRequestDeclined(
+    event: AppointmentRequestDeclinedEvent,
+  ): Promise<void> {
+    const ctx = await this.loadContext(event.appointment);
+    if (!ctx) return;
+    await this.dispatcher.dispatch({
+      eventType: EVENT_APPOINTMENT_REQUEST_DECLINED,
+      templateKey: 'appointment_request_declined',
+      recipient: {
+        userId: ctx.patientId,
+        phone: ctx.patientPhone,
+        email: ctx.patientEmail,
+      },
+      payload: {
+        practitionerName: ctx.practitionerName,
+        clinicName: ctx.clinicName,
+        when: formatWhen(event.appointment.scheduledStart),
+        reason: event.reason ?? '',
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,

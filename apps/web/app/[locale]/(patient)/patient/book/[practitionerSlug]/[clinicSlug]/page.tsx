@@ -141,6 +141,18 @@ export default async function BookAppointmentPage(
             </div>
           )}
 
+          <div className="mb-4">
+            <FormField label={t("visitReasonLabel")} hint={t("visitReasonHint")}>
+              <input
+                type="text"
+                name="reason"
+                form="booking-form"
+                maxLength={300}
+                className={inputClasses}
+              />
+            </FormField>
+          </div>
+
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
             {t("availableSlots")}
           </h4>

@@ -172,7 +172,7 @@ export async function releaseAppointments(
     .where(
       and(
         inArray(appointments.patientId, patientIds),
-        inArray(appointments.status, ['booked', 'checked_in']),
+        inArray(appointments.status, ['requested', 'booked', 'checked_in']),
       ),
     );
 }

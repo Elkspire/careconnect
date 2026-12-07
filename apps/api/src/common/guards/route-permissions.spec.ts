@@ -161,6 +161,13 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/today`]: SCHEDULE,
   [`GET ${C}/waitlist`]: SCHEDULE,
   [`POST ${C}/check-in`]: SCHEDULE,
+  [`GET ${C}/schedule`]: SCHEDULE,
+  [`POST ${C}/appointments`]: SCHEDULE,
+  [`GET ${C}/appointment-requests`]: 'acceptAppointmentRequests',
+  [`POST ${C}/appointment-requests/:appointmentId/accept`]:
+    'acceptAppointmentRequests',
+  [`POST ${C}/appointment-requests/:appointmentId/decline`]:
+    'acceptAppointmentRequests',
 
   [`GET ${C}/patients`]: PATIENT_LOOKUP,
   [`GET ${PATIENT}`]: PATIENT_LOOKUP,
@@ -382,8 +389,11 @@ describe('Route permissions', () => {
   });
 
   it('gives receptionists clinical records only through viewRecords, which starts off', () => {
+    // Booking requests carry a visit reason, but no records.
     const clinical = reachableBy('receptionist').filter(
-      (r) => !r.permissions.includes('manageSchedule'),
+      (r) =>
+        !r.permissions.includes('manageSchedule') &&
+        !r.permissions.includes('acceptAppointmentRequests'),
     );
     expect(clinical).not.toEqual([]);
     for (const route of clinical) {

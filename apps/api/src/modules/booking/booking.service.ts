@@ -46,9 +46,11 @@ import {
 import {
   AppointmentBookedEvent,
   AppointmentCancelledEvent,
+  AppointmentRequestedEvent,
   AppointmentRescheduledEvent,
   EVENT_APPOINTMENT_BOOKED,
   EVENT_APPOINTMENT_CANCELLED,
+  EVENT_APPOINTMENT_REQUESTED,
   EVENT_APPOINTMENT_RESCHEDULED,
   EVENT_WAITLIST_OFFERED,
   WaitlistOfferedEvent,
@@ -63,17 +65,24 @@ import {
 } from './availability';
 import { offeredVisitTypes } from './visit-types';
 
-/** Statuses that occupy a slot and therefore block new bookings. */
-const ACTIVE_APPOINTMENT_STATUSES = ['booked', 'checked_in'] as const;
+/**
+ * Statuses that occupy a slot and therefore block new bookings. A request
+ * waiting for the clinic to accept it holds its slot too.
+ */
+export const ACTIVE_APPOINTMENT_STATUSES = [
+  'requested',
+  'booked',
+  'checked_in',
+] as const;
 
 function isActiveStatus(status: string): boolean {
   return (ACTIVE_APPOINTMENT_STATUSES as readonly string[]).includes(status);
 }
 
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
-type PracticeConfig = typeof practitionerClinic.$inferSelect;
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+export type PracticeConfig = typeof practitionerClinic.$inferSelect;
 
-interface SlotParams {
+export interface SlotParams {
   practitionerId: string;
   clinicId: string;
   scheduledStart: Date;
@@ -126,11 +135,15 @@ export class BookingService {
     return practice;
   }
 
-  private async computeAvailability(
+  /**
+   * The open slots, as patients are offered them. Without a visit type,
+   * every sitting counts (the clinic's day view).
+   */
+  async computeAvailability(
     db: Database | Transaction,
     practice: PracticeConfig,
     query: { fromDate: string; toDate: string },
-    visitType: VisitType,
+    visitType: VisitType | undefined,
     excludeAppointmentId?: string,
   ): Promise<DayAvailability[]> {
     const fromStart = new Date(`${query.fromDate}T00:00:00+05:00`);
@@ -221,7 +234,7 @@ export class BookingService {
         scheduledStart,
         visitType,
       },
-      async (tx, scheduledEnd, fee) => {
+      async (tx, scheduledEnd, fee, practice) => {
         const [inserted] = await tx
           .insert(appointments)
           .values({
@@ -238,7 +251,9 @@ export class BookingService {
             visitType,
             fee: String(fee),
             visitAddress: visitType === 'home' ? input.visitAddress : null,
-            status: 'booked',
+            // The doctor has the front desk accept app bookings first.
+            status: practice.requiresApproval ? 'requested' : 'booked',
+            reason: input.reason || null,
             bookedByUserId: callerId,
           })
           .returning();
@@ -249,17 +264,23 @@ export class BookingService {
       throw new Error('Insert did not return the new appointment');
     }
 
+    const appointment = {
+      appointmentId: row.id,
+      patientId: row.patientId,
+      practitionerId: row.practitionerId,
+      clinicId: row.clinicId,
+      scheduledStart: row.scheduledStart,
+    };
     // Awaited: Vercel can freeze the function once the response is sent.
-    await this.eventEmitter.emitAsync(
-      EVENT_APPOINTMENT_BOOKED,
-      new AppointmentBookedEvent({
-        appointmentId: row.id,
-        patientId: row.patientId,
-        practitionerId: row.practitionerId,
-        clinicId: row.clinicId,
-        scheduledStart: row.scheduledStart,
-      }),
-    );
+    await (row.status === 'requested'
+      ? this.eventEmitter.emitAsync(
+          EVENT_APPOINTMENT_REQUESTED,
+          new AppointmentRequestedEvent(appointment),
+        )
+      : this.eventEmitter.emitAsync(
+          EVENT_APPOINTMENT_BOOKED,
+          new AppointmentBookedEvent(appointment),
+        ));
     return row;
   }
 
@@ -335,7 +356,8 @@ export class BookingService {
     if (!isActiveStatus(appointment.status)) {
       throw this.wrongStatus('cancel', appointment.status);
     }
-    if (!isStaff) {
+    // A request the clinic hasn't confirmed can be withdrawn any time.
+    if (!isStaff && appointment.status !== 'requested') {
       await this.assertOutsideCancellationWindow(appointment);
     }
 
@@ -396,6 +418,7 @@ export class BookingService {
         scheduledStart: appointments.scheduledStart,
         scheduledEnd: appointments.scheduledEnd,
         status: appointments.status,
+        reason: appointments.reason,
         cancellationReason: appointments.cancellationReason,
         visitType: appointments.visitType,
         fee: appointments.fee,
@@ -488,7 +511,7 @@ export class BookingService {
    * it themselves through the normal flow like anyone else. Doesn't hold
    * or reserve the slot — a real reservation window is future work.
    */
-  private async offerNextWaitlistSlot(
+  async offerNextWaitlistSlot(
     practitionerId: string,
     clinicId: string,
     freedDate: string,
@@ -633,10 +656,17 @@ export class BookingService {
    * The database has the last word: appointments_no_double_booking refuses
    * an overlapping active appointment however it was written, and that
    * refusal reads as the same 409 as a slot found taken here.
+   *
+   * Also used by staff booking (ClinicScheduleService).
    */
-  private withOpenSlot<T>(
+  withOpenSlot<T>(
     params: SlotParams,
-    write: (tx: Transaction, scheduledEnd: Date, fee: number) => Promise<T>,
+    write: (
+      tx: Transaction,
+      scheduledEnd: Date,
+      fee: number,
+      practice: PracticeConfig,
+    ) => Promise<T>,
   ): Promise<T> {
     const lockKey = `${params.practitionerId}:${params.clinicId}`;
     const date = toClinicDateString(params.scheduledStart);
@@ -667,7 +697,7 @@ export class BookingService {
       if (!slot) {
         throw new ConflictException('This slot is not available');
       }
-      return write(tx, new Date(slot.end), offer.fee);
+      return write(tx, new Date(slot.end), offer.fee, practice);
     });
     return run.catch((err: unknown) => {
       if (violatesConstraint(err, NO_DOUBLE_BOOKING)) {

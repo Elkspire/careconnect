@@ -1,4 +1,6 @@
 import type {
+  DeclineAppointmentRequestInput,
+  StaffCreateAppointmentInput,
   CreateClinicInput,
   CreateScheduleBlockInput,
   ScheduleBreak,
@@ -16,8 +18,10 @@ import type {
   WeeklyTimings,
 } from "@careconnect/validation";
 import type {
+  AppointmentStatus,
   ClinicStaffRole,
   PatientAcuity,
+  PractitionerType,
   PatientPayer,
   PatientStatus,
   VisitType,
@@ -599,6 +603,8 @@ export interface PractitionerConfig {
   breaks: ScheduleBreak[];
   isActive: boolean;
   cancellationWindowHours: number;
+  /** Patients' own bookings wait for the front desk to accept them. */
+  requiresApproval: boolean;
 }
 
 /** A one-off block in a doctor's diary, with any bookings already inside it. */
@@ -723,4 +729,102 @@ export async function updateQuietHours(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Save Quiet Hours");
+}
+
+/** A doctor's column on the Schedule's day view. */
+export interface ScheduleDoctor {
+  practitionerId: string;
+  fullName: string;
+  practitionerType: PractitionerType;
+  /** The signed-in staff member. */
+  isYou: boolean;
+  /** Working hours that weekday, "HH:mm" in PKT. */
+  hours: Array<{ start: string; end: string }>;
+  onLeave: boolean;
+  slotLengthMinutes: number;
+  /** Patients' own bookings wait for the front desk to accept them. */
+  requiresApproval: boolean;
+  /** Still bookable (not past, not taken, under the daily cap). */
+  openSlots: Array<{ start: string; end: string }>;
+}
+
+export interface ScheduleAppointment {
+  id: string;
+  practitionerId: string;
+  /** Null when hidden. */
+  patientId: string | null;
+  familyMemberId: string | null;
+  patientFullName: string | null;
+  mrn: string | null;
+  dob: string | null;
+  gender: string | null;
+  scheduledStart: string;
+  scheduledEnd: string;
+  status: AppointmentStatus;
+  reason: string | null;
+  /** A junior doctor's view of a patient not assigned to them: busy time, no details. */
+  hidden: boolean;
+}
+
+export interface ScheduleDay {
+  date: string;
+  doctors: ScheduleDoctor[];
+  appointments: ScheduleAppointment[];
+}
+
+/** One day (YYYY-MM-DD, PKT) at the branch, a column per doctor. */
+export async function getScheduleDay(clinicId: string, date: string): Promise<ScheduleDay> {
+  const res = await authedFetch(`/clinics/${clinicId}/schedule?date=${encodeURIComponent(date)}`);
+  return parseJsonOrThrow(res, "Get schedule");
+}
+
+/** Staff booking a patient the branch knows; confirmed straight away. */
+export async function staffCreateAppointment(
+  clinicId: string,
+  input: StaffCreateAppointmentInput,
+): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Book appointment");
+}
+
+export interface AppointmentRequest {
+  id: string;
+  practitionerId: string;
+  practitionerFullName: string;
+  patientId: string;
+  familyMemberId: string | null;
+  patientFullName: string;
+  mrn: string;
+  scheduledStart: string;
+  scheduledEnd: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+/** Patients' booking requests waiting to be accepted, soonest first. */
+export async function listAppointmentRequests(clinicId: string): Promise<AppointmentRequest[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointment-requests`);
+  return parseJsonOrThrow(res, "List appointment requests");
+}
+
+export async function acceptAppointmentRequest(clinicId: string, appointmentId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointment-requests/${appointmentId}/accept`, {
+    method: "POST",
+  });
+  await parseJsonOrThrow(res, "Accept appointment request");
+}
+
+export async function declineAppointmentRequest(
+  clinicId: string,
+  appointmentId: string,
+  input: DeclineAppointmentRequestInput,
+): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointment-requests/${appointmentId}/decline`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  await parseJsonOrThrow(res, "Decline appointment request");
 }

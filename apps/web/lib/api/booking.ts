@@ -23,7 +23,10 @@ export interface Appointment {
   clinicId: string;
   scheduledStart: string;
   scheduledEnd: string;
+  /** "requested": waiting for the clinic to accept it. */
   status: string;
+  /** Why the patient is coming. */
+  reason: string | null;
   cancellationReason: string | null;
   visitType: VisitType;
   /** The fee quoted at booking; null for appointments from before fees were kept. */

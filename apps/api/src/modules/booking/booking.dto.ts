@@ -2,8 +2,11 @@ import {
   availabilityQuerySchema,
   cancelAppointmentSchema,
   createAppointmentSchema,
+  declineAppointmentRequestSchema,
   joinWaitlistSchema,
   rescheduleAppointmentSchema,
+  scheduleDayQuerySchema,
+  staffCreateAppointmentSchema,
 } from '@careconnect/validation';
 import { createZodDto } from 'nestjs-zod';
 
@@ -20,3 +23,10 @@ export class CancelAppointmentDto extends createZodDto(
   cancelAppointmentSchema,
 ) {}
 export class JoinWaitlistDto extends createZodDto(joinWaitlistSchema) {}
+export class StaffCreateAppointmentDto extends createZodDto(
+  staffCreateAppointmentSchema,
+) {}
+export class ScheduleDayQueryDto extends createZodDto(scheduleDayQuerySchema) {}
+export class DeclineAppointmentRequestDto extends createZodDto(
+  declineAppointmentRequestSchema,
+) {}

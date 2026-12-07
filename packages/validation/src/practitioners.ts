@@ -115,6 +115,8 @@ export const upsertPractitionerClinicSchema = z
     breaks: z.array(scheduleBreakSchema).max(MAX_SCHEDULE_BREAKS).default([]),
     isActive: z.boolean().default(true),
     cancellationWindowHours: z.number().int().min(0).max(168).default(24),
+    /** Patients' own bookings wait for the clinic to accept them. */
+    requiresApproval: z.boolean().default(false),
   })
   .refine((v) => v.visitTypes !== undefined || v.consultationFee !== undefined, {
     message: "Give the visit types and their fees",

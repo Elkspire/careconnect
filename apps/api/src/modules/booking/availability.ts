@@ -90,7 +90,17 @@ export function startOfClinicDay(date: Date): Date {
   return combineDateAndTime(toClinicDateString(date), '00:00');
 }
 
-function isOnLeave(dateStr: string, leaveRanges: LeaveRange[]): boolean {
+/** The weekday key ("mon") a clinic calendar date falls on, as timings use. */
+export function weekdayKeyOf(dateStr: string): DayKey {
+  return DAY_KEYS[dateStringToUtcDayIndex(dateStr)] as DayKey;
+}
+
+/** The instant a clinic-local "HH:mm" on a calendar date happens. */
+export function clinicDateTime(dateStr: string, hhmm: string): Date {
+  return combineDateAndTime(dateStr, hhmm);
+}
+
+export function isOnLeave(dateStr: string, leaveRanges: LeaveRange[]): boolean {
   return leaveRanges.some(
     (leave) => dateStr >= leave.startsOn && dateStr <= leave.endsOn,
   );
@@ -141,7 +151,7 @@ export function computeAvailableSlots(params: {
       continue;
     }
 
-    const dayKey = DAY_KEYS[dateStringToUtcDayIndex(dateStr)] as DayKey;
+    const dayKey = weekdayKeyOf(dateStr);
     const ranges = (timings[dayKey] ?? []).filter(
       (r) => !visitType || !r.visitTypes || r.visitTypes.includes(visitType),
     );

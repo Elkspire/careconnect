@@ -46,6 +46,7 @@ export const APPOINTMENT_SUBJECT_TYPE = ["self", "family_member"] as const;
 export type AppointmentSubjectType = (typeof APPOINTMENT_SUBJECT_TYPE)[number];
 
 export const APPOINTMENT_STATUS = [
+  "requested",
   "booked",
   "checked_in",
   "completed",

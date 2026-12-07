@@ -33,6 +33,9 @@ export const availabilityQuerySchema = z
   );
 export type AvailabilityQuery = z.infer<typeof availabilityQuerySchema>;
 
+/** Why the patient is coming ("BP & diabetes review"). */
+const visitReason = z.string().trim().max(300).optional();
+
 export const createAppointmentSchema = bookingSubject.and(
   z
     .object({
@@ -42,6 +45,7 @@ export const createAppointmentSchema = bookingSubject.and(
       visitType: z.enum(VISIT_TYPE).default("in_clinic"),
       /** Where the doctor goes, for a home visit. */
       visitAddress: z.string().trim().max(300).optional(),
+      reason: visitReason,
     })
     .refine((v) => v.visitType !== "home" || !!v.visitAddress, {
       message: "A home visit needs the address",
@@ -75,3 +79,28 @@ export const joinWaitlistSchema = bookingSubject.and(
   }),
 );
 export type JoinWaitlistInput = z.infer<typeof joinWaitlistSchema>;
+
+/**
+ * Clinic staff booking a patient the branch already knows (Schedule's
+ * "New appointment"): the account holder, or one of their family members.
+ */
+export const staffCreateAppointmentSchema = z.object({
+  patientId: z.string().uuid(),
+  familyMemberId: z.string().uuid().optional(),
+  practitionerId: z.string().uuid(),
+  scheduledStart: z.string().datetime(),
+  reason: visitReason,
+});
+export type StaffCreateAppointmentInput = z.infer<typeof staffCreateAppointmentSchema>;
+
+/** One day of the clinic's schedule, as a PKT calendar date. */
+export const scheduleDayQuerySchema = z.object({
+  date: z.string().date(),
+});
+export type ScheduleDayQuery = z.infer<typeof scheduleDayQuerySchema>;
+
+/** Declining a patient's booking request; the reason is sent to them. */
+export const declineAppointmentRequestSchema = z.object({
+  reason: z.string().trim().max(300).optional(),
+});
+export type DeclineAppointmentRequestInput = z.infer<typeof declineAppointmentRequestSchema>;

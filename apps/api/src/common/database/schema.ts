@@ -93,6 +93,8 @@ export const appointmentSubjectTypeEnum = pgEnum('appointment_subject_type', [
   'family_member',
 ]);
 export const appointmentStatusEnum = pgEnum('appointment_status', [
+  // Added in 0041_appointment_requests.sql: waiting for the clinic to accept.
+  'requested',
   'booked',
   'checked_in',
   'completed',
@@ -659,6 +661,8 @@ export const practitionerClinic = pgTable(
     cancellationWindowHours: integer('cancellation_window_hours')
       .notNull()
       .default(24),
+    // Added in 0041: patients' own bookings wait for the clinic to accept.
+    requiresApproval: boolean('requires_approval').notNull().default(false),
   },
   (t) => [
     unique('practitioner_clinic_practitioner_id_clinic_id_unique').on(
@@ -769,6 +773,8 @@ export const appointments = pgTable(
     visitType: visitTypeEnum('visit_type').notNull().default('in_clinic'),
     fee: numeric('fee', { precision: 10, scale: 2 }),
     visitAddress: text('visit_address'),
+    // Added in 0041: why the patient is coming.
+    reason: text('reason'),
     bookedByUserId: uuid('booked_by_user_id').references(() => authUsers.id, {
       onDelete: 'set null',
     }),

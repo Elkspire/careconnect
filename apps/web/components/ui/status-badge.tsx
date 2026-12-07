@@ -8,6 +8,7 @@ import { Badge, type BadgeTone } from "./badge";
  */
 const TONES = {
   appointment: {
+    requested: "orange",
     booked: "blue",
     checked_in: "teal",
     completed: "gray",

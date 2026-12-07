@@ -163,30 +163,34 @@ export async function createAppointmentAction(
     VISIT_TYPE.find((v) => v === formData.get("visitType")) ?? "in_clinic";
   const visitAddress = String(formData.get("visitAddress") ?? "").trim() || undefined;
   const visit = { visitType, ...(visitType === "home" ? { visitAddress } : {}) };
+  const reason = String(formData.get("reason") ?? "").trim() || undefined;
 
   let refusal: string | undefined;
+  let requested = false;
   if (visitType === "home" && !visitAddress) {
     refusal = "address";
   } else {
     try {
-      if (familyMemberId) {
-        await createAppointment({
+      const booked = familyMemberId
+        ? await createAppointment({
           subjectType: "family_member",
           familyMemberId: String(familyMemberId),
           practitionerId,
           clinicId,
           scheduledStart,
           ...visit,
-        });
-      } else {
-        await createAppointment({
+          reason,
+        })
+        : await createAppointment({
           subjectType: "self",
           practitionerId,
           clinicId,
           scheduledStart,
           ...visit,
+          reason,
         });
-      }
+      // The doctor has the clinic accept bookings first.
+      requested = booked.status === "requested";
     } catch (err) {
       refusal = bookingRefusal(err);
     }
@@ -204,7 +208,7 @@ export async function createAppointmentAction(
   }
 
   revalidatePath(`/${locale}/patient/appointments`);
-  redirect(`/patient/appointments`);
+  redirect(requested ? `/patient/appointments?requested=1` : `/patient/appointments`);
 }
 
 export async function rescheduleAppointmentAction(

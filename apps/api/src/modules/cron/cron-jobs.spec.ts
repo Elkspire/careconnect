@@ -1,10 +1,14 @@
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Database } from '../../common/database/database.module';
-import { NoShowService } from '../booking/no-show.service';
+import {
+  NoShowService,
+  REQUEST_EXPIRED_REASON,
+} from '../booking/no-show.service';
 import {
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REMINDER,
+  EVENT_APPOINTMENT_REQUEST_DECLINED,
 } from '../notifications/events';
 import { ReminderService } from '../notifications/reminder.service';
 
@@ -62,13 +66,41 @@ describe('NoShowService', () => {
   it('closes only booked visits whose slot has ended', async () => {
     const { noShows, queries } = setup([[]]);
     await expect(noShows.markNoShows()).resolves.toBe(0);
-    expect(queries).toHaveLength(1);
+    expect(queries).toHaveLength(2);
     expect(queries[0]!.sql).toMatch(
       /^update "appointments" set "status" = \$1.* where \("appointments"\."status" = \$\d and "appointments"\."scheduled_end" < \$\d\)/,
     );
     expect(queries[0]!.params).toEqual(
       expect.arrayContaining(['no_show', 'booked', NOW.toISOString()]),
     );
+  });
+
+  it('closes booking requests nobody answered before their time', async () => {
+    const { noShows, queries, events } = setup([
+      [],
+      [
+        visit('this morning', at(-2 * HOUR)),
+        visit('days ago', at(-3 * 24 * HOUR)),
+      ],
+    ]);
+    const { finished } = slowListener(
+      events,
+      EVENT_APPOINTMENT_REQUEST_DECLINED,
+    );
+    await expect(noShows.markNoShows()).resolves.toBe(0);
+    expect(queries[1]!.sql).toMatch(
+      /^update "appointments" set "status" = \$1.* where \("appointments"\."status" = \$\d and "appointments"\."scheduled_start" < \$\d\)/,
+    );
+    expect(queries[1]!.params).toEqual(
+      expect.arrayContaining([
+        'cancelled',
+        REQUEST_EXPIRED_REASON,
+        'requested',
+        NOW.toISOString(),
+      ]),
+    );
+    // Only the recent one is messaged, like a no-show.
+    expect(finished).toEqual(['this morning']);
   });
 
   it('waits for every notification before finishing', async () => {

@@ -323,3 +323,53 @@ where practitioner_id = '11111111-1111-1111-1111-111111111111'
 update public.appointments
 set visit_type = 'video', fee = 1500
 where id = 'eeeeeeee-0000-0000-0000-000000000005';
+
+-- ---- the Schedule: a second doctor's column, and booking requests ----
+-- Dr. Hina Shah also sees patients at Gulberg, so the day view has a column
+-- each, and she has the front desk accept app bookings first (Working
+-- hours), so the Pending requests card has something in it.
+insert into public.practitioner_clinic (
+  practitioner_id, branch_id, consultation_fee, slot_length_minutes,
+  daily_patient_cap, timings, is_active, cancellation_window_hours, requires_approval
+)
+select id, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 2000, 30, null,
+  '{"mon":[{"start":"10:00","end":"14:00"},{"start":"17:00","end":"20:00"}],
+    "tue":[{"start":"10:00","end":"14:00"},{"start":"17:00","end":"20:00"}],
+    "wed":[{"start":"10:00","end":"14:00"},{"start":"17:00","end":"20:00"}],
+    "thu":[{"start":"10:00","end":"14:00"},{"start":"17:00","end":"20:00"}],
+    "fri":[{"start":"10:00","end":"13:00"},{"start":"17:00","end":"20:00"}],
+    "sat":[{"start":"10:00","end":"14:00"}],
+    "sun":[{"start":"11:00","end":"14:00"}]}'::jsonb,
+  true, 24, true
+from auth.users where id = '77777777-7777-7777-7777-777777777777'
+on conflict (practitioner_id, branch_id) do nothing;
+
+-- Why some of today's queue are coming.
+update public.appointments a set reason = v.reason
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000002'::uuid, 'BP & diabetes review'),
+  ('eeeeeeee-0000-0000-0000-000000000004'::uuid, 'Eczema follow-up'),
+  ('eeeeeeee-0000-0000-0000-000000000005'::uuid, 'Acne review')
+) as v(id, reason)
+where a.id = v.id;
+
+-- One of Dr. Hina's own visits today, and two patients' requests waiting
+-- for the front desk (tomorrow 11:30 and the day after at 17:30, PKT).
+insert into public.appointments (
+  id, patient_id, practitioner_id, branch_id, scheduled_start, scheduled_end,
+  status, reason, booked_by_user_id, fee
+)
+select v.id, v.patient_id, '77777777-7777-7777-7777-777777777777', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  v.start_at, v.start_at + interval '30 minutes', v.status::public.appointment_status, v.reason, v.booked_by, 2000
+from (select (date_trunc('day', now() at time zone 'Asia/Karachi') at time zone 'Asia/Karachi') as day_start) d,
+lateral (values
+  ('eeeeeeee-0000-0000-0000-000000000009'::uuid, 'dddddddd-0000-0000-0000-000000000003'::uuid,
+   d.day_start + interval '12 hours', 'booked', 'Psoriasis check', '33333333-3333-3333-3333-333333333333'::uuid),
+  -- Bilal (bilal.ahmed@example.com) sees his as "Awaiting confirmation".
+  ('eeeeeeee-0000-0000-0000-000000000010', '22222222-2222-2222-2222-222222222222',
+   d.day_start + interval '1 day 11 hours 30 minutes', 'requested', 'Rash on both arms for a week', '22222222-2222-2222-2222-222222222222'),
+  -- The demo patients have no sign-in of their own.
+  ('eeeeeeee-0000-0000-0000-000000000011', 'dddddddd-0000-0000-0000-000000000005',
+   d.day_start + interval '2 days 17 hours 30 minutes', 'requested', 'Hair fall since September', null)
+) as v(id, patient_id, start_at, status, reason, booked_by)
+on conflict do nothing;
