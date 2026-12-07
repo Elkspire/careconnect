@@ -9,4 +9,9 @@
  *            the dialog closes and the message stays by its button
  *   success  done: the dialog closes with a short confirmation
  */
-export type FormResult = { status: "success" | "warning" | "error"; message: string };
+export type FormResult = {
+  status: "success" | "warning" | "error";
+  message: string;
+  /** A way forward, shown under the message (e.g. the record that already exists). */
+  link?: { href: string; label: string };
+};

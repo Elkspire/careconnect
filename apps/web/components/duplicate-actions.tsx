@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import type { DuplicateReason, MergeView, PracticePerson } from "@/lib/api/clinic";
 import { Link } from "@/i18n/navigation";
+import { recordPath } from "@/lib/record-path";
 import {
   dismissDuplicateAction,
   mergePatientsAction,
@@ -11,8 +12,7 @@ import { Modal } from "@/components/ui/overlay";
 
 const keyOf = (p: PracticePerson) => `${p.patientId}:${p.familyMemberId ?? ""}`;
 
-export const recordPath = (clinicSlug: string, p: { patientId: string; familyMemberId: string | null }) =>
-  `/clinic/${clinicSlug}/patients/${p.patientId}${p.familyMemberId ? `/family/${p.familyMemberId}` : ""}`;
+export { recordPath };
 
 const label = (p: PracticePerson) => `${p.fullName ?? "—"} (${p.mrn ?? "—"})`;
 
