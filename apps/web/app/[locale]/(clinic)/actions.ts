@@ -22,6 +22,7 @@ import {
   PATIENT_ACUITY,
   PATIENT_PAYER,
   STAFF_PERMISSION_KEY,
+  VISIT_STAGE,
   VISIT_TYPE,
   type AssignableStaffRole,
   type BloodGroup,
@@ -29,10 +30,12 @@ import {
 } from "@careconnect/shared-types";
 import { type AuditNoticeKind, changeResult, orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import type { FormResult } from "@/lib/form-result";
+import { ApiError } from "@/lib/api/authedFetch";
 import {
   assignPatient,
   attachRecord,
   checkIn,
+  moveVisitStage,
   getClinicRecordSignedUrl,
   inviteStaff,
   recordVitals,
@@ -103,6 +106,29 @@ export async function checkInAction(
   formData: FormData,
 ): Promise<void> {
   await checkIn(clinicId, String(formData.get("appointmentId")));
+  revalidateQueue(locale, clinicSlug);
+}
+
+/**
+ * The queue board's buttons. A 409 means someone else moved the patient
+ * first (or the visit is over): the refreshed board shows where they are.
+ */
+export async function moveVisitStageAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<void> {
+  const stage = [...VISIT_STAGE, "done" as const].find((s) => s === formData.get("stage"));
+  const from = VISIT_STAGE.find((s) => s === formData.get("from"));
+  const appointmentId = String(formData.get("appointmentId") ?? "");
+  if (stage && appointmentId) {
+    try {
+      await moveVisitStage(clinicId, appointmentId, stage, from);
+    } catch (err) {
+      if (!(err instanceof ApiError && (err.status === 409 || err.status === 404))) throw err;
+    }
+  }
   revalidateQueue(locale, clinicSlug);
 }
 

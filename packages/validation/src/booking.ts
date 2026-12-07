@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { APPOINTMENT_SUBJECT_TYPE, VISIT_TYPE } from "@careconnect/shared-types";
+import { APPOINTMENT_SUBJECT_TYPE, VISIT_STAGE, VISIT_TYPE } from "@careconnect/shared-types";
 
 const bookingSubject = z
   .object({
@@ -70,6 +70,18 @@ export const checkInAppointmentSchema = z.object({
   appointmentId: z.string().uuid(),
 });
 export type CheckInAppointmentInput = z.infer<typeof checkInAppointmentSchema>;
+
+/**
+ * Moving a checked-in patient along the queue; "done" completes the visit.
+ * `from` is the stage the screen showed: if someone else has moved the
+ * patient since, the move is refused rather than undoing theirs.
+ */
+export const VISIT_STAGE_MOVE = [...VISIT_STAGE, "done"] as const;
+export const moveVisitStageSchema = z.object({
+  stage: z.enum(VISIT_STAGE_MOVE),
+  from: z.enum(VISIT_STAGE).optional(),
+});
+export type MoveVisitStageInput = z.infer<typeof moveVisitStageSchema>;
 
 export const joinWaitlistSchema = bookingSubject.and(
   z.object({

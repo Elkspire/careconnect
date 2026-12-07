@@ -924,6 +924,31 @@
         "pickDoctor": "Choose a doctor.",
         "pickSlot": "Choose a time."
       }
+    },
+    "queue": {
+      "arriving": "Arriving",
+      "arrivingHint": "Booked for today, not checked in yet",
+      "done": "Done",
+      "inClinic": "In clinic",
+      "toArrive": "Still to arrive",
+      "doneToday": "Done today",
+      "stages": {
+        "waiting": "Waiting",
+        "vitals": "Vitals",
+        "ready": "Ready for doctor",
+        "with_doctor": "With doctor",
+        "billing": "Billing"
+      },
+      "next": {
+        "waiting": "Send to vitals",
+        "vitals": "Vitals done",
+        "ready": "Call in",
+        "with_doctor": "Consult finished",
+        "billing": "Finish visit"
+      },
+      "back": "Back to {stage}",
+      "minutes": "{minutes} min",
+      "empty": "No one here"
     }
   },
   "notifications": {

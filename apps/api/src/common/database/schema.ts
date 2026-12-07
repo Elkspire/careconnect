@@ -108,6 +108,14 @@ export const visitTypeEnum = pgEnum('visit_type', [
   'audio',
   'home',
 ]);
+// Same values as packages/shared-types VISIT_STAGE. Added in 0043.
+export const visitStageEnum = pgEnum('visit_stage', [
+  'waiting',
+  'vitals',
+  'ready',
+  'with_doctor',
+  'billing',
+]);
 export const waitlistStatusEnum = pgEnum('waitlist_status', [
   'waiting',
   'offered',
@@ -775,6 +783,10 @@ export const appointments = pgTable(
     visitAddress: text('visit_address'),
     // Added in 0041: why the patient is coming.
     reason: text('reason'),
+    // Added in 0043: where a checked-in patient is in the clinic, and since
+    // when. A trigger keeps both: set on check-in, cleared on leaving it.
+    visitStage: visitStageEnum('visit_stage'),
+    stageChangedAt: timestamp('stage_changed_at', { withTimezone: true }),
     bookedByUserId: uuid('booked_by_user_id').references(() => authUsers.id, {
       onDelete: 'set null',
     }),

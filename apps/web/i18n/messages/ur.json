@@ -924,6 +924,31 @@
         "pickDoctor": "ڈاکٹر چنیں۔",
         "pickSlot": "وقت چنیں۔"
       }
+    },
+    "queue": {
+      "arriving": "آنے والے",
+      "arrivingHint": "آج کی بکنگ، ابھی چیک ان نہیں ہوئے",
+      "done": "مکمل",
+      "inClinic": "کلینک میں",
+      "toArrive": "ابھی آنے ہیں",
+      "doneToday": "آج مکمل",
+      "stages": {
+        "waiting": "انتظار",
+        "vitals": "وائٹلز",
+        "ready": "ڈاکٹر کے لیے تیار",
+        "with_doctor": "ڈاکٹر کے پاس",
+        "billing": "بلنگ"
+      },
+      "next": {
+        "waiting": "وائٹلز کے لیے بھیجیں",
+        "vitals": "وائٹلز ہو گئے",
+        "ready": "اندر بلائیں",
+        "with_doctor": "معائنہ مکمل",
+        "billing": "وزٹ مکمل کریں"
+      },
+      "back": "واپس: {stage}",
+      "minutes": "{minutes} منٹ",
+      "empty": "کوئی نہیں"
     }
   },
   "notifications": {

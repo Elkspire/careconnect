@@ -76,7 +76,8 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 **Clinic workspace** (owner)
 - Navy sidebar on the left; today's date under the clinic name at the top
 - Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
-- Today: KPI cards, the queue, check in, record vitals, attach a report
+- Today: KPI cards, the queue board, check in, record vitals, attach a report
+- Queue board: Arriving (Check in) → Waiting → Vitals → Ready for doctor → With doctor → Billing → Done. Each card's button moves the patient on, "Back to …" undoes a wrong click, and the badge shows minutes at that stage (red from 30). Saving vitals moves a waiting patient to Ready; "Finish visit" completes it
 - The junior doctor sees fewer menu items than the owner, and only their assigned patients
 
 **Schedule** (Schedule in the sidebar, as the receptionist or owner)

@@ -31,6 +31,7 @@ import {
   AssignPatientDto,
   AttachVaultRecordDto,
   CheckInAppointmentDto,
+  MoveVisitStageDto,
   CreateClinicDto,
   CreatePractitionerLeaveDto,
   CreateScheduleBlockDto,
@@ -831,6 +832,23 @@ export class ClinicController {
     @Body() body: CheckInAppointmentDto,
   ) {
     return this.clinicService.checkIn(clinicId, body);
+  }
+
+  /** The queue board: a checked-in patient's next stage, or done. */
+  @Post(':clinicId/appointments/:appointmentId/stage')
+  @RequireStaffPermission('manageSchedule')
+  moveVisitStage(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+    @Body() body: MoveVisitStageDto,
+  ) {
+    return this.clinicService.moveVisitStage(
+      clinicId,
+      user.id,
+      appointmentId,
+      body,
+    );
   }
 
   /**

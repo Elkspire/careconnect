@@ -1,11 +1,13 @@
-import { Clock3, ListChecks, PenLine, Upload, Users } from "lucide-react";
+import { CheckCircle2, Clock3, ListChecks, PenLine, Upload, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { VISIT_STAGE, type VisitStage } from "@careconnect/shared-types";
 import {
   getPractitionerConfig,
   listAppointmentsForAttach,
   listClinicWaitlist,
   listToday,
+  type TodayAppointment,
 } from "@/lib/api/clinic";
 import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
@@ -19,12 +21,41 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
-import { attachRecordAction, checkInAction, recordVitalsAction } from "../../../actions";
+import {
+  attachRecordAction,
+  checkInAction,
+  moveVisitStageAction,
+  recordVitalsAction,
+} from "../../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
 import { LiveQueue } from "@/components/live-queue";
+
+/** Each stage's one button: the patient's next step ("done" finishes the visit). */
+const NEXT_STAGE: Record<VisitStage, VisitStage | "done"> = {
+  waiting: "vitals",
+  vitals: "ready",
+  ready: "with_doctor",
+  with_doctor: "billing",
+  billing: "done",
+};
+/** One step back, for a wrong click. */
+const PREVIOUS_STAGE: Partial<Record<VisitStage, VisitStage>> = {
+  vitals: "waiting",
+  ready: "vitals",
+  with_doctor: "ready",
+  billing: "with_doctor",
+};
+/** From here the wait shows in red. */
+const LONG_WAIT_MINUTES = 30;
+
+/** Whole minutes since `iso`. Out of the component, which must render the same each time. */
+function minutesSince(iso: string | null): number | null {
+  if (!iso) return null;
+  return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+}
 
 const wideInputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -77,8 +108,31 @@ export default async function ClinicTodayPage(
   const action = checkInAction.bind(null, locale, clinicSlug, clinicId);
   const vitalsAction = recordVitalsAction.bind(null, locale, clinicSlug, clinicId);
   const attachAction = attachRecordAction.bind(null, locale, clinicSlug, clinicId);
-  const checkedInCount = appointments.filter((a) => a.status === "checked_in").length;
-  const waitingCount = appointments.length - checkedInCount;
+  const moveAction = moveVisitStageAction.bind(null, locale, clinicSlug, clinicId);
+  const arriving = appointments.filter((a) => a.status === "booked");
+  const inClinic = appointments.filter((a) => a.status === "checked_in");
+  const done = appointments.filter((a) => a.status === "completed");
+
+  const card = (appt: TodayAppointment, children?: React.ReactNode) => (
+    <>
+      <b className="flex items-center gap-2 font-semibold text-text">
+        <span className="truncate">{appt.patientFullName}</span>
+        {appt.visitType !== "in_clinic" && (
+          <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">
+            {tVisit(appt.visitType)}
+          </span>
+        )}
+      </b>
+      <small className="block truncate text-xs text-text-muted">
+        <bdi dir="ltr">{formatClinicTime(appt.scheduledStart, locale)}</bdi> · {appt.practitionerFullName}
+      </small>
+      {appt.reason && <small className="block truncate text-xs text-text">{appt.reason}</small>}
+      {appt.visitType === "home" && appt.visitAddress && (
+        <small className="block truncate text-xs text-text-muted">{appt.visitAddress}</small>
+      )}
+      {children}
+    </>
+  );
 
   return (
     <div>
@@ -186,94 +240,169 @@ export default async function ClinicTodayPage(
       )}
 
       <KpiGrid>
-        <KpiCard icon={Clock3} value={appointments.length} label={t("todayHeading")} />
-        <KpiCard icon={ListChecks} tone="blue" value={checkedInCount} label={t("checkedIn")} />
-        <KpiCard icon={Users} tone="amber" value={waitingCount} label={t("notCheckedIn")} />
+        <KpiCard icon={Users} tone="blue" value={inClinic.length} label={t("queue.inClinic")} />
+        <KpiCard icon={Clock3} tone="amber" value={arriving.length} label={t("queue.toArrive")} />
+        <KpiCard icon={CheckCircle2} value={done.length} label={t("queue.doneToday")} />
       </KpiGrid>
 
-      <div className="mt-6">
-        {appointments.length === 0 ? (
+      {appointments.length === 0 ? (
+        <div className="mt-6">
           <EmptyState icon={Clock3} title={t("noAppointmentsToday")} />
-        ) : (
-          <Card>
-            {appointments.map((appt, i) => (
-              <div key={appt.appointmentId} className="border-b border-border py-3 last:border-b-0">
-                <div className="flex items-center gap-3">
-                  <span className="w-6 shrink-0 text-sm font-semibold text-text-faint">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <b className="flex items-center gap-2 font-semibold text-text">
-                      <span className="truncate">{appt.patientFullName}</span>
-                      {appt.visitType !== "in_clinic" && (
-                        <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">
-                          {tVisit(appt.visitType)}
-                        </span>
-                      )}
-                    </b>
-                    <small className="block truncate text-xs text-text-muted">
-                      {formatClinicTime(appt.scheduledStart, locale)} · {appt.patientPhone}
-                    </small>
-                    {appt.visitType === "home" && appt.visitAddress && (
-                      <small className="block truncate text-xs text-text-muted">
-                        {appt.visitAddress}
-                      </small>
-                    )}
-                  </div>
-                  {appt.status === "checked_in" ? (
-                    <StatusBadge kind="appointment" status="checked_in" label={t("checkedIn")} />
-                  ) : canCheckIn ? (
-                    <form action={action}>
-                      <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                      <SubmitButton className={secondaryButtonClasses}>
-                        {t("checkIn")}
-                      </SubmitButton>
-                    </form>
-                  ) : (
-                    <StatusBadge kind="appointment" status="booked" label={t("notCheckedIn")} />
-                  )}
-                </div>
-                {appt.status === "checked_in" && canRecordVitals && (
-                  <div className="ms-9 mt-1.5">
-                    <Modal
-                      trigger={t("recordVitals")}
-                      triggerVariant="link"
-                      title={t("recordVitals")}
-                      description={`${appt.patientFullName} · ${formatClinicTime(appt.scheduledStart, locale)}`}
-                      formAction={vitalsAction}
-                      submitLabel={t("saveVitals")}
-                    >
-                      <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                      <div className="grid grid-cols-2 gap-4">
-                        <FormField label={t("systolicLabel")}>
-                          <input type="number" name="systolicMmhg" className={wideInputClasses} />
-                        </FormField>
-                        <FormField label={t("diastolicLabel")}>
-                          <input type="number" name="diastolicMmhg" className={wideInputClasses} />
-                        </FormField>
-                        <FormField label={t("pulseLabel")}>
-                          <input type="number" name="pulseBpm" className={wideInputClasses} />
-                        </FormField>
-                        <FormField label={t("weightLabel")}>
-                          <input type="number" step="0.1" name="weightKg" className={wideInputClasses} />
-                        </FormField>
-                        <FormField label={t("temperatureLabel")}>
-                          <input
-                            type="number"
-                            step="0.1"
-                            name="temperatureF"
-                            className={wideInputClasses}
-                          />
-                        </FormField>
-                      </div>
-                    </Modal>
-                  </div>
-                )}
+        </div>
+      ) : (
+        <>
+          {arriving.length > 0 && (
+            <Card className="mt-6">
+              <div className="mb-2 flex items-baseline justify-between gap-3">
+                <h2 className="text-base font-bold text-text">{t("queue.arriving")}</h2>
+                <small className="text-xs text-text-muted">{t("queue.arrivingHint")}</small>
               </div>
-            ))}
-          </Card>
-        )}
-      </div>
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {arriving.map((appt) => (
+                  <li key={appt.appointmentId} className="rounded-lg border border-border p-3">
+                    {card(
+                      appt,
+                      canCheckIn && (
+                        <form action={action} className="mt-2">
+                          <input type="hidden" name="appointmentId" value={appt.appointmentId} />
+                          <SubmitButton className={`${secondaryButtonClasses} w-full`}>
+                            {t("checkIn")}
+                          </SubmitButton>
+                        </form>
+                      ),
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {/* The patients in the clinic, by where they are in the visit. */}
+          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
+            {VISIT_STAGE.map((stage) => {
+              const here = inClinic.filter((a) => a.visitStage === stage);
+              const next = NEXT_STAGE[stage];
+              const back = PREVIOUS_STAGE[stage];
+              return (
+                <section
+                  key={stage}
+                  aria-labelledby={`stage-${stage}`}
+                  className="rounded-lg bg-surface-muted p-3"
+                >
+                  <h2
+                    id={`stage-${stage}`}
+                    className="mb-3 flex items-center justify-between text-sm font-bold text-text"
+                  >
+                    {t(`queue.stages.${stage}`)}
+                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-text-muted">
+                      {here.length}
+                    </span>
+                  </h2>
+                  {here.length === 0 && (
+                    <p className="py-4 text-center text-xs text-text-faint">{t("queue.empty")}</p>
+                  )}
+                  <ul className="flex flex-col gap-3">
+                    {here.map((appt) => {
+                      const minutes = minutesSince(appt.stageChangedAt);
+                      return (
+                        <li key={appt.appointmentId} className="rounded-lg border border-border bg-surface p-3">
+                          {minutes !== null && (
+                            <span
+                              className={`mb-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                minutes >= LONG_WAIT_MINUTES ? "bg-danger-bg text-danger-fg" : "bg-warning-bg text-warning-fg"
+                              }`}
+                            >
+                              {t("queue.minutes", { minutes })}
+                            </span>
+                          )}
+                          {card(
+                            appt,
+                            <>
+                              <form action={moveAction} className="mt-3">
+                                <input type="hidden" name="appointmentId" value={appt.appointmentId} />
+                                <input type="hidden" name="from" value={stage} />
+                                <SubmitButton
+                                  name="stage"
+                                  value={next}
+                                  className="tap-target w-full rounded-md bg-primary-600 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-700"
+                                >
+                                  {t(`queue.next.${stage}`)}
+                                </SubmitButton>
+                              </form>
+                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
+                                {canRecordVitals && stage !== "billing" && (
+                                  <Modal
+                                    trigger={t("recordVitals")}
+                                    triggerVariant="link"
+                                    title={t("recordVitals")}
+                                    description={`${appt.patientFullName} · ${formatClinicTime(appt.scheduledStart, locale)}`}
+                                    formAction={vitalsAction}
+                                    submitLabel={t("saveVitals")}
+                                  >
+                                    <input type="hidden" name="appointmentId" value={appt.appointmentId} />
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <FormField label={t("systolicLabel")}>
+                                        <input type="number" name="systolicMmhg" className={wideInputClasses} />
+                                      </FormField>
+                                      <FormField label={t("diastolicLabel")}>
+                                        <input type="number" name="diastolicMmhg" className={wideInputClasses} />
+                                      </FormField>
+                                      <FormField label={t("pulseLabel")}>
+                                        <input type="number" name="pulseBpm" className={wideInputClasses} />
+                                      </FormField>
+                                      <FormField label={t("weightLabel")}>
+                                        <input type="number" step="0.1" name="weightKg" className={wideInputClasses} />
+                                      </FormField>
+                                      <FormField label={t("temperatureLabel")}>
+                                        <input
+                                          type="number"
+                                          step="0.1"
+                                          name="temperatureF"
+                                          className={wideInputClasses}
+                                        />
+                                      </FormField>
+                                    </div>
+                                  </Modal>
+                                )}
+                                {back && (
+                                  <form action={moveAction}>
+                                    <input type="hidden" name="appointmentId" value={appt.appointmentId} />
+                                    <input type="hidden" name="from" value={stage} />
+                                    <SubmitButton
+                                      name="stage"
+                                      value={back}
+                                      className="text-xs font-medium text-text-muted underline-offset-2 hover:text-primary-700 hover:underline"
+                                    >
+                                      {t("queue.back", { stage: t(`queue.stages.${back}`) })}
+                                    </SubmitButton>
+                                  </form>
+                                )}
+                              </div>
+                            </>,
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
+
+          {done.length > 0 && (
+            <Card className="mt-6">
+              <h2 className="mb-2 text-base font-bold text-text">{t("queue.done")}</h2>
+              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                {done.map((appt) => (
+                  <li key={appt.appointmentId} className="rounded-lg border border-border p-3 opacity-80">
+                    {card(appt)}
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </>
+      )}
 
 
       {waitlist.length > 0 && (
