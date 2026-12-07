@@ -246,6 +246,14 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
       expect(locked.body).toMatchObject({ code: 'wrong_code' });
       const after = await verify(totpCode(secret)).expect(429);
       expect(after.body).toMatchObject({ code: 'locked' });
+      const lockout = (
+        await trail(`?category=security&actorUserId=${staff.id}`)
+      ).entries[0];
+      expect(lockout).toMatchObject({
+        action: 'create',
+        resourceType: 'failed_sign_in',
+        metadata: { wrongCodes: 5 },
+      });
     });
 
     it('applies to the owner too, so turning it on means setting it up', async () => {

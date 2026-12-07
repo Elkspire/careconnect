@@ -564,7 +564,8 @@
         "pinSet": "PIN set",
         "signedOutPin": "Signed out",
         "patientAssigned": "Patient assigned",
-        "patientUnassigned": "Patient unassigned"
+        "patientUnassigned": "Patient unassigned",
+        "failedSignIn": "Failed sign-in"
       },
       "records": {
         "session": "Email and password",
@@ -575,7 +576,8 @@
         "screenLock": "PIN lock",
         "staffPin": "Lock-screen PIN",
         "pinAttempts": "Too many wrong PINs",
-        "permissionsChanged": "permissions changed"
+        "permissionsChanged": "permissions changed",
+        "codeLockout": "Locked for {minutes} min - {count} wrong authenticator codes"
       },
       "resources": {
         "patient_record": "records",

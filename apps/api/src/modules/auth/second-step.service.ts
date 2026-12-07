@@ -154,6 +154,19 @@ export class SecondStepService {
             : authenticator.lockedUntil,
         })
         .where(eq(staffAuthenticators.userId, userId));
+      if (lock) {
+        // On every branch's trail, so each owner sees the lockout.
+        await this.authService.recordAccessEvent(
+          userId,
+          origin,
+          'create',
+          'failed_sign_in',
+          {
+            wrongCodes: MAX_FAILED_CODES,
+            lockedMinutes: LOCK_MINUTES,
+          },
+        );
+      }
       throw new BadRequestException({
         statusCode: 400,
         code: 'wrong_code',

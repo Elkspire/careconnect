@@ -50,6 +50,8 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "patientAssigned", tone: "orange" };
     case "delete:patient_assignment":
       return { key: "patientUnassigned", tone: "orange" };
+    case "create:failed_sign_in":
+      return { key: "failedSignIn", tone: "red" };
   }
   if (action === "delete") return { key: "deleted", tone: "red" };
   if (action === "create") return { key: "added", tone: "teal" };
