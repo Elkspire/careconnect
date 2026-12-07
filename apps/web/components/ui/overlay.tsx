@@ -12,6 +12,7 @@ import {
   useTransition,
 } from "react";
 import type { FormResult } from "@/lib/form-result";
+import { Link } from "@/i18n/navigation";
 
 interface OverlayProps {
   title: string;
@@ -100,7 +101,7 @@ function Overlay({
   const close = () => (controlled ? onClose?.() : setOpenState(false));
   // The form's error (dialog stays open) and the last outcome shown by the
   // trigger after it closes.
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<FormResult>();
   const [notice, setNotice] = useState<FormResult>();
 
   const [pending, startTransition] = useTransition();
@@ -114,7 +115,7 @@ function Overlay({
     startTransition(async () => {
       const result = await formAction(formData);
       if (result?.status === "error") {
-        setError(result.message);
+        setError(result);
         return;
       }
       setError(undefined);
@@ -206,7 +207,14 @@ function Overlay({
                       className="mb-4 flex items-start gap-2 rounded-md bg-danger-bg px-3 py-2.5 text-sm font-medium text-danger-fg"
                     >
                       <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                      {error}
+                      <span className="flex flex-col gap-1">
+                        {error.message}
+                        {error.link && (
+                          <Link href={error.link.href} className="font-semibold underline">
+                            {error.link.label}
+                          </Link>
+                        )}
+                      </span>
                     </p>
                   )}
                   {children}
