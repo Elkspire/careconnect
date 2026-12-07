@@ -97,6 +97,8 @@ export class ClinicController {
     resourceType: string,
     resourceId: string | undefined,
     metadata: Record<string, unknown>,
+    /** The patient it's about, if any: the trail shows their name. */
+    patientId?: string,
   ) {
     return this.auditLog.record({
       ...requestOrigin(request),
@@ -106,6 +108,7 @@ export class ClinicController {
       resourceType,
       resourceId,
       clinicId,
+      patientId,
       metadata,
     });
   }
@@ -240,19 +243,43 @@ export class ClinicController {
     @Param('clinicId') clinicId: string,
     @Body() body: InviteStaffDto,
   ) {
-    const row = await this.clinicService.inviteStaff(clinicId, user.id, body);
-    await this.recordAccessChange(
-      request,
+    const { row, previous } = await this.clinicService.inviteStaff(
       clinicId,
-      'create',
-      'staff',
-      row?.id,
-      {
-        fullName: body.fullName,
-        role: body.role,
-        revokedPermissions: row?.revokedPermissions,
-      },
+      user.id,
+      body,
     );
+    // Inviting someone already active here changes their access: log it as
+    // a change, with what it was, so the owner can see what moved.
+    if (previous?.status === 'active') {
+      await this.recordAccessChange(
+        request,
+        clinicId,
+        'update',
+        'staff',
+        row?.id,
+        {
+          fullName: body.fullName,
+          from: {
+            role: previous.role,
+            revokedPermissions: previous.revokedPermissions,
+          },
+          to: { role: body.role, revokedPermissions: row?.revokedPermissions },
+        },
+      );
+    } else {
+      await this.recordAccessChange(
+        request,
+        clinicId,
+        'create',
+        'staff',
+        row?.id,
+        {
+          fullName: body.fullName,
+          role: body.role,
+          revokedPermissions: row?.revokedPermissions,
+        },
+      );
+    }
     return row;
   }
 
@@ -818,27 +845,59 @@ export class ClinicController {
 
   @Post(':clinicId/patient-assignments')
   @RequireStaffPermission('manageTeam')
-  assignPatient(
+  async assignPatient(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Body() body: AssignPatientDto,
   ) {
-    return this.clinicService.assignPatient(
+    const row = await this.clinicService.assignPatient(
       clinicId,
       user.id,
       body.juniorDoctorUserId,
       body.patientId,
       body.familyMemberId,
     );
+    await this.recordAccessChange(
+      request,
+      clinicId,
+      'create',
+      'patient_assignment',
+      row?.id,
+      {
+        juniorDoctorUserId: body.juniorDoctorUserId,
+        patientId: body.patientId,
+        familyMemberId: body.familyMemberId ?? null,
+      },
+      body.patientId,
+    );
+    return row;
   }
 
   @Delete(':clinicId/patient-assignments/:assignmentId')
   @RequireStaffPermission('manageTeam')
-  unassignPatient(
+  async unassignPatient(
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Param('assignmentId') assignmentId: string,
   ) {
-    return this.clinicService.unassignPatient(clinicId, assignmentId);
+    const removed = await this.clinicService.unassignPatient(
+      clinicId,
+      assignmentId,
+    );
+    await this.recordAccessChange(
+      request,
+      clinicId,
+      'delete',
+      'patient_assignment',
+      assignmentId,
+      {
+        juniorDoctorUserId: removed.juniorDoctorUserId,
+        patientId: removed.patientId,
+        familyMemberId: removed.familyMemberId,
+      },
+      removed.patientId,
+    );
   }
 
   /**

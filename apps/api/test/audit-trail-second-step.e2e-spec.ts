@@ -362,6 +362,49 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
         );
     });
 
+    it('records inviting someone already on the team as an access change, from and to', async () => {
+      const email = `e2e-nadia-change-${Date.now()}@example.com`;
+      const invite = (role: string, deniedPermissions: string[]) =>
+        owner()
+          .post(`${CLINIC}/staff`, {
+            clinicId: SEED.clinicId,
+            email,
+            fullName: 'Nadia Change',
+            role,
+            deniedPermissions,
+          })
+          .expect(201);
+      const first = await invite('nurse', []);
+      const rowId = (first.body as { id: string }).id;
+      try {
+        await invite('nurse', ['messagePatients']);
+        await invite('billing', []);
+
+        const changes = (await trail('?category=security')).entries.filter(
+          (e) =>
+            e.resourceType === 'staff' &&
+            e.metadata.fullName === 'Nadia Change',
+        );
+        expect(changes.map((e) => e.action)).toEqual([
+          'update',
+          'update',
+          'create',
+        ]);
+        // A permission switched off...
+        expect(changes[1]!.metadata).toMatchObject({
+          from: { role: 'nurse', revokedPermissions: [] },
+          to: { role: 'nurse', revokedPermissions: ['messagePatients'] },
+        });
+        // ...then a new role.
+        expect(changes[0]!.metadata).toMatchObject({
+          from: { role: 'nurse', revokedPermissions: ['messagePatients'] },
+          to: { role: 'billing', revokedPermissions: [] },
+        });
+      } finally {
+        await t.db.delete(clinicStaff).where(eq(clinicStaff.id, rowId));
+      }
+    });
+
     it('filters by kind, person and day, a page at a time', async () => {
       const day = new Date(Date.now() - 24 * 60 * 60 * 1000).toLocaleDateString(
         'en-CA',

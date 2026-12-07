@@ -93,8 +93,23 @@ export default async function ClinicAuditPage(
       case "trusted_device":
         return t("audit.records.trustedDevice");
       case "staff":
-      case "second_step":
-        return `${typeof m.fullName === "string" ? m.fullName : "—"} · ${roleLabel(m.role)}`;
+      case "second_step": {
+        const name = typeof m.fullName === "string" ? m.fullName : "—";
+        // An access change (update:staff) carries what it was and what it is now.
+        if (m.from && m.to) {
+          type Access = { role?: unknown; revokedPermissions?: unknown };
+          const from = m.from as Access;
+          const to = m.to as Access;
+          const roles =
+            from.role === to.role ? roleLabel(to.role) : `${roleLabel(from.role)} → ${roleLabel(to.role)}`;
+          const revoked = (a: Access) =>
+            [...(Array.isArray(a.revokedPermissions) ? a.revokedPermissions : [])].sort().join(",");
+          return revoked(from) === revoked(to)
+            ? `${name} · ${roles}`
+            : `${name} · ${roles} · ${t("audit.records.permissionsChanged")}`;
+        }
+        return `${name} · ${roleLabel(m.role)}`;
+      }
       case "patient_merge":
       case "duplicate_dismissal": {
         const person = (x: unknown) => {

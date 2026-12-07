@@ -550,6 +550,7 @@
         "deviceVerified": "ڈیوائس کی تصدیق",
         "authenticatorReset": "آتھنٹیکیٹر ری سیٹ",
         "staffInvited": "عملہ مدعو",
+        "staffAccessChanged": "عملے کی رسائی تبدیل",
         "staffRemoved": "عملہ ہٹایا",
         "settingsChanged": "سیکیورٹی تبدیلی",
         "deleted": "حذف کیا",
@@ -561,7 +562,9 @@
         "screenLocked": "اسکرین لاک",
         "screenUnlocked": "اَن لاک",
         "pinSet": "PIN بنایا",
-        "signedOutPin": "سائن آؤٹ"
+        "signedOutPin": "سائن آؤٹ",
+        "patientAssigned": "مریض تفویض",
+        "patientUnassigned": "مریض کی تفویض ختم"
       },
       "records": {
         "session": "ای میل اور پاس ورڈ",
@@ -571,7 +574,8 @@
         "notDuplicate": "{a} ≠ {b}",
         "screenLock": "PIN لاک",
         "staffPin": "لاک اسکرین PIN",
-        "pinAttempts": "بہت زیادہ غلط PIN"
+        "pinAttempts": "بہت زیادہ غلط PIN",
+        "permissionsChanged": "اجازتیں تبدیل"
       },
       "resources": {
         "patient_record": "ریکارڈ",
@@ -581,7 +585,8 @@
         "prescription": "نسخہ",
         "prescription_cosign": "نسخہ",
         "patient_care": "علاج کی تفصیلات",
-        "patient_identity": "شناختی کارڈ / ب-فارم"
+        "patient_identity": "شناختی کارڈ / ب-فارم",
+        "patient_assignment": "جونیئر ڈاکٹر کے مریض"
       }
     },
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
