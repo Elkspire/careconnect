@@ -254,6 +254,7 @@ export const SECURITY_AUDIT_RESOURCES = [
   "screen_lock",
   "staff_pin",
   "patient_assignment",
+  "failed_sign_in",
 ] as const;
 
 /** `code` on the API's 423 when this sign-in session's screen is locked (the web shows the PIN pad). */

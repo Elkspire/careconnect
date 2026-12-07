@@ -64,6 +64,7 @@ import { reportReview } from "@/lib/api/reviews";
 import { deleteVerificationDocument, uploadVerificationDocument } from "@/lib/api/verification";
 import { sittingVisitTypes } from "@/lib/schedule-sittings";
 import { PRACTITIONER_PROFILE_TAG } from "@/lib/api/directory";
+import { recordPath } from "@/lib/record-path";
 
 /** One item per non-empty line — how the medical summary form's textareas encode a string list. */
 function linesToList(raw: FormDataEntryValue | null): string[] {
@@ -756,14 +757,18 @@ export async function addPatientAction(
   }
   if ("refused" in result) {
     const r = result.refused;
+    // Already a patient here: offer their record rather than a second one.
+    if (r.code === "exists_here") {
+      return {
+        status: "error",
+        message: t("existsHere", { name: r.existing.fullName, mrn: r.existing.mrn }),
+        link: { href: recordPath(clinicSlug, r.existing), label: t("openExisting", { name: r.existing.fullName }) },
+      };
+    }
     return {
       status: "error",
       message:
-        r.code === "exists_here"
-          ? t("existsHere", { name: r.existing.fullName, mrn: r.existing.mrn })
-          : r.code === "email_has_account"
-            ? t("emailHasAccount")
-            : t("existsElsewhere"),
+        r.code === "email_has_account" ? t("emailHasAccount") : t("existsElsewhere"),
     };
   }
   revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");

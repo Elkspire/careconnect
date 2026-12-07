@@ -576,7 +576,8 @@
         "pinSet": "PIN set",
         "signedOutPin": "Signed out",
         "patientAssigned": "Patient assigned",
-        "patientUnassigned": "Patient unassigned"
+        "patientUnassigned": "Patient unassigned",
+        "failedSignIn": "Failed sign-in"
       },
       "records": {
         "session": "Email and password",
@@ -587,7 +588,8 @@
         "screenLock": "PIN lock",
         "staffPin": "Lock-screen PIN",
         "pinAttempts": "Too many wrong PINs",
-        "permissionsChanged": "permissions changed"
+        "permissionsChanged": "permissions changed",
+        "codeLockout": "Locked for {minutes} min - {count} wrong authenticator codes"
       },
       "resources": {
         "patient_record": "records",
@@ -797,13 +799,14 @@
       "cityPlaceholder": "e.g. Islamabad",
       "nationalIdInvalid": "Enter the 13 digits of the CNIC or B-Form, or leave it empty.",
       "failed": "The patient couldn't be added. Check the details and try again.",
-      "existsHere": "Already registered here: {name} ({mrn}). Search for them instead.",
+      "existsHere": "{name} ({mrn}) is already registered here with this CNIC / B-Form.",
       "existsElsewhere": "Someone with this CNIC / B-Form already has a CareConnect record. Ask the patient to sign in with the email on that record.",
       "added": "Added {name} ({mrn}).",
       "email": "Email",
       "emailHint": "Their sign-in. They get an email to set a password.",
       "emailRequired": "A new household needs an email address: it's their sign-in.",
-      "emailHasAccount": "This email already has a CareConnect account. Ask the patient to book with it, or link them to a family account here."
+      "emailHasAccount": "This email already has a CareConnect account. Ask the patient to book with it, or link them to a family account here.",
+      "openExisting": "Open {name}'s record"
     },
     "inviteEmailHint": "They sign in with this email.",
     "blocks": {
