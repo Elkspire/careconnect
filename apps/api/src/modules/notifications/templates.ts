@@ -5,6 +5,8 @@
  */
 export type TemplateKey =
   | 'appointment_booked'
+  | 'appointment_requested'
+  | 'appointment_request_declined'
   | 'appointment_rescheduled'
   | 'appointment_cancelled_by_patient'
   | 'appointment_cancelled_by_clinic'
@@ -71,6 +73,22 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.practitionerName} کے ساتھ ${p.clinicName} میں آپ کی اپائنٹمنٹ ${p.when} کے لیے کنفرم ہو گئی ہے۔`,
     'ur-Latn': (p) =>
       `${p.practitionerName} ke saath ${p.clinicName} mein aap ki appointment ${p.when} ke liye confirm ho gayi hai.`,
+  },
+  appointment_requested: {
+    en: (p) =>
+      `Your request for ${p.when} with ${p.practitionerName} at ${p.clinicName} has been sent. We'll let you know as soon as the clinic confirms it.`,
+    ur: (p) =>
+      `${p.clinicName} میں ${p.practitionerName} کے ساتھ ${p.when} کی آپ کی درخواست بھیج دی گئی ہے۔ کلینک کی تصدیق ہوتے ہی ہم آپ کو بتا دیں گے۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} mein ${p.practitionerName} ke saath ${p.when} ki aap ki darkhwast bhej di gayi hai. Clinic ke confirm karte hi hum aap ko bata denge.`,
+  },
+  appointment_request_declined: {
+    en: (p) =>
+      `${p.clinicName} couldn't confirm your request for ${p.when} with ${p.practitionerName}.${p.reason ? ` ${p.reason}` : ''} Please choose another time.`,
+    ur: (p) =>
+      `${p.clinicName} ${p.practitionerName} کے ساتھ ${p.when} کی آپ کی درخواست کنفرم نہیں کر سکا۔${p.reason ? ` ${p.reason}` : ''} براہ کرم کوئی اور وقت منتخب کریں۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} ${p.practitionerName} ke saath ${p.when} ki aap ki darkhwast confirm nahin kar saka.${p.reason ? ` ${p.reason}` : ''} Baraye meharbani koi aur waqt chunein.`,
   },
   appointment_rescheduled: {
     en: (p) =>

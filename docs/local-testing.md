@@ -54,7 +54,8 @@ These accounts exist only in your local database. To use them on the
 staging site, see [staging-demo.md](staging-demo.md).
 
 Each start re-creates today's demo queue around the current time: a completed
-visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA.
+visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA,
+one of Dr. Hina's visits at noon, and two booking requests for her.
 Anything you did to those demo appointments (vitals, notes) is cleared then.
 Everything else you create stays until `--reset`.
 
@@ -77,6 +78,17 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
 - Today: KPI cards, the queue, check in, record vitals, attach a report
 - The junior doctor sees fewer menu items than the owner, and only their assigned patients
+
+**Schedule** (Schedule in the sidebar, as the receptionist or owner)
+- One column per doctor at Gulberg (Dr. Ayesha Khan and Dr. Hina Shah), times in PKT, the hours they don't work hatched, a red line at the current time
+- Today / ‹ › move between days; the doctor chips hide or show a column; Day / List switches to a table of the day
+- Click a visit: the panel shows age, sex, reason, and Check in (today), Reschedule and Cancel appointment
+- Reschedule: five days of the doctor's open slots; "Confirm new time" moves it and texts the patient
+- "+ New appointment": search the patient by name, MRN or phone (only this branch's patients), pick the doctor, day and slot. Confirmed straight away
+- Pending requests: Dr. Hina has "Approve app bookings first" on (Working hours, as her owner), so patients' own bookings with her wait here. Two are in the demo. Accept confirms and messages the patient; Decline frees the slot and sends your message
+- As the patient (bilal.ahmed@example.com), book with Dr. Hina: "Request sent", and the visit says "Waiting for the clinic to confirm" until the front desk answers. "Withdraw request" works any time
+- The junior doctor sees patients they aren't assigned as "Busy" and has no Pending requests card
+- Requests nobody answers before their time are cancelled by the evening no-show job, and the patient is told
 
 **Patients** (Patients in the sidebar)
 - Every patient and family member has an MRN (CC-#####); columns for CNIC / B-Form, acuity, status and primary doctor

@@ -2,6 +2,7 @@ import {
   BarChart3,
   Bell,
   CalendarDays,
+  CalendarRange,
   Clock,
   LockKeyhole,
   ScrollText,
@@ -56,7 +57,10 @@ export default async function ClinicLayout(
   // "access denied" page — each page still enforces this itself.
   const navItems = [
     ...(has("manageSchedule")
-      ? [{ href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> }]
+      ? [
+          { href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> },
+          { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarRange aria-hidden className={icon} /> },
+        ]
       : []),
     ...(has("viewRecords") || has("manageSchedule")
       ? [{ href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> }]

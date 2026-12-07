@@ -11,6 +11,9 @@ export const EVENT_PATIENT_CHECKED_IN = 'patient.checked_in';
 export const EVENT_WAITLIST_OFFERED = 'waitlist.offered';
 export const EVENT_APPOINTMENT_REMINDER = 'appointment.reminder';
 export const EVENT_APPOINTMENT_NO_SHOW = 'appointment.no_show';
+export const EVENT_APPOINTMENT_REQUESTED = 'appointment.requested';
+export const EVENT_APPOINTMENT_REQUEST_DECLINED =
+  'appointment.request_declined';
 
 interface AppointmentEventBase {
   appointmentId: string;
@@ -22,6 +25,19 @@ interface AppointmentEventBase {
 
 export class AppointmentBookedEvent {
   constructor(public readonly appointment: AppointmentEventBase) {}
+}
+
+/** A patient asked for a slot with a doctor whose bookings the clinic accepts first. Accepting it fires AppointmentBookedEvent. */
+export class AppointmentRequestedEvent {
+  constructor(public readonly appointment: AppointmentEventBase) {}
+}
+
+/** The clinic declined a booking request, or its time passed before anyone accepted it (reason null). */
+export class AppointmentRequestDeclinedEvent {
+  constructor(
+    public readonly appointment: AppointmentEventBase,
+    public readonly reason: string | null,
+  ) {}
 }
 
 export class AppointmentRescheduledEvent {

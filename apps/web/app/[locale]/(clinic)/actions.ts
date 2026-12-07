@@ -88,9 +88,10 @@ async function finish(locale: string, path: string, notice?: AuditNoticeKind): P
   }
 }
 
-/** Today's queue appears in two places: the clinic's Today page and the front desk. */
+/** The day's appointments appear on the clinic's Today and Schedule pages and the front desk. */
 function revalidateQueue(locale: string, clinicSlug: string): void {
   revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/appointments`);
   revalidatePath(`/${locale}/desk/${clinicSlug}`);
 }
 
@@ -525,6 +526,7 @@ export async function saveWorkingHoursAction(
       dailyPatientCap: dailyCapRaw ? Number(dailyCapRaw) : undefined,
       cancellationWindowHours: Number(formData.get("cancellationWindowHours")),
       isActive: formData.get("isActive") === "on",
+      requiresApproval: formData.get("requiresApproval") === "on",
       timings,
       breaks,
     });

@@ -5,6 +5,7 @@ import { listMyAppointments, listMyWaitlist } from "@/lib/api/booking";
 import { listFamilyMembers } from "@/lib/api/patients";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
+import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormField } from "@/components/ui/form-field";
@@ -20,7 +21,7 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 
 const REVIEWABLE_STATUSES = ["checked_in", "completed"];
-const UPCOMING_STATUSES = ["booked", "checked_in"];
+const UPCOMING_STATUSES = ["requested", "booked", "checked_in"];
 const ACTIVE_WAITLIST_STATUSES = ["waiting", "offered"];
 const TABS = ["upcoming", "past", "waitlist"] as const;
 
@@ -31,7 +32,7 @@ export default async function AppointmentsPage(
   props: PageProps<"/[locale]/patient/appointments">,
 ) {
   const { locale } = await props.params;
-  const { tab: tabParam } = await props.searchParams;
+  const { tab: tabParam, requested } = await props.searchParams;
   const tab = TABS.find((x) => x === tabParam) ?? "upcoming";
   const [t, tVisit, appointments, waitlistEntries, familyMembers] = await Promise.all([
     getTranslations("patient"),
@@ -60,6 +61,11 @@ export default async function AppointmentsPage(
   return (
     <div>
       <PageHeader icon={CalendarCheck} kicker="CareConnect" title={t("appointmentsHeading")} />
+      {requested === "1" && (
+        <div className="mb-4">
+          <Alert tone="info" title={t("requestSentTitle")} description={t("requestSentBody")} />
+        </div>
+      )}
 
       <Tabs
         label={t("appointmentsHeading")}
@@ -109,6 +115,9 @@ export default async function AppointmentsPage(
                     </p>
                   )}
                   <p className="text-xs text-text-faint">{subjectName(appt)}</p>
+                  {appt.status === "requested" && (
+                    <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>
+                  )}
 
                   {REVIEWABLE_STATUSES.includes(appt.status) && (
                     <Link
@@ -117,6 +126,23 @@ export default async function AppointmentsPage(
                     >
                       {t("leaveReview")}
                     </Link>
+                  )}
+
+                  {appt.status === "requested" && (
+                    <div className="mt-auto border-t border-border pt-3">
+                      <Modal
+                        trigger={t("withdrawRequest")}
+                        triggerVariant="danger"
+                        title={t("withdrawRequestTitle")}
+                        description={`${appt.practitionerFullName} · ${formatClinicDateTime(appt.scheduledStart, locale)}`}
+                        formAction={cancelAction}
+                        submitLabel={t("withdrawRequest")}
+                        submitTone="danger"
+                      >
+                        <input type="hidden" name="appointmentId" value={appt.id} />
+                        <p className="text-sm text-text-muted">{t("withdrawRequestBody")}</p>
+                      </Modal>
+                    </div>
                   )}
 
                   {appt.status === "booked" && (

@@ -28,7 +28,7 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
     listVaultRecords(),
   ]);
   const action = saveProfileAction.bind(null, locale);
-  const upcomingCount = appointments.filter((a) => a.status === "booked").length;
+  const upcomingCount = appointments.filter((a) => a.status === "booked" || a.status === "requested").length;
 
   return (
     <div>

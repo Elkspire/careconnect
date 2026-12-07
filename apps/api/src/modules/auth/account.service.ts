@@ -94,7 +94,7 @@ export class AccountService {
       .limit(1);
     const ownedClinics = await this.ownedBranches(userId);
 
-    const upcoming = eq(appointments.status, 'booked');
+    const upcoming = inArray(appointments.status, ['requested', 'booked']);
     const future = gt(appointments.scheduledStart, now);
     const upcomingAtOwnedClinics = ownedClinics.length
       ? await this.db.$count(
@@ -147,7 +147,7 @@ export class AccountService {
               appointments.clinicId,
               owned.map((c) => c.id),
             ),
-            eq(appointments.status, 'booked'),
+            inArray(appointments.status, ['requested', 'booked']),
             gt(appointments.scheduledStart, now),
           ),
         )
@@ -213,7 +213,7 @@ export class AccountService {
           .where(
             and(
               eq(appointments.patientId, userId),
-              eq(appointments.status, 'booked'),
+              inArray(appointments.status, ['requested', 'booked']),
               gt(appointments.scheduledStart, now),
             ),
           );

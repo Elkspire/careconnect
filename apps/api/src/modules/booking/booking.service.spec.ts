@@ -42,6 +42,8 @@ interface World {
   lostRace?: boolean;
   /** The database refuses the write: it would double-book the doctor. */
   dbRefuses?: boolean;
+  /** The doctor has the clinic accept patients' bookings first. */
+  requiresApproval?: boolean;
 }
 
 const rowOf = (table: Table, values: Record<string, unknown>) =>
@@ -75,7 +77,11 @@ function setup(world: World = {}) {
     });
 
   const answer = (sql: string): unknown[][] => {
-    if (sql.startsWith('insert into "appointments"')) return [appointment()];
+    if (sql.startsWith('insert into "appointments"')) {
+      return [
+        appointment(world.requiresApproval ? { status: 'requested' } : {}),
+      ];
+    }
     if (sql.startsWith('update "appointments"')) {
       return world.lostRace ? [] : [appointment()];
     }
@@ -96,6 +102,7 @@ function setup(world: World = {}) {
               dailyPatientCap: world.cap ?? null,
               timings: { mon: [{ start: '09:00', end: '10:00' }] },
               isActive: true,
+              requiresApproval: world.requiresApproval ?? false,
             }),
           ];
     }
@@ -241,6 +248,29 @@ describe('BookingService', () => {
       expect(t.events).toEqual(['appointment.booked']);
     });
 
+    it('waits for the clinic when the doctor accepts bookings first', async () => {
+      const t = setup({ requiresApproval: true });
+      await t.book(at('09:20'));
+      const insert = t.queries.find((q) =>
+        q.sql.startsWith('insert into "appointments"'),
+      )!;
+      expect(insert.params).toContain('requested');
+      expect(t.events).toEqual(['appointment.requested']);
+    });
+
+    it('counts requests waiting to be accepted as taken', async () => {
+      const t = setup();
+      await t.book(at('09:20'));
+      const busy = t.queries.find(
+        (q) =>
+          q.sql.includes('from "appointments"') &&
+          !q.sql.includes('"patient_id"'),
+      )!;
+      expect(busy.params).toEqual(
+        expect.arrayContaining(['requested', 'booked', 'checked_in']),
+      );
+    });
+
     it('accepts the slots either side of a booked one', async () => {
       for (const slot of ['09:00', '09:40']) {
         const t = setup({ busy: [at('09:20')] });
@@ -336,7 +366,7 @@ describe('BookingService', () => {
       expect(t.wrote()).toBe(false);
     });
 
-    it.each(['checked_in', 'completed', 'cancelled', 'no_show'])(
+    it.each(['requested', 'checked_in', 'completed', 'cancelled', 'no_show'])(
       'refuses a %s appointment',
       async (status) => {
         const t = setup({ status });
@@ -370,11 +400,14 @@ describe('BookingService', () => {
   });
 
   describe('cancelling', () => {
-    it.each(['booked', 'checked_in'])('allows a %s one', async (status) => {
-      const t = setup({ status });
-      await t.cancel(PATIENT);
-      expect(t.events).toEqual(['appointment.cancelled']);
-    });
+    it.each(['requested', 'booked', 'checked_in'])(
+      'allows a %s one',
+      async (status) => {
+        const t = setup({ status });
+        await t.cancel(PATIENT);
+        expect(t.events).toEqual(['appointment.cancelled']);
+      },
+    );
 
     it.each(['completed', 'cancelled', 'no_show'])(
       'refuses a %s one, even for staff',
@@ -391,6 +424,12 @@ describe('BookingService', () => {
         ForbiddenException,
       );
       expect(t.wrote()).toBe(false);
+    });
+
+    it('lets a patient withdraw a request inside the window', async () => {
+      const t = setup({ windowHours: 2, status: 'requested' });
+      await t.cancel(PATIENT);
+      expect(t.wrote()).toBe(true);
     });
 
     it('fails if the appointment changed in the meantime', async () => {

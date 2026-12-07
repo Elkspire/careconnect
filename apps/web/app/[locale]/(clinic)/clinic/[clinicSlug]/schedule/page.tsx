@@ -215,6 +215,18 @@ export default async function ClinicSchedulePage(
               <span className="block text-xs text-text-muted">{t("activeHint")}</span>
             </span>
           </label>
+          <label className="mt-4 flex items-start gap-3 text-sm text-text">
+            <input
+              type="checkbox"
+              name="requiresApproval"
+              defaultChecked={config?.requiresApproval ?? false}
+              className="mt-0.5 size-4 accent-primary-600"
+            />
+            <span>
+              <span className="block font-medium">{t("approvalLabel")}</span>
+              <span className="block text-xs text-text-muted">{t("approvalHint")}</span>
+            </span>
+          </label>
         </Card>
 
         <Card padding="lg">

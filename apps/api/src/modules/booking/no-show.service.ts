@@ -6,8 +6,14 @@ import { appointments } from '../../common/database/schema';
 import { inBatches } from '../../common/util/in-batches';
 import {
   AppointmentNoShowEvent,
+  AppointmentRequestDeclinedEvent,
   EVENT_APPOINTMENT_NO_SHOW,
+  EVENT_APPOINTMENT_REQUEST_DECLINED,
 } from '../notifications/events';
+
+/** Recorded on a booking request nobody accepted before its time came. */
+export const REQUEST_EXPIRED_REASON =
+  'Not confirmed before the appointment time';
 
 /**
  * Older visits are still closed out, but a patient isn't messaged about one
@@ -82,6 +88,57 @@ export class NoShowService {
     if (overdue.length > 0) {
       this.logger.log(`Marked ${overdue.length} appointment(s) as no-show`);
     }
+    await this.expireRequests(now);
     return overdue.length;
+  }
+
+  /**
+   * Booking requests the clinic never accepted or declined before their
+   * time: cancelled, and the patient told the clinic couldn't confirm it.
+   */
+  private async expireRequests(now: Date): Promise<void> {
+    const expired = await this.db
+      .update(appointments)
+      .set({
+        status: 'cancelled',
+        cancellationReason: REQUEST_EXPIRED_REASON,
+        cancelledAt: now,
+      })
+      .where(
+        and(
+          eq(appointments.status, 'requested'),
+          lt(appointments.scheduledStart, now),
+        ),
+      )
+      .returning({
+        id: appointments.id,
+        patientId: appointments.patientId,
+        practitionerId: appointments.practitionerId,
+        clinicId: appointments.clinicId,
+        scheduledStart: appointments.scheduledStart,
+      });
+
+    const recent = expired.filter(
+      (a) => now.getTime() - a.scheduledStart.getTime() < NOTIFY_WITHIN_MS,
+    );
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await inBatches(recent, BATCH_SIZE, (appointment) =>
+      this.eventEmitter.emitAsync(
+        EVENT_APPOINTMENT_REQUEST_DECLINED,
+        new AppointmentRequestDeclinedEvent(
+          {
+            appointmentId: appointment.id,
+            patientId: appointment.patientId,
+            practitionerId: appointment.practitionerId,
+            clinicId: appointment.clinicId,
+            scheduledStart: appointment.scheduledStart,
+          },
+          null,
+        ),
+      ),
+    );
+    if (expired.length > 0) {
+      this.logger.log(`Closed ${expired.length} unanswered booking request(s)`);
+    }
   }
 }
