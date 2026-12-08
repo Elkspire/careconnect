@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, ListChecks, PenLine, Upload, Users } from "lucide-react";
+import { CheckCircle2, Clock3, ListChecks, PenLine, TriangleAlert, Upload, UserCheck, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { VISIT_STAGE, type VisitStage } from "@careconnect/shared-types";
@@ -23,10 +23,12 @@ import { FormField } from "@/components/ui/form-field";
 import { Alert } from "@/components/ui/alert";
 import {
   attachRecordAction,
-  checkInAction,
+  checkInWizardAction,
   moveVisitStageAction,
   recordVitalsAction,
 } from "../../../actions";
+import { CheckInButton, CheckInProvider } from "@/components/check-in/check-in-wizard";
+import { VitalsFields } from "@/components/vitals-fields";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
@@ -105,16 +107,48 @@ export default async function ClinicTodayPage(
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
   const needsWorkingHours = staffCtx.role === "owner" && practitionerConfig === null;
-  const action = checkInAction.bind(null, locale, clinicSlug, clinicId);
+  const checkInWizard = checkInWizardAction.bind(null, locale, clinicSlug, clinicId);
   const vitalsAction = recordVitalsAction.bind(null, locale, clinicSlug, clinicId);
   const attachAction = attachRecordAction.bind(null, locale, clinicSlug, clinicId);
   const moveAction = moveVisitStageAction.bind(null, locale, clinicSlug, clinicId);
   const arriving = appointments.filter((a) => a.status === "booked");
   const inClinic = appointments.filter((a) => a.status === "checked_in");
   const done = appointments.filter((a) => a.status === "completed");
+  // For the wizard's doctor chip: who each doctor still has to see.
+  const waitingByDoctor: Record<string, number> = {};
+  for (const a of inClinic) {
+    if (a.visitStage === "waiting" || a.visitStage === "vitals" || a.visitStage === "ready") {
+      waitingByDoctor[a.practitionerId] = (waitingByDoctor[a.practitionerId] ?? 0) + 1;
+    }
+  }
+  const wizardProps = {
+    appointments: arriving,
+    waitingByDoctor,
+    clinicName: staffCtx.clinicName,
+    canRecordVitals,
+    action: checkInWizard,
+  };
 
   const card = (appt: TodayAppointment, children?: React.ReactNode) => (
     <>
+      {(appt.token || appt.triageFlags.length > 0) && (
+        <span className="mb-1 flex flex-wrap items-center gap-2">
+          {appt.token && (
+            <bdi dir="ltr" className="text-lg font-bold tracking-tight text-primary-800">
+              {appt.token}
+            </bdi>
+          )}
+          {appt.triageFlags.length > 0 && (
+            <span
+              title={appt.triageFlags.map((f) => t(`checkInWizard.triage.${f}`)).join(", ")}
+              className="inline-flex items-center gap-1 rounded-full bg-danger-bg px-2 py-0.5 text-xs font-semibold text-danger-fg"
+            >
+              <TriangleAlert aria-hidden className="size-3" />
+              {t("queue.urgent")}
+            </span>
+          )}
+        </span>
+      )}
       <b className="flex items-center gap-2 font-semibold text-text">
         <span className="truncate">{appt.patientFullName}</span>
         {appt.visitType !== "in_clinic" && (
@@ -135,13 +169,21 @@ export default async function ClinicTodayPage(
   );
 
   return (
+    <CheckInProvider {...wizardProps}>
     <div>
       <PageHeader
         icon={ListChecks}
         kicker={staffCtx.clinicName}
         title={t("todayHeading")}
         actions={
-          canAttachRecords &&
+          <div className="flex flex-wrap gap-2">
+          {canCheckIn && (
+            <CheckInButton className="tap-target inline-flex items-center justify-center gap-2 rounded-md border border-border-strong bg-surface px-4 py-2 text-sm font-semibold text-text transition hover:bg-surface-muted">
+              <UserCheck aria-hidden className="size-4" />
+              {t("checkIn")}
+            </CheckInButton>
+          )}
+          {canAttachRecords &&
           attachableAppointments.length > 0 && (
             <Modal
               trigger={
@@ -186,7 +228,8 @@ export default async function ClinicTodayPage(
                 </FormField>
               </div>
             </Modal>
-          )
+          )}
+          </div>
         }
       />
 
@@ -263,12 +306,14 @@ export default async function ClinicTodayPage(
                     {card(
                       appt,
                       canCheckIn && (
-                        <form action={action} className="mt-2">
-                          <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                          <SubmitButton className={`${secondaryButtonClasses} w-full`}>
+                        <div className="mt-2">
+                          <CheckInButton
+                            appointmentId={appt.appointmentId}
+                            className={`${secondaryButtonClasses} w-full`}
+                          >
                             {t("checkIn")}
-                          </SubmitButton>
-                        </form>
+                          </CheckInButton>
+                        </div>
                       ),
                     )}
                   </li>
@@ -340,28 +385,7 @@ export default async function ClinicTodayPage(
                                     submitLabel={t("saveVitals")}
                                   >
                                     <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                                    <div className="grid grid-cols-2 gap-4">
-                                      <FormField label={t("systolicLabel")}>
-                                        <input type="number" name="systolicMmhg" className={wideInputClasses} />
-                                      </FormField>
-                                      <FormField label={t("diastolicLabel")}>
-                                        <input type="number" name="diastolicMmhg" className={wideInputClasses} />
-                                      </FormField>
-                                      <FormField label={t("pulseLabel")}>
-                                        <input type="number" name="pulseBpm" className={wideInputClasses} />
-                                      </FormField>
-                                      <FormField label={t("weightLabel")}>
-                                        <input type="number" step="0.1" name="weightKg" className={wideInputClasses} />
-                                      </FormField>
-                                      <FormField label={t("temperatureLabel")}>
-                                        <input
-                                          type="number"
-                                          step="0.1"
-                                          name="temperatureF"
-                                          className={wideInputClasses}
-                                        />
-                                      </FormField>
-                                    </div>
+                                    <VitalsFields />
                                   </Modal>
                                 )}
                                 {back && (
@@ -441,5 +465,6 @@ export default async function ClinicTodayPage(
       )}
       <LiveQueue branchId={ clinicId } />
     </div>
+    </CheckInProvider>
   );
 }

@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
+  checkInAppointmentSchema,
   MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
   normalizePhone,
@@ -105,8 +106,80 @@ export async function checkInAction(
   clinicId: string,
   formData: FormData,
 ): Promise<void> {
-  await checkIn(clinicId, String(formData.get("appointmentId")));
+  await checkIn(clinicId, { appointmentId: String(formData.get("appointmentId")) });
   revalidateQueue(locale, clinicSlug);
+}
+
+/** The check-in wizard's outcome: the token slip, or why it didn't happen. */
+export type CheckInWizardResult =
+  | {
+      status: "success";
+      token: string | null;
+      patientsAhead: number;
+      estimatedWaitMinutes: number;
+      checkedInAt: string;
+      /** null: none entered. false: the check-in worked but the vitals weren't saved. */
+      vitalsSaved: boolean | null;
+    }
+  | { status: "error"; message: string };
+
+/**
+ * The front desk's four-step check-in: the booking, then what was confirmed
+ * (reason, triage flags, consent), who pays and when, and any vitals taken
+ * there and then. The vitals go through the same save as Record vitals,
+ * after the check-in, which they never undo.
+ */
+export async function checkInWizardAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<CheckInWizardResult> {
+  const t = await getTranslations("clinic.checkInWizard");
+  const parsed = checkInAppointmentSchema.safeParse({
+    appointmentId: String(formData.get("appointmentId") ?? ""),
+    reason: String(formData.get("reason") ?? ""),
+    triageFlags: formData.getAll("triageFlags").map(String),
+    consent: formData.get("consent") === "on",
+    payer: String(formData.get("payer") ?? "") || undefined,
+    collectPayment: String(formData.get("collectPayment") ?? "") || undefined,
+  });
+  if (!parsed.success) return { status: "error", message: t("errors.invalid") };
+  if (!parsed.data.consent) return { status: "error", message: t("errors.consent") };
+
+  let checkedIn;
+  try {
+    checkedIn = await checkIn(clinicId, parsed.data);
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 400 || err.status === 409)) {
+      revalidateQueue(locale, clinicSlug);
+      return { status: "error", message: t("errors.alreadyCheckedIn") };
+    }
+    if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+      return { status: "error", message: t("errors.notFound") };
+    }
+    throw err;
+  }
+
+  const vitals = vitalsFrom(formData);
+  let vitalsSaved: boolean | null = null;
+  if (Object.values(vitals).some((v) => v !== undefined)) {
+    try {
+      await recordVitals(clinicId, parsed.data.appointmentId, vitals);
+      vitalsSaved = true;
+    } catch {
+      vitalsSaved = false;
+    }
+  }
+  revalidateQueue(locale, clinicSlug);
+  return {
+    status: "success",
+    token: checkedIn.token,
+    patientsAhead: checkedIn.patientsAhead,
+    estimatedWaitMinutes: checkedIn.estimatedWaitMinutes,
+    checkedInAt: checkedIn.updatedAt,
+    vitalsSaved,
+  };
 }
 
 /**
@@ -140,6 +213,17 @@ function optionalNumber(raw: FormDataEntryValue | null): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
+/** The vitals fields (VitalsFields), wherever they were filled in. */
+function vitalsFrom(formData: FormData) {
+  return {
+    systolicMmhg: optionalNumber(formData.get("systolicMmhg")),
+    diastolicMmhg: optionalNumber(formData.get("diastolicMmhg")),
+    pulseBpm: optionalNumber(formData.get("pulseBpm")),
+    weightKg: optionalNumber(formData.get("weightKg")),
+    temperatureF: optionalNumber(formData.get("temperatureF")),
+  };
+}
+
 export async function recordVitalsAction(
   locale: string,
   clinicSlug: string,
@@ -148,13 +232,7 @@ export async function recordVitalsAction(
 ): Promise<FormResult> {
   const appointmentId = String(formData.get("appointmentId"));
   const result = await changeResult(
-    recordVitals(clinicId, appointmentId, {
-      systolicMmhg: optionalNumber(formData.get("systolicMmhg")),
-      diastolicMmhg: optionalNumber(formData.get("diastolicMmhg")),
-      pulseBpm: optionalNumber(formData.get("pulseBpm")),
-      weightKg: optionalNumber(formData.get("weightKg")),
-      temperatureF: optionalNumber(formData.get("temperatureF")),
-    }),
+    recordVitals(clinicId, appointmentId, vitalsFrom(formData)),
     (await getTranslations("clinic"))("vitalsSaved"),
   );
   revalidateQueue(locale, clinicSlug);

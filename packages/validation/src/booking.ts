@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { APPOINTMENT_SUBJECT_TYPE, VISIT_STAGE, VISIT_TYPE } from "@careconnect/shared-types";
+import {
+  APPOINTMENT_SUBJECT_TYPE,
+  COLLECT_PAYMENT,
+  PATIENT_PAYER,
+  TRIAGE_FLAG,
+  VISIT_STAGE,
+  VISIT_TYPE,
+} from "@careconnect/shared-types";
 
 const bookingSubject = z
   .object({
@@ -66,8 +73,22 @@ export const cancelAppointmentSchema = z.object({
 });
 export type CancelAppointmentInput = z.infer<typeof cancelAppointmentSchema>;
 
+/**
+ * Checking a patient in. Only the appointment is needed; the front desk's
+ * wizard also confirms the reason, ticks any triage flags, records the
+ * patient's consent and says who pays and when.
+ */
 export const checkInAppointmentSchema = z.object({
   appointmentId: z.string().uuid(),
+  reason: z.string().trim().max(300).optional(),
+  triageFlags: z
+    .array(z.enum(TRIAGE_FLAG))
+    .max(TRIAGE_FLAG.length)
+    .transform((flags) => [...new Set(flags)])
+    .optional(),
+  consent: z.boolean().optional(),
+  payer: z.enum(PATIENT_PAYER).optional(),
+  collectPayment: z.enum(COLLECT_PAYMENT).optional(),
 });
 export type CheckInAppointmentInput = z.infer<typeof checkInAppointmentSchema>;
 

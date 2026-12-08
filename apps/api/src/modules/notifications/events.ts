@@ -55,7 +55,11 @@ export class AppointmentCancelledEvent {
 }
 
 export class PatientCheckedInEvent {
-  constructor(public readonly appointment: AppointmentEventBase) {}
+  constructor(
+    public readonly appointment: AppointmentEventBase,
+    /** Their token, "A-012" (null if the doctor has no letter here). */
+    public readonly token: string | null = null,
+  ) {}
 }
 
 export class WaitlistOfferedEvent {

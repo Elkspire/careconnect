@@ -256,7 +256,11 @@ export class NotificationListenerService {
         userId: ctx.practitionerUserId,
         email: ctx.practitionerEmail,
       },
-      payload: { patientName: patient.fullName },
+      payload: {
+        patientName: event.token
+          ? `${patient.fullName} (${event.token})`
+          : patient.fullName,
+      },
       locale: ctx.practitionerLocale,
       relatedAppointmentId: event.appointment.appointmentId,
       clinicId: event.appointment.clinicId,

@@ -88,6 +88,16 @@ import {
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
+/** "A-012": the doctor's letter and the day's number. Null before check-in. */
+export function formatVisitToken(
+  prefix: string | null,
+  tokenNumber: number | null,
+): string | null {
+  if (tokenNumber === null) return null;
+  const number = String(tokenNumber).padStart(3, '0');
+  return prefix ? `${prefix}-${number}` : number;
+}
+
 @Injectable()
 export class ClinicService {
   constructor(
@@ -1852,10 +1862,29 @@ export class ClinicService {
         visitType: appointments.visitType,
         visitAddress: appointments.visitAddress,
         reason: appointments.reason,
+        fee: appointments.fee,
+        practitionerId: appointments.practitionerId,
         practitionerFullName: practitioners.fullName,
+        tokenPrefix: practitionerClinic.tokenPrefix,
+        tokenNumber: appointments.tokenNumber,
+        triageFlags: appointments.triageFlags,
+        payer: appointments.payer,
+        collectPayment: appointments.collectPayment,
         patientId: patients.id,
+        familyMemberId: appointments.familyMemberId,
         // Who the visit is for: the family member, or the account holder.
         patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+        patientMrn: sql<string>`coalesce(${familyMembers.mrn}, ${patients.mrn})`,
+        patientDob: sql<
+          string | null
+        >`case when ${appointments.familyMemberId} is null then ${patients.dob} else ${familyMembers.dob} end`,
+        patientGender: sql<
+          string | null
+        >`case when ${appointments.familyMemberId} is null then ${patients.gender} else ${familyMembers.gender} end`,
+        // The check-in wizard's starting choice of who pays.
+        usualPayer: sql<
+          string | null
+        >`case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end`,
         patientPhone: patients.phone,
       })
       .from(appointments)
@@ -1863,6 +1892,13 @@ export class ClinicService {
       .innerJoin(
         practitioners,
         eq(practitioners.id, appointments.practitionerId),
+      )
+      .leftJoin(
+        practitionerClinic,
+        and(
+          eq(practitionerClinic.practitionerId, appointments.practitionerId),
+          eq(practitionerClinic.clinicId, appointments.clinicId),
+        ),
       )
       .leftJoin(authUsers, eq(authUsers.id, patients.id))
       .leftJoin(
@@ -1879,8 +1915,9 @@ export class ClinicService {
         ),
       )
       .orderBy(appointments.scheduledStart);
-    return rows.map((row) => ({
+    return rows.map(({ tokenPrefix, tokenNumber, ...row }) => ({
       ...row,
+      token: formatVisitToken(tokenPrefix, tokenNumber),
       patientPhone: phone(row.patientPhone),
     }));
   }
@@ -1962,27 +1999,106 @@ export class ClinicService {
       );
     }
 
+    // The token (and the Waiting stage) come from triggers: see
+    // 0044_visit_tokens.sql and 0043_visit_stages.sql. Guarded on booked,
+    // so two desks can't both check the same patient in.
     const [row] = await this.db
       .update(appointments)
-      .set({ status: 'checked_in' })
-      .where(eq(appointments.id, input.appointmentId))
+      .set({
+        status: 'checked_in',
+        ...(input.reason !== undefined && { reason: input.reason || null }),
+        ...(input.triageFlags !== undefined && {
+          triageFlags: input.triageFlags,
+        }),
+        ...(input.consent && { consentedAt: new Date() }),
+        ...(input.payer !== undefined && { payer: input.payer }),
+        ...(input.collectPayment !== undefined && {
+          collectPayment: input.collectPayment,
+        }),
+      })
+      .where(
+        and(
+          eq(appointments.id, input.appointmentId),
+          eq(appointments.status, 'booked'),
+        ),
+      )
       .returning();
     if (!row) {
-      throw new Error('Update did not return the checked-in appointment');
+      throw new ConflictException({
+        code: 'already_checked_in',
+        message: 'Someone else has just checked this patient in',
+      });
     }
+    const token = await this.tokenSlip(row);
 
     // Awaited: Vercel can freeze the function once the response is sent.
     await this.eventEmitter.emitAsync(
       EVENT_PATIENT_CHECKED_IN,
-      new PatientCheckedInEvent({
-        appointmentId: row.id,
-        patientId: row.patientId,
-        practitionerId: row.practitionerId,
-        clinicId: row.clinicId,
-        scheduledStart: row.scheduledStart,
-      }),
+      new PatientCheckedInEvent(
+        {
+          appointmentId: row.id,
+          patientId: row.patientId,
+          practitionerId: row.practitionerId,
+          clinicId: row.clinicId,
+          scheduledStart: row.scheduledStart,
+        },
+        token.token,
+      ),
     );
-    return row;
+    return { ...row, ...token };
+  }
+
+  /**
+   * What goes on the token slip besides the patient: the token ("A-012"),
+   * how many of the doctor's patients are still ahead (waiting, at vitals
+   * or ready, with a lower token today) and a rough wait: one slot each.
+   */
+  private async tokenSlip(row: {
+    practitionerId: string;
+    clinicId: string;
+    scheduledStart: Date;
+    tokenNumber: number | null;
+  }) {
+    const [practice] = await this.db
+      .select({
+        tokenPrefix: practitionerClinic.tokenPrefix,
+        slotLengthMinutes: practitionerClinic.slotLengthMinutes,
+      })
+      .from(practitionerClinic)
+      .where(
+        and(
+          eq(practitionerClinic.practitionerId, row.practitionerId),
+          eq(practitionerClinic.clinicId, row.clinicId),
+        ),
+      )
+      .limit(1);
+    const dayStart = clinicDateTime(
+      toClinicDateString(row.scheduledStart),
+      '00:00',
+    );
+    const [ahead] = await this.db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.practitionerId, row.practitionerId),
+          eq(appointments.clinicId, row.clinicId),
+          eq(appointments.status, 'checked_in'),
+          inArray(appointments.visitStage, ['waiting', 'vitals', 'ready']),
+          gte(appointments.scheduledStart, dayStart),
+          lt(
+            appointments.scheduledStart,
+            new Date(dayStart.getTime() + DAY_MS),
+          ),
+          lt(appointments.tokenNumber, row.tokenNumber ?? 0),
+        ),
+      );
+    const patientsAhead = ahead?.count ?? 0;
+    return {
+      token: formatVisitToken(practice?.tokenPrefix ?? null, row.tokenNumber),
+      patientsAhead,
+      estimatedWaitMinutes: patientsAhead * (practice?.slotLengthMinutes ?? 0),
+    };
   }
 
   /**

@@ -127,3 +127,19 @@
   from { transform: translateX(-100%); }
   to { transform: none; }
 }
+
+/* Printing the check-in token slip: only the slip, at the top of the page. */
+@media print {
+  body:has(.print-slip) * {
+    visibility: hidden;
+  }
+  body:has(.print-slip) .print-slip,
+  body:has(.print-slip) .print-slip * {
+    visibility: visible;
+  }
+  body:has(.print-slip) .print-slip {
+    position: fixed;
+    inset: 0 auto auto 0;
+    border: none;
+  }
+}

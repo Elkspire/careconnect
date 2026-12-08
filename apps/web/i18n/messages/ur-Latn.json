@@ -948,7 +948,67 @@
       },
       "back": "Wapas: {stage}",
       "minutes": "{minutes} min",
-      "empty": "Koi nahin"
+      "empty": "Koi nahin",
+      "urgent": "Fori"
+    },
+    "checkInWizard": {
+      "title": "Mareez ka check in",
+      "stepOf": "Marhala {step} / 4 · {name}",
+      "steps": {
+        "find": "Mareez talaash karein",
+        "details": "Tafseelat ki tasdeeq",
+        "payment": "Adaigi",
+        "token": "Token"
+      },
+      "searchLabel": "Naam, phone ya MRN se talaash karein",
+      "searchPlaceholder": "Maslan 0312 9087114",
+      "notArrived": "Aaj ki appointments jo abhi nahin aayin",
+      "noMatches": "Aaj ki booking mein koi nahin mila.",
+      "nobody": "Aaj book shuda sab aa chuke hain.",
+      "mobile": "Mobile",
+      "noMobile": "Darj nahin",
+      "doctor": "Doctor",
+      "waiting": "{count} intezar mein",
+      "reasonLabel": "Aane ki wajah",
+      "reasonPlaceholder": "Maslan bukhar aur khansi",
+      "triageTitle": "Fori triage — jo laagu ho us par nishaan lagayein",
+      "triage": {
+        "chest_pain": "Seene mein dard",
+        "difficulty_breathing": "Saans lene mein dushwari",
+        "heavy_bleeding": "Zyada khoon behna",
+        "fainting": "Behoshi",
+        "high_fever_child": "Bachay ko tez bukhar",
+        "pregnant_with_pain": "Haamla aur dard"
+      },
+      "vitalsTitle": "Abhi vitals (ikhtiyari)",
+      "vitalsHint": "Desk par liye? Check in ke saath mehfooz karein, mareez seedha doctor ke liye tayyar mein jayega.",
+      "consent": "Mareez ilaaj par aur apna data CareConnect mein mehfooz rakhne par raazi hai",
+      "whoPays": "Adaigi kaun karega?",
+      "consultation": "Muaina — {doctor}",
+      "patientPays": "Mareez ada karega",
+      "billedTo": "Bill: {payer}",
+      "whenCollect": "Kab wasool karein",
+      "collect": {
+        "after_consult": "Muainay ke baad",
+        "advance": "Abhi (peshgi)"
+      },
+      "back": "Wapas",
+      "continue": "Aage",
+      "issueToken": "Token jaari karein",
+      "done": "Ho gaya",
+      "checkedIn": "Check in ho gaya",
+      "yourToken": "Aap ka token",
+      "checkedInAt": "Check in {time}",
+      "ahead": "Aage mareez: {count} · Andazan intezar ~{minutes} min",
+      "watchScreen": "Apne number ke liye screen dekhein",
+      "print": "Parchi print karein",
+      "vitalsNotSaved": "Check in ho gaya, lekin vitals mehfooz nahin hue. Board se shamil karein.",
+      "errors": {
+        "invalid": "Form mein kuch durust nahin. Dekh kar dobara koshish karein.",
+        "consent": "Check in ke liye mareez ki razamandi zaroori hai.",
+        "alreadyCheckedIn": "Ye mareez pehle hi check in ho chuka hai.",
+        "notFound": "Ye booking ab is clinic mein nahin hai."
+      }
     }
   },
   "notifications": {

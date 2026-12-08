@@ -48,7 +48,11 @@ describe('ClinicService', () => {
     const db = drizzle((sql) =>
       Promise.resolve({
         rows: sql.startsWith('update')
-          ? [Object.keys(getTableColumns(appointments)).map(() => null)]
+          ? [
+              Object.keys(getTableColumns(appointments)).map((key) =>
+                key === 'scheduledStart' ? '2026-12-08 10:00:00+00' : null,
+              ),
+            ]
           : [['appointment-1', 'clinic-1', 'booked']],
       }),
     );

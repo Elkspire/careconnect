@@ -78,6 +78,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Branch switcher at the bottom of the sidebar: switching from Patients lands on DHA's Patients, and the queue changes
 - Today: KPI cards, the queue board, check in, record vitals, attach a report
 - Queue board: Arriving (Check in) → Waiting → Vitals → Ready for doctor → With doctor → Billing → Done. Each card's button moves the patient on, "Back to …" undoes a wrong click, and the badge shows minutes at that stage (red from 30). Saving vitals moves a waiting patient to Ready; "Finish visit" completes it
+- Check in (top of Today, or a card's Check in) opens the four-step wizard: find today's booking (search by name, phone or MRN) → confirm the reason, tick any quick-triage flags (the card then says Urgent), optional vitals (nurse or doctor only; saving them sends the patient straight to Ready), consent → who pays and when → the token slip ("A-003": the doctor's letter and the day's number), with patients ahead, a rough wait and Print slip. Cards on the board show the token
 - The junior doctor sees fewer menu items than the owner, and only their assigned patients
 
 **Schedule** (Schedule in the sidebar, as the receptionist or owner)
