@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   CheckInAppointmentInput,
@@ -87,6 +88,9 @@ import {
 } from './patient-merge.service';
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
+import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
+import { maskEmail } from '../../common/util/mask';
+import { toNotificationLocale } from '../notifications/templates';
 
 /** A visit with any quick-triage flag: it goes to the front of its doctor's queue. */
 const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
@@ -112,6 +116,7 @@ export class ClinicService {
     private readonly securitySettings: SecuritySettingsService,
     private readonly patientCare: PatientCareService,
     private readonly patientMerges: PatientMergeService,
+    private readonly notifications: NotificationDispatcher,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -1889,6 +1894,7 @@ export class ClinicService {
           string | null
         >`case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end`,
         patientPhone: patients.phone,
+        patientHasEmail: sql<boolean>`coalesce(${patients.email}, ${authUsers.email}) is not null`,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1984,6 +1990,7 @@ export class ClinicService {
         id: appointments.id,
         clinicId: appointments.clinicId,
         status: appointments.status,
+        scheduledStart: appointments.scheduledStart,
       })
       .from(appointments)
       .where(eq(appointments.id, input.appointmentId))
@@ -2000,6 +2007,17 @@ export class ClinicService {
       throw new BadRequestException(
         `Cannot check in an appointment with status "${appointment.status}"`,
       );
+    }
+    // Tokens count per clinic day: a booking for another day can't take
+    // today's place in the queue (or that day's number early).
+    if (
+      toClinicDateString(appointment.scheduledStart) !==
+      toClinicDateString(new Date())
+    ) {
+      throw new BadRequestException({
+        code: 'not_today',
+        message: "Only today's bookings can be checked in",
+      });
     }
 
     // The token (and the Waiting stage) come from triggers: see
@@ -2108,6 +2126,99 @@ export class ClinicService {
       patientsAhead,
       estimatedWaitMinutes: patientsAhead * (practice?.slotLengthMinutes ?? 0),
     };
+  }
+
+  /**
+   * Emails a checked-in patient their token slip (the wizard's "Send by
+   * email"): to the email on their record, else their sign-in email. Not
+   * held for quiet hours: they're at the desk.
+   */
+  async emailVisitToken(
+    clinicId: string,
+    callerId: string,
+    appointmentId: string,
+  ) {
+    const [row] = await this.db
+      .select({
+        clinicId: appointments.clinicId,
+        status: appointments.status,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+        practitionerId: appointments.practitionerId,
+        scheduledStart: appointments.scheduledStart,
+        tokenNumber: appointments.tokenNumber,
+        triageFlags: appointments.triageFlags,
+        patientName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+        email: sql<
+          string | null
+        >`coalesce(${patients.email}, ${authUsers.email})`,
+        locale: patients.preferredLanguage,
+        practitionerName: practitioners.fullName,
+        clinicName: clinics.name,
+      })
+      .from(appointments)
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .leftJoin(authUsers, eq(authUsers.id, patients.id))
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    if (!row || row.clinicId !== clinicId) {
+      throw new NotFoundException('Appointment not found at this clinic');
+    }
+    await this.assertJuniorDoctorAssigned(
+      clinicId,
+      callerId,
+      row.patientId,
+      row.familyMemberId,
+      () => new NotFoundException('Appointment not found at this clinic'),
+    );
+    if (row.status !== 'checked_in' || row.tokenNumber === null) {
+      throw new ConflictException({
+        code: 'not_checked_in',
+        message: 'This patient is not checked in',
+      });
+    }
+    if (!row.email) {
+      throw new ConflictException({
+        code: 'no_email',
+        message: 'No email on file for this patient',
+      });
+    }
+
+    const slip = await this.tokenSlip(row);
+    const results = await this.notifications.dispatch({
+      eventType: 'visit.token_emailed',
+      templateKey: 'visit_token',
+      recipient: { userId: row.patientId, email: row.email },
+      payload: {
+        clinicName: row.clinicName,
+        token: slip.token ?? '',
+        practitionerName: row.practitionerName,
+        patientName: row.patientName,
+        ahead: String(slip.patientsAhead),
+        minutes: String(slip.estimatedWaitMinutes),
+      },
+      locale: toNotificationLocale(row.locale),
+      relatedAppointmentId: appointmentId,
+      clinicId,
+      bypassQuietHours: true,
+      channels: ['email'],
+    });
+    if (results[0]?.status !== 'sent') {
+      throw new ServiceUnavailableException({
+        code: 'email_failed',
+        message: 'The email could not be sent',
+      });
+    }
+    return { sentTo: maskEmail(row.email) };
   }
 
   /**

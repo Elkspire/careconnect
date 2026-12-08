@@ -834,6 +834,17 @@ export class ClinicController {
     return this.clinicService.checkIn(clinicId, body);
   }
 
+  /** The check-in wizard's "Send by email": the token slip to the patient. */
+  @Post(':clinicId/appointments/:appointmentId/token-email')
+  @RequireStaffPermission('manageSchedule')
+  emailVisitToken(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+  ) {
+    return this.clinicService.emailVisitToken(clinicId, user.id, appointmentId);
+  }
+
   /** The queue board: a checked-in patient's next stage, or done. */
   @Post(':clinicId/appointments/:appointmentId/stage')
   @RequireStaffPermission('manageSchedule')

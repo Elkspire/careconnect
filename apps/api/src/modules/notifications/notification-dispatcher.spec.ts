@@ -76,6 +76,38 @@ describe('NotificationDispatcher', () => {
   });
 });
 
+describe('sending on some channels only', () => {
+  it('uses only the channels asked for, and says how each went', async () => {
+    const sent: string[] = [];
+    const channel = (name: string, status: string) => ({
+      channel: name,
+      send: () => {
+        sent.push(name);
+        return Promise.resolve({ status });
+      },
+    });
+    const db = drizzle(() => Promise.resolve({ rows: [] }));
+    const dispatcher = new NotificationDispatcher(
+      db as unknown as Database,
+      channel('sms', 'sent') as unknown as SmsAdapter,
+      channel('whatsapp', 'sent') as unknown as WhatsAppAdapter,
+      channel('push', 'sent') as unknown as PushAdapter,
+      channel('push', 'sent') as unknown as ExpoPushAdapter,
+      channel('in_app', 'sent') as unknown as InAppAdapter,
+      channel('email', 'failed') as unknown as EmailAdapter,
+    );
+
+    const results = await dispatcher.dispatch({
+      ...PARAMS,
+      recipient: { userId: 'user-1', email: 'a@b.com' },
+      channels: ['email'],
+    });
+
+    expect(sent).toEqual(['email']);
+    expect(results).toEqual([{ channel: 'email', status: 'failed' }]);
+  });
+});
+
 describe('a provider that never answers', () => {
   const config = { get: () => 'configured' } as unknown as ConfigService;
 

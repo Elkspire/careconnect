@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { waitlistEntries } from '../src/common/database/schema';
 import {
   bookFirstSlot,
+  bookToday,
   createClinicWithOwner,
   createPatient,
   createTestApp,
@@ -105,7 +106,7 @@ describe('Live queue (e2e)', () => {
     });
 
     it('the front desk checks a patient in', async () => {
-      const { appointmentId } = await bookFirstSlot(t, patient, DATE);
+      const { appointmentId } = await bookToday(t, patient);
       const since = await dbNow();
       await t
         .http()
@@ -119,7 +120,7 @@ describe('Live queue (e2e)', () => {
     });
 
     it('a patient moves to the next stage', async () => {
-      const { appointmentId } = await bookFirstSlot(t, patient, DATE);
+      const { appointmentId } = await bookToday(t, patient);
       await t
         .http()
         .post(`/clinics/${SEED.clinicId}/check-in`)

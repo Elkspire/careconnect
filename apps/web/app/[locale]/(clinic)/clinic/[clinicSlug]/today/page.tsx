@@ -22,6 +22,7 @@ import { Alert } from "@/components/ui/alert";
 import {
   attachRecordAction,
   checkInWizardAction,
+  emailTokenAction,
   moveVisitStageAction,
   recordVitalsAction,
 } from "../../../actions";
@@ -102,6 +103,7 @@ export default async function ClinicTodayPage(
     clinicName: staffCtx.clinicName,
     canRecordVitals,
     action: checkInWizard,
+    emailAction: emailTokenAction.bind(null, clinicId),
   };
 
   return (

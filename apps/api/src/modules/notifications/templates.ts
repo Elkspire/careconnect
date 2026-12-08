@@ -16,7 +16,8 @@ export type TemplateKey =
   | 'appointment_no_show'
   | 'waitlist_slot_available'
   | 'staff_invited'
-  | 'prescription_awaiting_cosign';
+  | 'prescription_awaiting_cosign'
+  | 'visit_token';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -167,6 +168,14 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.prescriberName} نے ${p.clinicName} میں ${p.patientName} کے لیے نسخہ لکھا ہے۔ مریض تک پہنچنے سے پہلے اس پر آپ کی توثیق ضروری ہے۔`,
     'ur-Latn': (p) =>
       `${p.prescriberName} ne ${p.clinicName} mein ${p.patientName} ke liye nuskha likha hai. Mareez tak pohanchne se pehle is par aap ki tauseeq zaroori hai.`,
+  },
+  visit_token: {
+    en: (p) =>
+      `Your token at ${p.clinicName} is ${p.token}.\nDoctor: ${p.practitionerName}\nPatient: ${p.patientName}\nPatients ahead: ${p.ahead} · Est. wait ~${p.minutes} min\nWatch the screen for your number.`,
+    ur: (p) =>
+      `${p.clinicName} میں آپ کا ٹوکن ${p.token} ہے۔\nڈاکٹر: ${p.practitionerName}\nمریض: ${p.patientName}\nآپ سے پہلے: ${p.ahead} · متوقع انتظار ~${p.minutes} منٹ\nاپنے نمبر کے لیے اسکرین دیکھیں۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} mein aap ka token ${p.token} hai.\nDoctor: ${p.practitionerName}\nMareez: ${p.patientName}\nAap se pehle: ${p.ahead} · andazan intezar ~${p.minutes} minute\nApne number ke liye screen dekhein.`,
   },
 };
 

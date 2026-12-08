@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   appointments,
@@ -5,6 +6,7 @@ import {
   practitionerClinic,
 } from '../src/common/database/schema';
 import {
+  bookFirstSlot,
   createPatient,
   createTestApp,
   daysAhead,
@@ -15,6 +17,10 @@ import {
   type TestUser,
   tokens,
 } from './support/app';
+import {
+  clinicDateTime,
+  toClinicDateString,
+} from '../src/modules/booking/availability';
 
 const CLINIC = `/clinics/${SEED.clinicId}`;
 
@@ -33,6 +39,7 @@ interface TodayRow {
   payer: string | null;
   collectPayment: string | null;
   patientMrn: string;
+  patientHasEmail: boolean;
 }
 
 /**
@@ -59,10 +66,14 @@ describe('Check-in and tokens (e2e)', () => {
   });
   afterAll(() => t.close());
 
-  /** A booking for today at the seeded clinic, near `hourUtc`. */
-  const book = async (patient: TestUser, hourUtc: number) => {
-    const around = new Date(
-      `${daysAhead(0)}T${String(hourUtc).padStart(2, '0')}:00:00Z`,
+  /**
+   * A booking for today at the seeded clinic, near `hourPkt`. Today is the
+   * clinic's (PKT) day, as on the Today page, whatever the UTC date is.
+   */
+  const book = async (patient: TestUser, hourPkt: number) => {
+    const around = clinicDateTime(
+      toClinicDateString(new Date()),
+      `${String(hourPkt).padStart(2, '0')}:00`,
     );
     const [row] = await t.db
       .insert(appointments)
@@ -207,5 +218,76 @@ describe('Check-in and tokens (e2e)', () => {
     const id = await book(first, 16);
     await checkIn({ appointmentId: id }).expect(201);
     await checkIn({ appointmentId: id }).expect(400);
+  });
+
+  it("refuses a booking that isn't today's", async () => {
+    const { appointmentId } = await bookFirstSlot(t, first, daysAhead(3));
+    made.push(appointmentId);
+    const res = await checkIn({ appointmentId }).expect(400);
+    expect(res.body).toMatchObject({ code: 'not_today' });
+  });
+
+  describe('emailing the token slip', () => {
+    const emailToken = (id: string, token = tokens.receptionist()) =>
+      t
+        .http()
+        .post(`${CLINIC}/appointments/${id}/token-email`)
+        .auth(token, { type: 'bearer' });
+
+    it('emails a checked-in patient their token, by email only', async () => {
+      const id = await book(first, 11);
+      const { token } = (await checkIn({ appointmentId: id }).expect(201))
+        .body as CheckedIn;
+      expect((await today(id))?.patientHasEmail).toBe(true);
+
+      // CI has no SMTP server set up, so the send itself fails there (503);
+      // with one it goes out. Either way only the email channel is tried.
+      const res = await emailToken(id);
+      expect([201, 503]).toContain(res.status);
+      if (res.status === 201) {
+        expect(res.body).toEqual({
+          sentTo: expect.stringMatching(/\*\*\*@example\.com$/) as string,
+        });
+      } else {
+        expect(res.body).toMatchObject({ code: 'email_failed' });
+      }
+
+      const sent = await t.db
+        .select({
+          channel: notificationLog.channel,
+          status: notificationLog.status,
+          message: notificationLog.message,
+        })
+        .from(notificationLog)
+        .where(
+          and(
+            eq(notificationLog.eventType, 'visit.token_emailed'),
+            eq(notificationLog.relatedAppointmentId, id),
+          ),
+        );
+      expect(sent).toEqual([
+        {
+          channel: 'email',
+          status: res.status === 201 ? 'sent' : 'failed',
+          message: expect.stringContaining(token) as string,
+        },
+      ]);
+    });
+
+    it("refuses before the patient's checked in", async () => {
+      const id = await book(first, 12);
+      const res = await emailToken(id).expect(409);
+      expect(res.body).toMatchObject({ code: 'not_checked_in' });
+    });
+
+    it('is not found for an unknown visit', async () => {
+      await emailToken(randomUUID()).expect(404);
+    });
+
+    it('is only for staff who run the schedule', async () => {
+      const id = await book(first, 13);
+      await checkIn({ appointmentId: id }).expect(201);
+      await emailToken(id, tokens.patient()).expect(403);
+    });
   });
 });

@@ -11,6 +11,7 @@ import { ClinicService } from './clinic.service';
 import type { SecuritySettingsService } from './security-settings.service';
 import type { PatientCareService } from './patient-care.service';
 import type { PatientMergeService } from './patient-merge.service';
+import type { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
 
 /** Drizzle builds the service's real SQL; only the round trip is scripted. */
 function setup(
@@ -39,6 +40,7 @@ function setup(
     } as unknown as SecuritySettingsService,
     {} as PatientCareService,
     {} as PatientMergeService,
+    { dispatch: jest.fn() } as unknown as NotificationDispatcher,
   );
   return { service, queries };
 }
@@ -58,7 +60,8 @@ describe('ClinicService', () => {
                     : null,
               ),
             ]
-          : [['appointment-1', 'clinic-1', 'booked']],
+          : // id, clinic, status, and booked for now: only today's can check in
+            [['appointment-1', 'clinic-1', 'booked', new Date().toISOString()]],
       }),
     );
     let finish = () => {};
@@ -75,6 +78,7 @@ describe('ClinicService', () => {
       } as unknown as SecuritySettingsService,
       {} as PatientCareService,
       {} as PatientMergeService,
+      {} as NotificationDispatcher,
     );
     let done = false;
     const request = service
