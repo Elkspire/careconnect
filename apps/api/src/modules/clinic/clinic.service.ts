@@ -73,6 +73,11 @@ import {
 } from '../notifications/events';
 import { slugify } from '../../common/util/slug';
 import { offeredVisitTypes } from '../booking/visit-types';
+import {
+  clinicDateTime,
+  DAY_MS,
+  toClinicDateString,
+} from '../booking/availability';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { careKey, PatientCareService } from './patient-care.service';
@@ -1828,8 +1833,11 @@ export class ClinicService {
       callerId,
       appointments,
     );
-    const startOfToday = sql<Date>`date_trunc('day', now())`;
-    const startOfTomorrow = sql<Date>`date_trunc('day', now()) + interval '1 day'`;
+    const startOfToday = clinicDateTime(
+      toClinicDateString(new Date()),
+      '00:00',
+    );
+    const startOfTomorrow = new Date(startOfToday.getTime() + DAY_MS);
 
     const phone = await this.phoneFor(clinicId, callerId);
     const rows = await this.db
@@ -1844,7 +1852,7 @@ export class ClinicService {
         reason: appointments.reason,
         practitionerFullName: practitioners.fullName,
         patientId: patients.id,
-        patientFullName: patients.fullName,
+        patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
         patientPhone: patients.phone,
       })
       .from(appointments)
@@ -1854,6 +1862,10 @@ export class ClinicService {
         eq(practitioners.id, appointments.practitionerId),
       )
       .leftJoin(authUsers, eq(authUsers.id, patients.id))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
       .where(
         and(
           eq(appointments.clinicId, clinicId),
