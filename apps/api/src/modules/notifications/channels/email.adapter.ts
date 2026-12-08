@@ -25,6 +25,11 @@ const SUBJECTS: Partial<
     'ur-Latn': (p) =>
       `Aap ko CareConnect par ${p.clinicName} mein shaamil kiya gaya hai`,
   },
+  visit_token: {
+    en: (p) => `Your token at ${p.clinicName}: ${p.token}`,
+    ur: (p) => `${p.clinicName} میں آپ کا ٹوکن: ${p.token}`,
+    'ur-Latn': (p) => `${p.clinicName} mein aap ka token: ${p.token}`,
+  },
 };
 
 const SIGN_IN_LINE: Record<NotificationLocale, string> = {

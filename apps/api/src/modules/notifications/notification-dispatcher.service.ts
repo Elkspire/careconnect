@@ -29,6 +29,8 @@ export interface DispatchParams {
   relatedAppointmentId?: string;
   clinicId?: string;
   bypassQuietHours?: boolean;
+  /** Only these channels (e.g. the token slip: email only). Left out: all of them. */
+  channels?: ChannelAdapter['channel'][];
 }
 
 export type QueuedNotification = typeof notificationLog.$inferSelect;
@@ -65,18 +67,27 @@ export class NotificationDispatcher {
     ];
   }
 
-  /** Resolves once every channel has finished, whether or not it worked. */
-  async dispatch(params: DispatchParams): Promise<void> {
+  /**
+   * Resolves once every channel has finished, whether or not it worked,
+   * with each channel's outcome ('queued' when held for quiet hours).
+   */
+  async dispatch(
+    params: DispatchParams,
+  ): Promise<Array<{ channel: string; status: string }>> {
     const message = renderTemplate(
       params.templateKey,
       params.locale,
       params.payload,
     );
 
+    const adapters = params.channels
+      ? this.adapters.filter((a) => params.channels!.includes(a.channel))
+      : this.adapters;
+
     const holdUntil = await this.quietHoursEnd(params);
     if (holdUntil) {
       await this.db.insert(notificationLog).values(
-        this.adapters.map((adapter) => ({
+        adapters.map((adapter) => ({
           eventType: params.eventType,
           channel: adapter.channel,
           recipientUserId: params.recipient.userId,
@@ -90,12 +101,11 @@ export class NotificationDispatcher {
           recipient: params.recipient,
         })),
       );
-      return;
+      return adapters.map((a) => ({ channel: a.channel, status: 'queued' }));
     }
 
     // allSettled, not all: the first channel to throw would end the wait
     // while the others are still sending.
-    const adapters = this.adapters;
     const results = await Promise.allSettled(
       adapters.map(async (adapter) => {
         const result = await adapter.send(
@@ -113,6 +123,7 @@ export class NotificationDispatcher {
           providerMessageId: result.providerMessageId,
           message,
         });
+        return result.status;
       }),
     );
     results.forEach((result, i) => {
@@ -124,6 +135,10 @@ export class NotificationDispatcher {
         );
       }
     });
+    return results.map((r, i) => ({
+      channel: adapters[i]!.channel,
+      status: r.status === 'fulfilled' ? r.value : 'failed',
+    }));
   }
 
   private async quietHoursEnd(params: DispatchParams): Promise<Date | null> {

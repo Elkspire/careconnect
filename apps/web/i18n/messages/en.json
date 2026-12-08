@@ -1012,7 +1012,15 @@
         "invalid": "Something in the form isn't right. Check it and try again.",
         "consent": "The patient's consent is needed to check them in.",
         "alreadyCheckedIn": "This patient has already been checked in.",
-        "notFound": "This booking isn't at this clinic any more."
+        "notFound": "This booking isn't at this clinic any more.",
+        "notToday": "This booking is for another day. Only today's bookings can be checked in."
+      },
+      "email": {
+        "send": "Send by email",
+        "sent": "Emailed",
+        "sentTo": "Sent to {email}",
+        "noEmail": "No email on file for this patient.",
+        "failed": "The email couldn't be sent. Print the slip instead."
       }
     }
   },

@@ -86,6 +86,8 @@ export interface TodayAppointment {
   visitType: VisitType;
   /** Where to go, for a home visit. */
   visitAddress: string | null;
+  /** Whether "Send by email" on the token slip has somewhere to send. */
+  patientHasEmail: boolean;
 }
 
 /** The practice's own notes on a patient (shared by its branches). */
@@ -885,4 +887,12 @@ export async function declineAppointmentRequest(
     body: JSON.stringify(input),
   });
   await parseJsonOrThrow(res, "Decline appointment request");
+}
+
+/** Emails a checked-in patient their token slip; resolves with the masked address. */
+export async function emailVisitToken(clinicId: string, appointmentId: string): Promise<{ sentTo: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments/${appointmentId}/token-email`, {
+    method: "POST",
+  });
+  return parseJsonOrThrow(res, "Email token slip");
 }

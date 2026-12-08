@@ -8,6 +8,7 @@ import {
 } from '../src/common/database/schema';
 import {
   bookFirstSlot,
+  bookToday,
   createPatient,
   createTestApp,
   daysAhead,
@@ -85,7 +86,7 @@ describe('Work finished before the response (e2e)', () => {
   });
 
   it('notifications when checking in', async () => {
-    const { appointmentId } = await bookFirstSlot(t, patient, DATE);
+    const { appointmentId } = await bookToday(t, patient);
     await post(`/clinics/${SEED.clinicId}/check-in`, tokens.receptionist(), {
       appointmentId,
     });

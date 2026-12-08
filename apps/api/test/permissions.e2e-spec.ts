@@ -11,6 +11,7 @@ import {
 } from '../src/common/database/schema';
 import {
   bookFirstSlot,
+  bookToday,
   createPatient,
   createPractitioner,
   createTestApp,
@@ -530,7 +531,7 @@ describe('Permissions (e2e)', () => {
         .send({ appointmentId: id });
 
     it('the receptionist can check a patient in, once', async () => {
-      const visit = await bookFirstSlot(t, patient, daysAhead(11));
+      const visit = await bookToday(t, patient);
       await checkIn('receptionist', visit.appointmentId).expect(201);
       await checkIn('receptionist', visit.appointmentId).expect(400);
     });

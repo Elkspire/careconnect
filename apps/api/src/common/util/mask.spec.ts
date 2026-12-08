@@ -1,4 +1,4 @@
-import { maskNationalId, maskPhone } from './mask';
+import { maskEmail, maskNationalId, maskPhone } from './mask';
 
 describe('maskPhone', () => {
   it('keeps the country and network code and the last 3 digits', () => {
@@ -23,5 +23,15 @@ describe('maskNationalId', () => {
   it('hides anything not in the usual shape entirely', () => {
     expect(maskNationalId('12345')).toBe('•••••');
     expect(maskNationalId(null)).toBeNull();
+  });
+});
+
+describe('maskEmail', () => {
+  it('keeps the first two letters and the domain', () => {
+    expect(maskEmail('ayesha@gmail.com')).toBe('ay***@gmail.com');
+  });
+
+  it('hides anything that is not an address', () => {
+    expect(maskEmail('nope')).toBe('***');
   });
 });

@@ -1012,7 +1012,15 @@
         "invalid": "Form mein kuch durust nahin. Dekh kar dobara koshish karein.",
         "consent": "Check in ke liye mareez ki razamandi zaroori hai.",
         "alreadyCheckedIn": "Ye mareez pehle hi check in ho chuka hai.",
-        "notFound": "Ye booking ab is clinic mein nahin hai."
+        "notFound": "Ye booking ab is clinic mein nahin hai.",
+        "notToday": "Yeh booking kisi aur din ki hai. Sirf aaj ki booking check in ho sakti hai."
+      },
+      "email": {
+        "send": "Email se bhejein",
+        "sent": "Email ho gayi",
+        "sentTo": "{email} par bhej di gayi",
+        "noEmail": "Is mareez ki koi email darj nahin.",
+        "failed": "Email nahin bheji ja saki. Iske bajaye parchi print karein."
       }
     }
   },

@@ -36,6 +36,7 @@ import {
   assignPatient,
   attachRecord,
   checkIn,
+  emailVisitToken,
   moveVisitStage,
   getClinicRecordSignedUrl,
   inviteStaff,
@@ -151,6 +152,10 @@ export async function checkInWizardAction(
   try {
     checkedIn = await checkIn(clinicId, parsed.data);
   } catch (err) {
+    // Before the 400 below: this one isn't "already checked in".
+    if (err instanceof ApiError && err.code === "not_today") {
+      return { status: "error", message: t("errors.notToday") };
+    }
     if (err instanceof ApiError && (err.status === 400 || err.status === 409)) {
       revalidateQueue(locale, clinicSlug);
       return { status: "error", message: t("errors.alreadyCheckedIn") };
@@ -180,6 +185,26 @@ export async function checkInWizardAction(
     checkedInAt: checkedIn.updatedAt,
     vitalsSaved,
   };
+}
+
+/** The token slip's "Send by email". */
+export type EmailTokenResult = { status: "success"; sentTo: string } | { status: "error"; message: string };
+
+export async function emailTokenAction(clinicId: string, appointmentId: string): Promise<EmailTokenResult> {
+  const t = await getTranslations("clinic.checkInWizard");
+  try {
+    const { sentTo } = await emailVisitToken(clinicId, appointmentId);
+    return { status: "success", sentTo };
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "no_email") {
+      return { status: "error", message: t("email.noEmail") };
+    }
+    // 409: not checked in (any more); 404: not at this clinic; 503: the send failed.
+    if (err instanceof ApiError && [404, 409, 503].includes(err.status)) {
+      return { status: "error", message: t("email.failed") };
+    }
+    throw err;
+  }
 }
 
 /**

@@ -16,6 +16,10 @@ import {
 import { appointments } from '../../src/common/database/schema';
 import { AllExceptionsFilter } from '../../src/common/filters/all-exceptions.filter';
 import { AuditLogService } from '../../src/modules/audit/audit.service';
+import {
+  clinicDateTime,
+  toClinicDateString,
+} from '../../src/modules/booking/availability';
 
 /** Fixed ids from supabase/seed/seed.sql. */
 export const SEED = {
@@ -314,4 +318,27 @@ export async function setUpAuthenticator(
     .send({ code: totpCode(secret) })
     .expect(201);
   return { secret, deviceToken: (verified.body as { token: string }).token };
+}
+
+/** A booked visit today (the clinic's day) for the seeded doctor, near `hourPkt`: for checking in. */
+export async function bookToday(
+  t: TestApp,
+  user: TestUser,
+  hourPkt = 12,
+): Promise<{ appointmentId: string }> {
+  const around = clinicDateTime(
+    toClinicDateString(new Date()),
+    `${String(hourPkt).padStart(2, '0')}:00`,
+  );
+  const [row] = await t.db
+    .insert(appointments)
+    .values({
+      patientId: user.id,
+      practitionerId: SEED.doctorId,
+      clinicId: SEED.clinicId,
+      ...(await freeVisitWindow(t, around)),
+      status: 'booked',
+    })
+    .returning({ id: appointments.id });
+  return { appointmentId: row!.id };
 }
