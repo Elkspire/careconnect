@@ -118,6 +118,26 @@ describe('Live queue (e2e)', () => {
       );
     });
 
+    it('a patient moves to the next stage', async () => {
+      const { appointmentId } = await bookFirstSlot(t, patient, DATE);
+      await t
+        .http()
+        .post(`/clinics/${SEED.clinicId}/check-in`)
+        .auth(tokens.receptionist(), { type: 'bearer' })
+        .send({ appointmentId })
+        .expect(201);
+      const since = await dbNow();
+      await t
+        .http()
+        .post(`/clinics/${SEED.clinicId}/appointments/${appointmentId}/stage`)
+        .auth(tokens.receptionist(), { type: 'bearer' })
+        .send({ stage: 'vitals', from: 'waiting' })
+        .expect(201);
+      expect(await signals(SEED.clinicId, since)).toContainEqual(
+        expect.objectContaining({ source: 'appointments' }),
+      );
+    });
+
     it('vitals are recorded', async () => {
       const { appointmentId } = await bookFirstSlot(t, patient, DATE);
       const since = await dbNow();

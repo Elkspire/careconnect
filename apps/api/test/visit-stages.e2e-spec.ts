@@ -1,10 +1,9 @@
 import { eq } from 'drizzle-orm';
-import { appointments } from '../src/common/database/schema';
+import { appointments, familyMembers } from '../src/common/database/schema';
 import {
   createClinicWithOwner,
   createPatient,
   createTestApp,
-  daysAhead,
   freeVisitWindow,
   releaseAppointments,
   SEED,
@@ -12,6 +11,10 @@ import {
   type TestUser,
   tokens,
 } from './support/app';
+import {
+  clinicDateTime,
+  toClinicDateString,
+} from '../src/modules/booking/availability';
 
 const CLINIC = `/clinics/${SEED.clinicId}`;
 
@@ -21,6 +24,7 @@ interface TodayRow {
   visitStage: string | null;
   stageChangedAt: string | null;
   practitionerFullName: string;
+  patientFullName: string;
 }
 
 /**
@@ -40,8 +44,8 @@ describe('Visit stages (e2e)', () => {
     otherClinic = await createClinicWithOwner(t);
   });
   beforeEach(async () => {
-    // listToday's day is the database's (UTC) one; noon is safely inside it.
-    const noon = new Date(`${daysAhead(0)}T12:00:00Z`);
+    // listToday's day is the clinic's (PKT) one; noon is safely inside it.
+    const noon = clinicDateTime(toClinicDateString(new Date()), '12:00');
     const [row] = await t.db
       .insert(appointments)
       .values({
@@ -59,6 +63,9 @@ describe('Visit stages (e2e)', () => {
     await t.db
       .delete(appointments)
       .where(eq(appointments.patientId, patient.id));
+    await t.db
+      .delete(familyMembers)
+      .where(eq(familyMembers.patientId, patient.id));
     await t.close();
   });
 
@@ -163,5 +170,21 @@ describe('Visit stages (e2e)', () => {
   it('is for staff who run the schedule', async () => {
     await checkIn();
     await as(patient.token).move('vitals').expect(403);
+  });
+
+  it("shows a family member's visit under their own name", async () => {
+    const [child] = await t.db
+      .insert(familyMembers)
+      .values({
+        patientId: patient.id,
+        fullName: 'Stage Child',
+        relationship: 'child',
+      })
+      .returning();
+    await t.db
+      .update(appointments)
+      .set({ familyMemberId: child!.id, subjectType: 'family_member' })
+      .where(eq(appointments.id, appointmentId));
+    expect(await today()).toMatchObject({ patientFullName: 'Stage Child' });
   });
 });
