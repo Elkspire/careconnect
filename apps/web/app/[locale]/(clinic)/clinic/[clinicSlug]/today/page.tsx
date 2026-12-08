@@ -1,18 +1,16 @@
-import { CheckCircle2, Clock3, ListChecks, PenLine, TriangleAlert, Upload, UserCheck, Users } from "lucide-react";
+import { CheckCircle2, Clock3, ListChecks, PenLine, Upload, UserCheck, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { VISIT_STAGE, type VisitStage } from "@careconnect/shared-types";
 import {
   getPractitionerConfig,
   listAppointmentsForAttach,
   listClinicWaitlist,
   listToday,
-  type TodayAppointment,
 } from "@/lib/api/clinic";
 import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
-import { formatClinicDate, formatClinicTime } from "@/lib/format-time";
+import { formatClinicDate } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { KpiCard, KpiGrid } from "@/components/ui/kpi-card";
 import { Modal } from "@/components/ui/overlay";
@@ -28,50 +26,27 @@ import {
   recordVitalsAction,
 } from "../../../actions";
 import { CheckInButton, CheckInProvider } from "@/components/check-in/check-in-wizard";
-import { VitalsFields } from "@/components/vitals-fields";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { QueueBoard } from "@/components/queue/queue-board";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
 import { LiveQueue } from "@/components/live-queue";
 
-/** Each stage's one button: the patient's next step ("done" finishes the visit). */
-const NEXT_STAGE: Record<VisitStage, VisitStage | "done"> = {
-  waiting: "vitals",
-  vitals: "ready",
-  ready: "with_doctor",
-  with_doctor: "billing",
-  billing: "done",
-};
-/** One step back, for a wrong click. */
-const PREVIOUS_STAGE: Partial<Record<VisitStage, VisitStage>> = {
-  vitals: "waiting",
-  ready: "vitals",
-  with_doctor: "ready",
-  billing: "with_doctor",
-};
-/** From here the wait shows in red. */
-const LONG_WAIT_MINUTES = 30;
-
-/** Whole minutes since `iso`. Out of the component, which must render the same each time. */
-function minutesSince(iso: string | null): number | null {
-  if (!iso) return null;
-  return Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+/** When the page read the queue: the board's wait timers count on from here. */
+function renderedAt(): number {
+  return Date.now();
 }
 
 const wideInputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
-const secondaryButtonClasses =
-  "tap-target rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-primary-500 hover:text-primary-700";
 
 export default async function ClinicTodayPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/today">,
 ) {
   const { locale, clinicSlug } = await props.params;
   const notice = auditNoticeFrom((await props.searchParams).audit);
-  const [t, tVisit, staffCtx] = await Promise.all([
+  const [t, staffCtx] = await Promise.all([
     getTranslations("clinic"),
-    getTranslations("visitTypes"),
     resolveClinicStaffBySlug(clinicSlug),
   ]);
   if (!staffCtx) {
@@ -128,45 +103,6 @@ export default async function ClinicTodayPage(
     canRecordVitals,
     action: checkInWizard,
   };
-
-  const card = (appt: TodayAppointment, children?: React.ReactNode) => (
-    <>
-      {(appt.token || appt.triageFlags.length > 0) && (
-        <span className="mb-1 flex flex-wrap items-center gap-2">
-          {appt.token && (
-            <bdi dir="ltr" className="text-lg font-bold tracking-tight text-primary-800">
-              {appt.token}
-            </bdi>
-          )}
-          {appt.triageFlags.length > 0 && (
-            <span
-              title={appt.triageFlags.map((f) => t(`checkInWizard.triage.${f}`)).join(", ")}
-              className="inline-flex items-center gap-1 rounded-full bg-danger-bg px-2 py-0.5 text-xs font-semibold text-danger-fg"
-            >
-              <TriangleAlert aria-hidden className="size-3" />
-              {t("queue.urgent")}
-            </span>
-          )}
-        </span>
-      )}
-      <b className="flex items-center gap-2 font-semibold text-text">
-        <span className="truncate">{appt.patientFullName}</span>
-        {appt.visitType !== "in_clinic" && (
-          <span className="shrink-0 rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-800">
-            {tVisit(appt.visitType)}
-          </span>
-        )}
-      </b>
-      <small className="block truncate text-xs text-text-muted">
-        <bdi dir="ltr">{formatClinicTime(appt.scheduledStart, locale)}</bdi> · {appt.practitionerFullName}
-      </small>
-      {appt.reason && <small className="block truncate text-xs text-text">{appt.reason}</small>}
-      {appt.visitType === "home" && appt.visitAddress && (
-        <small className="block truncate text-xs text-text-muted">{appt.visitAddress}</small>
-      )}
-      {children}
-    </>
-  );
 
   return (
     <CheckInProvider {...wizardProps}>
@@ -293,139 +229,14 @@ export default async function ClinicTodayPage(
           <EmptyState icon={Clock3} title={t("noAppointmentsToday")} />
         </div>
       ) : (
-        <>
-          {arriving.length > 0 && (
-            <Card className="mt-6">
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <h2 className="text-base font-bold text-text">{t("queue.arriving")}</h2>
-                <small className="text-xs text-text-muted">{t("queue.arrivingHint")}</small>
-              </div>
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {arriving.map((appt) => (
-                  <li key={appt.appointmentId} className="rounded-lg border border-border p-3">
-                    {card(
-                      appt,
-                      canCheckIn && (
-                        <div className="mt-2">
-                          <CheckInButton
-                            appointmentId={appt.appointmentId}
-                            className={`${secondaryButtonClasses} w-full`}
-                          >
-                            {t("checkIn")}
-                          </CheckInButton>
-                        </div>
-                      ),
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-
-          {/* The patients in the clinic, by where they are in the visit. */}
-          <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            {VISIT_STAGE.map((stage) => {
-              const here = inClinic.filter((a) => a.visitStage === stage);
-              const next = NEXT_STAGE[stage];
-              const back = PREVIOUS_STAGE[stage];
-              return (
-                <section
-                  key={stage}
-                  aria-labelledby={`stage-${stage}`}
-                  className="rounded-lg bg-surface-muted p-3"
-                >
-                  <h2
-                    id={`stage-${stage}`}
-                    className="mb-3 flex items-center justify-between text-sm font-bold text-text"
-                  >
-                    {t(`queue.stages.${stage}`)}
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-semibold text-text-muted">
-                      {here.length}
-                    </span>
-                  </h2>
-                  {here.length === 0 && (
-                    <p className="py-4 text-center text-xs text-text-faint">{t("queue.empty")}</p>
-                  )}
-                  <ul className="flex flex-col gap-3">
-                    {here.map((appt) => {
-                      const minutes = minutesSince(appt.stageChangedAt);
-                      return (
-                        <li key={appt.appointmentId} className="rounded-lg border border-border bg-surface p-3">
-                          {minutes !== null && (
-                            <span
-                              className={`mb-1.5 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${
-                                minutes >= LONG_WAIT_MINUTES ? "bg-danger-bg text-danger-fg" : "bg-warning-bg text-warning-fg"
-                              }`}
-                            >
-                              {t("queue.minutes", { minutes })}
-                            </span>
-                          )}
-                          {card(
-                            appt,
-                            <>
-                              <form action={moveAction} className="mt-3">
-                                <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                                <input type="hidden" name="from" value={stage} />
-                                <SubmitButton
-                                  name="stage"
-                                  value={next}
-                                  className="tap-target w-full rounded-md bg-primary-600 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-700"
-                                >
-                                  {t(`queue.next.${stage}`)}
-                                </SubmitButton>
-                              </form>
-                              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
-                                {canRecordVitals && stage !== "billing" && (
-                                  <Modal
-                                    trigger={t("recordVitals")}
-                                    triggerVariant="link"
-                                    title={t("recordVitals")}
-                                    description={`${appt.patientFullName} · ${formatClinicTime(appt.scheduledStart, locale)}`}
-                                    formAction={vitalsAction}
-                                    submitLabel={t("saveVitals")}
-                                  >
-                                    <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                                    <VitalsFields />
-                                  </Modal>
-                                )}
-                                {back && (
-                                  <form action={moveAction}>
-                                    <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                                    <input type="hidden" name="from" value={stage} />
-                                    <SubmitButton
-                                      name="stage"
-                                      value={back}
-                                      className="text-xs font-medium text-text-muted underline-offset-2 hover:text-primary-700 hover:underline"
-                                    >
-                                      {t("queue.back", { stage: t(`queue.stages.${back}`) })}
-                                    </SubmitButton>
-                                  </form>
-                                )}
-                              </div>
-                            </>,
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              );
-            })}
-          </div>
-
-          {done.length > 0 && (
-            <Card className="mt-6">
-              <h2 className="mb-2 text-base font-bold text-text">{t("queue.done")}</h2>
-              <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {done.map((appt) => (
-                  <li key={appt.appointmentId} className="rounded-lg border border-border p-3 opacity-80">
-                    {card(appt)}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </>
+        <QueueBoard
+          appointments={appointments}
+          renderedAt={renderedAt()}
+          canCheckIn={canCheckIn}
+          canRecordVitals={canRecordVitals}
+          moveAction={moveAction}
+          vitalsAction={vitalsAction}
+        />
       )}
 
 
@@ -463,7 +274,7 @@ export default async function ClinicTodayPage(
           </Card>
         </>
       )}
-      <LiveQueue branchId={ clinicId } />
+      <LiveQueue branchId={clinicId} />
     </div>
     </CheckInProvider>
   );

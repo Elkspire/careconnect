@@ -949,7 +949,12 @@
       "back": "واپس: {stage}",
       "minutes": "{minutes} منٹ",
       "empty": "کوئی نہیں",
-      "urgent": "فوری"
+      "urgent": "فوری",
+      "dragHandle": "{name} کو دوسرے مرحلے میں گھسیٹیں",
+      "dropHere": "یہاں چھوڑیں",
+      "dropToCheckIn": "چیک ان کے لیے یہاں چھوڑیں",
+      "moved": "{name}: {stage}",
+      "dragHint": "مریض کو آگے بڑھانے کے لیے کارڈ گھسیٹیں یا بٹن استعمال کریں"
     },
     "checkInWizard": {
       "title": "مریض کا چیک ان",

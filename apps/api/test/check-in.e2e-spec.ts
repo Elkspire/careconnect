@@ -179,6 +179,30 @@ describe('Check-in and tokens (e2e)', () => {
     expect(sent[0]!.message).toContain(`(${token})`);
   });
 
+  it('puts an urgent patient ahead of everyone not urgent', async () => {
+    const calm = await book(first, 12);
+    const urgent = await book(second, 12);
+    const one = (await checkIn({ appointmentId: calm }).expect(201))
+      .body as CheckedIn;
+    const two = (
+      await checkIn({
+        appointmentId: urgent,
+        triageFlags: ['chest_pain'],
+      }).expect(201)
+    ).body as CheckedIn;
+    // Later token, but nobody non-urgent counts as ahead of them.
+    expect(two.tokenNumber).toBeGreaterThan(one.tokenNumber);
+    expect(two.patientsAhead).toBeLessThanOrEqual(one.patientsAhead);
+
+    // With the first patient gone, someone checking in after them has
+    // whoever the first had ahead, plus the urgent patient.
+    await releaseAppointments(t, [first.id]);
+    const later = await book(first, 13);
+    const three = (await checkIn({ appointmentId: later }).expect(201))
+      .body as CheckedIn;
+    expect(three.patientsAhead).toBe(one.patientsAhead + 1);
+  });
+
   it('checks a patient in only once', async () => {
     const id = await book(first, 16);
     await checkIn({ appointmentId: id }).expect(201);

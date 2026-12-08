@@ -69,6 +69,8 @@ export interface TodayAppointment {
   practitionerFullName: string;
   /** "A-012" once checked in. */
   token: string | null;
+  /** The token's number (12 for "A-012"), for ordering the queue. */
+  tokenNumber: number | null;
   triageFlags: TriageFlag[];
   payer: PatientPayer | null;
   collectPayment: CollectPayment | null;

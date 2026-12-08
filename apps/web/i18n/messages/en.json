@@ -949,7 +949,12 @@
       "back": "Back to {stage}",
       "minutes": "{minutes} min",
       "empty": "No one here",
-      "urgent": "Urgent"
+      "urgent": "Urgent",
+      "dragHandle": "Drag {name} to another stage",
+      "dropHere": "Drop here",
+      "dropToCheckIn": "Drop to check in",
+      "moved": "{name} moved to {stage}",
+      "dragHint": "Drag a card to move a patient, or use its buttons"
     },
     "checkInWizard": {
       "title": "Check in patient",

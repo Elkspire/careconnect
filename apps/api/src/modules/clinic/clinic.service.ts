@@ -88,6 +88,9 @@ import {
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 
+/** A visit with any quick-triage flag: it goes to the front of its doctor's queue. */
+const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
+
 /** "A-012": the doctor's letter and the day's number. Null before check-in. */
 export function formatVisitToken(
   prefix: string | null,
@@ -1915,9 +1918,9 @@ export class ClinicService {
         ),
       )
       .orderBy(appointments.scheduledStart);
-    return rows.map(({ tokenPrefix, tokenNumber, ...row }) => ({
+    return rows.map(({ tokenPrefix, ...row }) => ({
       ...row,
-      token: formatVisitToken(tokenPrefix, tokenNumber),
+      token: formatVisitToken(tokenPrefix, row.tokenNumber),
       patientPhone: phone(row.patientPhone),
     }));
   }
@@ -2051,13 +2054,17 @@ export class ClinicService {
   /**
    * What goes on the token slip besides the patient: the token ("A-012"),
    * how many of the doctor's patients are still ahead (waiting, at vitals
-   * or ready, with a lower token today) and a rough wait: one slot each.
+   * or ready) and a rough wait: one slot each. The queue goes by token,
+   * except that urgent patients (any triage flag) go first: an urgent
+   * patient has only earlier urgent ones ahead, anyone else has every
+   * urgent patient ahead too.
    */
   private async tokenSlip(row: {
     practitionerId: string;
     clinicId: string;
     scheduledStart: Date;
     tokenNumber: number | null;
+    triageFlags: string[];
   }) {
     const [practice] = await this.db
       .select({
@@ -2090,7 +2097,9 @@ export class ClinicService {
             appointments.scheduledStart,
             new Date(dayStart.getTime() + DAY_MS),
           ),
-          lt(appointments.tokenNumber, row.tokenNumber ?? 0),
+          row.triageFlags.length > 0
+            ? and(isUrgent, lt(appointments.tokenNumber, row.tokenNumber ?? 0))
+            : or(isUrgent, lt(appointments.tokenNumber, row.tokenNumber ?? 0)),
         ),
       );
     const patientsAhead = ahead?.count ?? 0;
