@@ -50,7 +50,12 @@ describe('ClinicService', () => {
         rows: sql.startsWith('update')
           ? [
               Object.keys(getTableColumns(appointments)).map((key) =>
-                key === 'scheduledStart' ? '2026-12-08 10:00:00+00' : null,
+                key === 'scheduledStart'
+                  ? '2026-12-08 10:00:00+00'
+                  : // not null in the table: no flags ticked
+                    key === 'triageFlags'
+                    ? '{}'
+                    : null,
               ),
             ]
           : [['appointment-1', 'clinic-1', 'booked']],
