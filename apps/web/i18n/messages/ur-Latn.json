@@ -949,7 +949,12 @@
       "back": "Wapas: {stage}",
       "minutes": "{minutes} min",
       "empty": "Koi nahin",
-      "urgent": "Fori"
+      "urgent": "Fori",
+      "dragHandle": "{name} ko doosre marhale mein ghaseetein",
+      "dropHere": "Yahan chhorein",
+      "dropToCheckIn": "Check in ke liye yahan chhorein",
+      "moved": "{name}: {stage}",
+      "dragHint": "Mareez ko aage barhane ke liye card ghaseetein ya button istemal karein"
     },
     "checkInWizard": {
       "title": "Mareez ka check in",

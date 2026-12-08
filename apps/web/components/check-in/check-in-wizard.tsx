@@ -52,6 +52,11 @@ const URDU_WATCH_SCREEN = "اپنے نمبر کے لیے اسکرین دیکھی
  */
 const CheckInContext = createContext<(appointmentId?: string) => void>(() => {});
 
+/** The page's check-in wizard opener, for a card dropped on the board. */
+export function useCheckIn() {
+  return useContext(CheckInContext);
+}
+
 /** Opens the page's check-in wizard: on this booking, or at the search. */
 export function CheckInButton({
   appointmentId,
