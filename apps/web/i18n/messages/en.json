@@ -948,7 +948,67 @@
       },
       "back": "Back to {stage}",
       "minutes": "{minutes} min",
-      "empty": "No one here"
+      "empty": "No one here",
+      "urgent": "Urgent"
+    },
+    "checkInWizard": {
+      "title": "Check in patient",
+      "stepOf": "Step {step} of 4 · {name}",
+      "steps": {
+        "find": "Find patient",
+        "details": "Confirm details",
+        "payment": "Payment",
+        "token": "Token"
+      },
+      "searchLabel": "Search by name, phone or MRN",
+      "searchPlaceholder": "e.g. 0312 9087114",
+      "notArrived": "Today's appointments not yet arrived",
+      "noMatches": "No one booked today matches.",
+      "nobody": "Everyone booked for today has arrived.",
+      "mobile": "Mobile",
+      "noMobile": "None on file",
+      "doctor": "Doctor",
+      "waiting": "{count} waiting",
+      "reasonLabel": "Reason for visit",
+      "reasonPlaceholder": "e.g. Fever and cough",
+      "triageTitle": "Quick triage — tick if any apply",
+      "triage": {
+        "chest_pain": "Chest pain",
+        "difficulty_breathing": "Difficulty breathing",
+        "heavy_bleeding": "Heavy bleeding",
+        "fainting": "Fainting",
+        "high_fever_child": "High fever in child",
+        "pregnant_with_pain": "Pregnant with pain"
+      },
+      "vitalsTitle": "Vitals now (optional)",
+      "vitalsHint": "Taken at the desk? Save them with the check-in and the patient goes straight to Ready for doctor.",
+      "consent": "Patient agrees to treatment and to their data being stored securely in CareConnect",
+      "whoPays": "Who is paying?",
+      "consultation": "Consultation — {doctor}",
+      "patientPays": "Patient pays",
+      "billedTo": "Billed to {payer}",
+      "whenCollect": "When to collect",
+      "collect": {
+        "after_consult": "After consultation",
+        "advance": "Now (advance)"
+      },
+      "back": "Back",
+      "continue": "Continue",
+      "issueToken": "Issue token",
+      "done": "Done",
+      "checkedIn": "Checked in",
+      "yourToken": "Your token",
+      "checkedInAt": "Checked in {time}",
+      "ahead": "Patients ahead: {count} · Est. wait ~{minutes} min",
+      "watchScreen": "Watch the screen for your number",
+      "print": "Print slip",
+      "vitalsNotSaved": "Checked in, but the vitals weren't saved. Add them from the board.",
+      "errors": {
+        "invalid": "Something in the form isn't right. Check it and try again.",
+        "consent": "The patient's consent is needed to check them in.",
+        "alreadyCheckedIn": "This patient has already been checked in.",
+        "notFound": "This booking isn't at this clinic any more."
+      }
     }
   },
   "notifications": {

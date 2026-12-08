@@ -1,4 +1,5 @@
 import type {
+  CheckInAppointmentInput,
   DeclineAppointmentRequestInput,
   StaffCreateAppointmentInput,
   CreateClinicInput,
@@ -24,6 +25,8 @@ import type {
   PractitionerType,
   PatientPayer,
   PatientStatus,
+  CollectPayment,
+  TriageFlag,
   VisitStage,
   VisitType,
 } from "@careconnect/shared-types";
@@ -60,7 +63,21 @@ export interface TodayAppointment {
   /** When they moved to that stage. */
   stageChangedAt: string | null;
   reason: string | null;
+  /** The fee quoted at booking (PKR), as a decimal string. */
+  fee: string | null;
+  practitionerId: string;
   practitionerFullName: string;
+  /** "A-012" once checked in. */
+  token: string | null;
+  triageFlags: TriageFlag[];
+  payer: PatientPayer | null;
+  collectPayment: CollectPayment | null;
+  familyMemberId: string | null;
+  patientMrn: string;
+  patientDob: string | null;
+  patientGender: string | null;
+  /** The patient's usual payer, the check-in wizard's starting choice. */
+  usualPayer: PatientPayer | null;
   patientId: string;
   patientFullName: string;
   patientPhone: string | null;
@@ -276,12 +293,23 @@ export async function listClinicWaitlist(clinicId: string): Promise<ClinicWaitli
   return parseJsonOrThrow(res, "List clinic waitlist");
 }
 
-export async function checkIn(clinicId: string, appointmentId: string): Promise<void> {
+/** What checking in gives back for the token slip. */
+export interface CheckInResult {
+  /** "A-012". */
+  token: string | null;
+  /** The doctor's patients still waiting with a lower token. */
+  patientsAhead: number;
+  /** A rough wait: a slot per patient ahead. */
+  estimatedWaitMinutes: number;
+  updatedAt: string;
+}
+
+export async function checkIn(clinicId: string, input: CheckInAppointmentInput): Promise<CheckInResult> {
   const res = await authedFetch(`/clinics/${clinicId}/check-in`, {
     method: "POST",
-    body: JSON.stringify({ appointmentId }),
+    body: JSON.stringify(input),
   });
-  await parseJsonOrThrow(res, "Check in patient");
+  return parseJsonOrThrow(res, "Check in patient");
 }
 
 /**

@@ -62,6 +62,21 @@ export type AppointmentStatus = (typeof APPOINTMENT_STATUS)[number];
 export const VISIT_STAGE = ["waiting", "vitals", "ready", "with_doctor", "billing"] as const;
 export type VisitStage = (typeof VISIT_STAGE)[number];
 
+/** Quick triage at check-in (the plan's red box): any of these makes the visit urgent. */
+export const TRIAGE_FLAG = [
+  "chest_pain",
+  "difficulty_breathing",
+  "heavy_bleeding",
+  "fainting",
+  "high_fever_child",
+  "pregnant_with_pain",
+] as const;
+export type TriageFlag = (typeof TRIAGE_FLAG)[number];
+
+/** When the front desk collects the fee: after the consultation, or now (an advance). */
+export const COLLECT_PAYMENT = ["after_consult", "advance"] as const;
+export type CollectPayment = (typeof COLLECT_PAYMENT)[number];
+
 /**
  * How a visit happens: at the clinic, a video or audio call, or the doctor
  * visiting the patient's home. Each doctor offers some of these at a

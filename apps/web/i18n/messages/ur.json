@@ -948,7 +948,67 @@
       },
       "back": "واپس: {stage}",
       "minutes": "{minutes} منٹ",
-      "empty": "کوئی نہیں"
+      "empty": "کوئی نہیں",
+      "urgent": "فوری"
+    },
+    "checkInWizard": {
+      "title": "مریض کا چیک ان",
+      "stepOf": "مرحلہ {step} از 4 · {name}",
+      "steps": {
+        "find": "مریض تلاش کریں",
+        "details": "تفصیلات کی تصدیق",
+        "payment": "ادائیگی",
+        "token": "ٹوکن"
+      },
+      "searchLabel": "نام، فون یا MRN سے تلاش کریں",
+      "searchPlaceholder": "مثلاً 0312 9087114",
+      "notArrived": "آج کی اپائنٹمنٹس جو ابھی نہیں آئیں",
+      "noMatches": "آج کی بکنگ میں کوئی نہیں ملا۔",
+      "nobody": "آج بک شدہ سب آ چکے ہیں۔",
+      "mobile": "موبائل",
+      "noMobile": "درج نہیں",
+      "doctor": "ڈاکٹر",
+      "waiting": "{count} انتظار میں",
+      "reasonLabel": "آنے کی وجہ",
+      "reasonPlaceholder": "مثلاً بخار اور کھانسی",
+      "triageTitle": "فوری ٹرائیج — جو لاگو ہو اس پر نشان لگائیں",
+      "triage": {
+        "chest_pain": "سینے میں درد",
+        "difficulty_breathing": "سانس لینے میں دشواری",
+        "heavy_bleeding": "زیادہ خون بہنا",
+        "fainting": "بے ہوشی",
+        "high_fever_child": "بچے کو تیز بخار",
+        "pregnant_with_pain": "حاملہ اور درد"
+      },
+      "vitalsTitle": "ابھی وائٹلز (اختیاری)",
+      "vitalsHint": "ڈیسک پر لیے؟ چیک ان کے ساتھ محفوظ کریں، مریض سیدھا ڈاکٹر کے لیے تیار میں جائے گا۔",
+      "consent": "مریض علاج پر اور اپنا ڈیٹا CareConnect میں محفوظ رکھنے پر رضامند ہے",
+      "whoPays": "ادائیگی کون کرے گا؟",
+      "consultation": "معائنہ — {doctor}",
+      "patientPays": "مریض ادا کرے گا",
+      "billedTo": "بل: {payer}",
+      "whenCollect": "کب وصول کریں",
+      "collect": {
+        "after_consult": "معائنے کے بعد",
+        "advance": "ابھی (پیشگی)"
+      },
+      "back": "واپس",
+      "continue": "آگے",
+      "issueToken": "ٹوکن جاری کریں",
+      "done": "ہو گیا",
+      "checkedIn": "چیک ان ہو گیا",
+      "yourToken": "آپ کا ٹوکن",
+      "checkedInAt": "چیک ان {time}",
+      "ahead": "آگے مریض: {count} · اندازاً انتظار ~{minutes} منٹ",
+      "watchScreen": "اپنے نمبر کے لیے اسکرین دیکھیں",
+      "print": "پرچی پرنٹ کریں",
+      "vitalsNotSaved": "چیک ان ہو گیا، لیکن وائٹلز محفوظ نہیں ہوئے۔ بورڈ سے شامل کریں۔",
+      "errors": {
+        "invalid": "فارم میں کچھ درست نہیں۔ دیکھ کر دوبارہ کوشش کریں۔",
+        "consent": "چیک ان کے لیے مریض کی رضامندی ضروری ہے۔",
+        "alreadyCheckedIn": "یہ مریض پہلے ہی چیک ان ہو چکا ہے۔",
+        "notFound": "یہ بکنگ اب اس کلینک میں نہیں ہے۔"
+      }
     }
   },
   "notifications": {

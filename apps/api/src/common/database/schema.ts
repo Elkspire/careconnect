@@ -671,6 +671,9 @@ export const practitionerClinic = pgTable(
       .default(24),
     // Added in 0041: patients' own bookings wait for the clinic to accept.
     requiresApproval: boolean('requires_approval').notNull().default(false),
+    // Added in 0044: the A in token "A-012", one letter per doctor at a
+    // branch (a trigger picks it on insert).
+    tokenPrefix: text('token_prefix'),
   },
   (t) => [
     unique('practitioner_clinic_practitioner_id_clinic_id_unique').on(
@@ -787,6 +790,18 @@ export const appointments = pgTable(
     // when. A trigger keeps both: set on check-in, cleared on leaving it.
     visitStage: visitStageEnum('visit_stage'),
     stageChangedAt: timestamp('stage_changed_at', { withTimezone: true }),
+    // Added in 0044, from check-in: 12 in "A-012" (a trigger issues it),
+    // quick triage flags, consent, and who pays and when.
+    tokenNumber: integer('token_number'),
+    triageFlags: text('triage_flags')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    consentedAt: timestamp('consented_at', { withTimezone: true }),
+    payer: patientPayerEnum('payer'),
+    collectPayment: text('collect_payment').$type<
+      'after_consult' | 'advance'
+    >(),
     bookedByUserId: uuid('booked_by_user_id').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
