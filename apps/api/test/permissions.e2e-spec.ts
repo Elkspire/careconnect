@@ -10,6 +10,10 @@ import {
   waitlistEntries,
 } from '../src/common/database/schema';
 import {
+  clinicDateTime,
+  toClinicDateString,
+} from '../src/modules/booking/availability';
+import {
   bookFirstSlot,
   bookToday,
   createPatient,
@@ -475,8 +479,9 @@ describe('Permissions (e2e)', () => {
     };
 
     it('only contain assigned patients', async () => {
-      // listToday's day is the database's (UTC) one; noon is safely inside it.
-      const noon = new Date(`${daysAhead(0)}T12:00:00Z`);
+      // Today is the clinic's (PKT) day, whatever the UTC date is (CI runs
+      // late in the UTC evening, already tomorrow in Pakistan).
+      const noon = clinicDateTime(toClinicDateString(new Date()), '12:00');
       const [visit] = await t.db
         .insert(appointments)
         .values({
