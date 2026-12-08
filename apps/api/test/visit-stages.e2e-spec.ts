@@ -14,7 +14,7 @@ import {
 import {
   clinicDateTime,
   toClinicDateString,
-} from 'src/modules/booking/availability';
+} from '../src/modules/booking/availability';
 
 const CLINIC = `/clinics/${SEED.clinicId}`;
 
@@ -44,7 +44,7 @@ describe('Visit stages (e2e)', () => {
     otherClinic = await createClinicWithOwner(t);
   });
   beforeEach(async () => {
-    // listToday's day is the database's (UTC) one; noon is safely inside it.
+    // listToday's day is the clinic's (PKT) one; noon is safely inside it.
     const noon = clinicDateTime(toClinicDateString(new Date()), '12:00');
     const [row] = await t.db
       .insert(appointments)
@@ -63,6 +63,9 @@ describe('Visit stages (e2e)', () => {
     await t.db
       .delete(appointments)
       .where(eq(appointments.patientId, patient.id));
+    await t.db
+      .delete(familyMembers)
+      .where(eq(familyMembers.patientId, patient.id));
     await t.close();
   });
 

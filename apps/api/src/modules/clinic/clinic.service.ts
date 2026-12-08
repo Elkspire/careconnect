@@ -1833,6 +1833,8 @@ export class ClinicService {
       callerId,
       appointments,
     );
+    // The clinic's day (Asia/Karachi), not the database's UTC one: a 2 am
+    // PKT visit belongs to today, not yesterday.
     const startOfToday = clinicDateTime(
       toClinicDateString(new Date()),
       '00:00',
@@ -1852,6 +1854,7 @@ export class ClinicService {
         reason: appointments.reason,
         practitionerFullName: practitioners.fullName,
         patientId: patients.id,
+        // Who the visit is for: the family member, or the account holder.
         patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
         patientPhone: patients.phone,
       })
