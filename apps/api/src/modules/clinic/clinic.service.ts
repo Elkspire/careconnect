@@ -81,7 +81,6 @@ import {
 } from '../booking/availability';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
-import { doctorDelayMinutes } from './doctor-status.service';
 import { careKey, PatientCareService } from './patient-care.service';
 import {
   PatientMergeService,
@@ -2135,9 +2134,6 @@ export class ClinicService {
       .select({
         tokenPrefix: practitionerClinic.tokenPrefix,
         slotLengthMinutes: practitionerClinic.slotLengthMinutes,
-        status: practitionerClinic.status,
-        statusMinutes: practitionerClinic.statusMinutes,
-        statusChangedAt: practitionerClinic.statusChangedAt,
       })
       .from(practitionerClinic)
       .where(
@@ -2174,10 +2170,7 @@ export class ClinicService {
     return {
       token: formatVisitToken(practice?.tokenPrefix ?? null, row.tokenNumber),
       patientsAhead,
-      // Plus however late the doctor is running, or the rest of their break.
-      estimatedWaitMinutes:
-        patientsAhead * (practice?.slotLengthMinutes ?? 0) +
-        (practice ? doctorDelayMinutes(practice) : 0),
+      estimatedWaitMinutes: patientsAhead * (practice?.slotLengthMinutes ?? 0),
     };
   }
 

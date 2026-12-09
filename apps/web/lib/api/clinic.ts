@@ -26,7 +26,6 @@ import type {
   PatientPayer,
   PatientStatus,
   CollectPayment,
-  DoctorStatus,
   TriageFlag,
   VisitStage,
   VisitType,
@@ -338,57 +337,6 @@ export async function moveVisitStage(
     body: JSON.stringify({ stage, from }),
   });
   await parseJsonOrThrow(res, "Move patient along the queue");
-}
-
-/** A doctor at the branch, on the Today page's status strip. */
-export interface DoctorStatusRow {
-  practitionerId: string;
-  fullName: string;
-  /** The A in their tokens. */
-  tokenPrefix: string | null;
-  status: DoctorStatus;
-  /** Running late: by how much. Prayer break: back in how long (if said). */
-  minutes: number | null;
-  /** When it was set (today), or null. */
-  since: string | null;
-  /** Patients booked or waiting who haven't seen them yet today. */
-  stillToSee: number;
-  /** Of those, the ones a delay text reaches (they have an app account). */
-  reachable: number;
-  /** Today's last "running late" text to their patients. */
-  delayNotifiedAt: string | null;
-  delayNotifiedMinutes: number | null;
-}
-
-export async function listDoctorStatus(clinicId: string): Promise<DoctorStatusRow[]> {
-  const res = await authedFetch(`/clinics/${clinicId}/doctors/status`);
-  return parseJsonOrThrow(res, "List doctors' status");
-}
-
-export async function setDoctorStatus(
-  clinicId: string,
-  practitionerId: string,
-  status: DoctorStatus,
-  minutes?: number,
-): Promise<void> {
-  const res = await authedFetch(`/clinics/${clinicId}/doctors/${practitionerId}/status`, {
-    method: "POST",
-    body: JSON.stringify({ status, minutes }),
-  });
-  await parseJsonOrThrow(res, "Set doctor status");
-}
-
-/** Texts the doctor's patients still to be seen today; how many it texted. */
-export async function notifyDelay(
-  clinicId: string,
-  practitionerId: string,
-  minutes: number,
-): Promise<{ notified: number; unreachable: number }> {
-  const res = await authedFetch(`/clinics/${clinicId}/doctors/${practitionerId}/notify-delay`, {
-    method: "POST",
-    body: JSON.stringify({ minutes }),
-  });
-  return parseJsonOrThrow(res, "Tell patients the doctor is running late");
 }
 
 /** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone, email and CNIC / B-Form. */

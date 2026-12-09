@@ -43,9 +43,6 @@ const PREVIOUS_STAGE: Partial<Record<VisitStage, VisitStage>> = {
 const LONG_WAIT_MINUTES = 30;
 /** How far the pointer moves before a press becomes a drag. */
 const DRAG_THRESHOLD_PX = 6;
-/** Near the window's top or bottom edge, a drag scrolls the page. */
-const EDGE_PX = 70;
-const MAX_SCROLL_STEP_PX = 18;
 /** What a press on these does is theirs, not the start of a drag. */
 const INTERACTIVE = "button, a, input, select, textarea, summary, label, dialog";
 
@@ -173,44 +170,13 @@ export function QueueBoard({
     let offsetX = 0;
     let offsetY = 0;
     let zone: string | null = null;
-    let pointerX = startX;
-    let pointerY = startY;
-    let scrollFrame = 0;
     if (event.pointerType === "mouse") lockSelection(true);
 
     const zoneAt = (x: number, y: number) =>
       document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-drop]")?.dataset.drop ?? null;
 
-    /** Which column is under the pointer now (the page may have scrolled under it). */
-    const track = () => {
-      const next = zoneAt(pointerX, pointerY);
-      if (next !== zone) {
-        zone = next;
-        setOver(next);
-      }
-    };
-
-    // Done, or a column further down, can be off screen: holding the card
-    // near the edge scrolls towards it, faster the closer it gets.
-    const autoScroll = () => {
-      const fromBottom = window.innerHeight - pointerY;
-      const step =
-        pointerY < EDGE_PX
-          ? -Math.ceil(((EDGE_PX - pointerY) / EDGE_PX) * MAX_SCROLL_STEP_PX)
-          : fromBottom < EDGE_PX
-            ? Math.ceil(((EDGE_PX - fromBottom) / EDGE_PX) * MAX_SCROLL_STEP_PX)
-            : 0;
-      if (step) {
-        window.scrollBy(0, step);
-        track();
-      }
-      scrollFrame = requestAnimationFrame(autoScroll);
-    };
-
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== pointerId) return;
-      pointerX = e.clientX;
-      pointerY = e.clientY;
       if (!ghost) {
         if (Math.hypot(e.clientX - startX, e.clientY - startY) < DRAG_THRESHOLD_PX) return;
         const rect = card.getBoundingClientRect();
@@ -235,11 +201,14 @@ export function QueueBoard({
         document.body.appendChild(ghost);
         lockSelection(true);
         setDragging({ id: appt.appointmentId, from });
-        scrollFrame = requestAnimationFrame(autoScroll);
       }
       e.preventDefault();
       ghost.style.transform = `translate(${e.clientX - offsetX}px, ${e.clientY - offsetY}px) rotate(1.5deg)`;
-      track();
+      const next = zoneAt(e.clientX, e.clientY);
+      if (next !== zone) {
+        zone = next;
+        setOver(next);
+      }
     };
 
     const onEnd = (e: PointerEvent) => {
@@ -247,7 +216,6 @@ export function QueueBoard({
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
-      cancelAnimationFrame(scrollFrame);
       lockSelection(false);
       if (!ghost) return;
       ghost.remove();

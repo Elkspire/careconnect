@@ -2,7 +2,6 @@ import { z } from "zod";
 import {
   APPOINTMENT_SUBJECT_TYPE,
   COLLECT_PAYMENT,
-  DOCTOR_STATUS,
   PATIENT_PAYER,
   TRIAGE_FLAG,
   VISIT_STAGE,
@@ -104,34 +103,6 @@ export const moveVisitStageSchema = z.object({
   from: z.enum(VISIT_STAGE).optional(),
 });
 export type MoveVisitStageInput = z.infer<typeof moveVisitStageSchema>;
-
-/** The longest delay or break the desk can set, in minutes. */
-export const MAX_DOCTOR_STATUS_MINUTES = 240;
-
-/**
- * A doctor's status at a branch. Running late needs how late; a prayer
- * break may say when they'll be back; the others take no minutes.
- */
-export const setDoctorStatusSchema = z
-  .object({
-    status: z.enum(DOCTOR_STATUS),
-    minutes: z.number().int().min(1).max(MAX_DOCTOR_STATUS_MINUTES).optional(),
-  })
-  .refine((v) => v.status !== "running_late" || v.minutes !== undefined, {
-    message: "Say how late the doctor is running",
-    path: ["minutes"],
-  })
-  .transform((v) => ({
-    status: v.status,
-    minutes: v.status === "running_late" || v.status === "prayer_break" ? (v.minutes ?? null) : null,
-  }));
-export type SetDoctorStatusInput = z.infer<typeof setDoctorStatusSchema>;
-
-/** Texting a doctor's patients still to be seen today that they'll start late. */
-export const notifyDelaySchema = z.object({
-  minutes: z.number().int().min(5).max(MAX_DOCTOR_STATUS_MINUTES),
-});
-export type NotifyDelayInput = z.infer<typeof notifyDelaySchema>;
 
 export const joinWaitlistSchema = bookingSubject.and(
   z.object({

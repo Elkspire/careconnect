@@ -9,7 +9,6 @@ import { PatientCareService } from './patient-care.service';
 import { PatientMergeService } from './patient-merge.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { ScheduleBlocksService } from './schedule-blocks.service';
-import { DoctorStatusService } from './doctor-status.service';
 
 @Module({
   imports: [VaultModule, MedicalSummaryModule, NotificationsModule],
@@ -21,7 +20,6 @@ import { DoctorStatusService } from './doctor-status.service';
     PatientMergeService,
     QuietHoursService,
     ScheduleBlocksService,
-    DoctorStatusService,
   ],
   exports: [SecuritySettingsService],
 })

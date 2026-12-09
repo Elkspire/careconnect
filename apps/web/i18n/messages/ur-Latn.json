@@ -1029,43 +1029,6 @@
         "noEmail": "Is mareez ki koi email darj nahin.",
         "failed": "Email nahin bheji ja saki. Iske bajaye parchi print karein."
       }
-    },
-    "doctorStatus": {
-      "heading": "Doctors",
-      "hint": "Mareez ko andar bulane par haalat “Muaine mein” ho jati hai; board sab ke liye badal jata hai.",
-      "statuses": {
-        "available": "Dastiyab",
-        "in_consult": "Muaine mein",
-        "prayer_break": "Namaz ka waqfa",
-        "running_late": "Takheer se"
-      },
-      "lateBy": "{minutes} min takheer",
-      "backAround": "Taqreeban {time} tak wapas",
-      "since": "{time} se",
-      "stillToSee": "{count, plural, =0 {Aaj koi baqi nahin} other {# mareez baqi}}",
-      "change": "Badlein",
-      "dialogTitle": "{name}: haalat",
-      "dialogDescription": "Desk par sab ise Aaj ke safhe par dekhte hain.",
-      "statusLabel": "Haalat",
-      "lateMinutesLabel": "Kitni takheer?",
-      "breakMinutesLabel": "Wapsi",
-      "notSure": "Maloom nahin",
-      "minutesOption": "{minutes} min",
-      "notifyLabel": "Aaj ke baqi {count, plural, other {# mareezon}} ko SMS bhejein",
-      "notifyHint": "Har ek ko SMS: doctor taqreeban itni takheer se hain, intezar ke liye maazrat.",
-      "textPatients": "Mareezon ko SMS",
-      "notifyTitle": "{name} ke mareezon ko SMS bhejein?",
-      "notifyBody": "Aaj ke {count, plural, other {# booked ya muntazir mareezon}} ko SMS jayega ke {name} taqreeban {minutes} minute takheer se hain.",
-      "notifySubmit": "SMS bhejein",
-      "notifiedAt": "{time} par SMS bheja ({minutes} min)",
-      "notified": "{count, plural, =0 {Koi mareez baqi nahin} other {# mareezon ko SMS bheja}}",
-      "alreadyNotified": "Mareezon ko is takheer ka pehle hi bata diya gaya hai.",
-      "cannotText": "Haalat mehfooz ho gayi. Is account se mareezon ko SMS nahin bheja ja sakta.",
-      "saved": "Haalat badal gayi",
-      "failed": "Haalat nahin badal saki. Dobara koshish karein.",
-      "minutesNeeded": "Batayein doctor kitni takheer se hain.",
-      "save": "Mehfooz karein",
-      "unreachable": "{count, plural, other {# mareezon}} ka app account nahin, unhein SMS nahin jayega."
     }
   },
   "notifications": {

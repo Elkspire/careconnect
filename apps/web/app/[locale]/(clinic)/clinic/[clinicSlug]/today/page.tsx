@@ -5,7 +5,6 @@ import {
   getPractitionerConfig,
   listAppointmentsForAttach,
   listClinicWaitlist,
-  listDoctorStatus,
   listToday,
 } from "@/lib/api/clinic";
 import { listAwaitingCosign } from "@/lib/api/clinical";
@@ -25,13 +24,10 @@ import {
   checkInWizardAction,
   emailTokenAction,
   moveVisitStageAction,
-  notifyDelayAction,
   recordVitalsAction,
-  setDoctorStatusAction,
 } from "../../../actions";
 import { CheckInButton, CheckInProvider } from "@/components/check-in/check-in-wizard";
 import { QueueBoard } from "@/components/queue/queue-board";
-import { DoctorStatusStrip } from "@/components/queue/doctor-status-strip";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
@@ -74,7 +70,7 @@ export default async function ClinicTodayPage(
   const canAttachRecords = can(staffCtx, "editRecords");
 
   const isOwner = staffCtx.role === "owner";
-  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors] =
+  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign] =
     await Promise.all([
       listToday(clinicId),
       listClinicWaitlist(clinicId),
@@ -83,7 +79,6 @@ export default async function ClinicTodayPage(
       isOwner ? getPractitionerConfig(clinicId) : Promise.resolve(undefined),
       // Junior doctors' prescriptions wait for the owner's co-sign.
       isOwner ? listAwaitingCosign(clinicId) : Promise.resolve([]),
-      listDoctorStatus(clinicId),
     ]);
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
@@ -92,8 +87,6 @@ export default async function ClinicTodayPage(
   const vitalsAction = recordVitalsAction.bind(null, locale, clinicSlug, clinicId);
   const attachAction = attachRecordAction.bind(null, locale, clinicSlug, clinicId);
   const moveAction = moveVisitStageAction.bind(null, locale, clinicSlug, clinicId);
-  const doctorStatusAction = setDoctorStatusAction.bind(null, locale, clinicSlug, clinicId);
-  const delayAction = notifyDelayAction.bind(null, locale, clinicSlug, clinicId);
   const arriving = appointments.filter((a) => a.status === "booked");
   const inClinic = appointments.filter((a) => a.status === "checked_in");
   const done = appointments.filter((a) => a.status === "completed");
@@ -232,15 +225,6 @@ export default async function ClinicTodayPage(
         <KpiCard icon={Clock3} tone="amber" value={arriving.length} label={t("queue.toArrive")} />
         <KpiCard icon={CheckCircle2} value={done.length} label={t("queue.doneToday")} />
       </KpiGrid>
-
-      {doctors.length > 0 && (
-        <DoctorStatusStrip
-          doctors={doctors}
-          canMessage={can(staffCtx, "messagePatients")}
-          setStatusAction={doctorStatusAction}
-          notifyAction={delayAction}
-        />
-      )}
 
       {appointments.length === 0 ? (
         <div className="mt-6">
