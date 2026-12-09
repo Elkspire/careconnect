@@ -27,8 +27,9 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
+import { inBatches } from '../../common/util/in-batches';
 
-/** A second "running late" text inside this long needs a longer delay. */
+/** A second "running late" email inside this long needs a longer delay. */
 export const DELAY_RENOTIFY_MINUTES = 30;
 
 /** Today in the clinic's time zone, as [start, end). */
@@ -103,7 +104,7 @@ const stillToSee = or(
 
 /**
  * The doctors' status strip on Today: available, in a consult, on a prayer
- * break, or running late, and texting their patients about a delay.
+ * break, or running late, and emailing their patients about a delay.
  */
 @Injectable()
 export class DoctorStatusService {
@@ -193,10 +194,10 @@ export class DoctorStatusService {
   }
 
   /**
-   * Texts each patient the doctor still has to see today (booked, or
+   * Emails each patient the doctor still has to see today (booked, or
    * waiting in the clinic) that they'll start about `minutes` late.
    * Refused if the desk already sent one at least this long in the last
-   * half hour, so a double click doesn't text everyone twice.
+   * half hour, so a double click doesn't email everyone twice.
    */
   async notifyDelay(
     clinicId: string,
@@ -250,7 +251,7 @@ export class DoctorStatusService {
         patientId: appointments.patientId,
         scheduledStart: appointments.scheduledStart,
         // Messages go to app accounts (notification_log needs one): a
-        // patient the clinic registered without one can't be texted yet.
+        // patient the clinic registered without one can't be emailed yet.
         hasAccount: sql<boolean>`${authUsers.id} is not null`,
       })
       .from(appointments)
@@ -268,27 +269,29 @@ export class DoctorStatusService {
     const patientsToTell = stillToCome.filter((a) => a.hasAccount);
 
     // Awaited: Vercel can freeze the function once the response is sent.
-    await Promise.all(
-      patientsToTell.map((a) =>
-        this.eventEmitter.emitAsync(
-          EVENT_APPOINTMENT_DELAYED,
-          new AppointmentDelayedEvent(
-            {
-              appointmentId: a.appointmentId,
-              patientId: a.patientId,
-              practitionerId,
-              clinicId,
-              scheduledStart: a.scheduledStart,
-            },
-            input.minutes,
-          ),
+    let emailed = 0;
+    await inBatches(patientsToTell, 5, async (a) => {
+      const sent: unknown[] = await this.eventEmitter.emitAsync(
+        EVENT_APPOINTMENT_DELAYED,
+        new AppointmentDelayedEvent(
+          {
+            appointmentId: a.appointmentId,
+            patientId: a.patientId,
+            practitionerId,
+            clinicId,
+            scheduledStart: a.scheduledStart,
+          },
+          input.minutes,
         ),
-      ),
-    );
+      );
+      if (sent.includes(true)) emailed++;
+    });
     return {
       notified: patientsToTell.length,
       /** Still to be seen but with no app account to message. */
       unreachable: stillToCome.length - patientsToTell.length,
+      /** Of those notified, the ones whose email was sent. */
+      emailed,
       minutes: input.minutes,
     };
   }
@@ -315,7 +318,7 @@ export class DoctorStatusService {
       tokenPrefix: row.tokenPrefix,
       ...effectiveDoctorStatus(row),
       stillToSee: row.counts.all,
-      /** Of those, the ones a delay text can reach (they have an app account). */
+      /** Of those, the ones a delay email can reach (they have an app account). */
       reachable: row.counts.reachable,
       delayNotifiedAt: notifiedToday ? row.delayNotifiedAt : null,
       delayNotifiedMinutes: notifiedToday ? row.delayNotifiedMinutes : null,

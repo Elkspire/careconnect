@@ -68,10 +68,25 @@ describe('NoShowService', () => {
     await expect(noShows.markNoShows()).resolves.toBe(0);
     expect(queries).toHaveLength(2);
     expect(queries[0]!.sql).toMatch(
-      /^update "appointments" set "status" = \$1.* where \("appointments"\."status" = \$\d and "appointments"\."scheduled_end" < \$\d\)/,
+      /^update "appointments" set "status" = \$1.* where \("appointments"\."status" = \$\d and "appointments"\."scheduled_end" < \$\d and /,
     );
     expect(queries[0]!.params).toEqual(
       expect.arrayContaining(['no_show', 'booked', NOW.toISOString()]),
+    );
+  });
+
+  it("gives a late doctor's patients that much longer", async () => {
+    const { noShows, queries } = setup([[]]);
+    await noShows.markNoShows();
+    const { sql } = queries[0]!;
+    expect(sql).toMatch(
+      /"appointments"\."scheduled_end" \+ make_interval\(mins => coalesce\(/,
+    );
+    // The doctor's status, or the delay patients were told about.
+    expect(sql).toContain('"practitioner_clinic"."status_minutes"');
+    expect(sql).toContain('"practitioner_clinic"."delay_notified_minutes"');
+    expect(sql).toContain(
+      '"practitioner_clinic"."practitioner_id" = "appointments"."practitioner_id"',
     );
   });
 

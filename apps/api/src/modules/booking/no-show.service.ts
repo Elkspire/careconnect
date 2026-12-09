@@ -1,8 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
-import { appointments } from '../../common/database/schema';
+import { appointments, practitionerClinic } from '../../common/database/schema';
 import { inBatches } from '../../common/util/in-batches';
 import {
   AppointmentNoShowEvent,
@@ -10,6 +10,7 @@ import {
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REQUEST_DECLINED,
 } from '../notifications/events';
+import { clinicDateTime, toClinicDateString } from './availability';
 
 /** Recorded on a booking request nobody accepted before its time came. */
 export const REQUEST_EXPIRED_REASON =
@@ -25,10 +26,33 @@ const NOTIFY_WITHIN_MS = 26 * 60 * 60_000;
 const BATCH_SIZE = 10;
 
 /**
+ * How many minutes late the appointment's doctor is today: the status on
+ * the Today page, or the delay their patients were told about if that's
+ * longer. The second still counts once calling a patient in has changed the
+ * status to "in consult".
+ */
+function doctorDelay(now: Date) {
+  const today = clinicDateTime(toClinicDateString(now), '00:00').toISOString();
+  return sql`coalesce((
+    select greatest(
+      case when ${practitionerClinic.status} = 'running_late'
+        and ${practitionerClinic.statusChangedAt} >= ${today}::timestamptz
+        then ${practitionerClinic.statusMinutes} else 0 end,
+      case when ${practitionerClinic.delayNotifiedAt} >= ${today}::timestamptz
+        then ${practitionerClinic.delayNotifiedMinutes} else 0 end
+    )
+    from ${practitionerClinic}
+    where ${practitionerClinic.practitionerId} = ${appointments.practitionerId}
+      and ${practitionerClinic.clinicId} = ${appointments.clinicId}
+  ), 0)`;
+}
+
+/**
  * A patient who never checks in by the end of their own slot
  * (scheduled_end — practitioner_clinic.slot_length_minutes after
  * scheduled_start, e.g. 20 minutes) automatically becomes a no-show, so the
- * clinic doesn't have to manually close out every missed appointment.
+ * clinic doesn't have to manually close out every missed appointment. If
+ * their doctor is running late today, they get that much longer.
  * "checked_in" appointments are untouched (that status only applies before
  * scheduled_end anyway — see clinic.service.ts's check-in flow).
  *
@@ -57,6 +81,7 @@ export class NoShowService {
         and(
           eq(appointments.status, 'booked'),
           lt(appointments.scheduledEnd, now),
+          sql`${appointments.scheduledEnd} + make_interval(mins => ${doctorDelay(now)}) < ${now.toISOString()}::timestamptz`,
         ),
       )
       .returning({

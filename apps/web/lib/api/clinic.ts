@@ -353,9 +353,9 @@ export interface DoctorStatusRow {
   since: string | null;
   /** Patients booked or waiting who haven't seen them yet today. */
   stillToSee: number;
-  /** Of those, the ones a delay text reaches (they have an app account). */
+  /** Of those, the ones a delay email reaches (they have an app account). */
   reachable: number;
-  /** Today's last "running late" text to their patients. */
+  /** Today's last "running late" email to their patients. */
   delayNotifiedAt: string | null;
   delayNotifiedMinutes: number | null;
 }
@@ -395,7 +395,7 @@ export async function notifyDelay(
   clinicId: string,
   practitionerId: string,
   minutes: number,
-): Promise<{ notified: number; unreachable: number }> {
+): Promise<{ notified: number; emailed: number; unreachable: number }> {
   const res = await authedFetch(`/clinics/${clinicId}/doctors/${practitionerId}/notify-delay`, {
     method: "POST",
     body: JSON.stringify({ minutes }),

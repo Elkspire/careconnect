@@ -280,7 +280,7 @@ async function tvKeyOrNull(link: Promise<{ key: string }>): Promise<string | nul
   }
 }
 
-/** The strip's "Text patients" for a doctor already marked running late. */
+/** The strip's "Email patients" for a doctor already marked running late. */
 export async function notifyDelayAction(
   locale: string,
   clinicSlug: string,
@@ -297,15 +297,15 @@ export async function notifyDelayAction(
   return result;
 }
 
-/** Sends the delay texts; one already sent for this delay is a warning, not an error. */
+/** Sends the delay emails; one already sent for this delay is a warning, not an error. */
 async function delayTexts(clinicId: string, practitionerId: string, minutes: number): Promise<FormResult> {
   const t = await getTranslations("clinic.doctorStatus");
   try {
-    const { notified, unreachable } = await notifyDelay(clinicId, practitionerId, minutes);
-    const sent = t("notified", { count: notified });
-    return unreachable > 0
-      ? { status: "warning", message: `${sent}. ${t("unreachable", { count: unreachable })}` }
-      : { status: "success", message: sent };
+    const { notified, emailed, unreachable } = await notifyDelay(clinicId, practitionerId, minutes);
+    const parts = [t("notified", { count: emailed })];
+    if (notified > emailed) parts.push(t("notEmailed", { count: notified - emailed }));
+    if (unreachable > 0) parts.push(t("unreachable", { count: unreachable }));
+    return { status: parts.length > 1 ? "warning" : "success", message: parts.join(". ") };
   } catch (err) {
     if (err instanceof ApiError && err.code === "already_notified") {
       return { status: "warning", message: t("alreadyNotified") };
