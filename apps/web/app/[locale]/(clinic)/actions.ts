@@ -988,7 +988,8 @@ export async function addPatientAction(
     };
   }
   revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
-  return { status: "success", message: t("added", { name: result.fullName, mrn: result.mrn }) };
+  const who = { name: result.fullName, mrn: result.mrn };
+  return { status: "success", message: result.alreadyPatient ? t("addedFromBranch", who) : t("added", who) };
 }
 
 /** Stars or unstars a patient on the list, for the signed-in staff member. */

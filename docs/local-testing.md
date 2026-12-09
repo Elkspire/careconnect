@@ -110,7 +110,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Data check banner: possible duplicates, patients missing a CNIC, vitals older than 90 days (Zubaida Khan). "Review issues" lists each; the X hides it until the numbers change
 - Filters: search, provider, payer, city, age range, acuity, favorites (star a patient first); tab counts follow the filters
 - Click a name: the side panel shows phone, CNIC, next appointment, payer, city, family, and the latest vitals for staff who can see records
-- "Add patient" (front desk and clinical staff): a new household gets an account on their mobile; "Link to family account" adds them as a family member instead. A CNIC or mobile already on CareConnect is caught before anything is created
+- "Add patient" (front desk and clinical staff): a new household gets an account on their email; "Link to family account" adds them as a family member instead. A CNIC or email already on CareConnect is caught before anything is created. If it belongs to a patient of another branch of the practice, that record is added to this branch's list too (the other branch keeps it). Needs migration 0048
 - "Export" (owner only) downloads the filtered list as CSV; it appears under Exports in the Audit trail
 
 **Duplicates** (Patients, as the receptionist or a doctor)

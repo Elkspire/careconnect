@@ -3,6 +3,8 @@ import {
   appointments,
   auditLog,
   authUsers,
+  clinics,
+  clinicStaff,
   patients,
   practicePatients,
   staffPatientFavorites,
@@ -206,6 +208,93 @@ describe('Patients list: registering, filters, favourites, export (e2e)', () => 
     await as('receptionist')
       .post(`${CLINIC}/patients`, { fullName: 'No Email', phone: phone(7) })
       .expect(400);
+  });
+
+  describe('at another branch of the practice', () => {
+    let branchId: string;
+
+    beforeAll(async () => {
+      const [first] = await t.db
+        .select({ organisationId: clinics.organisationId })
+        .from(clinics)
+        .where(eq(clinics.id, SEED.clinicId));
+      const [branch] = await t.db
+        .insert(clinics)
+        .values({
+          organisationId: first!.organisationId,
+          slug: `e2e-second-branch-${tag}`,
+          name: 'Second branch',
+          city: 'Lahore',
+          area: 'Johar Town',
+          address: '1 Test Road',
+        })
+        .returning({ id: clinics.id });
+      branchId = branch!.id;
+      await t.db.insert(clinicStaff).values({
+        clinicId: branchId,
+        userId: SEED.doctorId,
+        role: 'owner',
+        status: 'active',
+      });
+    });
+    afterAll(() => t.db.delete(clinics).where(eq(clinics.id, branchId)));
+
+    const add = (body: object) =>
+      as('doctor').post(`/clinics/${branchId}/patients`, body);
+    const listed = async () =>
+      (
+        (await as('doctor').get(`/clinics/${branchId}/patients`).expect(200))
+          .body as Row[]
+      ).map((r) => r.fullName);
+
+    it('adds the record they have, found by email or CNIC, and keeps them at the first', async () => {
+      await as('doctor')
+        .get(`/clinics/${branchId}/patients/${household.patientId}`)
+        .expect(404);
+
+      const byEmail = await add({
+        fullName: 'Saima R.',
+        email: email(1),
+      }).expect(201);
+      expect(byEmail.body).toMatchObject({
+        patientId: household.patientId,
+        mrn: household.mrn,
+        fullName: 'Saima Riaz',
+        alreadyPatient: true,
+      });
+      const byCnic = await add({
+        fullName: 'Ayaan',
+        nationalId: cnic(2),
+        email: email(8),
+      }).expect(201);
+      expect(byCnic.body).toMatchObject({
+        familyMemberId: child.familyMemberId,
+        alreadyPatient: true,
+      });
+
+      expect((await listed()).sort()).toEqual(['Ayaan Riaz', 'Saima Riaz']);
+      await as('doctor')
+        .get(`/clinics/${branchId}/patients/${household.patientId}`)
+        .expect(200);
+      expect((await list()).map((r) => r.fullName).sort()).toEqual([
+        'Ayaan Riaz',
+        'Saima Riaz',
+      ]);
+    });
+
+    it('then says they are already there', async () => {
+      const again = await add({ fullName: 'X', email: email(1) }).expect(409);
+      expect(again.body).toMatchObject({ code: 'exists_here' });
+    });
+
+    it('does not take a different CNIC on the same email for the same person', async () => {
+      const other = await add({
+        fullName: 'Someone Else',
+        nationalId: cnic(9),
+        email: email(1),
+      }).expect(409);
+      expect(other.body).toMatchObject({ code: 'email_has_account' });
+    });
   });
 
   it('filters by payer, city, age, doctor and tab, all in the API', async () => {

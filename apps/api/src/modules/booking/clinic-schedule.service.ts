@@ -31,6 +31,7 @@ import {
   familyMembers,
   patientAssignments,
   patients,
+  practicePatientBranches,
   practicePatients,
   practitionerClinic,
   practitionerLeave,
@@ -473,9 +474,13 @@ export class ClinicScheduleService {
       this.db
         .select({ id: practicePatients.id })
         .from(practicePatients)
+        .innerJoin(
+          practicePatientBranches,
+          eq(practicePatientBranches.practicePatientId, practicePatients.id),
+        )
         .where(
           and(
-            eq(practicePatients.registeredBranchId, clinicId),
+            eq(practicePatientBranches.clinicId, clinicId),
             samePerson(practicePatients),
           ),
         )

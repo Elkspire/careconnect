@@ -384,8 +384,9 @@ export class ClinicController {
   }
 
   /**
-   * The front desk registering a patient (Add patient). They're on this
-   * branch's list from now on, visit or not.
+   * The front desk registering a patient (Add patient), or adding one of the
+   * practice's other branches' patients here. They're on this branch's list
+   * from now on, visit or not.
    */
   @Post(':clinicId/patients')
   @RequireStaffPermission('manageSchedule', 'editRecords')
@@ -399,7 +400,7 @@ export class ClinicController {
     await this.recordPatientChange(
       request,
       clinicId,
-      'create',
+      added.alreadyPatient ? 'update' : 'create',
       'patient',
       added.familyMemberId ?? added.patientId,
       added.patientId,
@@ -407,7 +408,9 @@ export class ClinicController {
         mrn: added.mrn,
         fullName: added.fullName,
         familyMemberId: added.familyMemberId,
-        newHousehold: !body.household,
+        ...(added.alreadyPatient
+          ? { addedToBranch: true }
+          : { newHousehold: !body.household }),
       },
     );
     return added;

@@ -421,7 +421,7 @@ export const practicePatients = pgTable(
       { onDelete: 'set null' },
     ),
     dischargedAt: timestamp('discharged_at', { withTimezone: true }),
-    /** Set when the clinic added them (Add patient): the branch that did, so they're on its list before a visit. */
+    /** Set when the clinic added them (Add patient): the first branch that did. Every one: practicePatientBranches. */
     registeredBranchId: uuid('registered_branch_id').references(
       () => clinics.id,
       { onDelete: 'set null' },
@@ -442,6 +442,29 @@ export const practicePatients = pgTable(
       .on(t.organisationId, t.patientId, t.familyMemberId)
       .nullsNotDistinct(),
     index('practice_patients_primary_doctor_idx').on(t.primaryDoctorId),
+  ],
+);
+
+/** The branches that added this patient (0048), so they're on each one's list before a visit there. */
+export const practicePatientBranches = pgTable(
+  'practice_patient_branches',
+  {
+    practicePatientId: uuid('practice_patient_id')
+      .notNull()
+      .references(() => practicePatients.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    addedBy: uuid('added_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    addedAt: timestamp('added_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.practicePatientId, t.clinicId] }),
+    index('practice_patient_branches_branch_idx').on(t.clinicId),
   ],
 );
 
