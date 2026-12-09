@@ -88,6 +88,7 @@ export interface TodayAppointment {
   visitAddress: string | null;
   /** Whether "Send by email" on the token slip has somewhere to send. */
   patientHasEmail: boolean;
+  patientEmail: string | null;
 }
 
 /** The practice's own notes on a patient (shared by its branches). */
@@ -109,6 +110,7 @@ export interface PracticePerson {
   nationalId: string | null;
   dob: string | null;
   phone: string | null;
+  email: string | null;
 }
 
 export type DuplicateReason = "nationalId" | "phoneDob";
@@ -134,6 +136,7 @@ export interface ClinicPatient {
   dob: string | null;
   gender: string | null;
   phone: string | null;
+  email: string | null;
   /** Null for someone the clinic registered who hasn't visited yet. */
   lastVisit: string | null;
   payer: PatientPayer | null;
@@ -161,6 +164,7 @@ export interface ClinicWaitlistEntry {
   requestedDate: string;
   status: string;
   createdAt: string;
+  patientEmail: string | null;
 }
 
 export interface ClinicStaffMember {
@@ -221,6 +225,7 @@ export interface ClinicFamilyMemberDetail extends MergeView {
     guardianPatientId: string;
     guardianFullName: string;
     guardianPhone: string | null;
+    guardianEmail: string | null;
   };
   care: PatientCare;
   appointments: ClinicAppointmentSummary[];
@@ -334,7 +339,7 @@ export async function moveVisitStage(
   await parseJsonOrThrow(res, "Move patient along the queue");
 }
 
-/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone and CNIC / B-Form. */
+/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone, email and CNIC / B-Form. */
 export function patientListQuery(filters: Partial<PatientListQuery>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {

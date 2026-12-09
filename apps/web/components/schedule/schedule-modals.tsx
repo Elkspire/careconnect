@@ -21,6 +21,7 @@ export interface PatientMatch {
   guardianFullName: string | null;
   mrn: string;
   phone: string | null;
+  email: string | null;
 }
 
 const inputClasses =
@@ -182,7 +183,7 @@ function NewAppointmentFields({
             <span className="min-w-0 text-sm">
               <b className="block truncate font-semibold text-text">{patient.fullName}</b>
               <span className="block truncate text-xs text-text-muted">
-                {[patient.mrn, patient.phone, patient.guardianFullName && t("guardianOf", { name: patient.guardianFullName })]
+                {[patient.mrn, patient.phone, patient.email, patient.guardianFullName && t("guardianOf", { name: patient.guardianFullName })]
                   .filter(Boolean)
                   .join(" · ")}
               </span>
@@ -231,7 +232,7 @@ function NewAppointmentFields({
                         >
                           <b className="text-sm font-semibold text-text">{m.fullName}</b>
                           <span className="text-xs text-text-muted">
-                            {[m.mrn, m.phone, m.guardianFullName && t("guardianOf", { name: m.guardianFullName })]
+                            {[m.mrn, m.phone, m.email, m.guardianFullName && t("guardianOf", { name: m.guardianFullName })]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>

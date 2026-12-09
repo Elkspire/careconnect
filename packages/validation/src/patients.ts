@@ -35,7 +35,8 @@ export const updatePatientProfileSchema = z.object({
   gender: z.enum(GENDER).optional(),
   dob: z.string().date().optional(),
   preferredLanguage: z.enum(PREFERRED_LANGUAGE),
-  email: z.string().email().optional(),
+  /** Contact email, for slips and messages; the sign-in email is separate. Left out: unchanged; null clears. */
+  email: z.string().trim().toLowerCase().email().nullable().optional(),
   /** Their CNIC. Left out: unchanged. */
   nationalId: optionalNationalId,
   /** Contact mobile (E.164). Not a sign-in. Left out: unchanged; null clears. */

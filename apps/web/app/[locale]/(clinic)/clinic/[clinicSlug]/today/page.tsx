@@ -264,6 +264,7 @@ export default async function ClinicTodayPage(
                       ? ` · ${entry.familyMemberFullName}`
                       : ""}
                     {entry.patientPhone ? ` · ${entry.patientPhone}` : ""}
+                    {entry.patientEmail ? ` · ${entry.patientEmail}` : ""}
                   </small>
                 </div>
                 <StatusBadge
