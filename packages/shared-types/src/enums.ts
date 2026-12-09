@@ -62,6 +62,13 @@ export type AppointmentStatus = (typeof APPOINTMENT_STATUS)[number];
 export const VISIT_STAGE = ["waiting", "vitals", "ready", "with_doctor", "billing"] as const;
 export type VisitStage = (typeof VISIT_STAGE)[number];
 
+/**
+ * Where a doctor is right now at a branch, shown on the Today page. "In
+ * consult" also follows the queue board: calling a patient in sets it.
+ */
+export const DOCTOR_STATUS = ["available", "in_consult", "prayer_break", "running_late"] as const;
+export type DoctorStatus = (typeof DOCTOR_STATUS)[number];
+
 /** Quick triage at check-in (the plan's red box): any of these makes the visit urgent. */
 export const TRIAGE_FLAG = [
   "chest_pain",

@@ -15,6 +15,7 @@ import {
 import {
   AppointmentBookedEvent,
   AppointmentCancelledEvent,
+  AppointmentDelayedEvent,
   AppointmentNoShowEvent,
   AppointmentReminderEvent,
   AppointmentRequestDeclinedEvent,
@@ -24,6 +25,7 @@ import {
   EVENT_APPOINTMENT_REQUEST_DECLINED,
   EVENT_APPOINTMENT_REQUESTED,
   EVENT_APPOINTMENT_CANCELLED,
+  EVENT_APPOINTMENT_DELAYED,
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REMINDER,
   EVENT_APPOINTMENT_RESCHEDULED,
@@ -43,6 +45,16 @@ function formatWhen(date: Date): string {
     timeZone: 'Asia/Karachi',
     dateStyle: 'medium',
     timeStyle: 'short',
+  });
+}
+
+/** "4:20 PM": the day goes without saying in a same-day message. */
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Karachi',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
   });
 }
 
@@ -211,6 +223,35 @@ export class NotificationListenerService {
       relatedAppointmentId: event.appointment.appointmentId,
       clinicId: event.appointment.clinicId,
       bypassQuietHours: event.window === '2h',
+    });
+  }
+
+  /**
+   * The desk's "running late" text. Sent at once whatever the quiet hours:
+   * it's about today's visit, and only worth anything now.
+   */
+  @OnEvent(EVENT_APPOINTMENT_DELAYED)
+  async onDelayed(event: AppointmentDelayedEvent): Promise<void> {
+    const ctx = await this.loadContext(event.appointment);
+    if (!ctx) return;
+    await this.dispatcher.dispatch({
+      eventType: EVENT_APPOINTMENT_DELAYED,
+      templateKey: 'appointment_delayed',
+      recipient: {
+        userId: ctx.patientId,
+        phone: ctx.patientPhone,
+        email: ctx.patientEmail,
+      },
+      payload: {
+        practitionerName: ctx.practitionerName,
+        clinicName: ctx.clinicName,
+        minutes: String(event.minutes),
+        time: formatTime(event.appointment.scheduledStart),
+      },
+      locale: ctx.patientLocale,
+      relatedAppointmentId: event.appointment.appointmentId,
+      clinicId: event.appointment.clinicId,
+      bypassQuietHours: true,
     });
   }
 

@@ -18,6 +18,7 @@ import {
 import {
   BLOOD_GROUP,
   ASSIGNABLE_STAFF_ROLES,
+  DOCTOR_STATUS,
   FAMILY_RELATIONSHIP,
   GENDER,
   PATIENT_ACUITY,
@@ -37,6 +38,8 @@ import {
   attachRecord,
   checkIn,
   moveVisitStage,
+  notifyDelay,
+  setDoctorStatus,
   getClinicRecordSignedUrl,
   inviteStaff,
   recordVitals,
@@ -203,6 +206,70 @@ export async function moveVisitStageAction(
     }
   }
   revalidateQueue(locale, clinicSlug);
+}
+
+/** A doctor's status on the Today strip; with "notify", also texts their patients about the delay. */
+export async function setDoctorStatusAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.doctorStatus");
+  const practitionerId = String(formData.get("practitionerId") ?? "");
+  const status = DOCTOR_STATUS.find((s) => s === formData.get("status"));
+  const minutes = optionalNumber(formData.get("minutes"));
+  if (!practitionerId || !status) return { status: "error", message: t("failed") };
+  if (status === "running_late" && !minutes) return { status: "error", message: t("minutesNeeded") };
+  try {
+    await setDoctorStatus(clinicId, practitionerId, status, minutes);
+  } catch (err) {
+    if (err instanceof ApiError && err.status < 500) return { status: "error", message: t("failed") };
+    throw err;
+  }
+  let result: FormResult = { status: "success", message: t("saved") };
+  if (status === "running_late" && minutes && formData.get("notify") === "on") {
+    result = await delayTexts(clinicId, practitionerId, minutes);
+  }
+  revalidateQueue(locale, clinicSlug);
+  return result;
+}
+
+/** The strip's "Text patients" for a doctor already marked running late. */
+export async function notifyDelayAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const practitionerId = String(formData.get("practitionerId") ?? "");
+  const minutes = optionalNumber(formData.get("minutes"));
+  if (!practitionerId || !minutes) {
+    return { status: "error", message: (await getTranslations("clinic.doctorStatus"))("failed") };
+  }
+  const result = await delayTexts(clinicId, practitionerId, minutes);
+  revalidateQueue(locale, clinicSlug);
+  return result;
+}
+
+/** Sends the delay texts; one already sent for this delay is a warning, not an error. */
+async function delayTexts(clinicId: string, practitionerId: string, minutes: number): Promise<FormResult> {
+  const t = await getTranslations("clinic.doctorStatus");
+  try {
+    const { notified, unreachable } = await notifyDelay(clinicId, practitionerId, minutes);
+    const sent = t("notified", { count: notified });
+    return unreachable > 0
+      ? { status: "warning", message: `${sent}. ${t("unreachable", { count: unreachable })}` }
+      : { status: "success", message: sent };
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "already_notified") {
+      return { status: "warning", message: t("alreadyNotified") };
+    }
+    if (err instanceof ApiError && err.status === 403) {
+      return { status: "warning", message: t("cannotText") };
+    }
+    throw err;
+  }
 }
 
 /** Empty string -> field omitted, not sent as 0 — recordVitalsSchema treats each measurement as optional. */

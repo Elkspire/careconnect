@@ -1014,6 +1014,43 @@
         "alreadyCheckedIn": "یہ مریض پہلے ہی چیک ان ہو چکا ہے۔",
         "notFound": "یہ بکنگ اب اس کلینک میں نہیں ہے۔"
       }
+    },
+    "doctorStatus": {
+      "heading": "ڈاکٹر",
+      "hint": "مریض کو اندر بلانے پر حالت “معائنے میں” ہو جاتی ہے؛ بورڈ سب کے لیے بدل جاتا ہے۔",
+      "statuses": {
+        "available": "دستیاب",
+        "in_consult": "معائنے میں",
+        "prayer_break": "نماز کا وقفہ",
+        "running_late": "تاخیر سے"
+      },
+      "lateBy": "{minutes} منٹ تاخیر",
+      "backAround": "تقریباً {time} تک واپس",
+      "since": "{time} سے",
+      "stillToSee": "{count, plural, =0 {آج کوئی باقی نہیں} other {# مریض باقی}}",
+      "change": "تبدیل کریں",
+      "dialogTitle": "{name}: حالت",
+      "dialogDescription": "ڈیسک پر سب اسے آج کے صفحے پر دیکھتے ہیں۔",
+      "statusLabel": "حالت",
+      "lateMinutesLabel": "کتنی تاخیر؟",
+      "breakMinutesLabel": "واپسی",
+      "notSure": "معلوم نہیں",
+      "minutesOption": "{minutes} منٹ",
+      "notifyLabel": "آج کے باقی {count, plural, other {# مریضوں}} کو SMS بھیجیں",
+      "notifyHint": "ہر ایک کو SMS: ڈاکٹر تقریباً اتنی تاخیر سے ہیں، انتظار کے لیے معذرت۔",
+      "textPatients": "مریضوں کو SMS",
+      "notifyTitle": "{name} کے مریضوں کو SMS بھیجیں؟",
+      "notifyBody": "آج کے {count, plural, other {# بک شدہ یا منتظر مریضوں}} کو SMS جائے گا کہ {name} تقریباً {minutes} منٹ تاخیر سے ہیں۔",
+      "notifySubmit": "SMS بھیجیں",
+      "notifiedAt": "{time} پر SMS بھیجا ({minutes} منٹ)",
+      "notified": "{count, plural, =0 {کوئی مریض باقی نہیں} other {# مریضوں کو SMS بھیجا}}",
+      "alreadyNotified": "مریضوں کو اس تاخیر کا پہلے ہی بتا دیا گیا ہے۔",
+      "cannotText": "حالت محفوظ ہو گئی۔ اس اکاؤنٹ سے مریضوں کو SMS نہیں بھیجا جا سکتا۔",
+      "saved": "حالت تبدیل ہو گئی",
+      "failed": "حالت تبدیل نہیں ہو سکی۔ دوبارہ کوشش کریں۔",
+      "minutesNeeded": "بتائیں ڈاکٹر کتنی تاخیر سے ہیں۔",
+      "save": "محفوظ کریں",
+      "unreachable": "{count, plural, other {# مریضوں}} کا ایپ اکاؤنٹ نہیں، انہیں SMS نہیں جائے گا۔"
     }
   },
   "notifications": {

@@ -1014,6 +1014,43 @@
         "alreadyCheckedIn": "This patient has already been checked in.",
         "notFound": "This booking isn't at this clinic any more."
       }
+    },
+    "doctorStatus": {
+      "heading": "Doctors",
+      "hint": "Calling a patient in sets “In consult”; the board updates for everyone.",
+      "statuses": {
+        "available": "Available",
+        "in_consult": "In consult",
+        "prayer_break": "Prayer break",
+        "running_late": "Running late"
+      },
+      "lateBy": "{minutes} min late",
+      "backAround": "Back around {time}",
+      "since": "since {time}",
+      "stillToSee": "{count, plural, =0 {No one left today} one {# patient to see} other {# patients to see}}",
+      "change": "Change",
+      "dialogTitle": "{name}: status",
+      "dialogDescription": "Everyone at the desk sees this on Today.",
+      "statusLabel": "Status",
+      "lateMinutesLabel": "How late?",
+      "breakMinutesLabel": "Back in",
+      "notSure": "Not sure",
+      "minutesOption": "{minutes} min",
+      "notifyLabel": "Text the {count, plural, one {# patient} other {# patients}} still to see today",
+      "notifyHint": "An SMS each: the doctor is running about this late, sorry for the wait.",
+      "textPatients": "Text patients",
+      "notifyTitle": "Text {name}’s patients?",
+      "notifyBody": "{count, plural, one {# patient} other {# patients}} booked or waiting today will get an SMS that {name} is running about {minutes} minutes late.",
+      "notifySubmit": "Send texts",
+      "notifiedAt": "Texted at {time} ({minutes} min)",
+      "notified": "{count, plural, =0 {No patients left to text} one {Texted # patient} other {Texted # patients}}",
+      "alreadyNotified": "Patients were already told about this delay.",
+      "cannotText": "Status saved. You can’t text patients from this account.",
+      "saved": "Status updated",
+      "failed": "Couldn’t update the status. Try again.",
+      "minutesNeeded": "Say how late the doctor is running.",
+      "save": "Save",
+      "unreachable": "{count, plural, one {# patient has} other {# patients have}} no app account, so no text."
     }
   },
   "notifications": {
