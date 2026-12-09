@@ -201,6 +201,27 @@ describe('Doctor status and delay emails (e2e)', () => {
   });
 
   const followsTheBoard = async () => {
+    // Someone never moved on two days ago, and the status from then: neither
+    // counts today.
+    const twoDaysAgo = new Date(Date.now() - 48 * 3600_000);
+    const [leftOpen] = await t.db
+      .insert(appointments)
+      .values({
+        patientId: second.id,
+        practitionerId: SEED.doctorId,
+        clinicId: SEED.clinicId,
+        ...(await freeVisitWindow(t, twoDaysAgo)),
+        status: 'checked_in',
+        visitStage: 'with_doctor',
+      })
+      .returning({ id: appointments.id });
+    made.push(leftOpen!.id);
+    await t.db
+      .update(practitionerClinic)
+      .set({ status: 'in_consult', statusChangedAt: twoDaysAgo })
+      .where(thisDoctor);
+    expect((await doctor())?.status).toBe('available');
+
     const id = await book(first, 12);
     await t
       .http()

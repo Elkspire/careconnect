@@ -432,15 +432,24 @@ export async function exportClinicPatients(
   return res;
 }
 
-/** Why the API wouldn't register someone: already here (with who), elsewhere, or the mobile has an account. */
+/** Why the API wouldn't register someone: already here (with who), elsewhere, or the email has an account. */
 export type AddPatientRefusal =
   | { code: "exists_here"; existing: { patientId: string; familyMemberId: string | null; fullName: string; mrn: string } }
   | { code: "exists_elsewhere" | "email_has_account" };
 
+export interface AddedPatient {
+  patientId: string;
+  familyMemberId: string | null;
+  mrn: string;
+  fullName: string;
+  /** They were a patient at another branch: that record is now on this branch's list too. */
+  alreadyPatient: boolean;
+}
+
 export async function addClinicPatient(
   clinicId: string,
   input: AddPatientInput,
-): Promise<{ patientId: string; familyMemberId: string | null; mrn: string; fullName: string } | { refused: AddPatientRefusal }> {
+): Promise<AddedPatient | { refused: AddPatientRefusal }> {
   const res = await authedFetch(`/clinics/${clinicId}/patients`, {
     method: "POST",
     body: JSON.stringify(input),

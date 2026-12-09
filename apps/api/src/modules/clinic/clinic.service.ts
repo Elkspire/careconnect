@@ -63,6 +63,7 @@ import {
   vitals,
   waitlistEntries,
   organisations,
+  practicePatientBranches,
   practicePatients,
   staffPatientFavorites,
 } from '../../common/database/schema';
@@ -302,9 +303,13 @@ export class ClinicService {
     const [row] = await this.db
       .select({ id: practicePatients.id })
       .from(practicePatients)
+      .innerJoin(
+        practicePatientBranches,
+        eq(practicePatientBranches.practicePatientId, practicePatients.id),
+      )
       .where(
         and(
-          eq(practicePatients.registeredBranchId, clinicId),
+          eq(practicePatientBranches.clinicId, clinicId),
           eq(practicePatients.patientId, patientId),
           familyMemberId
             ? eq(practicePatients.familyMemberId, familyMemberId)
@@ -336,6 +341,28 @@ export class ClinicService {
       subject,
       ...(mergedHere.get(careKey(subject)) ?? []).map((m) => m.merged),
     ];
+  }
+
+  /** Seen at this branch (themself, or as a record since merged into theirs), or added here. */
+  private async isPatientHere(
+    clinicId: string,
+    subject: { patientId: string; familyMemberId: string | null },
+  ): Promise<boolean> {
+    const subjects = await this.withMergedRecords(clinicId, subject);
+    const [hasVisited] = await this.db
+      .select({ id: appointments.id })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.clinicId, clinicId),
+          or(...subjects.map((s) => this.isSubject(s))),
+        ),
+      )
+      .limit(1);
+    return (
+      !!hasVisited ||
+      this.registeredHere(clinicId, subject.patientId, subject.familyMemberId)
+    );
   }
 
   /** Marks visits that came from a record merged into this one with that record's MRN. */
@@ -440,25 +467,8 @@ export class ClinicService {
           : 'Patient not found at this clinic',
       );
 
-    // Seen here, themself or as a record since merged into theirs.
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId: familyMemberId ?? null,
-    });
-    const [hasVisited] = await this.db
-      .select({ id: appointments.id })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
-        ),
-      )
-      .limit(1);
-    if (
-      !hasVisited &&
-      !(await this.registeredHere(clinicId, patientId, familyMemberId))
-    ) {
+    const subject = { patientId, familyMemberId: familyMemberId ?? null };
+    if (!(await this.isPatientHere(clinicId, subject))) {
       throw notFound();
     }
 
@@ -874,7 +884,11 @@ export class ClinicService {
         familyMembers,
         eq(familyMembers.id, practicePatients.familyMemberId),
       )
-      .where(eq(practicePatients.registeredBranchId, clinicId));
+      .innerJoin(
+        practicePatientBranches,
+        eq(practicePatientBranches.practicePatientId, practicePatients.id),
+      )
+      .where(eq(practicePatientBranches.clinicId, clinicId));
     const seenKeys = new Set(seen.map((r) => careKey(r)));
     const rows = [
       ...seen,
@@ -1197,11 +1211,12 @@ export class ClinicService {
 
   /**
    * The front desk registering a patient (the plan's Add patient). Checks
-   * CNIC / B-Form and mobile against existing records first: someone
-   * already here is shown, not created again; someone registered
-   * elsewhere on CareConnect is refused without saying who. A new household
-   * gets an account on their mobile (they sign in with it later, as invited
-   * staff do); linked to a family account, they're added to that account's
+   * CNIC / B-Form and email against existing records first: someone already
+   * at this branch is shown, not created again; a patient of another branch
+   * of the practice is added to this one, on the record they have; someone
+   * registered elsewhere on CareConnect is refused without saying who. A new
+   * household gets an account on their email (they set a password later, as
+   * invited staff do); linked to a family account, they're added to that account's
    * family. Either way they're this practice's patient from now on.
    */
   async addPatient(clinicId: string, callerId: string, input: AddPatientInput) {
@@ -1224,12 +1239,29 @@ export class ClinicService {
         },
       });
 
+    /** The practice's own patient: added to this branch, unless they're here already. */
+    const addExisting = async (found: PracticeSubject) => {
+      // Merged into another record: that's the one the practice uses.
+      const { shownAs } = await this.patientMerges.resolver(organisationId);
+      const key = shownAs(careKey(found));
+      const person = people.find((p) => careKey(p) === key) ?? found;
+      if (await this.isPatientHere(clinicId, person)) {
+        throw conflict('exists_here', 'Already registered here', person);
+      }
+      await this.addToBranch(organisationId, clinicId, callerId, person);
+      return {
+        patientId: person.patientId,
+        familyMemberId: person.familyMemberId,
+        mrn: person.mrn,
+        fullName: person.fullName,
+        alreadyPatient: true,
+      };
+    };
+
     const nationalId = input.nationalId ?? null;
     if (nationalId) {
-      const here = people.find((p) => p.nationalId === nationalId);
-      if (here) {
-        throw conflict('exists_here', 'Already registered here', here);
-      }
+      const known = people.find((p) => p.nationalId === nationalId);
+      if (known) return addExisting(known);
       const [elsewhere] = await this.db
         .select({ id: patients.id })
         .from(patients)
@@ -1278,15 +1310,17 @@ export class ClinicService {
       // The email is their sign-in: one account per email.
       const user = await this.accountByEmail(input.email!);
       if (user) {
-        const here = people.find(
+        const known = people.find(
           (p) => p.patientId === user.id && !p.familyMemberId,
         );
-        throw here
-          ? conflict('exists_here', 'Already registered here', here)
-          : conflict(
-              'email_has_account',
-              'This email already has a CareConnect account',
-            );
+        // A different CNIC is a different person sharing the email.
+        const samePerson =
+          !nationalId || !known?.nationalId || known.nationalId === nationalId;
+        if (known && samePerson) return addExisting(known);
+        throw conflict(
+          'email_has_account',
+          'This email already has a CareConnect account',
+        );
       }
       const userId = await this.inviteAccount(input.email!, input.fullName);
       const [patient] = await this.db
@@ -1307,23 +1341,52 @@ export class ClinicService {
       mrn = patient!.mrn;
     }
 
-    const registered = {
-      registeredBranchId: clinicId,
-      registeredBy: callerId,
-      registeredAt: new Date(),
+    await this.addToBranch(organisationId, clinicId, callerId, subject);
+    return {
+      ...subject,
+      mrn,
+      fullName: input.fullName,
+      alreadyPatient: false,
     };
-    await this.db
-      .insert(practicePatients)
-      .values({ organisationId, ...subject, ...registered })
-      .onConflictDoUpdate({
-        target: [
-          practicePatients.organisationId,
-          practicePatients.patientId,
-          practicePatients.familyMemberId,
-        ],
-        set: registered,
-      });
-    return { ...subject, mrn, fullName: input.fullName };
+  }
+
+  /** Puts the practice's patient on this branch's list, visit or not; other branches keep them too. */
+  private async addToBranch(
+    organisationId: string,
+    clinicId: string,
+    callerId: string,
+    subject: { patientId: string; familyMemberId: string | null },
+  ): Promise<void> {
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(practicePatients)
+        .values({
+          organisationId,
+          patientId: subject.patientId,
+          familyMemberId: subject.familyMemberId,
+          registeredBranchId: clinicId,
+          registeredBy: callerId,
+          registeredAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: [
+            practicePatients.organisationId,
+            practicePatients.patientId,
+            practicePatients.familyMemberId,
+          ],
+          // Who registered them first, and where, stays.
+          set: {
+            registeredBranchId: sql`coalesce(${practicePatients.registeredBranchId}, excluded.registered_branch_id)`,
+            registeredBy: sql`coalesce(${practicePatients.registeredBy}, excluded.registered_by)`,
+            registeredAt: sql`coalesce(${practicePatients.registeredAt}, excluded.registered_at)`,
+          },
+        })
+        .returning({ id: practicePatients.id });
+      await tx
+        .insert(practicePatientBranches)
+        .values({ practicePatientId: row!.id, clinicId, addedBy: callerId })
+        .onConflictDoNothing();
+    });
   }
 
   /**
