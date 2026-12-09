@@ -163,6 +163,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/check-in`]: SCHEDULE,
   [`POST ${C}/appointments/:appointmentId/token-email`]: SCHEDULE,
   [`POST ${C}/appointments/:appointmentId/stage`]: SCHEDULE,
+  [`GET ${C}/doctors/status`]: SCHEDULE,
+  [`POST ${C}/doctors/:practitionerId/status`]: SCHEDULE,
+  [`POST ${C}/doctors/:practitionerId/notify-delay`]: 'messagePatients',
   [`GET ${C}/schedule`]: SCHEDULE,
   [`POST ${C}/appointments`]: SCHEDULE,
   [`GET ${C}/appointment-requests`]: 'acceptAppointmentRequests',
@@ -391,11 +394,13 @@ describe('Route permissions', () => {
   });
 
   it('gives receptionists clinical records only through viewRecords, which starts off', () => {
-    // Booking requests carry a visit reason, but no records.
+    // Booking requests carry a visit reason, but no records; texting
+    // patients (the doctor's delay) sends a message and returns a count.
     const clinical = reachableBy('receptionist').filter(
       (r) =>
         !r.permissions.includes('manageSchedule') &&
-        !r.permissions.includes('acceptAppointmentRequests'),
+        !r.permissions.includes('acceptAppointmentRequests') &&
+        !r.permissions.includes('messagePatients'),
     );
     expect(clinical).not.toEqual([]);
     for (const route of clinical) {

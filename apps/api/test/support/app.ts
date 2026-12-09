@@ -227,10 +227,13 @@ export async function freeVisitWindow(
 }
 
 /** A date far enough ahead to clear any clinic's cancellation window. */
+/**
+ * The clinic's date (Karachi) `days` from now. Not the UTC date: from 19:00
+ * UTC Karachi is already on the next day, and "today" there is what the
+ * Today page and the slots go by.
+ */
 export function daysAhead(days: number): string {
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  return toClinicDateString(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 }
 
 /** Open slot start times for the seeded doctor at the seeded clinic. */

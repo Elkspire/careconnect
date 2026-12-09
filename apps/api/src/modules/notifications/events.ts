@@ -80,6 +80,16 @@ export class AppointmentReminderEvent {
   ) {}
 }
 
+export const EVENT_APPOINTMENT_DELAYED = 'appointment.delayed';
+
+/** The doctor is running late: the patient will be seen about `minutes` later than booked. */
+export class AppointmentDelayedEvent {
+  constructor(
+    public readonly appointment: AppointmentEventBase,
+    public readonly minutes: number,
+  ) {}
+}
+
 export class AppointmentNoShowEvent {
   constructor(public readonly appointment: AppointmentEventBase) {}
 }

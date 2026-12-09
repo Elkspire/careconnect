@@ -14,6 +14,7 @@ export type TemplateKey =
   | 'appointment_reminder_2h'
   | 'patient_checked_in'
   | 'appointment_no_show'
+  | 'appointment_delayed'
   | 'waitlist_slot_available'
   | 'staff_invited'
   | 'prescription_awaiting_cosign'
@@ -136,6 +137,14 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
     ur: (p) => `${p.patientName} چیک ان کر چکے ہیں اور انتظار میں ہیں۔`,
     'ur-Latn': (p) =>
       `${p.patientName} check in kar chuke hain aur intezar kar rahe hain.`,
+  },
+  appointment_delayed: {
+    en: (p) =>
+      `${p.practitionerName} at ${p.clinicName} is running about ${p.minutes} minutes late today. Your ${p.time} appointment will start later than planned. Sorry for the wait.`,
+    ur: (p) =>
+      `${p.clinicName} میں ${p.practitionerName} آج تقریباً ${p.minutes} منٹ تاخیر سے ہیں۔ آپ کی ${p.time} کی اپائنٹمنٹ مقررہ وقت سے کچھ دیر بعد شروع ہوگی۔ انتظار کے لیے معذرت۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} mein ${p.practitionerName} aaj taqreeban ${p.minutes} minute late hain. Aap ki ${p.time} ki appointment thori der baad shuru hogi. Intezar ke liye maazrat.`,
   },
   appointment_no_show: {
     en: (p) =>

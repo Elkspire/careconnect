@@ -389,3 +389,22 @@ lateral (values
    d.day_start + interval '2 days 17 hours 30 minutes', 'requested', 'Hair fall since September', null)
 ) as v(id, patient_id, start_at, status, reason, booked_by)
 on conflict do nothing;
+
+-- ---- Doctors' status on Today ----
+-- Each start: a doctor with a patient in is in a consult, Dr. Hina is
+-- running 20 minutes late (nobody texted yet), everyone else is available.
+update public.practitioner_clinic pc set
+  status = case
+    when pc.practitioner_id = '77777777-7777-7777-7777-777777777777' then 'running_late'::public.doctor_status
+    when exists (
+      select 1 from public.appointments a
+      where a.practitioner_id = pc.practitioner_id and a.branch_id = pc.branch_id
+        and a.visit_stage = 'with_doctor'
+    ) then 'in_consult'::public.doctor_status
+    else 'available'::public.doctor_status
+  end,
+  status_minutes = case when pc.practitioner_id = '77777777-7777-7777-7777-777777777777' then 20 end,
+  status_changed_at = now() - interval '12 minutes',
+  delay_notified_at = null,
+  delay_notified_minutes = null
+where pc.practitioner_id in ('11111111-1111-1111-1111-111111111111', '77777777-7777-7777-7777-777777777777');

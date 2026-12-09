@@ -32,6 +32,8 @@ import {
   AttachVaultRecordDto,
   CheckInAppointmentDto,
   MoveVisitStageDto,
+  NotifyDelayDto,
+  SetDoctorStatusDto,
   CreateClinicDto,
   CreatePractitionerLeaveDto,
   CreateScheduleBlockDto,
@@ -55,6 +57,7 @@ import { AuditLogService } from '../audit/audit.service';
 import { requestOrigin } from '../../common/util/request-origin';
 import { QuietHoursService } from './quiet-hours.service';
 import { ScheduleBlocksService } from './schedule-blocks.service';
+import { DoctorStatusService } from './doctor-status.service';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
@@ -65,6 +68,7 @@ export class ClinicController {
     private readonly auditLog: AuditLogService,
     private readonly quietHours: QuietHoursService,
     private readonly scheduleBlocks: ScheduleBlocksService,
+    private readonly doctorStatus: DoctorStatusService,
   ) {}
 
   /** Puts a change to which records are the same patient on the branch's audit trail. */
@@ -860,6 +864,35 @@ export class ClinicController {
       appointmentId,
       body,
     );
+  }
+
+  /** Today's doctors at the branch: where each is now, and who they still have to see. */
+  @Get(':clinicId/doctors/status')
+  @RequireStaffPermission('manageSchedule')
+  listDoctorStatus(@Param('clinicId') clinicId: string) {
+    return this.doctorStatus.list(clinicId);
+  }
+
+  /** Available, in consult, prayer break, or running late (by how much). */
+  @Post(':clinicId/doctors/:practitionerId/status')
+  @RequireStaffPermission('manageSchedule')
+  setDoctorStatus(
+    @Param('clinicId') clinicId: string,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Body() body: SetDoctorStatusDto,
+  ) {
+    return this.doctorStatus.setStatus(clinicId, practitionerId, body);
+  }
+
+  /** Texts the doctor's patients still to be seen today that they'll start late. */
+  @Post(':clinicId/doctors/:practitionerId/notify-delay')
+  @RequireStaffPermission('messagePatients')
+  notifyDelay(
+    @Param('clinicId') clinicId: string,
+    @Param('practitionerId', ParseUUIDPipe) practitionerId: string,
+    @Body() body: NotifyDelayDto,
+  ) {
+    return this.doctorStatus.notifyDelay(clinicId, practitionerId, body);
   }
 
   /**

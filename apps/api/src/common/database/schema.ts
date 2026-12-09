@@ -116,6 +116,14 @@ export const visitStageEnum = pgEnum('visit_stage', [
   'with_doctor',
   'billing',
 ]);
+
+/** Where a doctor is right now at a branch (0045). */
+export const doctorStatusEnum = pgEnum('doctor_status', [
+  'available',
+  'in_consult',
+  'prayer_break',
+  'running_late',
+]);
 export const waitlistStatusEnum = pgEnum('waitlist_status', [
   'waiting',
   'offered',
@@ -674,6 +682,14 @@ export const practitionerClinic = pgTable(
     // Added in 0044: the A in token "A-012", one letter per doctor at a
     // branch (a trigger picks it on insert).
     tokenPrefix: text('token_prefix'),
+    // Added in 0045: where the doctor is right now. Minutes: how late, or
+    // back from the prayer break in how long. "In consult" follows the board.
+    status: doctorStatusEnum('status').notNull().default('available'),
+    statusMinutes: integer('status_minutes'),
+    statusChangedAt: timestamp('status_changed_at', { withTimezone: true }),
+    // The last "running late" message to this doctor's patients.
+    delayNotifiedAt: timestamp('delay_notified_at', { withTimezone: true }),
+    delayNotifiedMinutes: integer('delay_notified_minutes'),
   },
   (t) => [
     unique('practitioner_clinic_practitioner_id_clinic_id_unique').on(
