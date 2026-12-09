@@ -95,6 +95,11 @@ import { toNotificationLocale } from '../notifications/templates';
 /** A visit with any quick-triage flag: it goes to the front of its doctor's queue. */
 const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
 
+/** A patient's email: the one on their record, else the one they sign in with. Needs authUsers joined on patients.id. */
+const contactEmail = sql<
+  string | null
+>`coalesce(${patients.email}, ${authUsers.email})`;
+
 /** "A-012": the doctor's letter and the day's number. Null before check-in. */
 export function formatVisitToken(
   prefix: string | null,
@@ -127,6 +132,16 @@ export class ClinicService {
     return (await this.securitySettings.masksFor(clinicId, callerId))
       ? maskPhone
       : (phone) => phone;
+  }
+
+  /** Emails follow the clinic's phone masking: hidden for the same callers. */
+  private async emailFor(
+    clinicId: string,
+    callerId: string,
+  ): Promise<(email: string | null) => string | null> {
+    return (await this.securitySettings.masksFor(clinicId, callerId))
+      ? (email) => (email ? maskEmail(email) : null)
+      : (email) => email;
   }
 
   /** Same rule for CNIC / B-Form numbers. */
@@ -362,14 +377,21 @@ export class ClinicService {
     subject: { patientId: string; familyMemberId: string | null },
   ) {
     const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const [{ mergedInto, mergedHere }, people, duplicates, nationalId, phone] =
-      await Promise.all([
-        this.patientMerges.resolver(organisationId),
-        this.patientMerges.practiceSubjects(organisationId),
-        this.patientMerges.duplicates(clinicId),
-        this.nationalIdFor(clinicId, callerId),
-        this.phoneFor(clinicId, callerId),
-      ]);
+    const [
+      { mergedInto, mergedHere },
+      people,
+      duplicates,
+      nationalId,
+      phone,
+      email,
+    ] = await Promise.all([
+      this.patientMerges.resolver(organisationId),
+      this.patientMerges.practiceSubjects(organisationId),
+      this.patientMerges.duplicates(clinicId),
+      this.nationalIdFor(clinicId, callerId),
+      this.phoneFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
+    ]);
     const key = careKey(subject);
     const describe = (s: {
       patientId: string;
@@ -384,6 +406,7 @@ export class ClinicService {
         nationalId: nationalId(person?.nationalId ?? null),
         dob: person?.dob ?? null,
         phone: phone(person?.phone ?? null),
+        email: email(person?.email ?? null),
       };
     };
     const into = mergedInto.get(key);
@@ -810,6 +833,7 @@ export class ClinicService {
       familyMemberDob: familyMembers.dob,
       familyMemberGender: familyMembers.gender,
       familyMemberPayer: familyMembers.payer,
+      email: contactEmail,
     };
     const seen = await this.db
       .select({
@@ -831,6 +855,8 @@ export class ClinicService {
         patients.phone,
         appointments.familyMemberId,
         familyMembers.id,
+        patients.email,
+        authUsers.email,
       )
       .orderBy(desc(max(appointments.scheduledStart)));
     // Patients this branch registered (Add patient), not seen yet.
@@ -878,9 +904,10 @@ export class ClinicService {
       );
     }
 
-    const [phone, nationalId] = await Promise.all([
+    const [phone, nationalId, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
     ]);
     const visible = rows
       .filter(
@@ -1002,6 +1029,7 @@ export class ClinicService {
           dob: row.dob,
           gender: row.gender,
           phone: phone(row.phone),
+          email: email(row.email),
           lastVisit: row.lastVisit,
           payer: row.payer,
           city: row.city,
@@ -1271,6 +1299,7 @@ export class ClinicService {
           nationalId,
           payer: input.payer,
           city: input.city || null,
+          email: input.email,
         })
         .returning({ mrn: patients.mrn });
       subject = { patientId: userId, familyMemberId: null };
@@ -1320,6 +1349,7 @@ export class ClinicService {
       'Sex',
       'CNIC / B-Form',
       'Mobile',
+      'Email',
       'City',
       'Payer',
       'Acuity',
@@ -1336,6 +1366,7 @@ export class ClinicService {
         r.gender,
         r.nationalId,
         r.phone ? `+${r.phone.replace(/^\+/, '')}` : null,
+        r.email,
         r.city,
         r.payer,
         r.acuity,
@@ -1394,15 +1425,17 @@ export class ClinicService {
 
   /** Possible duplicates at this practice, identifiers masked as on the list. */
   async listDuplicates(clinicId: string, callerId: string) {
-    const [pairs, phone, nationalId] = await Promise.all([
+    const [pairs, phone, nationalId, email] = await Promise.all([
       this.patientMerges.duplicates(clinicId),
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
     ]);
     const show = (p: PracticeSubject) => ({
       ...p,
       nationalId: nationalId(p.nationalId),
       phone: phone(p.phone),
+      email: email(p.email),
     });
     return pairs.map((pair) => ({
       a: show(pair.a),
@@ -1487,7 +1520,7 @@ export class ClinicService {
         payer: patients.payer,
         city: patients.city,
         phone: patients.phone,
-        email: patients.email,
+        email: contactEmail,
         gender: patients.gender,
         dob: patients.dob,
       })
@@ -1541,15 +1574,17 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
-    const [phone, nationalId, care] = await Promise.all([
+    const [phone, nationalId, care, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
       this.patientCare.careOf(clinicId, { patientId, familyMemberId: null }),
+      this.emailFor(clinicId, callerId),
     ]);
     return {
       patient: {
         ...patient,
         phone: phone(patient.phone),
+        email: email(patient.email),
         nationalId: nationalId(patient.nationalId),
       },
       care,
@@ -1600,6 +1635,7 @@ export class ClinicService {
         guardianPatientId: patients.id,
         guardianFullName: patients.fullName,
         guardianPhone: patients.phone,
+        guardianEmail: contactEmail,
       })
       .from(familyMembers)
       .innerJoin(patients, eq(patients.id, familyMembers.patientId))
@@ -1643,15 +1679,17 @@ export class ClinicService {
       )
       .orderBy(desc(appointments.scheduledStart));
 
-    const [phone, nationalId, care] = await Promise.all([
+    const [phone, nationalId, care, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
       this.patientCare.careOf(clinicId, { patientId, familyMemberId }),
+      this.emailFor(clinicId, callerId),
     ]);
     return {
       familyMember: {
         ...familyMember,
         guardianPhone: phone(familyMember.guardianPhone),
+        guardianEmail: email(familyMember.guardianEmail),
         nationalId: nationalId(familyMember.nationalId),
       },
       care,
@@ -1860,6 +1898,7 @@ export class ClinicService {
     const startOfTomorrow = new Date(startOfToday.getTime() + DAY_MS);
 
     const phone = await this.phoneFor(clinicId, callerId);
+    const email = await this.emailFor(clinicId, callerId);
     const rows = await this.db
       .select({
         appointmentId: appointments.id,
@@ -1894,7 +1933,8 @@ export class ClinicService {
           string | null
         >`case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end`,
         patientPhone: patients.phone,
-        patientHasEmail: sql<boolean>`coalesce(${patients.email}, ${authUsers.email}) is not null`,
+        patientEmail: contactEmail,
+        patientHasEmail: sql<boolean>`${contactEmail} is not null`,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1928,6 +1968,7 @@ export class ClinicService {
       ...row,
       token: formatVisitToken(tokenPrefix, row.tokenNumber),
       patientPhone: phone(row.patientPhone),
+      patientEmail: email(row.patientEmail),
     }));
   }
 
@@ -1944,7 +1985,10 @@ export class ClinicService {
       callerId,
       waitlistEntries,
     );
-    const phone = await this.phoneFor(clinicId, callerId);
+    const [phone, email] = await Promise.all([
+      this.phoneFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
+    ]);
     const rows = await this.db
       .select({
         id: waitlistEntries.id,
@@ -1953,6 +1997,7 @@ export class ClinicService {
         patientId: patients.id,
         patientFullName: patients.fullName,
         patientPhone: patients.phone,
+        patientEmail: contactEmail,
         subjectType: waitlistEntries.subjectType,
         familyMemberFullName: familyMembers.fullName,
         requestedDate: waitlistEntries.requestedDate,
@@ -1981,6 +2026,7 @@ export class ClinicService {
     return rows.map((row) => ({
       ...row,
       patientPhone: phone(row.patientPhone),
+      patientEmail: email(row.patientEmail),
     }));
   }
 
@@ -2715,7 +2761,7 @@ export class ClinicService {
 }
 
 /**
- * The patients list's search box: name, MRN, phone or CNIC / B-Form.
+ * The patients list's search box: name, MRN, phone, email or CNIC / B-Form.
  * Numbers match on their digits (so 0300 1234567, +92300... and 92300...
  * all work), from 4 digits up so a short number doesn't match everyone.
  */
@@ -2726,6 +2772,7 @@ export function matchesPatientSearch(
     mrn: string;
     nationalId: string | null;
     phone: string | null;
+    email: string | null;
   },
   query: string | undefined,
 ): boolean {
@@ -2737,6 +2784,9 @@ export function matchesPatientSearch(
     row.mrn.toLowerCase().includes(q)
   ) {
     return true;
+  }
+  if (q.includes('@') || q.length >= 3) {
+    if ((row.email ?? '').toLowerCase().includes(q)) return true;
   }
   let digits = q.replace(/\D/g, '');
   if (digits.length < 4) return false;

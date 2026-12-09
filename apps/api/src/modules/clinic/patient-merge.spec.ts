@@ -12,6 +12,7 @@ const person = (over: Partial<PracticeSubject>): PracticeSubject => ({
   nationalId: null,
   dob: null,
   phone: null,
+  email: null,
   ...over,
 });
 

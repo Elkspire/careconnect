@@ -78,6 +78,11 @@ export async function saveProfileAction(locale: string, formData: FormData): Pro
   }
   // A contact number for reminders, not a sign-in. Empty clears it.
   const rawPhone = String(formData.get("phone") ?? "").trim();
+  // A contact email for slips and messages; the sign-in email is separate. Empty clears it.
+  const rawEmail = String(formData.get("email") ?? "").trim().toLowerCase();
+  if (rawEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail)) {
+    redirect("/patient?profileError=email");
+  }
   const phone = rawPhone ? normalizePhone(rawPhone) : null;
   if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
     redirect("/patient?profileError=phone");
@@ -88,6 +93,7 @@ export async function saveProfileAction(locale: string, formData: FormData): Pro
       preferredLanguage,
       nationalId: nationalId?.data ?? null,
       phone,
+      email: rawEmail || null,
     });
   } catch (err) {
     // Left uncaught this replaced the whole page with a bare "Update

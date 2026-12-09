@@ -56,7 +56,9 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                     ? t("nationalIdInvalid")
                     : profileError === "phone"
                       ? t("phoneInvalid")
-                      : t("profileSaveError")
+                      : profileError === "email"
+                        ? t("emailInvalid")
+                        : t("profileSaveError")
                 }
               />
             </div>
@@ -85,6 +87,16 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                 autoComplete="tel"
                 placeholder="0300 1234567"
                 defaultValue={profile?.phone ?? ""}
+                className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+              />
+            </FormField>
+            <FormField label={t("contactEmailLabel")} hint={t("contactEmailHint")}>
+              <input
+                type="email"
+                name="email"
+                autoComplete="email"
+                placeholder="name@example.com"
+                defaultValue={profile?.email ?? ""}
                 className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
               />
             </FormField>

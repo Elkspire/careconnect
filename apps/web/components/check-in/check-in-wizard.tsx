@@ -164,7 +164,8 @@ export function CheckInProvider({
       !needle ||
       a.patientFullName.toLowerCase().includes(needle) ||
       a.patientMrn.toLowerCase().includes(needle) ||
-      (digits.length >= 3 && (a.patientPhone ?? "").replace(/\D/g, "").includes(digits)),
+      (digits.length >= 3 && (a.patientPhone ?? "").replace(/\D/g, "").includes(digits)) ||
+      (needle.includes("@") && (a.patientEmail ?? "").toLowerCase().includes(needle)),
   );
 
   const stepName = { 1: t("steps.find"), 2: t("steps.details"), 3: t("steps.payment"), 4: t("steps.token") }[step];
@@ -295,6 +296,12 @@ export function CheckInProvider({
                   <dt className="text-xs font-semibold text-text-label">{t("mobile")}</dt>
                   <dd className="text-text">
                     {selected.patientPhone ? <bdi dir="ltr">{selected.patientPhone}</bdi> : t("noMobile")}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs font-semibold text-text-label">{t("emailLabel")}</dt>
+                  <dd className="truncate text-text">
+                    {selected.patientEmail ? <bdi dir="ltr">{selected.patientEmail}</bdi> : t("noEmailShort")}
                   </dd>
                 </div>
                 <div>

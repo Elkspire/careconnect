@@ -42,7 +42,7 @@ async function refusal(err: unknown, gone: "slotTaken" | "requestGone"): Promise
   throw err;
 }
 
-/** The booking modal's patient search: the branch's own patients, by name, MRN or phone. */
+/** The booking modal's patient search: the branch's own patients, by name, MRN, phone or email. */
 export async function searchSchedulePatientsAction(clinicId: string, query: string): Promise<PatientMatch[]> {
   const q = query.trim().slice(0, 100);
   if (q.length < 2) return [];
@@ -54,6 +54,7 @@ export async function searchSchedulePatientsAction(clinicId: string, query: stri
     guardianFullName: p.guardianFullName,
     mrn: p.mrn,
     phone: p.phone,
+    email: p.email,
   }));
 }
 
