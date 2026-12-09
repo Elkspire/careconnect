@@ -360,6 +360,18 @@ export interface DoctorStatusRow {
   delayNotifiedMinutes: number | null;
 }
 
+/** The key in the branch's waiting-room TV link (made on first use). */
+export async function getTvLink(clinicId: string): Promise<{ key: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/tv-link`);
+  return parseJsonOrThrow(res, "Get TV link");
+}
+
+/** A new key; TVs on the old link stop working. */
+export async function replaceTvLink(clinicId: string): Promise<{ key: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/tv-link`, { method: "POST" });
+  return parseJsonOrThrow(res, "Replace TV link");
+}
+
 export async function listDoctorStatus(clinicId: string): Promise<DoctorStatusRow[]> {
   const res = await authedFetch(`/clinics/${clinicId}/doctors/status`);
   return parseJsonOrThrow(res, "List doctors' status");

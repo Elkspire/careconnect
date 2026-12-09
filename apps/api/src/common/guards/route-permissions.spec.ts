@@ -119,6 +119,8 @@ const PUBLIC_ROUTES = [
   'GET /notifications/push/vapid-public-key',
   'GET /practitioners/:practitionerId/reviews',
   'GET /shares/view/:token',
+  // The key in the link is the permission: tokens only, no patient details.
+  'GET /waiting-room/:key',
 ];
 
 const OWNER_ONLY = 'owner only';
@@ -164,6 +166,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/appointments/:appointmentId/token-email`]: SCHEDULE,
   [`POST ${C}/appointments/:appointmentId/stage`]: SCHEDULE,
   [`GET ${C}/doctors/status`]: SCHEDULE,
+  [`GET ${C}/tv-link`]: SCHEDULE,
+  [`POST ${C}/tv-link`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/status`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/notify-delay`]: 'messagePatients',
   [`GET ${C}/schedule`]: SCHEDULE,

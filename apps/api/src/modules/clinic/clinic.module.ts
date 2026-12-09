@@ -10,10 +10,12 @@ import { PatientMergeService } from './patient-merge.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { ScheduleBlocksService } from './schedule-blocks.service';
 import { DoctorStatusService } from './doctor-status.service';
+import { WaitingRoomController } from './waiting-room.controller';
+import { WaitingRoomService } from './waiting-room.service';
 
 @Module({
   imports: [VaultModule, MedicalSummaryModule, NotificationsModule],
-  controllers: [ClinicController],
+  controllers: [ClinicController, WaitingRoomController],
   providers: [
     ClinicService,
     SecuritySettingsService,
@@ -22,6 +24,7 @@ import { DoctorStatusService } from './doctor-status.service';
     QuietHoursService,
     ScheduleBlocksService,
     DoctorStatusService,
+    WaitingRoomService,
   ],
   exports: [SecuritySettingsService],
 })
