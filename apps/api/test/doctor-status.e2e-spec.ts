@@ -33,9 +33,9 @@ interface DoctorRow {
 
 /**
  * The doctors' status on Today (0045_doctor_status.sql): available, in
- * consult, prayer break, running late, and texting patients about a delay.
+ * consult, prayer break, running late, and emailing patients about a delay.
  */
-describe('Doctor status and delay texts (e2e)', () => {
+describe('Doctor status and delay emails (e2e)', () => {
   let t: TestApp;
   let first: TestUser;
   let second: TestUser;
@@ -249,7 +249,7 @@ describe('Doctor status and delay texts (e2e)', () => {
     );
   });
 
-  it('texts the patients still to be seen today, once per delay', async () => {
+  it('emails the patients still to be seen today, once per delay', async () => {
     const waiting = await book(first, 12);
     const booked = await book(second, 13);
     await t
@@ -266,6 +266,7 @@ describe('Doctor status and delay texts (e2e)', () => {
       .select({
         appointmentId: notificationLog.relatedAppointmentId,
         message: notificationLog.message,
+        channel: notificationLog.channel,
       })
       .from(notificationLog)
       .where(
@@ -278,9 +279,12 @@ describe('Doctor status and delay texts (e2e)', () => {
       new Set([waiting, booked]),
     );
     expect(logged[0]!.message).toContain('25 minutes late');
+    const channels = logged.map((l) => l.channel);
+    expect(channels).toContain('email');
+    expect(channels).not.toContain('sms');
     expect((await doctor())?.delayNotifiedMinutes).toBe(25);
 
-    // The same delay again, or a shorter one: nobody is texted twice.
+    // The same delay again, or a shorter one: nobody is emailed twice.
     const again = await notify(25).expect(409);
     expect((again.body as { code: string }).code).toBe('already_notified');
     await notify(15).expect(409);

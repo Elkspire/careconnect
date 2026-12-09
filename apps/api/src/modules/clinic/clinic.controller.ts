@@ -900,7 +900,7 @@ export class ClinicController {
     return this.doctorStatus.setStatus(clinicId, practitionerId, body);
   }
 
-  /** Texts the doctor's patients still to be seen today that they'll start late. */
+  /** Emails the doctor's patients still to be seen today that they'll start late. */
   @Post(':clinicId/doctors/:practitionerId/notify-delay')
   @RequireStaffPermission('messagePatients')
   notifyDelay(

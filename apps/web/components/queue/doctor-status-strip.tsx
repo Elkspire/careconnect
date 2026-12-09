@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquareText, Stethoscope } from "lucide-react";
+import { Mail, Stethoscope } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { DOCTOR_STATUS, type DoctorStatus } from "@careconnect/shared-types";
@@ -31,7 +31,7 @@ const chip =
 /**
  * Where each doctor at the branch is right now, above the queue board:
  * available, in a consult, on a prayer break, or running late. The desk
- * (or the doctor) changes it here; running late can text the doctor's
+ * (or the doctor) changes it here; running late can email the doctor's
  * patients still to be seen today. Calling a patient in sets "In consult"
  * by itself, and every desk sees a change through LiveQueue.
  */
@@ -42,7 +42,7 @@ export function DoctorStatusStrip({
   notifyAction,
 }: {
   doctors: DoctorStatusRow[];
-  /** messagePatients: may text the doctor's patients. */
+  /** messagePatients: may email the doctor's patients. */
   canMessage: boolean;
   setStatusAction: Action;
   notifyAction: Action;
@@ -69,7 +69,7 @@ export function DoctorStatusStrip({
               : doc.status === "prayer_break" && doc.minutes && doc.since
                 ? t("backAround", { time: time(new Date(Date.parse(doc.since) + doc.minutes * 60_000).toISOString()) })
                 : null;
-          // Worth texting: running late, someone to tell, and not told about this much delay yet.
+          // Worth emailing: running late, someone to tell, and not told about this much delay yet.
           const canText =
             canMessage &&
             doc.status === "running_late" &&
@@ -116,7 +116,7 @@ export function DoctorStatusStrip({
               )}
               {doc.delayNotifiedAt && doc.delayNotifiedMinutes && (
                 <small className="flex items-center gap-1 text-xs text-text-muted">
-                  <MessageSquareText aria-hidden className="size-3.5" />
+                  <Mail aria-hidden className="size-3.5" />
                   {t("notifiedAt", { time: time(doc.delayNotifiedAt), minutes: doc.delayNotifiedMinutes })}
                 </small>
               )}
@@ -135,7 +135,7 @@ export function DoctorStatusStrip({
                   <Modal
                     trigger={
                       <>
-                        <MessageSquareText aria-hidden className="size-3.5" />
+                        <Mail aria-hidden className="size-3.5" />
                         {t("textPatients")}
                       </>
                     }

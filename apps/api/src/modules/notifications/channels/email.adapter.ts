@@ -30,6 +30,13 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} میں آپ کا ٹوکن: ${p.token}`,
     'ur-Latn': (p) => `${p.clinicName} mein aap ka token: ${p.token}`,
   },
+  appointment_delayed: {
+    en: (p) =>
+      `${p.practitionerName} is running about ${p.minutes} minutes late`,
+    ur: (p) => `${p.practitionerName} تقریباً ${p.minutes} منٹ تاخیر سے ہیں`,
+    'ur-Latn': (p) =>
+      `${p.practitionerName} taqreeban ${p.minutes} minute late hain`,
+  },
 };
 
 const SIGN_IN_LINE: Record<NotificationLocale, string> = {

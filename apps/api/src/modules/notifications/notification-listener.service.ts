@@ -227,14 +227,15 @@ export class NotificationListenerService {
   }
 
   /**
-   * The desk's "running late" text. Sent at once whatever the quiet hours:
-   * it's about today's visit, and only worth anything now.
+   * The desk's "running late" email (and in-app notice; no SMS or WhatsApp).
+   * Sent at once whatever the quiet hours: it's about today's visit, and only
+   * worth anything now. Returns whether the email went.
    */
   @OnEvent(EVENT_APPOINTMENT_DELAYED)
-  async onDelayed(event: AppointmentDelayedEvent): Promise<void> {
+  async onDelayed(event: AppointmentDelayedEvent): Promise<boolean> {
     const ctx = await this.loadContext(event.appointment);
-    if (!ctx) return;
-    await this.dispatcher.dispatch({
+    if (!ctx) return false;
+    const results = await this.dispatcher.dispatch({
       eventType: EVENT_APPOINTMENT_DELAYED,
       templateKey: 'appointment_delayed',
       recipient: {
@@ -252,7 +253,9 @@ export class NotificationListenerService {
       relatedAppointmentId: event.appointment.appointmentId,
       clinicId: event.appointment.clinicId,
       bypassQuietHours: true,
+      channels: ['email', 'in_app', 'push'],
     });
+    return results.some((r) => r.channel === 'email' && r.status === 'sent');
   }
 
   @OnEvent(EVENT_APPOINTMENT_NO_SHOW)
@@ -454,7 +457,9 @@ export class NotificationListenerService {
       .select({
         // The contact mobile (sign-in is by email now).
         patientPhone: patients.phone,
-        patientEmail: authUsers.email,
+        patientEmail: sql<
+          string | null
+        >`coalesce(${patients.email}, ${authUsers.email})`,
         patientLocale: patients.preferredLanguage,
         practitionerName: practitioners.fullName,
         practitionerLanguages: practitioners.languages,
