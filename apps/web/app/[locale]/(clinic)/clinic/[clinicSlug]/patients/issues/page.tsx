@@ -68,6 +68,8 @@ export default async function PatientIssuesPage(
         <dd className="text-text">{p.dob ?? "—"}</dd>
         <dt className="text-text-muted">{t("duplicates.fields.phone")}</dt>
         <dd className="text-text">{p.phone ?? "—"}</dd>
+        <dt className="text-text-muted">{t("duplicates.fields.email")}</dt>
+        <dd className="text-text">{p.email ?? "—"}</dd>
       </dl>
     </div>
   );

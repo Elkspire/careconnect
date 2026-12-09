@@ -198,7 +198,10 @@
     "save": "Mehfooz karein",
     "mobileLabel": "Mobile",
     "mobileHint": "SMS aur WhatsApp par appointment ki yaad dihaniyon ke liye. Sign in aap ki email se hota hai.",
+    "contactEmailLabel": "Raabte ki email",
+    "contactEmailHint": "Token parchi aur paighamaat ke liye. Sign in apne account ki email se hi hoga.",
     "phoneInvalid": "Mobile number is tarah darj karein: 0300 1234567",
+    "emailInvalid": "Durust email darj karein.",
     "visitTypeLabel": "Visit ki qism",
     "homeAddressLabel": "Ghar par visit ka pata",
     "homeAddressHint": "Doctor kahan aayein, kisi nishani ke saath.",
@@ -250,6 +253,7 @@
     "noRecordsLinked": "Abhi tak koi record upload nahin hua.",
     "guardianLabel": "Sarparast",
     "guardianPhoneLabel": "Sarparast ka phone",
+    "guardianEmailLabel": "Sarparast ki email",
     "familyMemberOfLabel": "{name} ke ghar ke fard",
     "staffHeading": "Staff",
     "invitePrompt": "Amle ke rukn ko email se madu karein. Inhein password banane ki email aayegi, phir woh isi email se sign in karenge. Doctor ya junior doctor ke liye pehle isi email se practitioner profile zaroori hai.",
@@ -617,7 +621,7 @@
         "highPriority": "Aala tarjeeh"
       },
       "searchLabel": "Talash",
-      "searchPlaceholder": "Naam, MRN, CNIC ya phone",
+      "searchPlaceholder": "Naam, MRN, CNIC, phone ya email",
       "search": "Talash karein",
       "acuityLabel": "Shiddat",
       "allAcuity": "Sab",
@@ -702,7 +706,8 @@
         "mrn": "MRN",
         "nationalId": "CNIC / B-Form",
         "dob": "Tareekh-e-paidaish",
-        "phone": "Mobile"
+        "phone": "Mobile",
+        "email": "Email"
       },
       "reasons": {
         "nationalId": "Ek jaisa CNIC / B-Form",
@@ -965,13 +970,15 @@
         "payment": "Adaigi",
         "token": "Token"
       },
-      "searchLabel": "Naam, phone ya MRN se talaash karein",
+      "searchLabel": "Naam, phone, email ya MRN se talaash karein",
       "searchPlaceholder": "Maslan 0312 9087114",
       "notArrived": "Aaj ki appointments jo abhi nahin aayin",
       "noMatches": "Aaj ki booking mein koi nahin mila.",
       "nobody": "Aaj book shuda sab aa chuke hain.",
       "mobile": "Mobile",
       "noMobile": "Darj nahin",
+      "emailLabel": "Email",
+      "noEmailShort": "Darj nahin",
       "doctor": "Doctor",
       "waiting": "{count} intezar mein",
       "reasonLabel": "Aane ki wajah",
@@ -1012,7 +1019,15 @@
         "invalid": "Form mein kuch durust nahin. Dekh kar dobara koshish karein.",
         "consent": "Check in ke liye mareez ki razamandi zaroori hai.",
         "alreadyCheckedIn": "Ye mareez pehle hi check in ho chuka hai.",
-        "notFound": "Ye booking ab is clinic mein nahin hai."
+        "notFound": "Ye booking ab is clinic mein nahin hai.",
+        "notToday": "Yeh booking kisi aur din ki hai. Sirf aaj ki booking check in ho sakti hai."
+      },
+      "email": {
+        "send": "Email se bhejein",
+        "sent": "Email ho gayi",
+        "sentTo": "{email} par bhej di gayi",
+        "noEmail": "Is mareez ki koi email darj nahin.",
+        "failed": "Email nahin bheji ja saki. Iske bajaye parchi print karein."
       }
     },
     "doctorStatus": {

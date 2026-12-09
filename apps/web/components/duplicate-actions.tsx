@@ -43,6 +43,7 @@ export async function DuplicatePairActions({
     [t("fields.nationalId"), (p) => p.nationalId ?? "—"],
     [t("fields.dob"), (p) => p.dob ?? "—"],
     [t("fields.phone"), (p) => p.phone ?? "—"],
+    [t("fields.email"), (p) => p.email ?? "—"],
   ];
 
   return (

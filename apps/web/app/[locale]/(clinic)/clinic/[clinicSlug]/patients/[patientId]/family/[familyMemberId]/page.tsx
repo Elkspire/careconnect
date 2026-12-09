@@ -111,6 +111,7 @@ export default async function ClinicFamilyMemberDetailPage(
           nationalId: familyMember.nationalId,
           dob: familyMember.dob,
           phone: familyMember.guardianPhone,
+          email: familyMember.guardianEmail,
         }}
         view={detail}
         canMerge={can(staffCtx, "manageSchedule") || can(staffCtx, "editRecords")}
@@ -139,6 +140,7 @@ export default async function ClinicFamilyMemberDetailPage(
         />
         <ListRow title={t("guardianLabel")} meta={familyMember.guardianFullName} />
         <ListRow title={t("guardianPhoneLabel")} meta={familyMember.guardianPhone ?? "—"} />
+        <ListRow title={t("guardianEmailLabel")} meta={familyMember.guardianEmail ?? "—"} />
         {familyMember.gender && <ListRow title={t("genderLabel")} meta={familyMember.gender} />}
         {familyMember.dob && <ListRow title={t("dobLabel")} meta={familyMember.dob} />}
       </Card>

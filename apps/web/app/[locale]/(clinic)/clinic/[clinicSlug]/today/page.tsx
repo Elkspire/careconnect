@@ -23,6 +23,7 @@ import { Alert } from "@/components/ui/alert";
 import {
   attachRecordAction,
   checkInWizardAction,
+  emailTokenAction,
   moveVisitStageAction,
   notifyDelayAction,
   recordVitalsAction,
@@ -109,6 +110,7 @@ export default async function ClinicTodayPage(
     clinicName: staffCtx.clinicName,
     canRecordVitals,
     action: checkInWizard,
+    emailAction: emailTokenAction.bind(null, clinicId),
   };
 
   return (
@@ -278,6 +280,7 @@ export default async function ClinicTodayPage(
                       ? ` · ${entry.familyMemberFullName}`
                       : ""}
                     {entry.patientPhone ? ` · ${entry.patientPhone}` : ""}
+                    {entry.patientEmail ? ` · ${entry.patientEmail}` : ""}
                   </small>
                 </div>
                 <StatusBadge

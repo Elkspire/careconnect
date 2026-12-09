@@ -161,6 +161,7 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/today`]: SCHEDULE,
   [`GET ${C}/waitlist`]: SCHEDULE,
   [`POST ${C}/check-in`]: SCHEDULE,
+  [`POST ${C}/appointments/:appointmentId/token-email`]: SCHEDULE,
   [`POST ${C}/appointments/:appointmentId/stage`]: SCHEDULE,
   [`GET ${C}/doctors/status`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/status`]: SCHEDULE,

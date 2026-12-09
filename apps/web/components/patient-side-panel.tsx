@@ -51,6 +51,7 @@ export async function PatientSidePanel({
           dob: detail.familyMember.dob,
           gender: detail.familyMember.gender,
           phone: detail.familyMember.guardianPhone,
+          email: detail.familyMember.guardianEmail,
           payer: detail.familyMember.payer,
           city: detail.familyMember.guardianCity,
         }
@@ -61,6 +62,7 @@ export async function PatientSidePanel({
           dob: detail.patient.dob,
           gender: detail.patient.gender,
           phone: detail.patient.phone,
+          email: detail.patient.email,
           payer: detail.patient.payer,
           city: detail.patient.city,
         };
@@ -125,6 +127,7 @@ export async function PatientSidePanel({
 
       <dl className="mt-4 grid grid-cols-2 gap-3">
         {item(t("phoneLabel"), person.phone ?? "—")}
+        {item(t("emailLabel"), person.email ?? "—")}
         {item(t(`patientCare.nationalIdKind.${nationalIdKind(person.dob)}`), person.nationalId ?? "—")}
         {item(
           t("panel.nextAppointment"),

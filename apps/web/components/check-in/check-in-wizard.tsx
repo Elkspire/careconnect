@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Printer, Search } from "lucide-react";
+import { CheckCircle2, Mail, Printer, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createContext,
@@ -12,7 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { PATIENT_PAYER, TRIAGE_FLAG, type PatientPayer } from "@careconnect/shared-types";
-import type { CheckInWizardResult } from "@/app/[locale]/(clinic)/actions";
+import type { CheckInWizardResult, EmailTokenResult } from "@/app/[locale]/(clinic)/actions";
 import type { TodayAppointment } from "@/lib/api/clinic";
 import { formatFee } from "@/lib/format-fee";
 import { formatClinicTime } from "@/lib/format-time";
@@ -81,6 +81,7 @@ export function CheckInProvider({
   clinicName,
   canRecordVitals,
   action,
+  emailAction,
   children,
 }: {
   /** Today's bookings that haven't arrived. */
@@ -90,6 +91,8 @@ export function CheckInProvider({
   clinicName: string;
   canRecordVitals: boolean;
   action: (formData: FormData) => Promise<CheckInWizardResult>;
+  /** The slip's "Send by email". */
+  emailAction: (appointmentId: string) => Promise<EmailTokenResult>;
   children: ReactNode;
 }) {
   const t = useTranslations("clinic.checkInWizard");
@@ -106,6 +109,8 @@ export function CheckInProvider({
   const [error, setError] = useState<string>();
   const [slip, setSlip] = useState<Success>();
   const [pending, startTransition] = useTransition();
+  const [email, setEmail] = useState<{ sentTo?: string; error?: string }>();
+  const [sending, startSending] = useTransition();
 
   const locale = useLocale();
 
@@ -120,6 +125,7 @@ export function CheckInProvider({
     setSlip(undefined);
     setError(undefined);
     setQuery("");
+    setEmail(undefined);
     const start = appointmentId && appointments.find((a) => a.appointmentId === appointmentId);
     setFromCard(!!start);
     if (start) choose(start);
@@ -158,7 +164,8 @@ export function CheckInProvider({
       !needle ||
       a.patientFullName.toLowerCase().includes(needle) ||
       a.patientMrn.toLowerCase().includes(needle) ||
-      (digits.length >= 3 && (a.patientPhone ?? "").replace(/\D/g, "").includes(digits)),
+      (digits.length >= 3 && (a.patientPhone ?? "").replace(/\D/g, "").includes(digits)) ||
+      (needle.includes("@") && (a.patientEmail ?? "").toLowerCase().includes(needle)),
   );
 
   const stepName = { 1: t("steps.find"), 2: t("steps.details"), 3: t("steps.payment"), 4: t("steps.token") }[step];
@@ -289,6 +296,12 @@ export function CheckInProvider({
                   <dt className="text-xs font-semibold text-text-label">{t("mobile")}</dt>
                   <dd className="text-text">
                     {selected.patientPhone ? <bdi dir="ltr">{selected.patientPhone}</bdi> : t("noMobile")}
+                  </dd>
+                </div>
+                <div className="col-span-2">
+                  <dt className="text-xs font-semibold text-text-label">{t("emailLabel")}</dt>
+                  <dd className="truncate text-text">
+                    {selected.patientEmail ? <bdi dir="ltr">{selected.patientEmail}</bdi> : t("noEmailShort")}
                   </dd>
                 </div>
                 <div>
@@ -445,10 +458,37 @@ export function CheckInProvider({
                 </p>
               )}
             </div>
-            <button type="button" onClick={() => window.print()} className={secondaryButton}>
-              <Printer aria-hidden className="size-4" />
-              {t("print")}
-            </button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <button type="button" onClick={() => window.print()} className={secondaryButton}>
+                <Printer aria-hidden className="size-4" />
+                {t("print")}
+              </button>
+              <button
+                type="button"
+                disabled={!selected.patientHasEmail || sending || !!email?.sentTo}
+                onClick={() =>
+                  startSending(async () => {
+                    const r = await emailAction(selected.appointmentId);
+                    setEmail(r.status === "success" ? { sentTo: r.sentTo } : { error: r.message });
+                  })
+                }
+                className={secondaryButton}
+              >
+                <Mail aria-hidden className="size-4" />
+                {email?.sentTo ? t("email.sent") : t("email.send")}
+              </button>
+            </div>
+            {!selected.patientHasEmail && <p className="text-xs text-text-muted">{t("email.noEmail")}</p>}
+            {email?.sentTo && (
+              <p role="status" className="text-xs text-success-fg">
+                {t("email.sentTo", { email: email.sentTo })}
+              </p>
+            )}
+            {email?.error && (
+              <p role="alert" className="text-xs text-danger-fg">
+                {email.error}
+              </p>
+            )}
           </div>
         )}
       </Modal>

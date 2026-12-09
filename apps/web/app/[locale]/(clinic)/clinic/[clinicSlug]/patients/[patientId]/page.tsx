@@ -102,6 +102,7 @@ export default async function ClinicPatientDetailPage(
           nationalId: patient.nationalId,
           dob: patient.dob,
           phone: patient.phone,
+          email: patient.email,
         }}
         view={detail}
         canMerge={can(staffCtx, "manageSchedule") || can(staffCtx, "editRecords")}
@@ -125,7 +126,7 @@ export default async function ClinicPatientDetailPage(
 
       <Card>
         <ListRow title={t("phoneLabel")} meta={patient.phone ?? "—"} />
-        {patient.email && <ListRow title={t("emailLabel")} meta={patient.email} />}
+        <ListRow title={t("emailLabel")} meta={patient.email ?? "—"} />
         {patient.gender && <ListRow title={t("genderLabel")} meta={patient.gender} />}
         {patient.dob && <ListRow title={t("dobLabel")} meta={patient.dob} />}
       </Card>

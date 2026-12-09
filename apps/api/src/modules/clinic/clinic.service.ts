@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type {
   CheckInAppointmentInput,
@@ -88,9 +89,17 @@ import {
 } from './patient-merge.service';
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
+import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
+import { maskEmail } from '../../common/util/mask';
+import { toNotificationLocale } from '../notifications/templates';
 
 /** A visit with any quick-triage flag: it goes to the front of its doctor's queue. */
 const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
+
+/** A patient's email: the one on their record, else the one they sign in with. Needs authUsers joined on patients.id. */
+const contactEmail = sql<
+  string | null
+>`coalesce(${patients.email}, ${authUsers.email})`;
 
 /** "A-012": the doctor's letter and the day's number. Null before check-in. */
 export function formatVisitToken(
@@ -113,6 +122,7 @@ export class ClinicService {
     private readonly securitySettings: SecuritySettingsService,
     private readonly patientCare: PatientCareService,
     private readonly patientMerges: PatientMergeService,
+    private readonly notifications: NotificationDispatcher,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -123,6 +133,16 @@ export class ClinicService {
     return (await this.securitySettings.masksFor(clinicId, callerId))
       ? maskPhone
       : (phone) => phone;
+  }
+
+  /** Emails follow the clinic's phone masking: hidden for the same callers. */
+  private async emailFor(
+    clinicId: string,
+    callerId: string,
+  ): Promise<(email: string | null) => string | null> {
+    return (await this.securitySettings.masksFor(clinicId, callerId))
+      ? (email) => (email ? maskEmail(email) : null)
+      : (email) => email;
   }
 
   /** Same rule for CNIC / B-Form numbers. */
@@ -358,14 +378,21 @@ export class ClinicService {
     subject: { patientId: string; familyMemberId: string | null },
   ) {
     const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const [{ mergedInto, mergedHere }, people, duplicates, nationalId, phone] =
-      await Promise.all([
-        this.patientMerges.resolver(organisationId),
-        this.patientMerges.practiceSubjects(organisationId),
-        this.patientMerges.duplicates(clinicId),
-        this.nationalIdFor(clinicId, callerId),
-        this.phoneFor(clinicId, callerId),
-      ]);
+    const [
+      { mergedInto, mergedHere },
+      people,
+      duplicates,
+      nationalId,
+      phone,
+      email,
+    ] = await Promise.all([
+      this.patientMerges.resolver(organisationId),
+      this.patientMerges.practiceSubjects(organisationId),
+      this.patientMerges.duplicates(clinicId),
+      this.nationalIdFor(clinicId, callerId),
+      this.phoneFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
+    ]);
     const key = careKey(subject);
     const describe = (s: {
       patientId: string;
@@ -380,6 +407,7 @@ export class ClinicService {
         nationalId: nationalId(person?.nationalId ?? null),
         dob: person?.dob ?? null,
         phone: phone(person?.phone ?? null),
+        email: email(person?.email ?? null),
       };
     };
     const into = mergedInto.get(key);
@@ -806,6 +834,7 @@ export class ClinicService {
       familyMemberDob: familyMembers.dob,
       familyMemberGender: familyMembers.gender,
       familyMemberPayer: familyMembers.payer,
+      email: contactEmail,
     };
     const seen = await this.db
       .select({
@@ -827,6 +856,8 @@ export class ClinicService {
         patients.phone,
         appointments.familyMemberId,
         familyMembers.id,
+        patients.email,
+        authUsers.email,
       )
       .orderBy(desc(max(appointments.scheduledStart)));
     // Patients this branch registered (Add patient), not seen yet.
@@ -874,9 +905,10 @@ export class ClinicService {
       );
     }
 
-    const [phone, nationalId] = await Promise.all([
+    const [phone, nationalId, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
     ]);
     const visible = rows
       .filter(
@@ -998,6 +1030,7 @@ export class ClinicService {
           dob: row.dob,
           gender: row.gender,
           phone: phone(row.phone),
+          email: email(row.email),
           lastVisit: row.lastVisit,
           payer: row.payer,
           city: row.city,
@@ -1267,6 +1300,7 @@ export class ClinicService {
           nationalId,
           payer: input.payer,
           city: input.city || null,
+          email: input.email,
         })
         .returning({ mrn: patients.mrn });
       subject = { patientId: userId, familyMemberId: null };
@@ -1316,6 +1350,7 @@ export class ClinicService {
       'Sex',
       'CNIC / B-Form',
       'Mobile',
+      'Email',
       'City',
       'Payer',
       'Acuity',
@@ -1332,6 +1367,7 @@ export class ClinicService {
         r.gender,
         r.nationalId,
         r.phone ? `+${r.phone.replace(/^\+/, '')}` : null,
+        r.email,
         r.city,
         r.payer,
         r.acuity,
@@ -1390,15 +1426,17 @@ export class ClinicService {
 
   /** Possible duplicates at this practice, identifiers masked as on the list. */
   async listDuplicates(clinicId: string, callerId: string) {
-    const [pairs, phone, nationalId] = await Promise.all([
+    const [pairs, phone, nationalId, email] = await Promise.all([
       this.patientMerges.duplicates(clinicId),
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
     ]);
     const show = (p: PracticeSubject) => ({
       ...p,
       nationalId: nationalId(p.nationalId),
       phone: phone(p.phone),
+      email: email(p.email),
     });
     return pairs.map((pair) => ({
       a: show(pair.a),
@@ -1483,7 +1521,7 @@ export class ClinicService {
         payer: patients.payer,
         city: patients.city,
         phone: patients.phone,
-        email: patients.email,
+        email: contactEmail,
         gender: patients.gender,
         dob: patients.dob,
       })
@@ -1537,15 +1575,17 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
-    const [phone, nationalId, care] = await Promise.all([
+    const [phone, nationalId, care, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
       this.patientCare.careOf(clinicId, { patientId, familyMemberId: null }),
+      this.emailFor(clinicId, callerId),
     ]);
     return {
       patient: {
         ...patient,
         phone: phone(patient.phone),
+        email: email(patient.email),
         nationalId: nationalId(patient.nationalId),
       },
       care,
@@ -1596,6 +1636,7 @@ export class ClinicService {
         guardianPatientId: patients.id,
         guardianFullName: patients.fullName,
         guardianPhone: patients.phone,
+        guardianEmail: contactEmail,
       })
       .from(familyMembers)
       .innerJoin(patients, eq(patients.id, familyMembers.patientId))
@@ -1639,15 +1680,17 @@ export class ClinicService {
       )
       .orderBy(desc(appointments.scheduledStart));
 
-    const [phone, nationalId, care] = await Promise.all([
+    const [phone, nationalId, care, email] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
       this.patientCare.careOf(clinicId, { patientId, familyMemberId }),
+      this.emailFor(clinicId, callerId),
     ]);
     return {
       familyMember: {
         ...familyMember,
         guardianPhone: phone(familyMember.guardianPhone),
+        guardianEmail: email(familyMember.guardianEmail),
         nationalId: nationalId(familyMember.nationalId),
       },
       care,
@@ -1856,6 +1899,7 @@ export class ClinicService {
     const startOfTomorrow = new Date(startOfToday.getTime() + DAY_MS);
 
     const phone = await this.phoneFor(clinicId, callerId);
+    const email = await this.emailFor(clinicId, callerId);
     const rows = await this.db
       .select({
         appointmentId: appointments.id,
@@ -1890,6 +1934,8 @@ export class ClinicService {
           string | null
         >`case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end`,
         patientPhone: patients.phone,
+        patientEmail: contactEmail,
+        patientHasEmail: sql<boolean>`${contactEmail} is not null`,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1923,6 +1969,7 @@ export class ClinicService {
       ...row,
       token: formatVisitToken(tokenPrefix, row.tokenNumber),
       patientPhone: phone(row.patientPhone),
+      patientEmail: email(row.patientEmail),
     }));
   }
 
@@ -1939,7 +1986,10 @@ export class ClinicService {
       callerId,
       waitlistEntries,
     );
-    const phone = await this.phoneFor(clinicId, callerId);
+    const [phone, email] = await Promise.all([
+      this.phoneFor(clinicId, callerId),
+      this.emailFor(clinicId, callerId),
+    ]);
     const rows = await this.db
       .select({
         id: waitlistEntries.id,
@@ -1948,6 +1998,7 @@ export class ClinicService {
         patientId: patients.id,
         patientFullName: patients.fullName,
         patientPhone: patients.phone,
+        patientEmail: contactEmail,
         subjectType: waitlistEntries.subjectType,
         familyMemberFullName: familyMembers.fullName,
         requestedDate: waitlistEntries.requestedDate,
@@ -1976,6 +2027,7 @@ export class ClinicService {
     return rows.map((row) => ({
       ...row,
       patientPhone: phone(row.patientPhone),
+      patientEmail: email(row.patientEmail),
     }));
   }
 
@@ -1985,6 +2037,7 @@ export class ClinicService {
         id: appointments.id,
         clinicId: appointments.clinicId,
         status: appointments.status,
+        scheduledStart: appointments.scheduledStart,
       })
       .from(appointments)
       .where(eq(appointments.id, input.appointmentId))
@@ -2001,6 +2054,17 @@ export class ClinicService {
       throw new BadRequestException(
         `Cannot check in an appointment with status "${appointment.status}"`,
       );
+    }
+    // Tokens count per clinic day: a booking for another day can't take
+    // today's place in the queue (or that day's number early).
+    if (
+      toClinicDateString(appointment.scheduledStart) !==
+      toClinicDateString(new Date())
+    ) {
+      throw new BadRequestException({
+        code: 'not_today',
+        message: "Only today's bookings can be checked in",
+      });
     }
 
     // The token (and the Waiting stage) come from triggers: see
@@ -2115,6 +2179,99 @@ export class ClinicService {
         patientsAhead * (practice?.slotLengthMinutes ?? 0) +
         (practice ? doctorDelayMinutes(practice) : 0),
     };
+  }
+
+  /**
+   * Emails a checked-in patient their token slip (the wizard's "Send by
+   * email"): to the email on their record, else their sign-in email. Not
+   * held for quiet hours: they're at the desk.
+   */
+  async emailVisitToken(
+    clinicId: string,
+    callerId: string,
+    appointmentId: string,
+  ) {
+    const [row] = await this.db
+      .select({
+        clinicId: appointments.clinicId,
+        status: appointments.status,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+        practitionerId: appointments.practitionerId,
+        scheduledStart: appointments.scheduledStart,
+        tokenNumber: appointments.tokenNumber,
+        triageFlags: appointments.triageFlags,
+        patientName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+        email: sql<
+          string | null
+        >`coalesce(${patients.email}, ${authUsers.email})`,
+        locale: patients.preferredLanguage,
+        practitionerName: practitioners.fullName,
+        clinicName: clinics.name,
+      })
+      .from(appointments)
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .leftJoin(authUsers, eq(authUsers.id, patients.id))
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    if (!row || row.clinicId !== clinicId) {
+      throw new NotFoundException('Appointment not found at this clinic');
+    }
+    await this.assertJuniorDoctorAssigned(
+      clinicId,
+      callerId,
+      row.patientId,
+      row.familyMemberId,
+      () => new NotFoundException('Appointment not found at this clinic'),
+    );
+    if (row.status !== 'checked_in' || row.tokenNumber === null) {
+      throw new ConflictException({
+        code: 'not_checked_in',
+        message: 'This patient is not checked in',
+      });
+    }
+    if (!row.email) {
+      throw new ConflictException({
+        code: 'no_email',
+        message: 'No email on file for this patient',
+      });
+    }
+
+    const slip = await this.tokenSlip(row);
+    const results = await this.notifications.dispatch({
+      eventType: 'visit.token_emailed',
+      templateKey: 'visit_token',
+      recipient: { userId: row.patientId, email: row.email },
+      payload: {
+        clinicName: row.clinicName,
+        token: slip.token ?? '',
+        practitionerName: row.practitionerName,
+        patientName: row.patientName,
+        ahead: String(slip.patientsAhead),
+        minutes: String(slip.estimatedWaitMinutes),
+      },
+      locale: toNotificationLocale(row.locale),
+      relatedAppointmentId: appointmentId,
+      clinicId,
+      bypassQuietHours: true,
+      channels: ['email'],
+    });
+    if (results[0]?.status !== 'sent') {
+      throw new ServiceUnavailableException({
+        code: 'email_failed',
+        message: 'The email could not be sent',
+      });
+    }
+    return { sentTo: maskEmail(row.email) };
   }
 
   /**
@@ -2611,7 +2768,7 @@ export class ClinicService {
 }
 
 /**
- * The patients list's search box: name, MRN, phone or CNIC / B-Form.
+ * The patients list's search box: name, MRN, phone, email or CNIC / B-Form.
  * Numbers match on their digits (so 0300 1234567, +92300... and 92300...
  * all work), from 4 digits up so a short number doesn't match everyone.
  */
@@ -2622,6 +2779,7 @@ export function matchesPatientSearch(
     mrn: string;
     nationalId: string | null;
     phone: string | null;
+    email: string | null;
   },
   query: string | undefined,
 ): boolean {
@@ -2633,6 +2791,9 @@ export function matchesPatientSearch(
     row.mrn.toLowerCase().includes(q)
   ) {
     return true;
+  }
+  if (q.includes('@') || q.length >= 3) {
+    if ((row.email ?? '').toLowerCase().includes(q)) return true;
   }
   let digits = q.replace(/\D/g, '');
   if (digits.length < 4) return false;

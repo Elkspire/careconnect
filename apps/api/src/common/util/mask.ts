@@ -38,3 +38,10 @@ export function maskNationalId(
     ? `${match[1]}-${MASK.repeat(7)}-${match[3]}`
     : MASK.repeat(nationalId.length);
 }
+
+/** "ay***@gmail.com": enough for the desk to confirm it with the patient. */
+export function maskEmail(email: string): string {
+  const [name, domain] = email.split('@');
+  if (!name || !domain) return '***';
+  return `${name.slice(0, 2)}***@${domain}`;
+}

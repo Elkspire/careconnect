@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { and, eq, isNotNull, isNull } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
@@ -36,6 +36,8 @@ export interface PracticeSubject extends Subject {
   dob: string | null;
   /** The account's mobile; a family member shares their account holder's. */
   phone: string | null;
+  /** The account's email; a family member shares their account holder's. */
+  email: string | null;
 }
 
 export interface ActiveMerge {
@@ -161,6 +163,9 @@ export class PatientMergeService {
       memberNationalId: familyMembers.nationalId,
       memberDob: familyMembers.dob,
       phone: patients.phone,
+      email: sql<
+        string | null
+      >`coalesce(${patients.email}, ${authUsers.email})`,
     };
     // Patients the practice registered (Add patient), seen or not yet.
     const registered = await this.db
@@ -196,6 +201,9 @@ export class PatientMergeService {
         memberNationalId: familyMembers.nationalId,
         memberDob: familyMembers.dob,
         phone: patients.phone,
+        email: sql<
+          string | null
+        >`coalesce(${patients.email}, ${authUsers.email})`,
       })
       .from(appointments)
       .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
@@ -227,6 +235,7 @@ export class PatientMergeService {
             nationalId: r.memberNationalId,
             dob: r.memberDob,
             phone: r.phone,
+            email: r.email,
           }
         : {
             patientId: r.patientId,
@@ -236,6 +245,7 @@ export class PatientMergeService {
             nationalId: r.patientNationalId,
             dob: r.patientDob,
             phone: r.phone,
+            email: r.email,
           },
     );
   }

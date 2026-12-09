@@ -87,6 +87,9 @@ export interface TodayAppointment {
   visitType: VisitType;
   /** Where to go, for a home visit. */
   visitAddress: string | null;
+  /** Whether "Send by email" on the token slip has somewhere to send. */
+  patientHasEmail: boolean;
+  patientEmail: string | null;
 }
 
 /** The practice's own notes on a patient (shared by its branches). */
@@ -108,6 +111,7 @@ export interface PracticePerson {
   nationalId: string | null;
   dob: string | null;
   phone: string | null;
+  email: string | null;
 }
 
 export type DuplicateReason = "nationalId" | "phoneDob";
@@ -133,6 +137,7 @@ export interface ClinicPatient {
   dob: string | null;
   gender: string | null;
   phone: string | null;
+  email: string | null;
   /** Null for someone the clinic registered who hasn't visited yet. */
   lastVisit: string | null;
   payer: PatientPayer | null;
@@ -160,6 +165,7 @@ export interface ClinicWaitlistEntry {
   requestedDate: string;
   status: string;
   createdAt: string;
+  patientEmail: string | null;
 }
 
 export interface ClinicStaffMember {
@@ -220,6 +226,7 @@ export interface ClinicFamilyMemberDetail extends MergeView {
     guardianPatientId: string;
     guardianFullName: string;
     guardianPhone: string | null;
+    guardianEmail: string | null;
   };
   care: PatientCare;
   appointments: ClinicAppointmentSummary[];
@@ -384,7 +391,7 @@ export async function notifyDelay(
   return parseJsonOrThrow(res, "Tell patients the doctor is running late");
 }
 
-/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone and CNIC / B-Form. */
+/** The list's filters as query parameters (also the CSV export's); `q` searches name, MRN, phone, email and CNIC / B-Form. */
 export function patientListQuery(filters: Partial<PatientListQuery>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
@@ -937,4 +944,12 @@ export async function declineAppointmentRequest(
     body: JSON.stringify(input),
   });
   await parseJsonOrThrow(res, "Decline appointment request");
+}
+
+/** Emails a checked-in patient their token slip; resolves with the masked address. */
+export async function emailVisitToken(clinicId: string, appointmentId: string): Promise<{ sentTo: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments/${appointmentId}/token-email`, {
+    method: "POST",
+  });
+  return parseJsonOrThrow(res, "Email token slip");
 }
