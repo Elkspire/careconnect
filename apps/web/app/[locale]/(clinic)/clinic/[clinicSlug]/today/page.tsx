@@ -24,14 +24,17 @@ import {
   attachRecordAction,
   checkInWizardAction,
   emailTokenAction,
+  getTvKeyAction,
   moveVisitStageAction,
   notifyDelayAction,
   recordVitalsAction,
+  replaceTvKeyAction,
   setDoctorStatusAction,
 } from "../../../actions";
 import { CheckInButton, CheckInProvider } from "@/components/check-in/check-in-wizard";
 import { QueueBoard } from "@/components/queue/queue-board";
 import { DoctorStatusStrip } from "@/components/queue/doctor-status-strip";
+import { TvLinkButton } from "@/components/tv/tv-link-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
@@ -128,6 +131,10 @@ export default async function ClinicTodayPage(
               {t("checkIn")}
             </CheckInButton>
           )}
+          <TvLinkButton
+            getKeyAction={getTvKeyAction.bind(null, clinicId)}
+            replaceKeyAction={replaceTvKeyAction.bind(null, clinicId)}
+          />
           {canAttachRecords &&
           attachableAppointments.length > 0 && (
             <Modal

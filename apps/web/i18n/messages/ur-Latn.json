@@ -1066,6 +1066,29 @@
       "minutesNeeded": "Batayein doctor kitni takheer se hain.",
       "save": "Mehfooz karein",
       "unreachable": "{count, plural, other {# mareezon}} ka app account nahin, unhein SMS nahin jayega."
+    },
+    "tvLink": {
+      "button": "Waiting-room TV",
+      "title": "Waiting-room TV",
+      "description": "Har doctor ke maujooda aur agle token dikhata hai. Mareezon ke naam kabhi nahin dikhata.",
+      "language": "TV ki zaban",
+      "languages": {
+        "both": "Dono",
+        "ur": "اردو",
+        "en": "English"
+      },
+      "link": "TV ke liye link",
+      "linkHint": "Yeh link TV ke browser mein kholein. Sign in ki zaroorat nahin, is liye ise sirf clinic ki apni screens par istemal karein.",
+      "open": "Kholein",
+      "copy": "Link copy karein",
+      "copied": "Copy ho gaya",
+      "replace": "Naya link banayein",
+      "replaceHint": "Agar link kisi aur ko mil gaya ho. Purane link wale TV band ho jayenge.",
+      "replaceConfirm": "Purana link band karein",
+      "cancel": "Cancel karein",
+      "replaced": "Naya link tayyar hai. Ise TV par kholein.",
+      "failed": "Link nahin mil saka. Dobara koshish karein.",
+      "loading": "Link hasil kiya ja raha hai…"
     }
   },
   "notifications": {
@@ -1388,5 +1411,30 @@
     "video": "Video",
     "audio": "Audio call",
     "home": "Ghar par visit"
+  },
+  "waitingRoom": {
+    "watch": "Baraye meharbani apne token number ka intezar karein",
+    "nowSeeing": "Is waqt doctor ke paas",
+    "next": "Agla number",
+    "waiting": "{count} muntazir",
+    "noOneNext": "Koi muntazir nahin",
+    "noOneIn": "Abhi koi nahin",
+    "statuses": {
+      "available": "Dastiyab",
+      "in_consult": "Muaine mein",
+      "prayer_break": "Namaz ka waqfa",
+      "running_late": "Takheer se"
+    },
+    "lateBy": "taqreeban {minutes} min takheer",
+    "backAround": "taqreeban {time} tak wapsi",
+    "urgentNote": "Hangami mareez pehle dekhe ja sakte hain.",
+    "empty": "Is waqt koi doctor mareez nahin dekh rahe",
+    "connecting": "Rabta ho raha hai…",
+    "reconnecting": "Dobara rabta ho raha hai… number purane ho sakte hain",
+    "badLink": "Yeh TV link ab kaam nahin karta",
+    "badLinkHelp": "Naye link ke liye front desk ke computer par Aaj ka safha kholein aur Waiting-room TV dabayein.",
+    "language": "Zaban",
+    "both": "Dono",
+    "fullScreen": "Poori screen"
   }
 }

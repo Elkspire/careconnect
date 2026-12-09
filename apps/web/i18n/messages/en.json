@@ -1066,6 +1066,29 @@
       "minutesNeeded": "Say how late the doctor is running.",
       "save": "Save",
       "unreachable": "{count, plural, one {# patient has} other {# patients have}} no app account, so no text."
+    },
+    "tvLink": {
+      "button": "Waiting-room TV",
+      "title": "Waiting-room TV",
+      "description": "Shows each doctor’s current and next tokens. It never shows patient names.",
+      "language": "Language on the TV",
+      "languages": {
+        "both": "Both",
+        "ur": "اردو",
+        "en": "English"
+      },
+      "link": "Link for the TV",
+      "linkHint": "Open this link in the TV’s browser. No sign-in needed, so only share it with the clinic’s own screens.",
+      "open": "Open",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "replace": "Make a new link",
+      "replaceHint": "If the link got out. TVs on the old link stop working.",
+      "replaceConfirm": "Stop the old link",
+      "cancel": "Cancel",
+      "replaced": "New link ready. Open it on the TV.",
+      "failed": "Couldn’t get the link. Try again.",
+      "loading": "Getting the link…"
     }
   },
   "notifications": {
@@ -1388,5 +1411,30 @@
     "video": "Video",
     "audio": "Audio call",
     "home": "Home visit"
+  },
+  "waitingRoom": {
+    "watch": "Please watch for your token number",
+    "nowSeeing": "Now with the doctor",
+    "next": "Next",
+    "waiting": "{count} waiting",
+    "noOneNext": "No one waiting",
+    "noOneIn": "No one right now",
+    "statuses": {
+      "available": "Available",
+      "in_consult": "In consult",
+      "prayer_break": "Prayer break",
+      "running_late": "Running late"
+    },
+    "lateBy": "about {minutes} min late",
+    "backAround": "back around {time}",
+    "urgentNote": "Urgent patients may be seen first.",
+    "empty": "No doctors are seeing patients right now",
+    "connecting": "Connecting…",
+    "reconnecting": "Reconnecting… numbers may be out of date",
+    "badLink": "This TV link no longer works",
+    "badLinkHelp": "Open Today on the front-desk computer and press Waiting-room TV for the new link.",
+    "language": "Language",
+    "both": "Both",
+    "fullScreen": "Full screen"
   }
 }

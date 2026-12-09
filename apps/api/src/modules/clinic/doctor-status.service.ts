@@ -32,7 +32,7 @@ import {
 export const DELAY_RENOTIFY_MINUTES = 30;
 
 /** Today in the clinic's time zone, as [start, end). */
-function clinicToday(now = new Date()): [Date, Date] {
+export function clinicToday(now = new Date()): [Date, Date] {
   const start = clinicDateTime(toClinicDateString(now), '00:00');
   return [start, new Date(start.getTime() + DAY_MS)];
 }

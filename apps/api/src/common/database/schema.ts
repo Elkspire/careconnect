@@ -653,6 +653,20 @@ export const clinics = pgTable(
 );
 export const branches = clinics;
 
+/**
+ * The key in a branch's waiting-room TV link (0046). Its own table, not a
+ * column on branches, which anyone can read.
+ */
+export const branchTvLinks = pgTable('branch_tv_links', {
+  clinicId: uuid('branch_id')
+    .primaryKey()
+    .references(() => clinics.id, { onDelete: 'cascade' }),
+  accessKey: uuid('access_key').notNull().unique().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const practitionerClinic = pgTable(
   'practitioner_clinic',
   {

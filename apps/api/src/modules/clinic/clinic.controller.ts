@@ -58,6 +58,7 @@ import { requestOrigin } from '../../common/util/request-origin';
 import { QuietHoursService } from './quiet-hours.service';
 import { ScheduleBlocksService } from './schedule-blocks.service';
 import { DoctorStatusService } from './doctor-status.service';
+import { WaitingRoomService } from './waiting-room.service';
 
 @Controller('clinics')
 @UseInterceptors(AuditLogInterceptor)
@@ -69,6 +70,7 @@ export class ClinicController {
     private readonly quietHours: QuietHoursService,
     private readonly scheduleBlocks: ScheduleBlocksService,
     private readonly doctorStatus: DoctorStatusService,
+    private readonly waitingRoom: WaitingRoomService,
   ) {}
 
   /** Puts a change to which records are the same patient on the branch's audit trail. */
@@ -864,6 +866,20 @@ export class ClinicController {
       appointmentId,
       body,
     );
+  }
+
+  /** The key for the branch's waiting-room TV link. */
+  @Get(':clinicId/tv-link')
+  @RequireStaffPermission('manageSchedule')
+  tvLink(@Param('clinicId') clinicId: string) {
+    return this.waitingRoom.link(clinicId);
+  }
+
+  /** A new TV link; the old one stops working. */
+  @Post(':clinicId/tv-link')
+  @RequireStaffPermission('manageSchedule')
+  replaceTvLink(@Param('clinicId') clinicId: string) {
+    return this.waitingRoom.replaceLink(clinicId);
   }
 
   /** Today's doctors at the branch: where each is now, and who they still have to see. */

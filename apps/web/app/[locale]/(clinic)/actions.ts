@@ -39,7 +39,9 @@ import {
   checkIn,
   emailVisitToken,
   moveVisitStage,
+  getTvLink,
   notifyDelay,
+  replaceTvLink,
   setDoctorStatus,
   getClinicRecordSignedUrl,
   inviteStaff,
@@ -258,6 +260,24 @@ export async function setDoctorStatusAction(
   }
   revalidateQueue(locale, clinicSlug);
   return result;
+}
+
+/** The waiting-room TV link's key, or null if it can't be had. */
+export async function getTvKeyAction(clinicId: string): Promise<string | null> {
+  return tvKeyOrNull(getTvLink(clinicId));
+}
+
+export async function replaceTvKeyAction(clinicId: string): Promise<string | null> {
+  return tvKeyOrNull(replaceTvLink(clinicId));
+}
+
+async function tvKeyOrNull(link: Promise<{ key: string }>): Promise<string | null> {
+  try {
+    return (await link).key;
+  } catch (err) {
+    if (err instanceof ApiError) return null;
+    throw err;
+  }
 }
 
 /** The strip's "Text patients" for a doctor already marked running late. */
