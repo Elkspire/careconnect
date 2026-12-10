@@ -16,6 +16,7 @@ import { addDays } from "@/lib/add-days";
 import { clinicTodayIso, formatClinicTime } from "@/lib/format-time";
 import { can } from "@/lib/staff-access";
 import { Alert } from "@/components/ui/alert";
+import { LiveQueue } from "@/components/live-queue";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -321,6 +322,7 @@ export default async function ClinicSchedulePage(props: PageProps<"/[locale]/cli
           )}
         </aside>
       </div>
+      <LiveQueue branchId={clinicId} />
     </div>
   );
 }

@@ -46,6 +46,9 @@ const rowButton =
 const rowPrimary =
   "tap-target inline-flex items-center justify-center rounded-md bg-primary-700 px-3 py-1.5 text-xs font-semibold text-text-on-primary transition hover:bg-primary-800";
 
+/** Doctor, reason and type: their own columns on a wide screen, a line under the patient on a tablet. */
+const wideOnly = "hidden min-[1400px]:table-cell";
+
 /**
  * The plan's front desk Appointments: today's or tomorrow's list with what
  * the desk does to each, and Phone booking. The dialogs sit here, not in the
@@ -186,11 +189,11 @@ export function DeskAppointments({
             <thead className="bg-table-head text-xs font-semibold text-text-muted">
               <tr>
                 {(["time", "patient", "doctor", "reason"] as const).map((c) => (
-                  <th key={c} scope="col" className="px-4 py-2.5 text-start">
+                  <th key={c} scope="col" className={`px-4 py-2.5 text-start ${c === "doctor" || c === "reason" ? wideOnly : ""}`}>
                     {tSchedule(`columns.${c}`)}
                   </th>
                 ))}
-                <th scope="col" className="px-4 py-2.5 text-start">{t("phone.type")}</th>
+                <th scope="col" className={`px-4 py-2.5 text-start ${wideOnly}`}>{t("phone.type")}</th>
                 <th scope="col" className="px-4 py-2.5 text-start">{tSchedule("columns.status")}</th>
                 <th scope="col" className="px-4 py-2.5 text-end">{t("actions")}</th>
               </tr>
@@ -215,24 +218,27 @@ export function DeskAppointments({
                           </>
                         )}
                       </span>
+                      <span className="mt-0.5 block text-xs text-text-muted min-[1400px]:hidden">
+                        {[a.practitionerFullName, tTypes(a.visitType), a.reason].filter(Boolean).join(" · ")}
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-text-muted">{a.practitionerFullName}</td>
-                    <td className="max-w-56 truncate px-4 py-3 text-text-muted">{a.reason ?? "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className={`px-4 py-3 text-text-muted ${wideOnly}`}>{a.practitionerFullName}</td>
+                    <td className={`max-w-56 truncate px-4 py-3 text-text-muted ${wideOnly}`}>{a.reason ?? "—"}</td>
+                    <td className={`px-4 py-3 ${wideOnly}`}>
                       <Badge tone={a.visitType === "in_clinic" ? "gray" : "purple"}>{tTypes(a.visitType)}</Badge>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3">
+                    <td className="px-4 py-3 lg:whitespace-nowrap">
                       <Badge tone={status.tone} dot>
                         {status.label}
                       </Badge>
-                      {a.token && a.status === "checked_in" && (
-                        <b dir="ltr" className="ms-2 text-xs tabular-nums text-primary-700">
-                          {a.token}
+                      {a.token && FILTERS.arrived(a) && (
+                        <b className="ms-2 text-xs tabular-nums text-primary-700">
+                          <bdi dir="ltr">{a.token}</bdi>
                         </b>
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="flex justify-end gap-2 whitespace-nowrap">
+                      <div className="flex flex-wrap justify-end gap-2 whitespace-nowrap lg:flex-nowrap">
                         {a.status === "booked" && isToday && (
                           <CheckInButton appointmentId={a.appointmentId} className={rowPrimary}>
                             {tSchedule("checkIn")}
@@ -277,6 +283,7 @@ export function DeskAppointments({
         doctors={doctors}
         startPatient={booking.row && matchFrom(booking.row)}
         startDoctorId={booking.row?.practitionerId}
+        startVisitType={booking.row?.visitType}
         today={today}
         action={actions.phoneBooking}
         search={search}
