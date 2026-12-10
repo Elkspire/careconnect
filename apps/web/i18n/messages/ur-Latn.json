@@ -1091,11 +1091,71 @@
       "replaced": "Naya link tayyar hai. Ise TV par kholein.",
       "failed": "Link nahin mil saka. Dobara koshish karein.",
       "loading": "Link hasil kiya ja raha hai…"
+    },
+    "deskAppointments": {
+      "heading": "Appointments",
+      "today": "Aaj",
+      "tomorrow": "Kal",
+      "show": "Dikhayein",
+      "filters": {
+        "all": "Sab",
+        "booked": "Nahin pohanche",
+        "arrived": "Pohanch gaye",
+        "no_show": "No-show"
+      },
+      "late": "Late",
+      "actions": "Actions",
+      "cancel": "Cancel karein",
+      "bookAgain": "Dobara book karein",
+      "empty": "Koi appointment nahin",
+      "noShowNote": "App account wale no-show mareezon ko booking link ke saath \"dobara book karein\" ka paigham bheja jata hai.",
+      "reminderNote": "App account wale mareezon ko ek shaam pehle khud ba khud yaad dihani bheji jati hai.",
+      "noShow": {
+        "button": "No-show",
+        "title": "{name} ko no-show mark karein?",
+        "submit": "No-show mark karein",
+        "body": "Unhein dobara book karne ka paigham bheja jayega, jis mein doctor ke khaali auqat ka link hoga.",
+        "bodyNoAccount": "Un ka app account nahin hai, is liye paigham nahin bheja ja sakta. Unhein call karein, ya jab woh phone karein to \"Dobara book karein\" istemal karein.",
+        "changed": "Yeh appointment badal chuki hai: shayad mareez check in kar chuke hon, waqt badla ho ya cancel ki ho. List ab taza hai.",
+        "result": {
+          "sent": "No-show mark ho gaya. \"Dobara book karein\" ka paigham bhej diya gaya.",
+          "held": "No-show mark ho gaya. \"Dobara book karein\" ka paigham quiet hours khatam hone par jayega.",
+          "app_only": "No-show mark ho gaya. Paigham un ki app mein hai, lekin SMS, WhatsApp ya email nahin ja saki, is liye call karna behtar hai.",
+          "none": "No-show mark ho gaya. Un ka app account nahin hai, is liye koi paigham nahin bheja gaya."
+        }
+      },
+      "phone": {
+        "title": "Phone booking",
+        "againTitle": "Dobara book karein · {name}",
+        "description": "Clinic ko phone karne wale mareezon ke liye.",
+        "caller": "Caller",
+        "noMatch": "Is branch mein koi nahin mila.",
+        "newCaller": "Naya caller",
+        "searchInstead": "Is ke bajaye talash karein",
+        "name": "Poora naam",
+        "mobile": "Mobile",
+        "email": "Email",
+        "emailHint": "Isi se sign in hoga: password banane ka link email kiya jayega.",
+        "type": "Qism",
+        "reason": "Wajah (ikhtiyari)",
+        "earlier": "Pehle ke din",
+        "later": "Baad ke din",
+        "homeOnly": "Yeh doctor sirf ghar par visit karte hain, jo mareez khud book karte hain.",
+        "booked": "{name} ki {doctor} ke saath appointment book ho gayi: {when}.",
+        "pickCaller": "Caller ko talash karein, ya naya caller shaamil karein.",
+        "nameRequired": "Caller ka naam likhein.",
+        "phoneInvalid": "Poora mobile number likhein, maslan 0300 1234567.",
+        "emailInvalid": "Durust email likhein.",
+        "registerFailed": "Caller register nahin ho saka. Tafseelat dekh kar dobara koshish karein.",
+        "alreadyPatient": "Yeh email {name} ({mrn}) ki hai jo pehle se mareez hain. Ab woh select hain: tasdeeq karein ke yehi caller hain, phir book karein.",
+        "emailHasAccount": "Is email ka CareConnect account pehle se hai. Caller se kahein ke isi se app mein book karein, ya koi aur email dein."
+      }
     }
   },
   "notifications": {
     "heading": "Notifications",
-    "empty": "Abhi tak koi notification nahin."
+    "empty": "Abhi tak koi notification nahin.",
+    "bookAgain": "Dobara book karein"
   },
   "vault": {
     "heading": "Mere records",
@@ -1351,6 +1411,7 @@
     "title": "Front desk · {clinic}",
     "nav": {
       "queue": "Qataar",
+      "appointments": "Appointments",
       "patients": "Mareez",
       "clinic": "Clinic"
     }

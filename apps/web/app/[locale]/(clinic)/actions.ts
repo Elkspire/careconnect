@@ -104,6 +104,7 @@ function revalidateQueue(locale: string, clinicSlug: string): void {
   revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/appointments`);
   revalidatePath(`/${locale}/desk/${clinicSlug}`);
+  revalidatePath(`/${locale}/desk/${clinicSlug}/appointments`);
 }
 
 export async function checkInAction(

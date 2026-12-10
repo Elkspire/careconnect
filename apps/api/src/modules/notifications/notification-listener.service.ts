@@ -1,5 +1,6 @@
 import { toNotificationLocale, type NotificationLocale } from './templates';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
 import { and, eq, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
@@ -33,6 +34,7 @@ import {
   EVENT_WAITLIST_OFFERED,
   EVENT_STAFF_INVITED,
   EVENT_PRESCRIPTION_AWAITING_COSIGN,
+  type NoShowMessage,
   PatientCheckedInEvent,
   PrescriptionAwaitingCosignEvent,
   StaffInvitedEvent,
@@ -70,6 +72,8 @@ interface AppointmentContext {
   practitionerEmail: string | undefined;
   practitionerLocale: NotificationLocale;
   clinicName: string;
+  /** Where the patient books this doctor at this branch (no language prefix). */
+  bookPath: string;
 }
 
 @Injectable()
@@ -79,6 +83,7 @@ export class NotificationListenerService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly dispatcher: NotificationDispatcher,
+    private readonly config: ConfigService,
   ) {}
 
   @OnEvent(EVENT_APPOINTMENT_BOOKED)
@@ -258,11 +263,13 @@ export class NotificationListenerService {
     return results.some((r) => r.channel === 'email' && r.status === 'sent');
   }
 
+  /** "Book again", with a link to the same doctor's open slots. */
   @OnEvent(EVENT_APPOINTMENT_NO_SHOW)
-  async onNoShow(event: AppointmentNoShowEvent): Promise<void> {
+  async onNoShow(event: AppointmentNoShowEvent): Promise<NoShowMessage> {
     const ctx = await this.loadContext(event.appointment);
-    if (!ctx) return;
-    await this.dispatcher.dispatch({
+    if (!ctx) return 'none';
+    const webOrigin = this.config.get<string>('WEB_ORIGIN');
+    const results = await this.dispatcher.dispatch({
       eventType: EVENT_APPOINTMENT_NO_SHOW,
       templateKey: 'appointment_no_show',
       recipient: {
@@ -274,11 +281,21 @@ export class NotificationListenerService {
         practitionerName: ctx.practitionerName,
         clinicName: ctx.clinicName,
         when: formatWhen(event.appointment.scheduledStart),
+        bookUrl: webOrigin
+          ? `${webOrigin}/${ctx.patientLocale}${ctx.bookPath}`
+          : '',
       },
       locale: ctx.patientLocale,
       relatedAppointmentId: event.appointment.appointmentId,
       clinicId: event.appointment.clinicId,
     });
+    if (results.some((r) => r.status === 'queued')) return 'held';
+    return results.some(
+      (r) =>
+        ['sms', 'whatsapp', 'email'].includes(r.channel) && r.status === 'sent',
+    )
+      ? 'sent'
+      : 'app_only';
   }
 
   /** Notifies the clinic (practitioner-owner), not the patient — "patient checked in and waiting" is a to-the-clinic notification per the product doc. */
@@ -463,7 +480,9 @@ export class NotificationListenerService {
         patientLocale: patients.preferredLanguage,
         practitionerName: practitioners.fullName,
         practitionerLanguages: practitioners.languages,
+        practitionerSlug: practitioners.slug,
         clinicName: clinics.name,
+        clinicSlug: clinics.slug,
       })
       .from(patients)
       .innerJoin(
@@ -498,6 +517,7 @@ export class NotificationListenerService {
       practitionerEmail: practitionerUser?.email ?? undefined,
       practitionerLocale: toNotificationLocale(row.practitionerLanguages[0]),
       clinicName: row.clinicName,
+      bookPath: `/patient/book/${row.practitionerSlug}/${row.clinicSlug}`,
     };
   }
 }

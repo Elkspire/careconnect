@@ -40,9 +40,12 @@ import {
 } from '../../common/database/schema';
 import {
   AppointmentBookedEvent,
+  AppointmentNoShowEvent,
   AppointmentRequestDeclinedEvent,
   EVENT_APPOINTMENT_BOOKED,
+  EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REQUEST_DECLINED,
+  type NoShowMessage,
 } from '../notifications/events';
 import {
   clinicDateTime,
@@ -54,6 +57,7 @@ import {
   type WeeklyTimings,
 } from './availability';
 import { BookingService } from './booking.service';
+import { offeredVisitTypes } from './visit-types';
 
 /** Who an appointment is for: the account holder, or one of their family members. */
 const subjectName = sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`;
@@ -204,6 +208,9 @@ export class ClinicScheduleService {
         ),
       ),
     );
+    const visitTypes = await Promise.all(
+      doctors.map((d) => offeredVisitTypes(this.db, d.practice)),
+    );
     return {
       date,
       doctors: doctors
@@ -222,6 +229,7 @@ export class ClinicScheduleService {
             slotLengthMinutes: practice.slotLengthMinutes,
             requiresApproval: practice.requiresApproval,
             openSlots: open[i]?.[0]?.slots ?? [],
+            visitTypes: visitTypes[i]!.map((v) => v.visitType),
             // Shown on the day view; computeAvailability already keeps
             // them out of openSlots.
             breaks: (
@@ -287,14 +295,13 @@ export class ClinicScheduleService {
     }
 
     const scheduledStart = new Date(input.scheduledStart);
+    const visitType = input.visitType ?? 'in_clinic';
     const row = await this.booking.withOpenSlot(
       {
         practitionerId: input.practitionerId,
         clinicId,
         scheduledStart,
-        // The front desk books visits at the clinic; video, audio and
-        // home visits are booked by patients themselves.
-        visitType: 'in_clinic',
+        visitType,
       },
       async (tx, scheduledEnd, fee) => {
         const [inserted] = await tx
@@ -307,7 +314,7 @@ export class ClinicScheduleService {
             clinicId,
             scheduledStart,
             scheduledEnd,
-            visitType: 'in_clinic',
+            visitType,
             fee: String(fee),
             status: 'booked',
             reason: input.reason || null,
@@ -327,6 +334,62 @@ export class ClinicScheduleService {
       new AppointmentBookedEvent(this.eventBase(row)),
     );
     return row;
+  }
+
+  /**
+   * The desk marking a booking whose time has come as a no-show, without
+   * waiting for NoShowService's sweep. The patient is asked to book again;
+   * `message` says how that went, so the desk knows when to ring instead.
+   */
+  async markNoShow(clinicId: string, callerId: string, appointmentId: string) {
+    const [visit] = await this.db
+      .select({
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+        scheduledStart: appointments.scheduledStart,
+      })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.clinicId, clinicId),
+        ),
+      )
+      .limit(1);
+    if (!visit) {
+      throw new NotFoundException('Appointment not found');
+    }
+    const assigned = await this.assignedPeople(clinicId, callerId);
+    if (assigned && !assigned.has(personKey(visit))) {
+      throw new ForbiddenException('This patient is not assigned to you');
+    }
+
+    // All in the update: the patient may be checking in at the next desk,
+    // or moving the visit, right now.
+    const [row] = await this.db
+      .update(appointments)
+      .set({ status: 'no_show' })
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.clinicId, clinicId),
+          eq(appointments.status, 'booked'),
+          lt(appointments.scheduledStart, new Date()),
+        ),
+      )
+      .returning();
+    if (!row) {
+      throw new ConflictException(
+        'Only a booking whose time has passed, and who has not arrived, can be a no-show',
+      );
+    }
+
+    // Awaited: Vercel can freeze the function once the response is sent.
+    const [message] = (await this.eventEmitter.emitAsync(
+      EVENT_APPOINTMENT_NO_SHOW,
+      new AppointmentNoShowEvent(this.eventBase(row)),
+    )) as Array<NoShowMessage | undefined>;
+    return { id: row.id, status: row.status, message: message ?? 'none' };
   }
 
   /** Patients' booking requests still waiting, soonest first. Ones whose time has passed are left to the evening job to close. */

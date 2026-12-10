@@ -148,11 +148,11 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
   },
   appointment_no_show: {
     en: (p) =>
-      `You missed your ${p.when} appointment with ${p.practitionerName} at ${p.clinicName}. Please rebook if you still need it.`,
+      `Sorry we missed you at ${p.clinicName} (${p.practitionerName}, ${p.when}). Still need to be seen? Book again${p.bookUrl ? `: ${p.bookUrl}` : ' in the app.'}`,
     ur: (p) =>
-      `آپ ${p.practitionerName} کے ساتھ ${p.clinicName} میں ${p.when} کی اپائنٹمنٹ سے محروم رہے۔ اگر اب بھی ضرورت ہو تو براہ کرم دوبارہ بک کریں۔`,
+      `${p.clinicName} میں ${p.practitionerName} کے ساتھ ${p.when} کی اپائنٹمنٹ پر آپ نہیں آ سکے۔ اگر اب بھی ضرورت ہو تو دوبارہ بک کریں${p.bookUrl ? `: ${p.bookUrl}` : '۔'}`,
     'ur-Latn': (p) =>
-      `Aap ${p.clinicName} mein ${p.practitionerName} ke saath ${p.when} ki appointment par nahin aa sake. Agar abhi bhi zaroorat ho to dobara book karein.`,
+      `Aap ${p.clinicName} mein ${p.practitionerName} ke saath ${p.when} ki appointment par nahin aa sake. Agar abhi bhi zaroorat ho to dobara book karein${p.bookUrl ? `: ${p.bookUrl}` : '.'}`,
   },
   waitlist_slot_available: {
     en: (p) =>

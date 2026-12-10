@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Post,
@@ -43,6 +44,18 @@ export class ClinicScheduleController {
     @Body() body: StaffCreateAppointmentDto,
   ) {
     return this.schedule.createAppointment(clinicId, user.id, body);
+  }
+
+  /** Asks the patient to book again. */
+  @Post('appointments/:appointmentId/no-show')
+  @HttpCode(200)
+  @RequireStaffPermission('manageSchedule')
+  markNoShow(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId', ParseUUIDPipe) appointmentId: string,
+  ) {
+    return this.schedule.markNoShow(clinicId, user.id, appointmentId);
   }
 
   /** Patients' own bookings for doctors who accept them first ("Approve app bookings"). */

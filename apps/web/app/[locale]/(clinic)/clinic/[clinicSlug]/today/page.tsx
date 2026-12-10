@@ -38,6 +38,7 @@ import { TvLinkButton } from "@/components/tv/tv-link-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
+import { waitingByDoctor } from "@/lib/waiting-by-doctor";
 import { LiveQueue } from "@/components/live-queue";
 
 /** When the page read the queue: the board's wait timers count on from here. */
@@ -100,16 +101,9 @@ export default async function ClinicTodayPage(
   const arriving = appointments.filter((a) => a.status === "booked");
   const inClinic = appointments.filter((a) => a.status === "checked_in");
   const done = appointments.filter((a) => a.status === "completed");
-  // For the wizard's doctor chip: who each doctor still has to see.
-  const waitingByDoctor: Record<string, number> = {};
-  for (const a of inClinic) {
-    if (a.visitStage === "waiting" || a.visitStage === "vitals" || a.visitStage === "ready") {
-      waitingByDoctor[a.practitionerId] = (waitingByDoctor[a.practitionerId] ?? 0) + 1;
-    }
-  }
   const wizardProps = {
     appointments: arriving,
-    waitingByDoctor,
+    waitingByDoctor: waitingByDoctor(inClinic),
     clinicName: staffCtx.clinicName,
     canRecordVitals,
     action: checkInWizard,

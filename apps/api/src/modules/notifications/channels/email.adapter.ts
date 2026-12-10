@@ -30,6 +30,11 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} میں آپ کا ٹوکن: ${p.token}`,
     'ur-Latn': (p) => `${p.clinicName} mein aap ka token: ${p.token}`,
   },
+  appointment_no_show: {
+    en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
+    ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,
+    'ur-Latn': (p) => `${p.clinicName} mein dobara appointment book karein`,
+  },
   appointment_delayed: {
     en: (p) =>
       `${p.practitionerName} is running about ${p.minutes} minutes late`,
@@ -99,9 +104,11 @@ export class EmailAdapter implements ChannelAdapter {
     const webOrigin = this.config.get<string>('WEB_ORIGIN');
     // Plain text with one bare link — no HTML, no tracking, nothing that
     // pushes the spam score up (see the iCloud junk-folder issue).
-    const text = webOrigin
-      ? `${body}\n\n${SIGN_IN_LINE[locale]} ${webOrigin}/${locale}/login`
-      : body;
+    // A message with its own link (it asks them to sign in if need be) gets no other.
+    const text =
+      webOrigin && !payload.bookUrl
+        ? `${body}\n\n${SIGN_IN_LINE[locale]} ${webOrigin}/${locale}/login`
+        : body;
 
     try {
       const info = await this.transporter.sendMail({

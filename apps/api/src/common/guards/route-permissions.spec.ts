@@ -171,7 +171,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/doctors/:practitionerId/status`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/notify-delay`]: 'messagePatients',
   [`GET ${C}/schedule`]: SCHEDULE,
+  [`GET ${C}/appointments`]: SCHEDULE,
   [`POST ${C}/appointments`]: SCHEDULE,
+  [`POST ${C}/appointments/:appointmentId/no-show`]: SCHEDULE,
   [`GET ${C}/appointment-requests`]: 'acceptAppointmentRequests',
   [`POST ${C}/appointment-requests/:appointmentId/accept`]:
     'acceptAppointmentRequests',

@@ -55,7 +55,7 @@ staging site, see [staging-demo.md](staging-demo.md).
 
 Each start re-creates today's demo queue around the current time: a completed
 visit, two checked in, a no-show and later bookings at Gulberg, plus two at DHA,
-one of Dr. Hina's visits at noon, and two booking requests for her.
+one of Dr. Hina's visits at noon and two tomorrow, and two booking requests for her.
 Anything you did to those demo appointments (vitals, notes) is cleared then.
 Everything else you create stays until `--reset`.
 
@@ -165,7 +165,11 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Find a doctor shows "From Rs 1,500" (the lowest fee); the doctor's page lists each visit type with its fee
 
 **Front desk** (receptionist, or owner via "Front desk" in the sidebar)
-- Narrow icon rail: Queue, Patients, Clinic
+- Appointments (in the rail): today's or tomorrow's list, with Not arrived / Arrived / No-show filters. A patient 10 minutes past their time says Late. Check in opens the wizard; Reschedule (before the time) and Cancel are here too
+- No-show (once the visit's time has come): the patient is asked to "book again", with a link to that doctor's open slots. The page says if it couldn't reach them: locally nothing goes out by SMS or WhatsApp, so it's in the patient's notifications only, with a Book again link (sign in as Bilal). Patients the clinic registered without an app account can't be messaged. Visits nobody marks still become no-shows, with the same message, when the no-show job runs
+- Book again on a no-show opens Phone booking with the patient and doctor picked
+- Phone booking: find the caller by phone, name or MRN, then doctor, type (if the doctor offers more than in-clinic), day and slot. Not on the list: New caller takes name, mobile and email, registers them and books in one go (the invite is in Mailpit)
+- Narrow icon rail: Queue, Appointments, Patients, Clinic
 - Check a patient in here, then open the clinic's Today page: it shows there too
 - The junior doctor is refused at /desk/khan-skin-clinic-gulberg
 
