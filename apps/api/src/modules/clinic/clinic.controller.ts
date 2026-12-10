@@ -692,6 +692,35 @@ export class ClinicController {
     );
   }
 
+  /** Notes, prescriptions, readings and records, for the record page. */
+  @Get(':clinicId/patients/:patientId/timeline')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'patient_timeline')
+  getTimeline(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+  ) {
+    return this.clinicService.getTimeline(clinicId, user.id, patientId);
+  }
+
+  @Get(':clinicId/patients/:patientId/family/:familyMemberId/timeline')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'patient_timeline')
+  getFamilyMemberTimeline(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+  ) {
+    return this.clinicService.getTimeline(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+    );
+  }
+
   /**
    * Vault records the patient linked to a visit here — prescriptions/lab
    * reports reveal medical info, so this excludes receptionist, same as

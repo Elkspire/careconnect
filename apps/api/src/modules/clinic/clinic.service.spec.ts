@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getTableColumns } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Database } from '../../common/database/database.module';
+import type { ClinicalService } from '../clinical/clinical.service';
 import type { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import type { VaultService } from '../vault/vault.service';
 import { appointments } from '../../common/database/schema';
@@ -41,6 +42,7 @@ function setup(
     {} as PatientCareService,
     {} as PatientMergeService,
     { dispatch: jest.fn() } as unknown as NotificationDispatcher,
+    {} as ClinicalService,
   );
   return { service, queries };
 }
@@ -79,6 +81,7 @@ describe('ClinicService', () => {
       {} as PatientCareService,
       {} as PatientMergeService,
       {} as NotificationDispatcher,
+      {} as ClinicalService,
     );
     let done = false;
     const request = service

@@ -38,6 +38,11 @@ export function isStaleVitals(p: { vitalsRecordedAt: string | null }, now = Date
   return !!p.vitalsRecordedAt && now - new Date(p.vitalsRecordedAt).getTime() > STALE_VITALS_DAYS * 86_400_000;
 }
 
+/** Whole days since a time. */
+export function daysSince(iso: string, now = Date.now()): number {
+  return Math.floor((now - new Date(iso).getTime()) / 86_400_000);
+}
+
 /** Whether a time is still ahead (a booked appointment that hasn't happened). */
 export function isUpcoming(iso: string, now = Date.now()): boolean {
   return new Date(iso).getTime() >= now;

@@ -245,6 +245,38 @@ insert into public.vitals (appointment_id, systolic_mmhg, diastolic_mmhg, pulse_
 values ('eeeeeeee-0000-0000-0000-000000000103', 148, 92, 84, 71.5,
         '11111111-1111-1111-1111-111111111111', now() - interval '120 days');
 
+-- The rest of her record page: a later visit, and notes and prescriptions for both.
+insert into public.appointments (
+  id, patient_id, subject_type, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, reason, booked_by_user_id
+) values
+  ('eeeeeeee-0000-0000-0000-000000000104', 'dddddddd-0000-0000-0000-000000000003', 'self',
+   '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+   date_trunc('hour', now()) - interval '45 days', date_trunc('hour', now()) - interval '45 days' + interval '20 minutes',
+   'completed', 'Itching on both elbows', '11111111-1111-1111-1111-111111111111');
+insert into public.clinical_notes (appointment_id, patient_id, practitioner_id, created_by, prescribed_by, diagnosis, notes, created_at)
+select a.id, a.patient_id, a.practitioner_id, a.practitioner_id, a.practitioner_id, v.diagnosis, v.notes, a.scheduled_start + interval '15 minutes'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Hypertension', 'BP above target on two readings. Advised less salt and a 30 minute walk daily. Review in six weeks.'),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Plaque psoriasis', 'Scaly plaques on both elbows, no joint pain. Emollient twice daily, steroid ointment for two weeks.')
+) as v(id, diagnosis, notes)
+join public.appointments a on a.id = v.id;
+insert into public.prescription_items (clinical_note_id, drug_name, dosage, frequency, duration, sort_order, created_at)
+select n.id, v.drug, v.dosage, v.frequency, v.duration, v.sort_order, n.created_at + interval '2 minutes'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Amlodipine', '5 mg', 'Once daily', '90 days', 0),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Betamethasone ointment', '0.05%', 'Twice daily', '14 days', 0),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Cetirizine', '10 mg', 'At night', '10 days', 1)
+) as v(id, drug, dosage, frequency, duration, sort_order)
+join public.clinical_notes n on n.appointment_id = v.id;
+-- Only when nobody has filled it in, so changes made while testing stay.
+insert into public.medical_summaries (patient_id, subject_type, blood_group, allergies, chronic_conditions, active_medications)
+select 'dddddddd-0000-0000-0000-000000000003', 'self', 'B+', '{Penicillin}', '{Hypertension,Psoriasis}', '{"Amlodipine 5 mg, once daily"}'
+where not exists (
+  select 1 from public.medical_summaries
+  where patient_id = 'dddddddd-0000-0000-0000-000000000003' and subject_type = 'self'
+);
+
 -- Past visits for the duplicates above, so the clinic has seen both sides.
 insert into public.appointments (
   id, patient_id, subject_type, family_member_id, practitioner_id, branch_id,
