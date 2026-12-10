@@ -2,16 +2,23 @@
 
 import { CalendarClock, LoaderCircle, Plus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import type { VisitType } from "@careconnect/shared-types";
 import type { DayAvailability } from "@/lib/api/booking";
 import type { FormResult } from "@/lib/form-result";
+import { addDays } from "@/lib/add-days";
 import { formatClinicTime } from "@/lib/format-time";
 import { intlLocale } from "@/i18n/routing";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/overlay";
 
 type Slot = { start: string; end: string };
-type LoadSlots = (practitionerId: string, fromDate: string, toDate: string) => Promise<DayAvailability[]>;
+export type LoadSlots = (
+  practitionerId: string,
+  fromDate: string,
+  toDate: string,
+  visitType?: VisitType,
+) => Promise<DayAvailability[]>;
 type FormActionFn = (formData: FormData) => Promise<FormResult>;
 
 export interface PatientMatch {
@@ -24,16 +31,10 @@ export interface PatientMatch {
   email: string | null;
 }
 
-const inputClasses =
+export const inputClasses =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
-const chipClasses =
+export const chipClasses =
   "tap-target inline-flex cursor-pointer items-center justify-center rounded-full border border-border-strong bg-surface px-3.5 py-1.5 text-sm font-medium text-text transition hover:border-primary-500 peer-checked:border-primary-700 peer-checked:bg-primary-700 peer-checked:text-text-on-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-600";
-
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /** Slots as radio chips; the chosen one is posted as scheduledStart. */
 function SlotChips({ slots, locale, label }: { slots: Slot[]; locale: string; label: string }) {
@@ -59,20 +60,27 @@ function SlotChips({ slots, locale, label }: { slots: Slot[]; locale: string; la
   );
 }
 
-/** Loads a doctor's open slots for a date range, again whenever it changes. */
-function useSlots(loadSlots: LoadSlots, practitionerId: string, fromDate: string, toDate: string) {
+/** Loads a doctor's open slots for a date range, again whenever it (or `version`) changes. */
+function useSlots(
+  loadSlots: LoadSlots,
+  practitionerId: string,
+  fromDate: string,
+  toDate: string,
+  visitType?: VisitType,
+  version = 0,
+) {
   const [state, setState] = useState<{ key: string; days: DayAvailability[] | null }>({ key: "", days: null });
-  const key = `${practitionerId}|${fromDate}|${toDate}`;
+  const key = [practitionerId, fromDate, toDate, visitType, version].join("|");
   useEffect(() => {
     if (!practitionerId || !fromDate) return;
     let live = true;
-    loadSlots(practitionerId, fromDate, toDate)
+    loadSlots(practitionerId, fromDate, toDate, visitType)
       .then((days) => live && setState({ key, days }))
       .catch(() => live && setState({ key, days: [] }));
     return () => {
       live = false;
     };
-  }, [loadSlots, practitionerId, fromDate, toDate, key]);
+  }, [loadSlots, practitionerId, fromDate, toDate, visitType, key]);
   return state.key === key ? state.days : null;
 }
 
@@ -82,6 +90,115 @@ function Loading({ label }: { label: string }) {
       <LoaderCircle aria-hidden className="size-4 animate-spin" />
       {label}
     </p>
+  );
+}
+
+/**
+ * Finds one of the branch's patients by name, MRN, phone or email, and posts
+ * them as patientId and familyMemberId.
+ */
+export function PatientPicker({
+  patient,
+  onPick,
+  search,
+  onNew,
+}: {
+  patient: PatientMatch | null;
+  onPick: (patient: PatientMatch | null) => void;
+  search: (query: string) => Promise<PatientMatch[]>;
+  /** Shown under the results (null while searching), for someone not on the list yet. */
+  onNew?: (query: string, matches: PatientMatch[] | null) => ReactNode;
+}) {
+  const t = useTranslations("clinic.schedule");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<{ query: string; matches: PatientMatch[] } | null>(null);
+  const searchId = useId();
+
+  const trimmed = query.trim();
+  useEffect(() => {
+    if (patient || trimmed.length < 2) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      search(trimmed)
+        .then((matches) => live && setResults({ query: trimmed, matches }))
+        .catch(() => live && setResults({ query: trimmed, matches: [] }));
+    }, 250);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [search, trimmed, patient]);
+  const matches = results?.query === trimmed ? results.matches : null;
+
+  if (patient) {
+    return (
+      <div className="flex items-center justify-between gap-3 rounded-md border border-primary-500 bg-primary-50 px-3 py-2">
+        <span className="min-w-0 text-sm">
+          <b className="block truncate font-semibold text-text">{patient.fullName}</b>
+          <span className="block truncate text-xs text-text-muted">
+            {[patient.mrn, patient.phone, patient.email, patient.guardianFullName && t("guardianOf", { name: patient.guardianFullName })]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        </span>
+        <button
+          type="button"
+          onClick={() => onPick(null)}
+          className="tap-target inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800"
+        >
+          <X aria-hidden className="size-3.5" />
+          {t("changePatient")}
+        </button>
+        <input type="hidden" name="patientId" value={patient.patientId} />
+        <input type="hidden" name="familyMemberId" value={patient.familyMemberId ?? ""} />
+      </div>
+    );
+  }
+  return (
+    <div>
+      <div className="relative">
+        <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-faint" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("patientSearchPlaceholder")}
+          aria-controls={searchId}
+          autoComplete="off"
+          className={`${inputClasses} ps-9`}
+        />
+      </div>
+      <div id={searchId} aria-live="polite">
+        {trimmed.length >= 2 &&
+          (matches === null ? (
+            <div className="mt-2">
+              <Loading label={t("searching")} />
+            </div>
+          ) : matches.length === 0 ? (
+            !onNew && <p className="mt-2 text-sm text-text-muted">{t("noPatientMatches")}</p>
+          ) : (
+            <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
+              {matches.map((m) => (
+                <li key={`${m.patientId}:${m.familyMemberId ?? ""}`}>
+                  <button
+                    type="button"
+                    onClick={() => onPick(m)}
+                    className="tap-target flex w-full flex-col items-start px-3 py-2 text-start transition hover:bg-surface-muted"
+                  >
+                    <b className="text-sm font-semibold text-text">{m.fullName}</b>
+                    <span className="text-xs text-text-muted">
+                      {[m.mrn, m.phone, m.email, m.guardianFullName && t("guardianOf", { name: m.guardianFullName })]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))}
+      </div>
+      {onNew?.(trimmed, matches)}
+    </div>
   );
 }
 
@@ -150,100 +267,16 @@ function NewAppointmentFields({
   loadSlots: LoadSlots;
 }) {
   const t = useTranslations("clinic.schedule");
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ query: string; matches: PatientMatch[] } | null>(null);
   const [patient, setPatient] = useState<PatientMatch | null>(null);
   const [doctorId, setDoctorId] = useState(defaultDoctorId);
   const [date, setDate] = useState(defaultDate);
   const days = useSlots(loadSlots, doctorId, date, date);
   const slots = days?.[0]?.slots ?? [];
-  const searchId = useId();
-
-  const trimmed = query.trim();
-  useEffect(() => {
-    if (patient || trimmed.length < 2) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      search(trimmed)
-        .then((matches) => live && setResults({ query: trimmed, matches }))
-        .catch(() => live && setResults({ query: trimmed, matches: [] }));
-    }, 250);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [search, trimmed, patient]);
-  const matches = results?.query === trimmed ? results.matches : null;
 
   return (
     <div className="flex flex-col gap-4">
       <FormField label={t("patientLabel")}>
-        {patient ? (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-primary-500 bg-primary-50 px-3 py-2">
-            <span className="min-w-0 text-sm">
-              <b className="block truncate font-semibold text-text">{patient.fullName}</b>
-              <span className="block truncate text-xs text-text-muted">
-                {[patient.mrn, patient.phone, patient.email, patient.guardianFullName && t("guardianOf", { name: patient.guardianFullName })]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => setPatient(null)}
-              className="tap-target inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800"
-            >
-              <X aria-hidden className="size-3.5" />
-              {t("changePatient")}
-            </button>
-            <input type="hidden" name="patientId" value={patient.patientId} />
-            <input type="hidden" name="familyMemberId" value={patient.familyMemberId ?? ""} />
-          </div>
-        ) : (
-          <div>
-            <div className="relative">
-              <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-text-faint" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("patientSearchPlaceholder")}
-                aria-controls={searchId}
-                autoComplete="off"
-                className={`${inputClasses} ps-9`}
-              />
-            </div>
-            <div id={searchId} aria-live="polite">
-              {trimmed.length >= 2 &&
-                (matches === null ? (
-                  <div className="mt-2">
-                    <Loading label={t("searching")} />
-                  </div>
-                ) : matches.length === 0 ? (
-                  <p className="mt-2 text-sm text-text-muted">{t("noPatientMatches")}</p>
-                ) : (
-                  <ul className="mt-2 divide-y divide-border overflow-hidden rounded-md border border-border">
-                    {matches.map((m) => (
-                      <li key={`${m.patientId}:${m.familyMemberId ?? ""}`}>
-                        <button
-                          type="button"
-                          onClick={() => setPatient(m)}
-                          className="tap-target flex w-full flex-col items-start px-3 py-2 text-start transition hover:bg-surface-muted"
-                        >
-                          <b className="text-sm font-semibold text-text">{m.fullName}</b>
-                          <span className="text-xs text-text-muted">
-                            {[m.mrn, m.phone, m.email, m.guardianFullName && t("guardianOf", { name: m.guardianFullName })]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ))}
-            </div>
-          </div>
-        )}
+        <PatientPicker patient={patient} onPick={setPatient} search={search} />
       </FormField>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -301,7 +334,7 @@ function NewAppointmentFields({
   );
 }
 
-const RESCHEDULE_DAYS = 5;
+const DEFAULT_DAYS = 5;
 
 /** The plan's Reschedule: the doctor's next few days and their open slots. */
 export function RescheduleModal({
@@ -342,25 +375,34 @@ export function RescheduleModal({
       submitLabel={t("confirmNewTime")}
     >
       <input type="hidden" name="appointmentId" value={appointmentId} />
-      <RescheduleFields practitionerId={practitionerId} fromDate={fromDate} locale={locale} loadSlots={loadSlots} />
+      <DaySlotPicker practitionerId={practitionerId} fromDate={fromDate} locale={locale} loadSlots={loadSlots} />
     </Modal>
   );
 }
 
-function RescheduleFields({
+/** A doctor's days from `fromDate`, opening on the first with a free slot, and that day's slots. */
+export function DaySlotPicker({
   practitionerId,
   fromDate,
+  dayCount = DEFAULT_DAYS,
+  visitType,
+  version,
   locale,
   loadSlots,
 }: {
   practitionerId: string;
   fromDate: string;
+  dayCount?: number;
+  /** Left out: in-clinic. */
+  visitType?: VisitType;
+  /** Change it to load the slots again (one was just taken). */
+  version?: number;
   locale: string;
   loadSlots: LoadSlots;
 }) {
   const t = useTranslations("clinic.schedule");
-  const toDate = addDays(fromDate, RESCHEDULE_DAYS - 1);
-  const days = useSlots(loadSlots, practitionerId, fromDate, toDate);
+  const toDate = addDays(fromDate, dayCount - 1);
+  const days = useSlots(loadSlots, practitionerId, fromDate, toDate, visitType, version);
   const [picked, setPicked] = useState<string | null>(null);
   const firstOpen = days?.find((d) => d.slots.length > 0)?.date ?? fromDate;
   const selected = picked ?? firstOpen;
@@ -373,7 +415,7 @@ function RescheduleFields({
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-text-label">{t("dateLabel")}</legend>
         <div className="flex flex-wrap gap-2">
-          {Array.from({ length: RESCHEDULE_DAYS }, (_, i) => addDays(fromDate, i)).map((date) => {
+          {Array.from({ length: dayCount }, (_, i) => addDays(fromDate, i)).map((date) => {
             const open = days?.find((d) => d.date === date)?.slots.length ?? 0;
             const active = date === selected;
             return (

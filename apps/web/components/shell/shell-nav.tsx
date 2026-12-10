@@ -60,7 +60,7 @@ export function ShellNav({
                 {item.icon}
                 <span
                   title={variant === "rail" ? undefined : item.label}
-                  className={variant === "rail" ? "text-center leading-tight" : "min-w-0 truncate"}
+                  className={variant === "rail" ? "text-center leading-tight rtl:leading-loose" : "min-w-0 truncate"}
                 >
                   {item.label}
                 </span>

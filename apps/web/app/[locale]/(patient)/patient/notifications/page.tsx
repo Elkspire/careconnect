@@ -1,10 +1,38 @@
 import { Bell } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { listMyNotifications } from "@/lib/api/notifications";
+import { Link } from "@/i18n/navigation";
 import { formatClinicTime } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+
+/**
+ * A "book again" message ends in those words and the link, spelled out for
+ * SMS. Here the words themselves are the link, in the message's own language.
+ */
+function NotificationMessage({ message, bookAgain }: { message: string; bookAgain: string }) {
+  const match =
+    /^([^]*?)(Book again|دوبارہ بک کریں|dobara book karein)?[:\s]*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/book\/[^/\s]+\/[^/\s]+)$/.exec(
+      message,
+    );
+  return (
+    <p className="mt-1 text-sm text-text-muted">
+      {match ? match[1]!.trimEnd() : message}
+      {match && (
+        <>
+          {" "}
+          <Link
+            href={match[3]!}
+            className="inline-block py-2 font-semibold text-primary-700 underline hover:text-primary-800"
+          >
+            {match[2] ?? bookAgain}
+          </Link>
+        </>
+      )}
+    </p>
+  );
+}
 
 export default async function PatientNotificationsPage(
   props: PageProps<"/[locale]/patient/notifications">,
@@ -33,7 +61,7 @@ export default async function PatientNotificationsPage(
                     {formatClinicTime(n.createdAt, locale)}
                   </span>
                 </div>
-                {n.message && <p className="mt-1 text-sm text-text-muted">{n.message}</p>}
+                {n.message && <NotificationMessage message={n.message} bookAgain={t("bookAgain")} />}
               </div>
             ))}
           </div>

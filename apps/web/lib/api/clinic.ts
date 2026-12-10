@@ -57,7 +57,7 @@ export async function createClinic(input: CreateClinicInput): Promise<Clinic> {
 export interface TodayAppointment {
   appointmentId: string;
   scheduledStart: string;
-  /** booked (still to arrive), checked_in or completed. */
+  /** booked (still to arrive), checked_in or completed; on the desk's list also no_show or cancelled. */
   status: string;
   /** Where a checked-in patient is in the clinic; null otherwise. */
   visitStage: VisitStage | null;
@@ -90,6 +90,8 @@ export interface TodayAppointment {
   /** Whether "Send by email" on the token slip has somewhere to send. */
   patientHasEmail: boolean;
   patientEmail: string | null;
+  /** Messages only reach patients with an app account. */
+  patientHasAccount: boolean;
 }
 
 /** The practice's own notes on a patient (shared by its branches). */
@@ -882,6 +884,7 @@ export interface ScheduleDoctor {
   requiresApproval: boolean;
   /** Still bookable (not past, not taken, under the daily cap). */
   openSlots: Array<{ start: string; end: string }>;
+  visitTypes: VisitType[];
   breaks: Array<{ label: string; start: string; end: string }>;
   blocks: Array<{ startsAt: string; endsAt: string; reason: string }>;
 }
@@ -926,6 +929,23 @@ export async function staffCreateAppointment(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Book appointment");
+}
+
+/** The front desk's list for a day (YYYY-MM-DD, PKT): every status but unanswered requests. */
+export async function listDeskAppointments(clinicId: string, date: string): Promise<TodayAppointment[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments?date=${encodeURIComponent(date)}`);
+  return parseJsonOrThrow(res, "List desk appointments");
+}
+
+/** `message`: how "book again" went (out, held for quiet hours, in the app only, or no account to send to). */
+export async function markNoShow(
+  clinicId: string,
+  appointmentId: string,
+): Promise<{ message: "sent" | "held" | "app_only" | "none" }> {
+  const res = await authedFetch(`/clinics/${clinicId}/appointments/${encodeURIComponent(appointmentId)}/no-show`, {
+    method: "POST",
+  });
+  return parseJsonOrThrow(res, "Mark no-show");
 }
 
 export interface AppointmentRequest {

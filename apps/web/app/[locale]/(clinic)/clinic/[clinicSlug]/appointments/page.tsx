@@ -12,6 +12,7 @@ import {
   type ScheduleDoctor,
 } from "@/lib/api/clinic";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
+import { addDays } from "@/lib/add-days";
 import { clinicTodayIso, formatClinicTime } from "@/lib/format-time";
 import { can } from "@/lib/staff-access";
 import { Alert } from "@/components/ui/alert";
@@ -63,12 +64,6 @@ const CARD_TONE: Record<AppointmentStatus, string> = {
 
 const isDate = (value: unknown): value is string =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
-
-function addDays(date: string, days: number): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
 
 /** Minutes since midnight in Pakistan. */
 function pktMinutes(iso: string): number {

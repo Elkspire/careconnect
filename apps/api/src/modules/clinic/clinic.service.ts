@@ -23,6 +23,7 @@ import type {
 } from '@careconnect/validation';
 import {
   ROLE_PERMISSION_OFF_BY_DEFAULT,
+  type AppointmentStatus,
   type RecordType,
 } from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -1947,7 +1948,35 @@ export class ClinicService {
    * cancelled appointment would be actively misleading, not just noise).
    * A junior doctor only sees their assigned patients.
    */
-  async listToday(clinicId: string, callerId: string) {
+  listToday(clinicId: string, callerId: string) {
+    return this.listDay(clinicId, callerId, toClinicDateString(new Date()), [
+      'booked',
+      'checked_in',
+      'completed',
+    ]);
+  }
+
+  /**
+   * The front desk's appointments for a day, no-shows and cancellations
+   * included. Requests nobody has accepted yet aren't appointments: they're
+   * answered on the Schedule.
+   */
+  listDeskDay(clinicId: string, callerId: string, date: string) {
+    return this.listDay(clinicId, callerId, date, [
+      'booked',
+      'checked_in',
+      'completed',
+      'no_show',
+      'cancelled',
+    ]);
+  }
+
+  private async listDay(
+    clinicId: string,
+    callerId: string,
+    date: string,
+    statuses: AppointmentStatus[],
+  ) {
     const assignedOnly = await this.assignedOnly(
       clinicId,
       callerId,
@@ -1955,11 +1984,8 @@ export class ClinicService {
     );
     // The clinic's day (Asia/Karachi), not the database's UTC one: a 2 am
     // PKT visit belongs to today, not yesterday.
-    const startOfToday = clinicDateTime(
-      toClinicDateString(new Date()),
-      '00:00',
-    );
-    const startOfTomorrow = new Date(startOfToday.getTime() + DAY_MS);
+    const dayStart = clinicDateTime(date, '00:00');
+    const dayEnd = new Date(dayStart.getTime() + DAY_MS);
 
     const phone = await this.phoneFor(clinicId, callerId);
     const email = await this.emailFor(clinicId, callerId);
@@ -1999,6 +2025,8 @@ export class ClinicService {
         patientPhone: patients.phone,
         patientEmail: contactEmail,
         patientHasEmail: sql<boolean>`${contactEmail} is not null`,
+        // Messages go to app accounts only.
+        patientHasAccount: sql<boolean>`${authUsers.id} is not null`,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -2021,9 +2049,9 @@ export class ClinicService {
       .where(
         and(
           eq(appointments.clinicId, clinicId),
-          gte(appointments.scheduledStart, startOfToday),
-          lt(appointments.scheduledStart, startOfTomorrow),
-          inArray(appointments.status, ['booked', 'checked_in', 'completed']),
+          gte(appointments.scheduledStart, dayStart),
+          lt(appointments.scheduledStart, dayEnd),
+          inArray(appointments.status, statuses),
           assignedOnly,
         ),
       )

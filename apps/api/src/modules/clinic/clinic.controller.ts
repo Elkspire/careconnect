@@ -51,6 +51,7 @@ import {
   UpsertPractitionerClinicDto,
   UpdateQuietHoursDto,
 } from './clinic.dto';
+import { ScheduleDayQueryDto } from '../booking/booking.dto';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { AuditLogService } from '../audit/audit.service';
@@ -823,6 +824,17 @@ export class ClinicController {
     @Param('clinicId') clinicId: string,
   ) {
     return this.clinicService.listToday(clinicId, user.id);
+  }
+
+  /** The front desk's Appointments: one day (today or tomorrow there), every status. */
+  @Get(':clinicId/appointments')
+  @RequireStaffPermission('manageSchedule')
+  listDeskDay(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Query() query: ScheduleDayQueryDto,
+  ) {
+    return this.clinicService.listDeskDay(clinicId, user.id, query.date);
   }
 
   @Get(':clinicId/waitlist')

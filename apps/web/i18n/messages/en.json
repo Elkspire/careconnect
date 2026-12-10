@@ -1091,11 +1091,71 @@
       "replaced": "New link ready. Open it on the TV.",
       "failed": "Couldn’t get the link. Try again.",
       "loading": "Getting the link…"
+    },
+    "deskAppointments": {
+      "heading": "Appointments",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "show": "Show",
+      "filters": {
+        "all": "All",
+        "booked": "Not arrived",
+        "arrived": "Arrived",
+        "no_show": "No-show"
+      },
+      "late": "Late",
+      "actions": "Actions",
+      "cancel": "Cancel",
+      "bookAgain": "Book again",
+      "empty": "No appointments",
+      "noShowNote": "No-shows with an app account are sent a “book again” message with a booking link.",
+      "reminderNote": "Patients with an app account are reminded automatically the evening before.",
+      "noShow": {
+        "button": "No-show",
+        "title": "Mark {name} as a no-show?",
+        "submit": "Mark no-show",
+        "body": "They’re sent a message asking them to book again, with a link to the doctor’s open slots.",
+        "bodyNoAccount": "They have no app account, so no message can be sent. Call them, or use Book again when they ring.",
+        "changed": "This visit has changed: they may have checked in, moved it or cancelled. The list is up to date now.",
+        "result": {
+          "sent": "Marked as a no-show. “Book again” message sent.",
+          "held": "Marked as a no-show. The “book again” message goes out when quiet hours end.",
+          "app_only": "Marked as a no-show. “Book again” is in their app, but no SMS, WhatsApp or email went out, so you may want to call.",
+          "none": "Marked as a no-show. They have no app account, so no message was sent."
+        }
+      },
+      "phone": {
+        "title": "Phone booking",
+        "againTitle": "Book again · {name}",
+        "description": "For patients who call the clinic.",
+        "caller": "Caller",
+        "noMatch": "No one at this branch matches.",
+        "newCaller": "New caller",
+        "searchInstead": "Search instead",
+        "name": "Full name",
+        "mobile": "Mobile",
+        "email": "Email",
+        "emailHint": "Their sign-in: they’re emailed a link to set a password.",
+        "type": "Type",
+        "reason": "Reason (optional)",
+        "earlier": "Earlier days",
+        "later": "Later days",
+        "homeOnly": "This doctor only does home visits, which patients book themselves.",
+        "booked": "Booked {name} with {doctor}: {when}.",
+        "pickCaller": "Find the caller, or add them as a new caller.",
+        "nameRequired": "Enter the caller’s name.",
+        "phoneInvalid": "Enter a full mobile number, e.g. 0300 1234567.",
+        "emailInvalid": "Enter a valid email address.",
+        "registerFailed": "The caller couldn’t be registered. Check their details and try again.",
+        "alreadyPatient": "That email belongs to {name} ({mrn}), already a patient. They’re selected now: check it’s the caller, then book.",
+        "emailHasAccount": "This email already has a CareConnect account. Ask the caller to book in the app with it, or use another email."
+      }
     }
   },
   "notifications": {
     "heading": "Notifications",
-    "empty": "No notifications yet."
+    "empty": "No notifications yet.",
+    "bookAgain": "Book again"
   },
   "vault": {
     "heading": "My records",
@@ -1351,6 +1411,7 @@
     "title": "Front desk · {clinic}",
     "nav": {
       "queue": "Queue",
+      "appointments": "Appointments",
       "patients": "Patients",
       "clinic": "Clinic"
     }

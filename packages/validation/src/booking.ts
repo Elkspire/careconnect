@@ -151,6 +151,8 @@ export const staffCreateAppointmentSchema = z.object({
   familyMemberId: z.string().uuid().optional(),
   practitionerId: z.string().uuid(),
   scheduledStart: z.string().datetime(),
+  /** Left out: in-clinic. Home visits need an address, so patients book those. */
+  visitType: z.enum(VISIT_TYPE).exclude(["home"]).optional(),
   reason: visitReason,
 });
 export type StaffCreateAppointmentInput = z.infer<typeof staffCreateAppointmentSchema>;

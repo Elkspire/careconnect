@@ -90,6 +90,13 @@ export class AppointmentDelayedEvent {
   ) {}
 }
 
+/**
+ * How the "book again" message went: out by SMS, WhatsApp or email; held for
+ * quiet hours; only to their notifications in the app; or not at all (no app
+ * account).
+ */
+export type NoShowMessage = 'sent' | 'held' | 'app_only' | 'none';
+
 export class AppointmentNoShowEvent {
   constructor(public readonly appointment: AppointmentEventBase) {}
 }

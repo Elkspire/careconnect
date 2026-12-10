@@ -1,4 +1,4 @@
-import { LayoutGrid, Stethoscope, Users } from "lucide-react";
+import { CalendarDays, LayoutGrid, Stethoscope, Users } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
@@ -59,6 +59,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
       }}
       nav={[
         { href: base, label: t("nav.queue"), icon: <LayoutGrid aria-hidden className={icon} />, exact: true },
+        { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarDays aria-hidden className={icon} /> },
         { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
         {
           href: `/clinic/${clinicSlug}/today`,

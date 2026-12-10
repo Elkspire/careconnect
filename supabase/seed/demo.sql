@@ -369,8 +369,9 @@ from (values
 ) as v(id, reason)
 where a.id = v.id;
 
--- One of Dr. Hina's own visits today, and two patients' requests waiting
--- for the front desk (tomorrow 11:30 and the day after at 17:30, PKT).
+-- One of Dr. Hina's own visits today and two tomorrow, and two patients'
+-- requests waiting for the front desk (tomorrow 11:30 and the day after at
+-- 17:30, PKT).
 insert into public.appointments (
   id, patient_id, practitioner_id, branch_id, scheduled_start, scheduled_end,
   status, reason, booked_by_user_id, fee
@@ -386,7 +387,11 @@ lateral (values
    d.day_start + interval '1 day 11 hours 30 minutes', 'requested', 'Rash on both arms for a week', '22222222-2222-2222-2222-222222222222'),
   -- The demo patients have no sign-in of their own.
   ('eeeeeeee-0000-0000-0000-000000000011', 'dddddddd-0000-0000-0000-000000000005',
-   d.day_start + interval '2 days 17 hours 30 minutes', 'requested', 'Hair fall since September', null)
+   d.day_start + interval '2 days 17 hours 30 minutes', 'requested', 'Hair fall since September', null),
+  ('eeeeeeee-0000-0000-0000-000000000012', 'dddddddd-0000-0000-0000-000000000004',
+   d.day_start + interval '1 day 12 hours', 'booked', 'Acne treatment review', '33333333-3333-3333-3333-333333333333'),
+  ('eeeeeeee-0000-0000-0000-000000000013', 'dddddddd-0000-0000-0000-000000000001',
+   d.day_start + interval '1 day 12 hours 30 minutes', 'booked', 'Foot ulcer dressing', '33333333-3333-3333-3333-333333333333')
 ) as v(id, patient_id, start_at, status, reason, booked_by)
 on conflict do nothing;
 
