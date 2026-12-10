@@ -22,7 +22,7 @@ export interface TimelineItem {
   by?: string;
   href?: { to: string; label: string };
   recordId?: string;
-  /** A visit that didn't take place (cancelled, never confirmed, or still "booked"): not "Recent activity". */
+  /** A visit that didn't take place (cancelled, missed, never confirmed, or still "booked"): not "Recent activity". */
   didNotHappen?: boolean;
 }
 
@@ -69,7 +69,7 @@ export function timelineItems({
         (l): l is string => !!l,
       ),
       badge: { label: t(`patient.status.${v.status}`), tone: statusTone("appointment", v.status) },
-      didNotHappen: v.status === "cancelled" || v.status === "requested" || v.status === "booked",
+      didNotHappen: v.status !== "checked_in" && v.status !== "completed",
       // A visit that has its note links to it from the note's own entry. A
       // merged record's note may be missing only because this person can't see it.
       href:

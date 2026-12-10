@@ -86,7 +86,7 @@ export async function PatientRecord({
       ? [{ name: detail.familyMember.guardianFullName, note: t("clinic.panel.accountHolder"), href: guardianPath }]
       : detail.familyMembers.map((f) => ({
           name: f.fullName,
-          note: `${t("clinic.lastVisitLabel")}: ${formatClinicDay(f.lastVisit, locale)}`,
+          note: f.lastVisit ? `${t("clinic.lastVisitLabel")}: ${formatClinicDay(f.lastVisit, locale)}` : t("clinic.record.noVisits"),
           href: recordPath(clinicSlug, { patientId, familyMemberId: f.familyMemberId }),
         }));
 

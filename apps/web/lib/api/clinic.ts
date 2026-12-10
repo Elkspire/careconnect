@@ -196,7 +196,8 @@ export interface ClinicAppointmentSummary {
 export interface ClinicFamilyMemberSummary {
   familyMemberId: string;
   fullName: string;
-  lastVisit: string;
+  /** Null when they have only booked, cancelled or missed visits. */
+  lastVisit: string | null;
 }
 
 export interface ClinicPatientDetail extends MergeView {

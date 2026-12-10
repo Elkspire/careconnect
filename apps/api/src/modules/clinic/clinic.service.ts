@@ -115,6 +115,12 @@ export function formatVisitToken(
   return prefix ? `${prefix}-${number}` : number;
 }
 
+/** The latest visit they came to: not one booked, cancelled or missed. */
+const lastAttendedVisit =
+  sql<Date | null>`max(${appointments.scheduledStart}) filter (where ${appointments.status} in ('checked_in', 'completed'))`.mapWith(
+    appointments.scheduledStart,
+  );
+
 @Injectable()
 export class ClinicService {
   constructor(
@@ -888,7 +894,7 @@ export class ClinicService {
       .select({
         ...columns,
         familyMemberId: appointments.familyMemberId,
-        lastVisit: max(appointments.scheduledStart),
+        lastVisit: lastAttendedVisit,
       })
       .from(appointments)
       .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -1650,7 +1656,7 @@ export class ClinicService {
       .select({
         familyMemberId: familyMembers.id,
         fullName: familyMembers.fullName,
-        lastVisit: max(appointments.scheduledStart),
+        lastVisit: lastAttendedVisit,
       })
       .from(appointments)
       .innerJoin(
@@ -1882,21 +1888,31 @@ export class ClinicService {
         .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
         .where(atThisBranch)
         .orderBy(desc(vitals.createdAt)),
-      familyMemberId
-        ? this.getFamilyMemberRecords(
-            clinicId,
-            callerId,
-            patientId,
-            familyMemberId,
-          )
-        : this.getPatientRecords(clinicId, callerId, patientId),
+      Promise.all(subjects.map((s) => this.recordsOf(clinicId, callerId, s))),
     ]);
     const { notes, prescriptions } = await this.clinicalService.listForTimeline(
       callerId,
       clinicId,
       visits,
     );
-    return { notes, prescriptions, readings, records };
+    return { notes, prescriptions, readings, records: records.flat() };
+  }
+
+  /** One person's files, or none if the caller couldn't open them (a merged record not seen here, or not assigned to them). */
+  private async recordsOf(clinicId: string, callerId: string, s: Subject) {
+    try {
+      return await (s.familyMemberId
+        ? this.getFamilyMemberRecords(
+            clinicId,
+            callerId,
+            s.patientId,
+            s.familyMemberId,
+          )
+        : this.getPatientRecords(clinicId, callerId, s.patientId));
+    } catch (error) {
+      if (error instanceof NotFoundException) return [];
+      throw error;
+    }
   }
 
   async getRecordSignedUrl(
