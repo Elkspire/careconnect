@@ -37,7 +37,7 @@ export function Tabs({
               <Link
                 href={item.href}
                 aria-current={current ? "page" : undefined}
-                className={`tap-target -mb-px inline-flex items-center gap-1.5 border-b-2 px-0.5 text-sm font-semibold whitespace-nowrap no-underline transition-colors ${
+                className={`tap-target inline-flex items-center gap-1.5 border-b-2 px-0.5 text-sm font-semibold whitespace-nowrap no-underline transition-colors ${
                   current
                     ? "border-primary-600 text-primary-700"
                     : "border-transparent text-text-muted hover:text-text"
