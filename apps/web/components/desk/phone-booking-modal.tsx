@@ -34,7 +34,7 @@ const looksLikePhone = (query: string) => query.replace(/\D/g, "").length >= 4;
 /**
  * The plan's Phone booking: find the caller (or take a new one's details),
  * then doctor, visit type, day and slot. Also how a no-show is booked again,
- * with the patient and doctor already picked. Give it a new `key` each time
+ * with the patient, doctor and visit type already picked. Give it a new `key` each time
  * it opens.
  */
 export function PhoneBookingModal({
@@ -44,6 +44,7 @@ export function PhoneBookingModal({
   doctors,
   startPatient,
   startDoctorId,
+  startVisitType,
   today,
   action,
   search,
@@ -55,6 +56,7 @@ export function PhoneBookingModal({
   doctors: DeskDoctor[];
   startPatient?: PatientMatch;
   startDoctorId?: string;
+  startVisitType?: VisitType;
   today: string;
   action: (formData: FormData) => Promise<PhoneBookingResult>;
   search: (query: string) => Promise<PatientMatch[]>;
@@ -69,7 +71,7 @@ export function PhoneBookingModal({
   const [newCaller, setNewCaller] = useState<string | null>(null);
   const [doctor, setDoctor] = useState(doctors.find((d) => d.id === startDoctorId) ?? doctors[0]);
   const types = bookable(doctor);
-  const [chosenType, setChosenType] = useState<VisitType>("in_clinic");
+  const [chosenType, setChosenType] = useState<VisitType>(startVisitType ?? "in_clinic");
   const visitType = types.includes(chosenType) ? chosenType : types[0];
   const [from, setFrom] = useState(today);
   const [version, setVersion] = useState(0);

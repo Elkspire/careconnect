@@ -68,7 +68,12 @@ export async function proxy(request: NextRequest) {
     // next-intl's locale-aware router, which re-prepends the locale itself.
     // Storing the already-prefixed pathname here produced `/en/en/...` 404s.
     loginUrl.searchParams.set("next", pathWithoutLocale + request.nextUrl.search);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    // Keep the cookies set above: the link's language (/ur/...) and any session change.
+    for (const cookie of response.cookies.getAll()) {
+      redirect.cookies.set(cookie);
+    }
+    return redirect;
   }
 
   return response;
