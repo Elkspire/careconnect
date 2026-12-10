@@ -993,7 +993,7 @@ export async function addPatientAction(
   return { status: "success", message: result.alreadyPatient ? t("addedFromBranch", who) : t("added", who) };
 }
 
-/** Stars or unstars a patient on the list, for the signed-in staff member. */
+/** Stars or unstars a patient, on the list or their record, for the signed-in staff member. */
 export async function togglePatientFavoriteAction(
   locale: string,
   clinicSlug: string,
@@ -1005,7 +1005,7 @@ export async function togglePatientFavoriteAction(
     subjectFrom(formData.get("subject")),
     formData.get("favorite") === "1",
   );
-  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/patients`, "layout");
 }
 
 /** Saves the branch's quiet hours; unticking "enabled" turns them off. */

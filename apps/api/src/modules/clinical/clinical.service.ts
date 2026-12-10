@@ -29,11 +29,15 @@ import {
   practitioners,
   prescriptionItems,
 } from '../../common/database/schema';
+import { staffNameAt } from '../../common/database/staff-name';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import {
   EVENT_PRESCRIPTION_AWAITING_COSIGN,
   PrescriptionAwaitingCosignEvent,
 } from '../notifications/events';
+
+/** How much of a note the record's timeline shows; the rest is a click away. */
+const EXCERPT_LENGTH = 300;
 
 /**
  * Physically isolated: this is the only module that ever touches
@@ -377,6 +381,119 @@ export class ClinicalService {
       ...visit,
       prescriptionItems: itemsByNoteId.get(noteId) ?? [],
     }));
+  }
+
+  /**
+   * The notes and prescriptions of these visits, for the record's timeline
+   * (ClinicService has already checked the caller may open the record).
+   * Visits can also come from a duplicate record merged into it, so each
+   * person is checked again here, exactly as for opening the note itself.
+   */
+  async listForTimeline(
+    callerId: string,
+    clinicId: string,
+    visits: Array<{
+      appointmentId: string;
+      patientId: string;
+      familyMemberId: string | null;
+      practitionerId: string;
+    }>,
+  ) {
+    const people = new Map(
+      visits.map((v) => [`${v.patientId}:${v.familyMemberId ?? ''}`, v]),
+    );
+    const allowed = new Set<string>();
+    for (const [key, person] of people) {
+      if (
+        await this.isBranchClinicianFor(
+          callerId,
+          clinicId,
+          person.patientId,
+          person.familyMemberId,
+        )
+      ) {
+        allowed.add(key);
+      }
+    }
+    const appointmentIds = visits
+      .filter(
+        (v) =>
+          v.practitionerId === callerId ||
+          allowed.has(`${v.patientId}:${v.familyMemberId ?? ''}`),
+      )
+      .map((v) => v.appointmentId);
+    if (appointmentIds.length === 0) {
+      return { notes: [], prescriptions: [] };
+    }
+
+    const rows = await this.db
+      .select({
+        noteId: clinicalNotes.id,
+        appointmentId: clinicalNotes.appointmentId,
+        notes: clinicalNotes.notes,
+        diagnosis: clinicalNotes.diagnosis,
+        createdAt: clinicalNotes.createdAt,
+        authorName: staffNameAt(clinicId, clinicalNotes.createdBy),
+        prescribedByName: staffNameAt(clinicId, clinicalNotes.prescribedBy),
+        awaitingCosign: clinicalNotes.prescriptionAwaitingCosign,
+      })
+      .from(clinicalNotes)
+      .innerJoin(appointments, eq(appointments.id, clinicalNotes.appointmentId))
+      .where(
+        and(
+          eq(appointments.clinicId, clinicId),
+          inArray(clinicalNotes.appointmentId, appointmentIds),
+        ),
+      );
+    const items = rows.length
+      ? await this.db
+          .select({
+            clinicalNoteId: prescriptionItems.clinicalNoteId,
+            drugName: prescriptionItems.drugName,
+            dosage: prescriptionItems.dosage,
+            frequency: prescriptionItems.frequency,
+            duration: prescriptionItems.duration,
+            createdAt: prescriptionItems.createdAt,
+          })
+          .from(prescriptionItems)
+          .where(
+            inArray(
+              prescriptionItems.clinicalNoteId,
+              rows.map((r) => r.noteId),
+            ),
+          )
+          .orderBy(asc(prescriptionItems.sortOrder))
+      : [];
+
+    return {
+      notes: rows.map((r) => ({
+        appointmentId: r.appointmentId,
+        at: r.createdAt,
+        diagnosis: r.diagnosis,
+        excerpt:
+          r.notes.length > EXCERPT_LENGTH
+            ? `${r.notes.slice(0, EXCERPT_LENGTH).trimEnd()}…`
+            : r.notes,
+        authorName: r.authorName,
+      })),
+      prescriptions: rows.flatMap((r) => {
+        const own = items.filter((i) => i.clinicalNoteId === r.noteId);
+        if (own.length === 0) return [];
+        return {
+          appointmentId: r.appointmentId,
+          // Saving a prescription replaces its items, so this is when it was last written.
+          at: own[0]!.createdAt,
+          prescribedByName: r.prescribedByName,
+          awaitingCosign: r.awaitingCosign,
+          items: own.map(({ drugName, dosage, frequency, duration }) => ({
+            drugName,
+            dosage,
+            frequency,
+            duration,
+          })),
+        };
+      }),
+    };
   }
 
   /**

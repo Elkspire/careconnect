@@ -243,17 +243,11 @@
     "patientsHeading": "Mareez",
     "lastVisitLabel": "Aakhri visit",
     "backToPatients": "Mareezon par wapas",
-    "appointmentHistoryHeading": "Appointments ki history",
     "emailLabel": "Email",
     "genderLabel": "Jins",
     "dobLabel": "Tareekh-e-paidaish",
-    "viewClinicalNote": "Clinical note dekhein",
     "recordsHeading": "Records",
-    "medicalSummaryHeading": "Medical khulasa",
-    "noRecordsLinked": "Abhi tak koi record upload nahin hua.",
     "guardianLabel": "Sarparast",
-    "guardianPhoneLabel": "Sarparast ka phone",
-    "guardianEmailLabel": "Sarparast ki email",
     "familyMemberOfLabel": "{name} ke ghar ke fard",
     "staffHeading": "Staff",
     "invitePrompt": "Amle ke rukn ko email se madu karein. Inhein password banane ki email aayegi, phir woh isi email se sign in karenge. Doctor ya junior doctor ke liye pehle isi email se practitioner profile zaroori hai.",
@@ -604,7 +598,8 @@
         "prescription_cosign": "nuskha",
         "patient_care": "ilaaj ki tafseelat",
         "patient_identity": "CNIC / B-Form",
-        "patient_assignment": "junior doctor ke mareez"
+        "patient_assignment": "junior doctor ke mareez",
+        "patient_timeline": "record ki timeline"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1150,6 +1145,81 @@
         "alreadyPatient": "Yeh email {name} ({mrn}) ki hai jo pehle se mareez hain. Ab woh select hain: tasdeeq karein ke yehi caller hain, phir book karein.",
         "emailHasAccount": "Is email ka CareConnect account pehle se hai. Caller se kahein ke isi se app mein book karein, ya koi aur email dein."
       }
+    },
+    "record": {
+      "tabsLabel": "Mareez ka record",
+      "tabs": {
+        "overview": "Jaiza",
+        "timeline": "Timeline"
+      },
+      "gender": {
+        "male": "Mard",
+        "female": "Khatoon",
+        "other": "Deegar"
+      },
+      "allergy": "Allergy: {name}",
+      "noAllergiesOnFile": "Allergy ka koi indraj nahin",
+      "prefers": {
+        "ur": "Urdu pasand hai",
+        "ur-Latn": "Roman Urdu pasand hai"
+      },
+      "nextVisit": "Agla visit",
+      "noVisits": "Abhi koi visit nahin",
+      "relationshipNote": "Rishta: {relationship}",
+      "familyHeading": "Khandan",
+      "familyCount": "{count, plural, =0 {Yahan koi aur nahin aaya} one {Khandan ka # fard} other {Khandan ke # afraad}}",
+      "readings": {
+        "bloodPressure": "Blood pressure",
+        "pulse": "Dil ki dharkan",
+        "weight": "Wazan",
+        "temperature": "Temperature"
+      },
+      "flags": {
+        "high": "Zyada",
+        "low": "Kam",
+        "normal": "Normal"
+      },
+      "notMeasured": "Abhi naapa nahin gaya",
+      "staleReadings": "Taaza tareen readings {days} din purani hain. Agle visit par nayi lein.",
+      "recentHeading": "Haaliya sargarmi",
+      "seeAll": "Sab dekhein",
+      "historyHeading": "Tibbi tareekh",
+      "noneOnFile": "Koi indraj nahin",
+      "timelineHeading": "Mareez ki timeline",
+      "timelineEmpty": "Is record mein abhi kuch nahin.",
+      "filterLabel": "Dikhayein",
+      "filters": {
+        "all": "Sab",
+        "visit": "Visits",
+        "note": "Notes",
+        "prescription": "Nuskhe",
+        "record": "Records",
+        "reading": "Readings"
+      },
+      "kinds": {
+        "visit": "Visit",
+        "note": "Note",
+        "prescription": "Nuskha",
+        "record": "Record",
+        "reading": "Reading"
+      },
+      "showOlder": "Purane dikhayein ({count})",
+      "writeNote": "Note likhein",
+      "openNote": "Note kholein",
+      "openPrescription": "Nuskha kholein",
+      "openFile": "File kholein",
+      "noDiagnosis": "Clinical note",
+      "medicines": "{count, plural, one {# dawa} other {# dawaiyan}}",
+      "awaitingCosign": "Tauseeq ka intezar",
+      "writtenBy": "{name} ne likha",
+      "prescribedBy": "{name} ne tajweez kiya",
+      "measuredBy": "{name} ne naapa",
+      "addedByClinic": "Clinic ne shamil kiya",
+      "addedByPatient": "Mareez ne upload kiya",
+      "bpValue": "BP {value}",
+      "pulseValue": "{value} bpm",
+      "weightValue": "{value} kg",
+      "temperatureValue": "{value} °F"
     }
   },
   "notifications": {

@@ -1,0 +1,199 @@
+import { ArrowLeft } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
+import {
+  getFamilyMemberMedicalSummary,
+  getPatientMedicalSummary,
+  getPatientTimeline,
+  type ClinicFamilyMemberDetail,
+  type ClinicPatientDetail,
+} from "@/lib/api/clinic";
+import { unlessRefused, type AuditNoticeKind } from "@/lib/api/audit";
+import type { resolveClinicStaffBySlug } from "@/lib/api/me";
+import { formatClinicDay } from "@/lib/format-time";
+import { ageInYears } from "@/lib/patient-display";
+import { recordPath } from "@/lib/record-path";
+import { can } from "@/lib/staff-access";
+import { upsertClinicMedicalSummaryAction, viewClinicRecordAction } from "@/app/[locale]/(clinic)/actions";
+import { AuditNotice } from "@/components/audit-notice";
+import { MergeNotices } from "@/components/duplicate-actions";
+import { MedicalSummaryModal } from "@/components/medical-summary-modal";
+import { Tabs } from "@/components/ui/tabs";
+import { RecordHeader, type RecordPerson } from "./record-header";
+import { RecordOverview } from "./record-overview";
+import { RecordTimeline } from "./record-timeline";
+import { timelineItems } from "./timeline-items";
+
+type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
+
+/**
+ * A patient's or family member's record at the clinic: the header, then
+ * Overview or Timeline (?tab=timeline). Notes, readings, prescriptions,
+ * records and the medical summary come with viewRecords (a receptionist
+ * only once the owner switches it on); without it, just who they are and
+ * their visits.
+ */
+export async function PatientRecord({
+  locale,
+  clinicSlug,
+  staffCtx,
+  detail,
+  patientId,
+  tab,
+  notice,
+}: {
+  locale: string;
+  clinicSlug: string;
+  staffCtx: StaffContext;
+  detail: ClinicPatientDetail | ClinicFamilyMemberDetail;
+  patientId: string;
+  tab: "overview" | "timeline";
+  notice: AuditNoticeKind | undefined;
+}) {
+  const t = await getTranslations();
+  const clinicId = staffCtx.clinicId;
+  const canViewClinical = can(staffCtx, "viewRecords");
+  const canEditClinical = can(staffCtx, "editRecords");
+  const member = "familyMember" in detail ? detail.familyMember : null;
+  const familyMemberId = member?.familyMemberId;
+
+  const clinical = canViewClinical
+    ? await unlessRefused(
+        Promise.all([
+          getPatientTimeline(clinicId, patientId, familyMemberId),
+          familyMemberId
+            ? getFamilyMemberMedicalSummary(clinicId, patientId, familyMemberId)
+            : getPatientMedicalSummary(clinicId, patientId),
+        ]),
+      )
+    : null;
+  const [timeline, summary] = clinical ?? [null, null];
+  // The API couldn't record the access, so it showed us nothing.
+  const refused = canViewClinical && !clinical;
+
+  const person: RecordPerson =
+    "familyMember" in detail
+      ? {
+          ...detail.familyMember,
+          phone: detail.familyMember.guardianPhone,
+          email: detail.familyMember.guardianEmail,
+          city: detail.familyMember.guardianCity,
+        }
+      : detail.patient;
+  const guardianPath = recordPath(clinicSlug, { patientId, familyMemberId: null });
+  const family =
+    "familyMember" in detail
+      ? [{ name: detail.familyMember.guardianFullName, note: t("clinic.panel.accountHolder"), href: guardianPath }]
+      : detail.familyMembers.map((f) => ({
+          name: f.fullName,
+          note: `${t("clinic.lastVisitLabel")}: ${formatClinicDay(f.lastVisit, locale)}`,
+          href: recordPath(clinicSlug, { patientId, familyMemberId: f.familyMemberId }),
+        }));
+
+  const age = ageInYears(person.dob);
+  const flagReadings = age !== null && age >= 18;
+  const items = timelineItems({
+    t,
+    locale,
+    clinicSlug,
+    visits: detail.appointments,
+    timeline,
+    flagReadings,
+    canWriteNotes: canEditClinical,
+  });
+  const path = recordPath(clinicSlug, { patientId, familyMemberId: familyMemberId ?? null });
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Link
+        href={`/clinic/${clinicSlug}/patients`}
+        className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary-700 hover:text-primary-800"
+      >
+        <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+        {t("clinic.backToPatients")}
+      </Link>
+
+      <RecordHeader
+        locale={locale}
+        clinicSlug={clinicSlug}
+        clinicId={clinicId}
+        patientId={patientId}
+        familyMemberId={familyMemberId}
+        person={person}
+        guardian={
+          member && {
+            name: member.guardianFullName,
+            relationship: t(`patient.relationship.${member.relationship}` as "patient.relationship.spouse"),
+            href: guardianPath,
+          }
+        }
+        familyCount={family.length}
+        care={detail.care}
+        favorite={detail.favorite}
+        visits={detail.appointments}
+        // Undefined: not theirs to see. Null: nothing on file yet.
+        summary={clinical ? summary : undefined}
+        canEditCare={canEditClinical}
+        canEditIdentity={canEditClinical || can(staffCtx, "manageSchedule")}
+      />
+
+      {notice === "saved" && <AuditNotice kind="saved" />}
+      {(refused || notice === "refused") && <AuditNotice kind="refused" />}
+      <MergeNotices
+        locale={locale}
+        clinicSlug={clinicSlug}
+        clinicId={clinicId}
+        self={{
+          patientId,
+          familyMemberId: familyMemberId ?? null,
+          fullName: person.fullName,
+          mrn: person.mrn,
+          nationalId: person.nationalId,
+          dob: person.dob,
+          phone: person.phone,
+          email: person.email,
+        }}
+        view={detail}
+        canMerge={can(staffCtx, "manageSchedule") || canEditClinical}
+      />
+
+      <div>
+        <Tabs
+          label={t("clinic.record.tabsLabel")}
+          active={tab}
+          items={[
+            { key: "overview", label: t("clinic.record.tabs.overview"), href: path },
+            { key: "timeline", label: t("clinic.record.tabs.timeline"), href: `${path}?tab=timeline` },
+          ]}
+        />
+        {tab === "timeline" ? (
+          <RecordTimeline
+            items={items}
+            viewRecord={viewClinicRecordAction.bind(null, clinicSlug, clinicId, patientId, familyMemberId)}
+          />
+        ) : (
+          <RecordOverview
+            locale={locale}
+            timeline={timeline}
+            summary={summary}
+            items={items}
+            flagReadings={flagReadings}
+            timelineHref={`${path}?tab=timeline`}
+            family={family}
+            editSummary={
+              clinical &&
+              canEditClinical && (
+                <MedicalSummaryModal
+                  summary={summary}
+                  action={upsertClinicMedicalSummaryAction.bind(null, locale, clinicSlug, clinicId, patientId)}
+                  familyMemberId={familyMemberId}
+                  subjectName={person.fullName}
+                />
+              )
+            }
+          />
+        )}
+      </div>
+    </div>
+  );
+}

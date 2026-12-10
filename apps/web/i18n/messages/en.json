@@ -243,17 +243,11 @@
     "patientsHeading": "Patients",
     "lastVisitLabel": "Last visit",
     "backToPatients": "Back to patients",
-    "appointmentHistoryHeading": "Appointment history",
     "emailLabel": "Email",
     "genderLabel": "Gender",
     "dobLabel": "Date of birth",
-    "viewClinicalNote": "View clinical note",
     "recordsHeading": "Records",
-    "medicalSummaryHeading": "Medical summary",
-    "noRecordsLinked": "No records uploaded yet.",
     "guardianLabel": "Guardian",
-    "guardianPhoneLabel": "Guardian's phone",
-    "guardianEmailLabel": "Guardian's email",
     "familyMemberOfLabel": "Family member of {name}",
     "staffHeading": "Staff",
     "invitePrompt": "Invite a team member by email. They get an email to set a password, then sign in to CareConnect with that email. A doctor or junior doctor needs a practitioner profile with the same email first.",
@@ -604,7 +598,8 @@
         "prescription_cosign": "prescription",
         "patient_care": "care details",
         "patient_identity": "CNIC / B-Form",
-        "patient_assignment": "junior doctor's patients"
+        "patient_assignment": "junior doctor's patients",
+        "patient_timeline": "record timeline"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1150,6 +1145,81 @@
         "alreadyPatient": "That email belongs to {name} ({mrn}), already a patient. They’re selected now: check it’s the caller, then book.",
         "emailHasAccount": "This email already has a CareConnect account. Ask the caller to book in the app with it, or use another email."
       }
+    },
+    "record": {
+      "tabsLabel": "Patient record",
+      "tabs": {
+        "overview": "Overview",
+        "timeline": "Timeline"
+      },
+      "gender": {
+        "male": "Male",
+        "female": "Female",
+        "other": "Other"
+      },
+      "allergy": "Allergy: {name}",
+      "noAllergiesOnFile": "No allergies on file",
+      "prefers": {
+        "ur": "Prefers Urdu",
+        "ur-Latn": "Prefers Roman Urdu"
+      },
+      "nextVisit": "Next visit",
+      "noVisits": "No visits yet",
+      "relationshipNote": "Relationship: {relationship}",
+      "familyHeading": "Family",
+      "familyCount": "{count, plural, =0 {No one else seen here} one {# family member} other {# family members}}",
+      "readings": {
+        "bloodPressure": "Blood pressure",
+        "pulse": "Heart rate",
+        "weight": "Weight",
+        "temperature": "Temperature"
+      },
+      "flags": {
+        "high": "High",
+        "low": "Low",
+        "normal": "Normal"
+      },
+      "notMeasured": "Not measured yet",
+      "staleReadings": "The latest readings are {days} days old. Take new ones at the next visit.",
+      "recentHeading": "Recent activity",
+      "seeAll": "See all",
+      "historyHeading": "Medical history",
+      "noneOnFile": "None on file",
+      "timelineHeading": "Patient timeline",
+      "timelineEmpty": "Nothing on this record yet.",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "visit": "Visits",
+        "note": "Notes",
+        "prescription": "Prescriptions",
+        "record": "Records",
+        "reading": "Readings"
+      },
+      "kinds": {
+        "visit": "Visit",
+        "note": "Note",
+        "prescription": "Prescription",
+        "record": "Record",
+        "reading": "Reading"
+      },
+      "showOlder": "Show older ({count})",
+      "writeNote": "Write note",
+      "openNote": "Open note",
+      "openPrescription": "Open prescription",
+      "openFile": "Open file",
+      "noDiagnosis": "Clinical note",
+      "medicines": "{count, plural, one {# medicine} other {# medicines}}",
+      "awaitingCosign": "Awaiting co-sign",
+      "writtenBy": "Written by {name}",
+      "prescribedBy": "Prescribed by {name}",
+      "measuredBy": "Measured by {name}",
+      "addedByClinic": "Added by the clinic",
+      "addedByPatient": "Uploaded by the patient",
+      "bpValue": "BP {value}",
+      "pulseValue": "{value} bpm",
+      "weightValue": "{value} kg",
+      "temperatureValue": "{value} °F"
     }
   },
   "notifications": {

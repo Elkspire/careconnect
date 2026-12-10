@@ -202,6 +202,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`PUT ${PATIENT}/identity`]: 'manageSchedule | editRecords',
   [`PUT ${FAMILY}/identity`]: 'manageSchedule | editRecords',
 
+  [`GET ${PATIENT}/timeline`]: VIEW,
+  [`GET ${FAMILY}/timeline`]: VIEW,
   [`GET ${PATIENT}/records`]: VIEW,
   [`GET ${FAMILY}/records`]: VIEW,
   [`GET ${C}/records/:recordId/signed-url`]: VIEW,
@@ -240,6 +242,8 @@ const reachableBy = (role: keyof typeof ROLE_PERMISSION_CEILING) =>
 
 /** Route -> what it leaves in the audit log. */
 const AUDITED_ROUTES: Record<string, string> = {
+  [`GET ${PATIENT}/timeline`]: 'view patient_timeline',
+  [`GET ${FAMILY}/timeline`]: 'view patient_timeline',
   [`GET ${PATIENT}/records`]: 'view patient_record',
   [`GET ${FAMILY}/records`]: 'view patient_record',
   [`GET ${C}/records/:recordId/signed-url`]: 'view patient_record',
