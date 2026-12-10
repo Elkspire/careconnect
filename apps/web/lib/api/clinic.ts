@@ -186,6 +186,9 @@ export interface ClinicAppointmentSummary {
   appointmentId: string;
   scheduledStart: string;
   status: string;
+  visitType: VisitType;
+  reason: string | null;
+  practitionerName: string;
   /** Set when the visit came from a record merged into this one: that record's MRN. */
   fromMrn?: string | null;
 }
@@ -208,8 +211,11 @@ export interface ClinicPatientDetail extends MergeView {
     email: string | null;
     gender: string | null;
     dob: string | null;
+    preferredLanguage: string;
   };
   care: PatientCare;
+  /** Starred by the signed-in staff member. */
+  favorite: boolean;
   appointments: ClinicAppointmentSummary[];
   familyMembers: ClinicFamilyMemberSummary[];
 }
@@ -229,8 +235,11 @@ export interface ClinicFamilyMemberDetail extends MergeView {
     guardianFullName: string;
     guardianPhone: string | null;
     guardianEmail: string | null;
+    /** The account holder's. */
+    preferredLanguage: string;
   };
   care: PatientCare;
+  favorite: boolean;
   appointments: ClinicAppointmentSummary[];
 }
 
@@ -238,6 +247,7 @@ export interface ClinicRecord {
   id: string;
   fileName: string;
   recordType: string;
+  source: "patient_upload" | "clinic_push";
   mimeType: string;
   linkedAppointmentId: string | null;
   createdAt: string;
@@ -553,23 +563,52 @@ export async function getClinicFamilyMemberDetail(
   return parseJsonOrThrow(res, "Get clinic family member detail");
 }
 
-export async function listPatientRecords(
-  clinicId: string,
-  patientId: string,
-): Promise<ClinicRecord[]> {
-  const res = await authedFetch(`/clinics/${clinicId}/patients/${patientId}/records`);
-  return parseJsonOrThrow(res, "List patient records");
+export interface TimelineReading {
+  appointmentId: string;
+  at: string;
+  systolicMmhg: number | null;
+  diastolicMmhg: number | null;
+  pulseBpm: number | null;
+  weightKg: string | number | null;
+  temperatureF: string | number | null;
+  recordedByName: string | null;
 }
 
-export async function listFamilyMemberRecords(
+/** A record's notes, prescriptions, readings and files; its visits come with the patient's details. */
+export interface PatientTimeline {
+  notes: Array<{
+    appointmentId: string;
+    at: string;
+    diagnosis: string | null;
+    /** The start of the note. */
+    excerpt: string;
+    authorName: string | null;
+  }>;
+  prescriptions: Array<{
+    appointmentId: string;
+    at: string;
+    prescribedByName: string | null;
+    awaitingCosign: boolean;
+    items: Array<{
+      drugName: string;
+      dosage: string | null;
+      frequency: string | null;
+      duration: string | null;
+    }>;
+  }>;
+  /** Newest first. */
+  readings: TimelineReading[];
+  records: ClinicRecord[];
+}
+
+/** viewRecords; audited as a view. */
+export async function getPatientTimeline(
   clinicId: string,
   patientId: string,
-  familyMemberId: string,
-): Promise<ClinicRecord[]> {
-  const res = await authedFetch(
-    `/clinics/${clinicId}/patients/${patientId}/family/${familyMemberId}/records`,
-  );
-  return parseJsonOrThrow(res, "List family member records");
+  familyMemberId?: string,
+): Promise<PatientTimeline> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/timeline`);
+  return parseJsonOrThrow(res, "Get patient timeline");
 }
 
 export async function getClinicRecordSignedUrl(

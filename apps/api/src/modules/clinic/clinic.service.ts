@@ -81,6 +81,8 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
+import { staffNameAt } from '../../common/database/staff-name';
+import { ClinicalService } from '../clinical/clinical.service';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { doctorDelayMinutes } from './doctor-status.service';
@@ -125,6 +127,7 @@ export class ClinicService {
     private readonly patientCare: PatientCareService,
     private readonly patientMerges: PatientMergeService,
     private readonly notifications: NotificationDispatcher,
+    private readonly clinicalService: ClinicalService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -363,6 +366,40 @@ export class ClinicService {
     return (
       !!hasVisited ||
       this.registeredHere(clinicId, subject.patientId, subject.familyMemberId)
+    );
+  }
+
+  /** One person's visits at this branch, newest first, with those of records merged into theirs. */
+  private async visitsOf(clinicId: string, subject: Subject) {
+    const subjects = await this.withMergedRecords(clinicId, subject);
+    const visits = await this.db
+      .select({
+        appointmentId: appointments.id,
+        scheduledStart: appointments.scheduledStart,
+        status: appointments.status,
+        visitType: appointments.visitType,
+        reason: appointments.reason,
+        practitionerName: practitioners.fullName,
+        patientId: appointments.patientId,
+        familyMemberId: appointments.familyMemberId,
+      })
+      .from(appointments)
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .where(
+        and(
+          eq(appointments.clinicId, clinicId),
+          or(...subjects.map((s) => this.isSubject(s))),
+        ),
+      )
+      .orderBy(desc(appointments.scheduledStart));
+    return this.labelMergedVisits(
+      clinicId,
+      subject.patientId,
+      subject.familyMemberId,
+      visits,
     );
   }
 
@@ -1118,6 +1155,17 @@ export class ClinicService {
     return new Set(rows.map((r) => careKey(r)));
   }
 
+  private async isFavorite(
+    clinicId: string,
+    callerId: string,
+    subject: Subject,
+  ): Promise<boolean> {
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    return (await this.favoritesOf(organisationId, callerId)).has(
+      careKey(subject),
+    );
+  }
+
   /** Stars or unstars a patient for the caller. */
   async setFavorite(
     clinicId: string,
@@ -1588,6 +1636,7 @@ export class ClinicService {
         email: contactEmail,
         gender: patients.gender,
         dob: patients.dob,
+        preferredLanguage: patients.preferredLanguage,
       })
       .from(patients)
       .leftJoin(authUsers, eq(authUsers.id, patients.id))
@@ -1596,27 +1645,6 @@ export class ClinicService {
     if (!patient) {
       throw new NotFoundException('Patient not found at this clinic');
     }
-
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId: null,
-    });
-    const history = await this.db
-      .select({
-        appointmentId: appointments.id,
-        scheduledStart: appointments.scheduledStart,
-        status: appointments.status,
-        patientId: appointments.patientId,
-        familyMemberId: appointments.familyMemberId,
-      })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
-        ),
-      )
-      .orderBy(desc(appointments.scheduledStart));
 
     const familyMembersAtClinic = await this.db
       .select({
@@ -1639,11 +1667,13 @@ export class ClinicService {
       .groupBy(familyMembers.id, familyMembers.fullName)
       .orderBy(desc(max(appointments.scheduledStart)));
 
-    const [phone, nationalId, care, email] = await Promise.all([
+    const subject = { patientId, familyMemberId: null };
+    const [phone, nationalId, care, email, favorite] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
-      this.patientCare.careOf(clinicId, { patientId, familyMemberId: null }),
+      this.patientCare.careOf(clinicId, subject),
       this.emailFor(clinicId, callerId),
+      this.isFavorite(clinicId, callerId, subject),
     ]);
     return {
       patient: {
@@ -1653,16 +1683,9 @@ export class ClinicService {
         nationalId: nationalId(patient.nationalId),
       },
       care,
-      ...(await this.mergeView(clinicId, callerId, {
-        patientId,
-        familyMemberId: null,
-      })),
-      appointments: await this.labelMergedVisits(
-        clinicId,
-        patientId,
-        null,
-        history,
-      ),
+      favorite,
+      ...(await this.mergeView(clinicId, callerId, subject)),
+      appointments: await this.visitsOf(clinicId, subject),
       familyMembers: familyMembersAtClinic,
     };
   }
@@ -1701,17 +1724,11 @@ export class ClinicService {
         guardianFullName: patients.fullName,
         guardianPhone: patients.phone,
         guardianEmail: contactEmail,
+        preferredLanguage: patients.preferredLanguage,
       })
       .from(familyMembers)
       .innerJoin(patients, eq(patients.id, familyMembers.patientId))
       .leftJoin(authUsers, eq(authUsers.id, patients.id))
-      .innerJoin(
-        appointments,
-        and(
-          eq(appointments.familyMemberId, familyMembers.id),
-          eq(appointments.clinicId, clinicId),
-        ),
-      )
       .where(
         and(
           eq(familyMembers.id, familyMemberId),
@@ -1723,32 +1740,13 @@ export class ClinicService {
       throw new NotFoundException('Family member not found at this clinic');
     }
 
-    const subjects = await this.withMergedRecords(clinicId, {
-      patientId,
-      familyMemberId,
-    });
-    const history = await this.db
-      .select({
-        appointmentId: appointments.id,
-        scheduledStart: appointments.scheduledStart,
-        status: appointments.status,
-        patientId: appointments.patientId,
-        familyMemberId: appointments.familyMemberId,
-      })
-      .from(appointments)
-      .where(
-        and(
-          eq(appointments.clinicId, clinicId),
-          or(...subjects.map((s) => this.isSubject(s))),
-        ),
-      )
-      .orderBy(desc(appointments.scheduledStart));
-
-    const [phone, nationalId, care, email] = await Promise.all([
+    const subject = { patientId, familyMemberId };
+    const [phone, nationalId, care, email, favorite] = await Promise.all([
       this.phoneFor(clinicId, callerId),
       this.nationalIdFor(clinicId, callerId),
-      this.patientCare.careOf(clinicId, { patientId, familyMemberId }),
+      this.patientCare.careOf(clinicId, subject),
       this.emailFor(clinicId, callerId),
+      this.isFavorite(clinicId, callerId, subject),
     ]);
     return {
       familyMember: {
@@ -1758,16 +1756,9 @@ export class ClinicService {
         nationalId: nationalId(familyMember.nationalId),
       },
       care,
-      ...(await this.mergeView(clinicId, callerId, {
-        patientId,
-        familyMemberId,
-      })),
-      appointments: await this.labelMergedVisits(
-        clinicId,
-        patientId,
-        familyMemberId,
-        history,
-      ),
+      favorite,
+      ...(await this.mergeView(clinicId, callerId, subject)),
+      appointments: await this.visitsOf(clinicId, subject),
     };
   }
 
@@ -1791,6 +1782,7 @@ export class ClinicService {
         id: patientRecords.id,
         fileName: patientRecords.fileName,
         recordType: patientRecords.recordType,
+        source: patientRecords.source,
         mimeType: patientRecords.mimeType,
         linkedAppointmentId: patientRecords.linkedAppointmentId,
         createdAt: patientRecords.createdAt,
@@ -1823,6 +1815,7 @@ export class ClinicService {
         id: patientRecords.id,
         fileName: patientRecords.fileName,
         recordType: patientRecords.recordType,
+        source: patientRecords.source,
         mimeType: patientRecords.mimeType,
         linkedAppointmentId: patientRecords.linkedAppointmentId,
         createdAt: patientRecords.createdAt,
@@ -1835,6 +1828,75 @@ export class ClinicService {
         ),
       )
       .orderBy(desc(patientRecords.createdAt));
+  }
+
+  /**
+   * The clinical half of a record's timeline: notes, prescriptions and
+   * readings from this branch's visits (a merged record's too, like the
+   * visit list), and the patient's own records. The visits themselves come
+   * with the patient's details, which the front desk sees without
+   * viewRecords.
+   */
+  async getTimeline(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId?: string,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
+    const atThisBranch = and(
+      eq(appointments.clinicId, clinicId),
+      or(...subjects.map((s) => this.isSubject(s))),
+    );
+    const [visits, readings, records] = await Promise.all([
+      this.db
+        .select({
+          appointmentId: appointments.id,
+          patientId: appointments.patientId,
+          familyMemberId: appointments.familyMemberId,
+          practitionerId: appointments.practitionerId,
+        })
+        .from(appointments)
+        .where(atThisBranch),
+      this.db
+        .select({
+          appointmentId: vitals.appointmentId,
+          at: vitals.createdAt,
+          systolicMmhg: vitals.systolicMmhg,
+          diastolicMmhg: vitals.diastolicMmhg,
+          pulseBpm: vitals.pulseBpm,
+          weightKg: vitals.weightKg,
+          temperatureF: vitals.temperatureF,
+          recordedByName: staffNameAt(clinicId, vitals.recordedBy),
+        })
+        .from(vitals)
+        .innerJoin(appointments, eq(appointments.id, vitals.appointmentId))
+        .where(atThisBranch)
+        .orderBy(desc(vitals.createdAt)),
+      familyMemberId
+        ? this.getFamilyMemberRecords(
+            clinicId,
+            callerId,
+            patientId,
+            familyMemberId,
+          )
+        : this.getPatientRecords(clinicId, callerId, patientId),
+    ]);
+    const { notes, prescriptions } = await this.clinicalService.listForTimeline(
+      callerId,
+      clinicId,
+      visits,
+    );
+    return { notes, prescriptions, readings, records };
   }
 
   async getRecordSignedUrl(

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ClinicalModule } from '../clinical/clinical.module';
 import { MedicalSummaryModule } from '../medical-summary/medical-summary.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { VaultModule } from '../vault/vault.module';
@@ -14,7 +15,12 @@ import { WaitingRoomController } from './waiting-room.controller';
 import { WaitingRoomService } from './waiting-room.service';
 
 @Module({
-  imports: [VaultModule, MedicalSummaryModule, NotificationsModule],
+  imports: [
+    VaultModule,
+    MedicalSummaryModule,
+    NotificationsModule,
+    ClinicalModule,
+  ],
   controllers: [ClinicController, WaitingRoomController],
   providers: [
     ClinicService,

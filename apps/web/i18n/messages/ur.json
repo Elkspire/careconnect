@@ -243,17 +243,11 @@
     "patientsHeading": "مریض",
     "lastVisitLabel": "آخری وزٹ",
     "backToPatients": "مریضوں کی فہرست پر واپس جائیں",
-    "appointmentHistoryHeading": "ملاقات کی تاریخ",
     "emailLabel": "ای میل",
     "genderLabel": "جنس",
     "dobLabel": "تاریخ پیدائش",
-    "viewClinicalNote": "طبی نوٹ دیکھیں",
     "recordsHeading": "ریکارڈز",
-    "medicalSummaryHeading": "طبی خلاصہ",
-    "noRecordsLinked": "ابھی تک کوئی ریکارڈ اپ لوڈ نہیں کیا گیا۔",
     "guardianLabel": "سرپرست",
-    "guardianPhoneLabel": "سرپرست کا فون نمبر",
-    "guardianEmailLabel": "سرپرست کی ای میل",
     "familyMemberOfLabel": "{name} کے خاندان کا فرد",
     "staffHeading": "عملہ",
     "invitePrompt": "عملے کے رکن کو ای میل سے مدعو کریں۔ انہیں پاس ورڈ بنانے کی ای میل آئے گی، پھر وہ اسی ای میل سے سائن اِن کریں گے۔ ڈاکٹر یا جونیئر ڈاکٹر کے لیے پہلے اسی ای میل سے پریکٹیشنر پروفائل ضروری ہے۔",
@@ -604,7 +598,8 @@
         "prescription_cosign": "نسخہ",
         "patient_care": "علاج کی تفصیلات",
         "patient_identity": "شناختی کارڈ / ب-فارم",
-        "patient_assignment": "جونیئر ڈاکٹر کے مریض"
+        "patient_assignment": "جونیئر ڈاکٹر کے مریض",
+        "patient_timeline": "ریکارڈ کی ٹائم لائن"
       }
     },
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
@@ -1150,6 +1145,81 @@
         "alreadyPatient": "یہ ای میل {name} ({mrn}) کی ہے جو پہلے سے مریض ہیں۔ اب وہ منتخب ہیں: تصدیق کریں کہ یہی کال کر رہے ہیں، پھر بک کریں۔",
         "emailHasAccount": "اس ای میل کا کیئر کنیکٹ اکاؤنٹ پہلے سے ہے۔ کالر سے کہیں کہ اسی سے ایپ میں بک کریں، یا کوئی اور ای میل دیں۔"
       }
+    },
+    "record": {
+      "tabsLabel": "مریض کا ریکارڈ",
+      "tabs": {
+        "overview": "جائزہ",
+        "timeline": "ٹائم لائن"
+      },
+      "gender": {
+        "male": "مرد",
+        "female": "خاتون",
+        "other": "دیگر"
+      },
+      "allergy": "الرجی: {name}",
+      "noAllergiesOnFile": "الرجی کا کوئی اندراج نہیں",
+      "prefers": {
+        "ur": "اردو پسند ہے",
+        "ur-Latn": "رومن اردو پسند ہے"
+      },
+      "nextVisit": "اگلا وزٹ",
+      "noVisits": "ابھی کوئی وزٹ نہیں",
+      "relationshipNote": "رشتہ: {relationship}",
+      "familyHeading": "خاندان",
+      "familyCount": "{count, plural, =0 {یہاں کوئی اور نہیں آیا} one {خاندان کا # فرد} other {خاندان کے # افراد}}",
+      "readings": {
+        "bloodPressure": "بلڈ پریشر",
+        "pulse": "دل کی دھڑکن",
+        "weight": "وزن",
+        "temperature": "درجہ حرارت"
+      },
+      "flags": {
+        "high": "زیادہ",
+        "low": "کم",
+        "normal": "نارمل"
+      },
+      "notMeasured": "ابھی ناپا نہیں گیا",
+      "staleReadings": "تازہ ترین ریڈنگز {days} دن پرانی ہیں۔ اگلے وزٹ پر نئی لیں۔",
+      "recentHeading": "حالیہ سرگرمی",
+      "seeAll": "سب دیکھیں",
+      "historyHeading": "طبی تاریخ",
+      "noneOnFile": "کوئی اندراج نہیں",
+      "timelineHeading": "مریض کی ٹائم لائن",
+      "timelineEmpty": "اس ریکارڈ میں ابھی کچھ نہیں۔",
+      "filterLabel": "دکھائیں",
+      "filters": {
+        "all": "سب",
+        "visit": "وزٹس",
+        "note": "نوٹس",
+        "prescription": "نسخے",
+        "record": "ریکارڈز",
+        "reading": "ریڈنگز"
+      },
+      "kinds": {
+        "visit": "وزٹ",
+        "note": "نوٹ",
+        "prescription": "نسخہ",
+        "record": "ریکارڈ",
+        "reading": "ریڈنگ"
+      },
+      "showOlder": "پرانے دکھائیں ({count})",
+      "writeNote": "نوٹ لکھیں",
+      "openNote": "نوٹ کھولیں",
+      "openPrescription": "نسخہ کھولیں",
+      "openFile": "فائل کھولیں",
+      "noDiagnosis": "طبی نوٹ",
+      "medicines": "{count, plural, one {# دوا} other {# ادویات}}",
+      "awaitingCosign": "توثیق کا انتظار",
+      "writtenBy": "{name} نے لکھا",
+      "prescribedBy": "{name} نے تجویز کیا",
+      "measuredBy": "{name} نے ناپا",
+      "addedByClinic": "کلینک نے شامل کیا",
+      "addedByPatient": "مریض نے اپ لوڈ کیا",
+      "bpValue": "بلڈ پریشر {value}",
+      "pulseValue": "{value} bpm",
+      "weightValue": "{value} kg",
+      "temperatureValue": "{value} °F"
     }
   },
   "notifications": {

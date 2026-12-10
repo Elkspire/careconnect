@@ -33,6 +33,14 @@ export function formatClinicDate(iso: string, locale: string): string {
   return new Date(iso).toLocaleDateString(intlLocale(locale), { timeZone: CLINIC_TIME_ZONE });
 }
 
+/** "Dec 10, 2026": a date nobody can read with day and month swapped. */
+export function formatClinicDay(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(intlLocale(locale), {
+    timeZone: CLINIC_TIME_ZONE,
+    dateStyle: "medium",
+  });
+}
+
 /** Today's date (YYYY-MM-DD) in the clinic's own timezone, not the server's. */
 export function clinicTodayIso(): string {
   const pktOffsetMs = 5 * 60 * 60 * 1000;
