@@ -43,9 +43,12 @@ interface Timeline {
   readings: Array<{
     appointmentId: string;
     systolicMmhg: number | null;
+    glucoseMgDl: number | null;
+    spo2Percent: number | null;
     recordedByName: string | null;
   }>;
   records: Array<{ fileName: string; source: string }>;
+  targets: Record<string, { low: number | null; high: number | null }>;
 }
 
 /** The patient record page: its header's details and its timeline. */
@@ -230,6 +233,81 @@ describe('Patient record and timeline (e2e)', () => {
     expect(rows.length).toBeGreaterThan(0);
   });
 
+  it('takes glucose and oxygen saturation with the other readings', async () => {
+    const save = (body: object) =>
+      t
+        .http()
+        .put(`${C}/appointments/${selfVisit}/vitals`)
+        .auth(tokens.doctor(), { type: 'bearer' })
+        .send(body);
+    await save({ spo2Percent: 101 }).expect(400);
+    await save({ glucoseMgDl: 98.5 }).expect(400);
+    await save({ glucoseMgDl: 182, spo2Percent: 93 }).expect(200);
+    const [reading] = (await timeline(patient.id)).readings;
+    // A partial save keeps what was measured before.
+    expect(reading).toMatchObject({
+      systolicMmhg: 151,
+      glucoseMgDl: 182,
+      spo2Percent: 93,
+    });
+  });
+
+  describe('target ranges', () => {
+    const put = (path: string, body: object, token = tokens.doctor()) =>
+      t
+        .http()
+        .put(`${C}/patients/${path}/vital-targets`)
+        .auth(token, { type: 'bearer' })
+        .send(body);
+    const targets = {
+      systolic: { low: null, high: 129 },
+      glucose: { low: 80, high: 160 },
+    };
+
+    it('are kept per person and come with the timeline', async () => {
+      const res = await put(patient.id, targets).expect(200);
+      expect(res.body).toEqual(targets);
+      expect((await timeline(patient.id)).targets).toEqual(targets);
+      expect((await timeline(`${patient.id}/family/${child}`)).targets).toEqual(
+        {},
+      );
+      await put(`${patient.id}/family/${child}`, {
+        temperature: { low: 96.5, high: 99.9 },
+      }).expect(200);
+      expect((await timeline(`${patient.id}/family/${child}`)).targets).toEqual(
+        { temperature: { low: 96.5, high: 99.9 } },
+      );
+      expect((await timeline(patient.id)).targets).toEqual(targets);
+    });
+
+    it('must make sense', async () => {
+      await put(patient.id, { glucose: { low: 200, high: 100 } }).expect(400);
+      await put(patient.id, { glucose: { low: null, high: null } }).expect(400);
+      await put(patient.id, { spo2: { low: 90, high: 120 } }).expect(400);
+      await put(patient.id, { height: { low: 1, high: 2 } }).expect(400);
+      expect((await timeline(patient.id)).targets).toEqual(targets);
+    });
+
+    it('are for clinical staff, and recorded in the audit log', async () => {
+      await put(patient.id, {}, tokens.receptionist()).expect(403);
+      const rows = await t.db
+        .select({ id: auditLog.id })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.patientId, patient.id),
+            eq(auditLog.resourceType, 'vital_targets'),
+          ),
+        );
+      expect(rows.length).toBeGreaterThan(0);
+    });
+
+    it('go back to the usual ranges when cleared', async () => {
+      expect((await put(patient.id, {}).expect(200)).body).toEqual({});
+      expect((await timeline(patient.id)).targets).toEqual({});
+    });
+  });
+
   it('is refused to the front desk, other clinics and patients', async () => {
     await get(`${patient.id}/timeline`, tokens.receptionist()).expect(403);
     await get(`${patient.id}/timeline`, patient.token).expect(403);
@@ -291,6 +369,7 @@ describe('Patient record and timeline (e2e)', () => {
       prescriptions: [],
       readings: [],
       records: [],
+      targets: {},
     });
   });
 

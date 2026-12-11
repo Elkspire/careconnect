@@ -599,7 +599,8 @@
         "patient_care": "ilaaj ki tafseelat",
         "patient_identity": "CNIC / B-Form",
         "patient_assignment": "junior doctor ke mareez",
-        "patient_timeline": "record ki timeline"
+        "patient_timeline": "record ki timeline",
+        "vital_targets": "vitals ke hadaf"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1150,7 +1151,8 @@
       "tabsLabel": "Mareez ka record",
       "tabs": {
         "overview": "Jaiza",
-        "timeline": "Timeline"
+        "timeline": "Timeline",
+        "vitals": "Vitals"
       },
       "gender": {
         "male": "Mard",
@@ -1172,7 +1174,9 @@
         "bloodPressure": "Blood pressure",
         "pulse": "Dil ki dharkan",
         "weight": "Wazan",
-        "temperature": "Temperature"
+        "temperature": "Temperature",
+        "glucose": "Sugar",
+        "spo2": "Oxygen (SpO2)"
       },
       "flags": {
         "high": "Zyada",
@@ -1219,7 +1223,58 @@
       "bpValue": "BP {value}",
       "pulseValue": "{value} bpm",
       "weightValue": "{value} kg",
-      "temperatureValue": "{value} °F"
+      "temperatureValue": "{value} °F",
+      "glucoseValue": "Sugar {value} mg/dL",
+      "spo2Value": "SpO2 {value}%"
+    },
+    "glucoseLabel": "Sugar (mg/dL)",
+    "spo2Label": "Oxygen, SpO2 (%)",
+    "vitals": {
+      "trends": "Rujhaan",
+      "editTargets": "Hadaf badlein",
+      "saveTargets": "Hadaf mehfooz karein",
+      "targetsSaved": "Hadaf mehfooz ho gaye",
+      "targetInvalid": "{measure} ka hadaf dekhein: kam hadd zyada hadd se oopar nahin ho sakti, aur dono aisi reading hon jo aala de sake.",
+      "targetsHint": "Hadaf se bahar readings record par nishan zad hoti hain. Aam baaligh hadd ke liye khana khaali chhor dein, jo halke rang mein dikhayi gayi hai.",
+      "targetsHintChild": "Hadaf se bahar readings record par nishan zad hoti hain. Yahan bachon ki koi aam hadd nahin, is liye sirf aap ke rakhe gaye hadaf par nishan lagta hai.",
+      "low": "Kam az kam",
+      "high": "Zyada se zyada",
+      "target": "Hadaf",
+      "between": "{low}–{high} {unit}",
+      "atLeast": "≥ {low} {unit}",
+      "atMost": "≤ {high} {unit}",
+      "ownTarget": "is mareez ke liye rakha gaya",
+      "usualTarget": "aam baaligh hadd",
+      "noTarget": "Koi hadaf nahin",
+      "noReadings": "Abhi koi vitals darj nahin",
+      "noReadingsHint": "Vitals check-in par ya queue board se liye jaate hain aur yahan dikhte hain.",
+      "notMeasured": "Abhi nahin naapa gaya: {measures}.",
+      "chartLabel": "{measure}: {first} se {last} tak {count} readings, aakhri {latest}.",
+      "history": "Paimaish ki tareekh",
+      "measures": {
+        "systolic": "Systolic BP",
+        "diastolic": "Diastolic BP",
+        "pulse": "Dil ki dharkan",
+        "glucose": "Sugar",
+        "spo2": "Oxygen (SpO2)",
+        "temperature": "Temperature",
+        "weight": "Wazan"
+      },
+      "columns": {
+        "date": "Tareekh",
+        "bloodPressure": "BP",
+        "pulse": "Dharkan",
+        "glucose": "Sugar",
+        "spo2": "SpO2",
+        "temperature": "Temp.",
+        "weight": "Wazan",
+        "recordedBy": "Darj karne wala"
+      },
+      "flags": {
+        "high": "Zyada",
+        "low": "Kam",
+        "normal": "Normal"
+      }
     }
   },
   "notifications": {

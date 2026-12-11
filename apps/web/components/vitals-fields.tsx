@@ -28,6 +28,12 @@ export function VitalsFields() {
       <FormField label={t("temperatureLabel")}>
         <input type="number" step="0.1" name="temperatureF" inputMode="decimal" className={inputClasses} />
       </FormField>
+      <FormField label={t("glucoseLabel")}>
+        <input type="number" name="glucoseMgDl" inputMode="numeric" className={inputClasses} />
+      </FormField>
+      <FormField label={t("spo2Label")}>
+        <input type="number" name="spo2Percent" inputMode="numeric" max={100} className={inputClasses} />
+      </FormField>
     </div>
   );
 }

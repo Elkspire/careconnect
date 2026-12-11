@@ -241,9 +241,38 @@ insert into public.appointments (
    '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
    date_trunc('hour', now()) - interval '120 days', date_trunc('hour', now()) - interval '120 days' + interval '20 minutes',
    'completed', '11111111-1111-1111-1111-111111111111');
-insert into public.vitals (appointment_id, systolic_mmhg, diastolic_mmhg, pulse_bpm, weight_kg, recorded_by, created_at)
-values ('eeeeeeee-0000-0000-0000-000000000103', 148, 92, 84, 71.5,
-        '11111111-1111-1111-1111-111111111111', now() - interval '120 days');
+-- And three before it, so her Vitals tab has a trend to draw. All older
+-- than 90 days, so the data check still counts her.
+insert into public.appointments (
+  id, patient_id, subject_type, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, booked_by_user_id
+)
+select v.id, 'dddddddd-0000-0000-0000-000000000003', 'self',
+  '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  date_trunc('hour', now()) - v.ago, date_trunc('hour', now()) - v.ago + interval '20 minutes',
+  'completed', '11111111-1111-1111-1111-111111111111'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000105'::uuid, interval '300 days'),
+  ('eeeeeeee-0000-0000-0000-000000000106', interval '240 days'),
+  ('eeeeeeee-0000-0000-0000-000000000107', interval '180 days')
+) as v(id, ago);
+insert into public.vitals (
+  appointment_id, systolic_mmhg, diastolic_mmhg, pulse_bpm, weight_kg, temperature_f,
+  glucose_mg_dl, spo2_percent, recorded_by, created_at
+)
+select v.id, v.sys, v.dia, v.pulse, v.weight, v.temp, v.glucose, v.spo2,
+  '11111111-1111-1111-1111-111111111111', now() - v.ago
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000105'::uuid, 156, 96, 88, 73.8, 98.4, 192, 97, interval '300 days'),
+  ('eeeeeeee-0000-0000-0000-000000000106', 152, 94, 86, 73.0, 98.6, 168, 96, interval '240 days'),
+  ('eeeeeeee-0000-0000-0000-000000000107', 150, 95, 82, 72.2, 99.1, 174, 97, interval '180 days'),
+  ('eeeeeeee-0000-0000-0000-000000000103', 148, 92, 84, 71.5, 98.6, 158, 94, interval '120 days')
+) as v(id, sys, dia, pulse, weight, temp, glucose, spo2, ago);
+-- Her own blood pressure target (under 130/80), unless one was set while testing.
+update public.practice_patients
+set vital_targets = '{"systolic": {"low": 90, "high": 129}, "diastolic": {"low": 60, "high": 79}}'
+where patient_id = 'dddddddd-0000-0000-0000-000000000003' and family_member_id is null
+  and vital_targets is null;
 
 -- The rest of her record page: a later visit, and notes and prescriptions for both.
 insert into public.appointments (

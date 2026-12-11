@@ -14,6 +14,7 @@ import type {
   InviteStaffInput,
   MoveVisitStageInput,
   RecordVitalsInput,
+  VitalTargets,
   AddPatientInput,
   PatientListQuery,
   UpdatePatientCareInput,
@@ -1223,6 +1224,25 @@ export class ClinicService {
     return { before, after };
   }
 
+  /** A patient's own vital target ranges at this practice; saving replaces them all. */
+  async saveVitalTargets(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    targets: VitalTargets,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subject = { patientId, familyMemberId: familyMemberId ?? null };
+    await this.patientCare.saveTargets(clinicId, subject, callerId, targets);
+    return this.patientCare.targetsOf(clinicId, subject);
+  }
+
   /** Staff recording a patient's CNIC or a family member's B-Form / CNIC. */
   async updatePatientIdentity(
     clinicId: string,
@@ -1527,6 +1547,8 @@ export class ClinicService {
         pulseBpm: vitals.pulseBpm,
         weightKg: vitals.weightKg,
         temperatureF: vitals.temperatureF,
+        glucoseMgDl: vitals.glucoseMgDl,
+        spo2Percent: vitals.spo2Percent,
         recordedAt: vitals.createdAt,
       })
       .from(vitals)
@@ -1863,7 +1885,7 @@ export class ClinicService {
       eq(appointments.clinicId, clinicId),
       or(...subjects.map((s) => this.isSubject(s))),
     );
-    const [visits, readings, records] = await Promise.all([
+    const [visits, readings, records, targets] = await Promise.all([
       this.db
         .select({
           appointmentId: appointments.id,
@@ -1882,6 +1904,8 @@ export class ClinicService {
           pulseBpm: vitals.pulseBpm,
           weightKg: vitals.weightKg,
           temperatureF: vitals.temperatureF,
+          glucoseMgDl: vitals.glucoseMgDl,
+          spo2Percent: vitals.spo2Percent,
           recordedByName: staffNameAt(clinicId, vitals.recordedBy),
         })
         .from(vitals)
@@ -1889,13 +1913,23 @@ export class ClinicService {
         .where(atThisBranch)
         .orderBy(desc(vitals.createdAt)),
       Promise.all(subjects.map((s) => this.recordsOf(clinicId, callerId, s))),
+      this.patientCare.targetsOf(clinicId, {
+        patientId,
+        familyMemberId: familyMemberId ?? null,
+      }),
     ]);
     const { notes, prescriptions } = await this.clinicalService.listForTimeline(
       callerId,
       clinicId,
       visits,
     );
-    return { notes, prescriptions, readings, records: records.flat() };
+    return {
+      notes,
+      prescriptions,
+      readings,
+      records: records.flat(),
+      targets,
+    };
   }
 
   /** One person's files, or none if the caller couldn't open them (a merged record not seen here, or not assigned to them). */
@@ -2697,6 +2731,10 @@ export class ClinicService {
       measurements.weightKg = String(input.weightKg);
     if (input.temperatureF !== undefined)
       measurements.temperatureF = String(input.temperatureF);
+    if (input.glucoseMgDl !== undefined)
+      measurements.glucoseMgDl = input.glucoseMgDl;
+    if (input.spo2Percent !== undefined)
+      measurements.spo2Percent = input.spo2Percent;
 
     const [row] = await this.db
       .insert(vitals)
@@ -2748,6 +2786,8 @@ export class ClinicService {
         pulseBpm: vitals.pulseBpm,
         weightKg: vitals.weightKg,
         temperatureF: vitals.temperatureF,
+        glucoseMgDl: vitals.glucoseMgDl,
+        spo2Percent: vitals.spo2Percent,
         recordedBy: vitals.recordedBy,
         recordedByName: practitioners.fullName,
         recordedByEmail: authUsers.email,

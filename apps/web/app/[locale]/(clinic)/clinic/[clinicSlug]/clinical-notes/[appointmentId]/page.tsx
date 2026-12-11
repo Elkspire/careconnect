@@ -154,6 +154,12 @@ export default async function ClinicalNotePage(
               {vitals.temperatureF !== null && (
                 <ListRow title={t("temperatureLabel")} meta={vitals.temperatureF} />
               )}
+              {vitals.glucoseMgDl !== null && (
+                <ListRow title={t("glucoseLabel")} meta={vitals.glucoseMgDl} />
+              )}
+              {vitals.spo2Percent !== null && (
+                <ListRow title={t("spo2Label")} meta={vitals.spo2Percent} />
+              )}
             </div>
             <small className="mt-2 block text-xs text-text-muted">
               {t("recordedByLabel", { name: vitals.recordedByName ?? vitals.recordedByEmail ?? "" })}

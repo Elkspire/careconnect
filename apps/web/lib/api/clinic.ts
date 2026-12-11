@@ -8,6 +8,7 @@ import type {
   VisitTypeFee,
   InviteStaffInput,
   RecordVitalsInput,
+  VitalTargets,
   UpsertMedicalSummaryInput,
   AddPatientInput,
   PatientListQuery,
@@ -294,6 +295,8 @@ export interface Vitals {
   pulseBpm: number | null;
   weightKg: string | null;
   temperatureF: string | null;
+  glucoseMgDl: number | null;
+  spo2Percent: number | null;
   recordedBy: string;
   recordedByName: string | null;
   recordedByEmail: string | null;
@@ -493,6 +496,8 @@ export interface LatestVitals {
   pulseBpm: number | null;
   weightKg: string | number | null;
   temperatureF: string | number | null;
+  glucoseMgDl: number | null;
+  spo2Percent: number | null;
   recordedAt: string;
 }
 
@@ -572,6 +577,8 @@ export interface TimelineReading {
   pulseBpm: number | null;
   weightKg: string | number | null;
   temperatureF: string | number | null;
+  glucoseMgDl: number | null;
+  spo2Percent: number | null;
   recordedByName: string | null;
 }
 
@@ -600,6 +607,8 @@ export interface PatientTimeline {
   /** Newest first. */
   readings: TimelineReading[];
   records: ClinicRecord[];
+  /** The patient's own target ranges; a measure not here uses the usual adult one. */
+  targets: VitalTargets;
 }
 
 /** viewRecords; audited as a view. */
@@ -638,6 +647,20 @@ export async function upsertPatientMedicalSummary(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Update patient medical summary");
+}
+
+/** Replaces the patient's own target ranges (editRecords; audited). */
+export async function saveVitalTargets(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  targets: VitalTargets,
+): Promise<VitalTargets> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/vital-targets`, {
+    method: "PUT",
+    body: JSON.stringify(targets),
+  });
+  return parseJsonOrThrow(res, "Save vital targets");
 }
 
 export async function getFamilyMemberMedicalSummary(

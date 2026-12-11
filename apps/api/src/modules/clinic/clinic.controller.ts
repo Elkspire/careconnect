@@ -39,6 +39,7 @@ import {
   CreateScheduleBlockDto,
   InviteStaffDto,
   RecordVitalsDto,
+  VitalTargetsDto,
   UpsertMedicalSummaryDto,
   AddPatientDto,
   DismissDuplicateDto,
@@ -718,6 +719,44 @@ export class ClinicController {
       user.id,
       patientId,
       familyMemberId,
+    );
+  }
+
+  /** The patient's own target ranges for their readings. */
+  @Put(':clinicId/patients/:patientId/vital-targets')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'vital_targets')
+  saveVitalTargets(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Body() body: VitalTargetsDto,
+  ) {
+    return this.clinicService.saveVitalTargets(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      body,
+    );
+  }
+
+  @Put(':clinicId/patients/:patientId/family/:familyMemberId/vital-targets')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'vital_targets')
+  saveFamilyMemberVitalTargets(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Body() body: VitalTargetsDto,
+  ) {
+    return this.clinicService.saveVitalTargets(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      body,
     );
   }
 
