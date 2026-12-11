@@ -215,7 +215,17 @@
     "awaitingConfirmation": "Clinic ki tasdeeq ka intezar hai.",
     "withdrawRequest": "Darkhwast wapas lein",
     "withdrawRequestTitle": "Yeh darkhwast wapas lein?",
-    "withdrawRequestBody": "Yeh waqt doosron ke liye khul jayega aur clinic aap ka intezar nahin karega."
+    "withdrawRequestBody": "Yeh waqt doosron ke liye khul jayega aur clinic aap ka intezar nahin karega.",
+    "medicines": {
+      "heading": "Aaj ki adwiyaat",
+      "take": "Lein: {dose}",
+      "taken": "{dose} · {time} par li",
+      "undoLabel": "{dose}, {time} par li. Wapas lene ke liye dabayein.",
+      "notToday": "Aaj nahin leni",
+      "asNeeded": "Zaroorat par lein",
+      "from": "{practice} se",
+      "lastThirtyDays": "Pichhle 30 din mein li gayi:"
+    }
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -599,7 +609,9 @@
         "patient_care": "ilaaj ki tafseelat",
         "patient_identity": "CNIC / B-Form",
         "patient_assignment": "junior doctor ke mareez",
-        "patient_timeline": "record ki timeline"
+        "patient_timeline": "record ki timeline",
+        "medications": "adwiyaat ki fehrist",
+        "medication": "dawa"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1150,7 +1162,8 @@
       "tabsLabel": "Mareez ka record",
       "tabs": {
         "overview": "Jaiza",
-        "timeline": "Timeline"
+        "timeline": "Timeline",
+        "medications": "Adwiyaat"
       },
       "gender": {
         "male": "Mard",
@@ -1220,6 +1233,60 @@
       "pulseValue": "{value} bpm",
       "weightValue": "{value} kg",
       "temperatureValue": "{value} °F"
+    },
+    "medications": {
+      "heading": "Adwiyaat",
+      "subtitle": "Paabandi pichhle 30 din mein CareConnect par mareez ke check-in se hai.",
+      "add": "Dawa shamil karein",
+      "save": "Record mein shamil karein",
+      "added": "Dawa shamil ho gayi",
+      "ongoing": "jaari",
+      "doses": "{due} mein se {taken} khuraakein",
+      "empty": "Fehrist mein koi dawa nahin",
+      "emptyHint": "Is mareez ki adwiyaat shamil karein taake woh CareConnect par har khuraak ka nishan laga sakein.",
+      "stop": "Band karein",
+      "stopTitle": "{name} band karein",
+      "stopHint": "Yeh mareez ki aaj ki adwiyaat se hat jaye gi aur yahan pichhli adwiyaat mein chali jaye gi.",
+      "stopReason": "Wajah (ikhtiyari)",
+      "stopConfirm": "Dawa band karein",
+      "stopped": "Dawa band kar di gayi",
+      "past": "Pichhli adwiyaat",
+      "stoppedBy": "{name} ne band ki",
+      "ended": "Course mukammal",
+      "columns": {
+        "medication": "Dawa",
+        "schedule": "Auqaat",
+        "dates": "Shuru – khatam",
+        "addedBy": "Shamil karne wala",
+        "adherence": "Paabandi",
+        "why": "Band"
+      },
+      "fields": {
+        "drugName": "Dawa",
+        "drugNameHint": "Naam aur taaqat, maslan Losartan 50 mg",
+        "dose": "Khuraak",
+        "dosePlaceholder": "1 goli",
+        "timing": "Kab leni hai",
+        "timingNone": "Koi hidayat nahin",
+        "frequency": "Kitni baar",
+        "frequencies": {
+          "daily": "Rozana",
+          "specific_days": "Makhsoos din",
+          "as_needed": "Zaroorat ke waqt"
+        },
+        "days": "Din",
+        "timesPerDay": "Din mein khuraakein",
+        "startDate": "Shuru ki tareekh",
+        "endDate": "Khatam ki tareekh (ikhtiyari)"
+      },
+      "errors": {
+        "nameNeeded": "Dawa ka naam likhein.",
+        "daysNeeded": "Woh din chunein jin mein yeh li jati hai.",
+        "timesNeeded": "Din mein khuraakon ki tadaad chunein.",
+        "endBeforeStart": "Khatam ki tareekh shuru se pehle nahin ho sakti.",
+        "invalid": "Dawa ki tafseelat dekhein.",
+        "alreadyStopped": "Yeh dawa pehle hi band ho chuki hai."
+      }
     }
   },
   "notifications": {
@@ -1569,5 +1636,33 @@
     "language": "Zaban",
     "both": "Dono",
     "fullScreen": "Poori screen"
+  },
+  "medicines": {
+    "frequency": {
+      "daily": "Rozana",
+      "as_needed": "Zaroorat ke waqt"
+    },
+    "timesPerDay": "{count, plural, one {Din mein aik baar} =2 {Din mein do baar} other {Din mein # baar}}",
+    "timing": {
+      "before_meal": "Khane se pehle",
+      "with_meal": "Khane ke saath",
+      "after_meal": "Khane ke baad",
+      "empty_stomach": "Khaali pait",
+      "bedtime": "Sone se pehle"
+    },
+    "slots": {
+      "once": "Aaj ki khuraak",
+      "morning": "Subah",
+      "noon": "Dopehar",
+      "afternoon": "Seh pehar",
+      "evening": "Shaam",
+      "night": "Raat"
+    },
+    "adherence": {
+      "measured": "{percent}%",
+      "no_check_ins": "Abhi koi check-in nahin",
+      "too_soon": "Nayi",
+      "as_needed": "Zaroorat ke waqt"
+    }
   }
 }

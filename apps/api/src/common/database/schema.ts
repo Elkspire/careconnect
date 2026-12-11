@@ -1114,6 +1114,89 @@ export const vitals = pgTable('vitals', {
     .defaultNow(),
 });
 
+// Same values as packages/shared-types MEDICATION_FREQUENCY / MEDICATION_TIMING (0050).
+export const medicationFrequencyEnum = pgEnum('medication_frequency', [
+  'daily',
+  'specific_days',
+  'as_needed',
+]);
+export const medicationTimingEnum = pgEnum('medication_timing', [
+  'before_meal',
+  'with_meal',
+  'after_meal',
+  'empty_stomach',
+  'bedtime',
+]);
+
+/**
+ * A patient's medicines as a practice keeps them (0050): added and stopped
+ * by its clinical staff, checked off by the patient at home
+ * (medicationDoses). Per organisation, like practicePatients.
+ */
+export const medications = pgTable(
+  'medications',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => clinics.id, {
+      onDelete: 'set null',
+    }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    drugName: text('drug_name').notNull(),
+    dose: text('dose'),
+    frequency: medicationFrequencyEnum('frequency').notNull(),
+    /** Doses a day it's due; null for as_needed. */
+    timesPerDay: smallint('times_per_day'),
+    /** Weekdays it's due, 0 = Sunday; only for specific_days. */
+    days: smallint('days').array(),
+    timing: medicationTimingEnum('timing'),
+    startDate: date('start_date').notNull(),
+    endDate: date('end_date'),
+    addedBy: uuid('added_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stoppedBy: uuid('stopped_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    stopReason: text('stop_reason'),
+  },
+  (t) => [
+    index('medications_subject_idx').on(t.patientId, t.familyMemberId),
+    index('medications_organisation_idx').on(t.organisationId),
+  ],
+);
+
+/** A dose checked off: the clinic-local day it was due and which of that day's doses. */
+export const medicationDoses = pgTable(
+  'medication_doses',
+  {
+    medicationId: uuid('medication_id')
+      .notNull()
+      .references(() => medications.id, { onDelete: 'cascade' }),
+    dueOn: date('due_on').notNull(),
+    slot: smallint('slot').notNull(),
+    takenAt: timestamp('taken_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    recordedBy: uuid('recorded_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [primaryKey({ columns: [t.medicationId, t.dueOn, t.slot] })],
+);
+
 // ---- patient vault ----
 
 export const patientRecords = pgTable(

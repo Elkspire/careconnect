@@ -51,6 +51,10 @@ import {
   UpsertPractitionerClinicDto,
   UpdateQuietHoursDto,
 } from './clinic.dto';
+import {
+  AddMedicationDto,
+  StopMedicationDto,
+} from '../medications/medications.dto';
 import { ScheduleDayQueryDto } from '../booking/booking.dto';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
@@ -718,6 +722,115 @@ export class ClinicController {
       user.id,
       patientId,
       familyMemberId,
+    );
+  }
+
+  /** The practice's medicines for a patient, with adherence from their check-ins. */
+  @Get(':clinicId/patients/:patientId/medications')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'medications')
+  listMedications(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+  ) {
+    return this.clinicService.listMedications(clinicId, user.id, patientId);
+  }
+
+  @Get(':clinicId/patients/:patientId/family/:familyMemberId/medications')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'medications')
+  listFamilyMemberMedications(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+  ) {
+    return this.clinicService.listMedications(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+    );
+  }
+
+  @Post(':clinicId/patients/:patientId/medications')
+  @RequireStaffPermission('editRecords')
+  @Audit('create', 'medication')
+  addMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Body() body: AddMedicationDto,
+  ) {
+    return this.clinicService.addMedication(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      body,
+    );
+  }
+
+  @Post(':clinicId/patients/:patientId/family/:familyMemberId/medications')
+  @RequireStaffPermission('editRecords')
+  @Audit('create', 'medication')
+  addFamilyMemberMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Body() body: AddMedicationDto,
+  ) {
+    return this.clinicService.addMedication(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      body,
+    );
+  }
+
+  @Post(':clinicId/patients/:patientId/medications/:medicationId/stop')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'medication')
+  stopMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+    @Body() body: StopMedicationDto,
+  ) {
+    return this.clinicService.stopMedication(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      medicationId,
+      body.reason,
+    );
+  }
+
+  @Post(
+    ':clinicId/patients/:patientId/family/:familyMemberId/medications/:medicationId/stop',
+  )
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'medication')
+  stopFamilyMemberMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+    @Body() body: StopMedicationDto,
+  ) {
+    return this.clinicService.stopMedication(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      medicationId,
+      body.reason,
     );
   }
 

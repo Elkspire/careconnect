@@ -9,7 +9,8 @@ import { BLOOD_GROUP, VISIT_TYPE, type BloodGroup } from "@careconnect/shared-ty
 import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
-import { addFamilyMember, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
+import { ApiError } from "@/lib/api/authedFetch";
+import { addFamilyMember, setDoseTaken, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
 import { nationalIdSchema, normalizePhone } from "@careconnect/validation";
 import {
   cancelAppointment,
@@ -362,4 +363,21 @@ export async function createShareAction(locale: string, formData: FormData): Pro
 export async function revokeShareAction(locale: string, formData: FormData): Promise<void> {
   await revokeShare(String(formData.get("shareId")));
   revalidatePath(`/${locale}/patient/vault`);
+}
+
+/**
+ * Checks off one of today's doses on Home, or un-checks it (taken=0). A
+ * dose that's no longer due (stopped at the clinic meanwhile) just drops
+ * off the list when the page reloads.
+ */
+export async function setDoseTakenAction(locale: string, formData: FormData): Promise<void> {
+  const medicationId = String(formData.get("medicationId") ?? "");
+  const slot = Number(formData.get("slot"));
+  if (!medicationId || !Number.isInteger(slot)) return;
+  try {
+    await setDoseTaken(medicationId, slot, formData.get("taken") !== "0");
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidatePath(`/${locale}/patient`);
 }

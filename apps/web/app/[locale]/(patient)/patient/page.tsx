@@ -2,10 +2,11 @@ import { CalendarCheck, FolderHeart, LayoutDashboard, UserX, Users } from "lucid
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { AppLocale } from "@/i18n/routing";
-import { getMyProfile, listFamilyMembers } from "@/lib/api/patients";
+import { getMyProfile, getTodaysMedicines, listFamilyMembers } from "@/lib/api/patients";
 import { listMyAppointments } from "@/lib/api/booking";
 import { listVaultRecords } from "@/lib/api/vault";
 import { PushNotifications } from "@/components/push-notifications";
+import { TodaysMedicines } from "@/components/todays-medicines";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatGrid, StatTile } from "@/components/ui/stat-tile";
 import { Card } from "@/components/ui/card";
@@ -18,7 +19,7 @@ import { LanguageSelectField } from "@/components/language-select-field";
 export default async function PatientDashboardPage(props: PageProps<"/[locale]/patient">) {
   const { locale } = await props.params;
   const profileError = (await props.searchParams).profileError;
-  const [t, tOnboarding, tAccount, profile, familyMembers, appointments, records] = await Promise.all([
+  const [t, tOnboarding, tAccount, profile, familyMembers, appointments, records, medicines] = await Promise.all([
     getTranslations("patient"),
     getTranslations("onboarding"),
     getTranslations("account"),
@@ -26,6 +27,7 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
     listFamilyMembers(),
     listMyAppointments(),
     listVaultRecords(),
+    getTodaysMedicines(),
   ]);
   const action = saveProfileAction.bind(null, locale);
   const upcomingCount = appointments.filter((a) => a.status === "booked" || a.status === "requested").length;
@@ -39,6 +41,10 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
         <StatTile icon={Users} value={familyMembers.length} label={t("familyMembersHeading")} />
         <StatTile icon={FolderHeart} value={records.length} label={t("vaultHeading")} />
       </StatGrid>
+
+      {medicines.length > 0 && (
+        <TodaysMedicines locale={locale} medicines={medicines} selfName={profile?.fullName ?? null} />
+      )}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card padding="lg">

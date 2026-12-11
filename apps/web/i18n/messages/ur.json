@@ -215,7 +215,17 @@
     "awaitingConfirmation": "کلینک کی تصدیق کا انتظار ہے۔",
     "withdrawRequest": "درخواست واپس لیں",
     "withdrawRequestTitle": "یہ درخواست واپس لیں؟",
-    "withdrawRequestBody": "یہ وقت دوسروں کے لیے کھل جائے گا اور کلینک آپ کا انتظار نہیں کرے گا۔"
+    "withdrawRequestBody": "یہ وقت دوسروں کے لیے کھل جائے گا اور کلینک آپ کا انتظار نہیں کرے گا۔",
+    "medicines": {
+      "heading": "آج کی ادویات",
+      "take": "لیں: {dose}",
+      "taken": "{dose} · {time} پر لی",
+      "undoLabel": "{dose}، {time} پر لی۔ واپس لینے کے لیے دبائیں۔",
+      "notToday": "آج نہیں لینی",
+      "asNeeded": "ضرورت پر لیں",
+      "from": "{practice} سے",
+      "lastThirtyDays": "پچھلے 30 دن میں لی گئی:"
+    }
   },
   "clinic": {
     "todayHeading": "آج",
@@ -599,7 +609,9 @@
         "patient_care": "علاج کی تفصیلات",
         "patient_identity": "شناختی کارڈ / ب-فارم",
         "patient_assignment": "جونیئر ڈاکٹر کے مریض",
-        "patient_timeline": "ریکارڈ کی ٹائم لائن"
+        "patient_timeline": "ریکارڈ کی ٹائم لائن",
+        "medications": "ادویات کی فہرست",
+        "medication": "دوا"
       }
     },
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
@@ -1150,7 +1162,8 @@
       "tabsLabel": "مریض کا ریکارڈ",
       "tabs": {
         "overview": "جائزہ",
-        "timeline": "ٹائم لائن"
+        "timeline": "ٹائم لائن",
+        "medications": "ادویات"
       },
       "gender": {
         "male": "مرد",
@@ -1220,6 +1233,60 @@
       "pulseValue": "{value} bpm",
       "weightValue": "{value} kg",
       "temperatureValue": "{value} °F"
+    },
+    "medications": {
+      "heading": "ادویات",
+      "subtitle": "پابندی پچھلے 30 دن میں CareConnect پر مریض کے چیک اِن سے ہے۔",
+      "add": "دوا شامل کریں",
+      "save": "ریکارڈ میں شامل کریں",
+      "added": "دوا شامل ہو گئی",
+      "ongoing": "جاری",
+      "doses": "{due} میں سے {taken} خوراکیں",
+      "empty": "فہرست میں کوئی دوا نہیں",
+      "emptyHint": "اس مریض کی ادویات شامل کریں تاکہ وہ CareConnect پر ہر خوراک کا نشان لگا سکیں۔",
+      "stop": "بند کریں",
+      "stopTitle": "{name} بند کریں",
+      "stopHint": "یہ مریض کی آج کی ادویات سے ہٹ جائے گی اور یہاں پچھلی ادویات میں چلی جائے گی۔",
+      "stopReason": "وجہ (اختیاری)",
+      "stopConfirm": "دوا بند کریں",
+      "stopped": "دوا بند کر دی گئی",
+      "past": "پچھلی ادویات",
+      "stoppedBy": "{name} نے بند کی",
+      "ended": "کورس مکمل",
+      "columns": {
+        "medication": "دوا",
+        "schedule": "اوقات",
+        "dates": "شروع – ختم",
+        "addedBy": "شامل کرنے والا",
+        "adherence": "پابندی",
+        "why": "بند"
+      },
+      "fields": {
+        "drugName": "دوا",
+        "drugNameHint": "نام اور طاقت، مثلاً Losartan 50 mg",
+        "dose": "خوراک",
+        "dosePlaceholder": "1 گولی",
+        "timing": "کب لینی ہے",
+        "timingNone": "کوئی ہدایت نہیں",
+        "frequency": "کتنی بار",
+        "frequencies": {
+          "daily": "روزانہ",
+          "specific_days": "مخصوص دن",
+          "as_needed": "ضرورت کے وقت"
+        },
+        "days": "دن",
+        "timesPerDay": "دن میں خوراکیں",
+        "startDate": "شروع کی تاریخ",
+        "endDate": "ختم کی تاریخ (اختیاری)"
+      },
+      "errors": {
+        "nameNeeded": "دوا کا نام لکھیں۔",
+        "daysNeeded": "وہ دن چنیں جن میں یہ لی جاتی ہے۔",
+        "timesNeeded": "دن میں خوراکوں کی تعداد چنیں۔",
+        "endBeforeStart": "ختم کی تاریخ شروع سے پہلے نہیں ہو سکتی۔",
+        "invalid": "دوا کی تفصیلات دیکھیں۔",
+        "alreadyStopped": "یہ دوا پہلے ہی بند ہو چکی ہے۔"
+      }
     }
   },
   "notifications": {
@@ -1569,5 +1636,33 @@
     "language": "زبان",
     "both": "دونوں",
     "fullScreen": "پوری اسکرین"
+  },
+  "medicines": {
+    "frequency": {
+      "daily": "روزانہ",
+      "as_needed": "ضرورت کے وقت"
+    },
+    "timesPerDay": "{count, plural, one {دن میں ایک بار} =2 {دن میں دو بار} other {دن میں # بار}}",
+    "timing": {
+      "before_meal": "کھانے سے پہلے",
+      "with_meal": "کھانے کے ساتھ",
+      "after_meal": "کھانے کے بعد",
+      "empty_stomach": "خالی پیٹ",
+      "bedtime": "سونے سے پہلے"
+    },
+    "slots": {
+      "once": "آج کی خوراک",
+      "morning": "صبح",
+      "noon": "دوپہر",
+      "afternoon": "سہ پہر",
+      "evening": "شام",
+      "night": "رات"
+    },
+    "adherence": {
+      "measured": "{percent}%",
+      "no_check_ins": "ابھی کوئی چیک اِن نہیں",
+      "too_soon": "نئی",
+      "as_needed": "ضرورت کے وقت"
+    }
   }
 }

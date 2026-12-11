@@ -445,3 +445,51 @@ update public.practitioner_clinic pc set
   delay_notified_at = null,
   delay_notified_minutes = null
 where pc.practitioner_id in ('11111111-1111-1111-1111-111111111111', '77777777-7777-7777-7777-777777777777');
+
+-- ---- medicines and check-ins (0050) ----
+-- Zubaida's list at the practice, with a month of check-ins: Amlodipine
+-- about 90% taken, Metformin's night dose often missed (about 70%), one
+-- stopped and one finished course. Bilal's own and his son's, for the
+-- patient's Home (nothing checked off today). Re-created on every run.
+insert into public.family_members (id, patient_id, full_name, relationship, dob, gender) values
+  ('ffffffff-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', 'Ayaan Ahmed', 'son', '2018-04-02', 'male')
+on conflict (id) do nothing;
+delete from public.medications where id::text like 'acacacac-0000-0000-0000-%';
+insert into public.medications (
+  id, organisation_id, branch_id, patient_id, family_member_id, drug_name, dose, frequency,
+  times_per_day, timing, start_date, end_date, added_by, created_at, stopped_at, stopped_by, stop_reason
+)
+select v.id::uuid, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  v.patient_id::uuid, v.family_member_id::uuid, v.drug, v.dose, v.frequency::public.medication_frequency,
+  v.times, v.timing::public.medication_timing,
+  (now() at time zone 'Asia/Karachi')::date - v.started, (now() at time zone 'Asia/Karachi')::date - v.ended,
+  '11111111-1111-1111-1111-111111111111', now() - make_interval(days => v.started),
+  case when v.stopped is not null then now() - make_interval(days => v.stopped) end,
+  case when v.stopped is not null then '11111111-1111-1111-1111-111111111111'::uuid end,
+  v.reason
+from (values
+  ('acacacac-0000-0000-0000-000000000001', 'dddddddd-0000-0000-0000-000000000003', null, 'Amlodipine 5 mg', '1 tablet', 'daily', 1, 'after_meal', 120, null::int, null::int, null),
+  ('acacacac-0000-0000-0000-000000000002', 'dddddddd-0000-0000-0000-000000000003', null, 'Metformin 500 mg', '1 tablet', 'daily', 2, 'after_meal', 60, null, null, null),
+  ('acacacac-0000-0000-0000-000000000003', 'dddddddd-0000-0000-0000-000000000003', null, 'Paracetamol 500 mg', '2 tablets', 'as_needed', null, null, 30, null, null, null),
+  ('acacacac-0000-0000-0000-000000000004', 'dddddddd-0000-0000-0000-000000000003', null, 'Cetirizine 10 mg', '1 tablet', 'daily', 1, 'bedtime', 45, 36, null, null),
+  ('acacacac-0000-0000-0000-000000000005', 'dddddddd-0000-0000-0000-000000000003', null, 'Ibuprofen 400 mg', '1 tablet', 'daily', 2, 'with_meal', 90, null, 70, 'Stomach upset'),
+  ('acacacac-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', null, 'Atorvastatin 20 mg', '1 tablet', 'daily', 1, 'bedtime', 25, null, null, null),
+  ('acacacac-0000-0000-0000-000000000007', '22222222-2222-2222-2222-222222222222', null, 'Omeprazole 20 mg', '1 capsule', 'daily', 2, 'before_meal', 10, null, null, null),
+  ('acacacac-0000-0000-0000-000000000008', '22222222-2222-2222-2222-222222222222', 'ffffffff-0000-0000-0000-000000000002', 'Salbutamol inhaler', '2 puffs', 'as_needed', null, null, 40, null, null, null),
+  ('acacacac-0000-0000-0000-000000000009', '22222222-2222-2222-2222-222222222222', 'ffffffff-0000-0000-0000-000000000002', 'Vitamin D drops', '400 IU', 'daily', 1, 'with_meal', 14, null, null, null)
+) as v(id, patient_id, family_member_id, drug, dose, frequency, times, timing, started, ended, stopped, reason);
+insert into public.medication_doses (medication_id, due_on, slot, taken_at)
+select v.id::uuid, d::date, v.slot, d::date + time '08:00' + make_interval(hours => (v.slot - 1) * 12) - interval '5 hours'
+from (values
+  -- every 10th day missed
+  ('acacacac-0000-0000-0000-000000000001', 1, 40, 10),
+  ('acacacac-0000-0000-0000-000000000002', 1, 40, 1000),
+  -- the night dose taken about every other day
+  ('acacacac-0000-0000-0000-000000000002', 2, 40, 2),
+  ('acacacac-0000-0000-0000-000000000006', 1, 20, 7),
+  ('acacacac-0000-0000-0000-000000000007', 1, 9, 4),
+  ('acacacac-0000-0000-0000-000000000007', 2, 9, 3),
+  ('acacacac-0000-0000-0000-000000000009', 1, 12, 1000)
+) as v(id, slot, back, miss),
+generate_series((now() at time zone 'Asia/Karachi')::date - v.back, (now() at time zone 'Asia/Karachi')::date - 1, interval '1 day') as d
+where (extract(doy from d)::int % v.miss) <> 0;

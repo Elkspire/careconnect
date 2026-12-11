@@ -330,3 +330,17 @@ export const PATIENT_PAYER = [
   "other",
 ] as const;
 export type PatientPayer = (typeof PATIENT_PAYER)[number];
+
+/** How often a medicine is taken (0050): every day, on some weekdays, or only when needed. */
+export const MEDICATION_FREQUENCY = ["daily", "specific_days", "as_needed"] as const;
+export type MedicationFrequency = (typeof MEDICATION_FREQUENCY)[number];
+
+/** When to take it, in words the patient sees in their language (0050). */
+export const MEDICATION_TIMING = [
+  "before_meal",
+  "with_meal",
+  "after_meal",
+  "empty_stomach",
+  "bedtime",
+] as const;
+export type MedicationTiming = (typeof MEDICATION_TIMING)[number];

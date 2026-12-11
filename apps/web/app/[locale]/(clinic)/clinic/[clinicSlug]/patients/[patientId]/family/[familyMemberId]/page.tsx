@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { auditNoticeFrom } from "@/lib/api/audit";
 import { getClinicFamilyMemberDetail } from "@/lib/api/clinic";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
-import { PatientRecord } from "@/components/record/patient-record";
+import { PatientRecord, RECORD_TABS } from "@/components/record/patient-record";
 
 export default async function ClinicFamilyMemberDetailPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/patients/[patientId]/family/[familyMemberId]">,
@@ -26,7 +26,7 @@ export default async function ClinicFamilyMemberDetailPage(
       staffCtx={staffCtx}
       detail={detail}
       patientId={patientId}
-      tab={tab === "timeline" ? "timeline" : "overview"}
+      tab={RECORD_TABS.find((key) => key === tab) ?? "overview"}
       notice={auditNoticeFrom(audit)}
     />
   );

@@ -5,30 +5,41 @@ import {
   getFamilyMemberMedicalSummary,
   getPatientMedicalSummary,
   getPatientTimeline,
+  listMedications,
   type ClinicFamilyMemberDetail,
   type ClinicPatientDetail,
 } from "@/lib/api/clinic";
 import { unlessRefused, type AuditNoticeKind } from "@/lib/api/audit";
 import type { resolveClinicStaffBySlug } from "@/lib/api/me";
-import { formatClinicDay } from "@/lib/format-time";
+import { clinicTodayIso, formatClinicDay } from "@/lib/format-time";
 import { ageInYears } from "@/lib/patient-display";
 import { recordPath } from "@/lib/record-path";
 import { can } from "@/lib/staff-access";
-import { upsertClinicMedicalSummaryAction, viewClinicRecordAction } from "@/app/[locale]/(clinic)/actions";
+import {
+  addMedicationAction,
+  stopMedicationAction,
+  upsertClinicMedicalSummaryAction,
+  viewClinicRecordAction,
+} from "@/app/[locale]/(clinic)/actions";
 import { AuditNotice } from "@/components/audit-notice";
 import { MergeNotices } from "@/components/duplicate-actions";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { Tabs } from "@/components/ui/tabs";
+import { AddMedicationModal } from "./add-medication-modal";
 import { RecordHeader, type RecordPerson } from "./record-header";
+import { RecordMedications } from "./record-medications";
 import { RecordOverview } from "./record-overview";
 import { RecordTimeline } from "./record-timeline";
 import { timelineItems } from "./timeline-items";
+
+export const RECORD_TABS = ["overview", "timeline", "medications"] as const;
+export type RecordTab = (typeof RECORD_TABS)[number];
 
 type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
 
 /**
  * A patient's or family member's record at the clinic: the header, then
- * Overview or Timeline (?tab=timeline). Notes, readings, prescriptions,
+ * Overview, Timeline (?tab=timeline) or Medications (?tab=medications). Notes, readings, prescriptions,
  * records and the medical summary come with viewRecords (a receptionist
  * only once the owner switches it on); without it, just who they are and
  * their visits.
@@ -47,7 +58,7 @@ export async function PatientRecord({
   staffCtx: StaffContext;
   detail: ClinicPatientDetail | ClinicFamilyMemberDetail;
   patientId: string;
-  tab: "overview" | "timeline";
+  tab: RecordTab;
   notice: AuditNoticeKind | undefined;
 }) {
   const t = await getTranslations();
@@ -68,6 +79,11 @@ export async function PatientRecord({
       )
     : null;
   const [timeline, summary] = clinical ?? [null, null];
+  // Only on their tab: each look is audited.
+  const medications =
+    clinical && tab === "medications"
+      ? await unlessRefused(listMedications(clinicId, patientId, familyMemberId))
+      : null;
   // The API couldn't record the access, so it showed us nothing.
   const refused = canViewClinical && !clinical;
 
@@ -164,9 +180,35 @@ export async function PatientRecord({
           items={[
             { key: "overview", label: t("clinic.record.tabs.overview"), href: path },
             { key: "timeline", label: t("clinic.record.tabs.timeline"), href: `${path}?tab=timeline` },
+            ...(clinical
+              ? [{ key: "medications", label: t("clinic.record.tabs.medications"), href: `${path}?tab=medications` }]
+              : []),
           ]}
         />
-        {tab === "timeline" ? (
+        {tab === "medications" && medications ? (
+          <RecordMedications
+            locale={locale}
+            medications={medications}
+            today={clinicTodayIso()}
+            add={
+              canEditClinical && (
+                <AddMedicationModal
+                  today={clinicTodayIso()}
+                  subjectName={person.fullName}
+                  action={addMedicationAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId)}
+                />
+              )
+            }
+            stop={
+              canEditClinical
+                ? (medicationId) =>
+                    stopMedicationAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId, medicationId)
+                : undefined
+            }
+          />
+        ) : tab === "medications" && clinical ? (
+          <AuditNotice kind="refused" />
+        ) : tab === "timeline" ? (
           <RecordTimeline
             items={items}
             viewRecord={viewClinicRecordAction.bind(null, clinicSlug, clinicId, patientId, familyMemberId)}
