@@ -4,6 +4,7 @@ import {
   type PatientAcuity,
   type PatientStatus,
 } from '@careconnect/shared-types';
+import type { VitalTargets } from '@careconnect/validation';
 import { and, eq, inArray, isNull, max } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
@@ -233,6 +234,59 @@ export class PatientCareService {
           set,
         });
     }
+  }
+
+  /** The patient's own target ranges at this practice ({} if none). */
+  async targetsOf(clinicId: string, subject: Subject): Promise<VitalTargets> {
+    const organisationId = await this.organisationOf(clinicId);
+    const [row] = await this.db
+      .select({ targets: practicePatients.vitalTargets })
+      .from(practicePatients)
+      .where(this.isRecord(organisationId, subject))
+      .limit(1);
+    return row?.targets ?? {};
+  }
+
+  async saveTargets(
+    clinicId: string,
+    subject: Subject,
+    userId: string,
+    targets: VitalTargets,
+  ): Promise<void> {
+    const organisationId = await this.organisationOf(clinicId);
+    const set = {
+      vitalTargets: Object.keys(targets).length > 0 ? targets : null,
+      updatedBy: userId,
+      updatedAt: new Date(),
+    };
+    const [updated] = await this.db
+      .update(practicePatients)
+      .set(set)
+      .where(this.isRecord(organisationId, subject))
+      .returning({ id: practicePatients.id });
+    if (!updated) {
+      await this.db
+        .insert(practicePatients)
+        .values({ organisationId, ...subject, ...set })
+        .onConflictDoUpdate({
+          target: [
+            practicePatients.organisationId,
+            practicePatients.patientId,
+            practicePatients.familyMemberId,
+          ],
+          set,
+        });
+    }
+  }
+
+  private isRecord(organisationId: string, subject: Subject) {
+    return and(
+      eq(practicePatients.organisationId, organisationId),
+      eq(practicePatients.patientId, subject.patientId),
+      subject.familyMemberId
+        ? eq(practicePatients.familyMemberId, subject.familyMemberId)
+        : isNull(practicePatients.familyMemberId),
+    );
   }
 }
 

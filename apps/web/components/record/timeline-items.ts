@@ -1,7 +1,7 @@
 import type { getTranslations } from "next-intl/server";
 import type { ClinicAppointmentSummary, PatientTimeline } from "@/lib/api/clinic";
 import { formatClinicDay, formatClinicTime } from "@/lib/format-time";
-import { bloodPressure, readingFlag } from "@/lib/readings";
+import { bloodPressure, readingFlag, type Ranges } from "@/lib/readings";
 import type { BadgeTone } from "@/components/ui/badge";
 import { statusTone } from "@/components/ui/status-badge";
 
@@ -41,7 +41,7 @@ export function timelineItems({
   clinicSlug,
   visits,
   timeline,
-  flagReadings,
+  ranges,
   canWriteNotes,
 }: {
   t: Awaited<ReturnType<typeof getTranslations<never>>>;
@@ -49,8 +49,8 @@ export function timelineItems({
   clinicSlug: string;
   visits: ClinicAppointmentSummary[];
   timeline: PatientTimeline | null;
-  /** Adults only: see lib/readings. */
-  flagReadings: boolean;
+  /** What each reading is judged by (lib/readings). */
+  ranges: Ranges;
   canWriteNotes: boolean;
 }): TimelineItem[] {
   const when = (at: string) => ({ at, date: formatClinicDay(at, locale), time: formatClinicTime(at, locale) });
@@ -116,7 +116,7 @@ export function timelineItems({
       recordId: r.id,
     })),
     ...(timeline?.readings ?? []).map((r) => {
-      const flag = flagReadings ? readingFlag(r) : null;
+      const flag = readingFlag(ranges, r);
       const bp = bloodPressure(r);
       return {
         key: `reading-${r.appointmentId}`,
@@ -126,6 +126,8 @@ export function timelineItems({
           bp && t("clinic.record.bpValue", { value: bp }),
           r.pulseBpm !== null && t("clinic.record.pulseValue", { value: r.pulseBpm }),
           r.weightKg !== null && t("clinic.record.weightValue", { value: Number(r.weightKg) }),
+          r.glucoseMgDl !== null && t("clinic.record.glucoseValue", { value: r.glucoseMgDl }),
+          r.spo2Percent !== null && t("clinic.record.spo2Value", { value: r.spo2Percent }),
           r.temperatureF !== null && t("clinic.record.temperatureValue", { value: Number(r.temperatureF) }),
         ].map((part) => (part ? isolated(part) : null))),
         lines: [],

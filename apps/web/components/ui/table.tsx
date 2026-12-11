@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
-/** Replaces .data-table — used sparingly for genuinely columnar desktop data. Wrap in TableScroll for mobile. */
+/** Replaces .data-table — used sparingly for genuinely columnar desktop data. Wrap in TableScroll for mobile. Positioned, so screen-reader-only text in a cell scrolls with it instead of widening the page. */
 export function TableScroll({ children }: { children: ReactNode }) {
-  return <div className="overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">{children}</div>;
+  return <div className="relative overflow-x-auto rounded-lg border border-border bg-surface shadow-sm">{children}</div>;
 }
 
 export function Table({ children }: { children: ReactNode }) {

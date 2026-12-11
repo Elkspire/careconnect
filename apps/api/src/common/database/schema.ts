@@ -29,6 +29,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
+import type { VitalTargets } from '@careconnect/validation';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -430,6 +431,8 @@ export const practicePatients = pgTable(
       onDelete: 'set null',
     }),
     registeredAt: timestamp('registered_at', { withTimezone: true }),
+    /** The patient's own vital target ranges (0049), by measure. */
+    vitalTargets: jsonb('vital_targets').$type<VitalTargets>(),
     updatedBy: uuid('updated_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -1103,6 +1106,9 @@ export const vitals = pgTable('vitals', {
   pulseBpm: smallint('pulse_bpm'),
   weightKg: numeric('weight_kg', { precision: 5, scale: 2 }),
   temperatureF: numeric('temperature_f', { precision: 4, scale: 1 }),
+  /** 0049: blood glucose and oxygen saturation. */
+  glucoseMgDl: smallint('glucose_mg_dl'),
+  spo2Percent: smallint('spo2_percent'),
   recordedBy: uuid('recorded_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),

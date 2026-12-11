@@ -13,8 +13,13 @@ import type { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { formatClinicDay } from "@/lib/format-time";
 import { ageInYears } from "@/lib/patient-display";
 import { recordPath } from "@/lib/record-path";
+import { rangesFor } from "@/lib/readings";
 import { can } from "@/lib/staff-access";
-import { upsertClinicMedicalSummaryAction, viewClinicRecordAction } from "@/app/[locale]/(clinic)/actions";
+import {
+  saveVitalTargetsAction,
+  upsertClinicMedicalSummaryAction,
+  viewClinicRecordAction,
+} from "@/app/[locale]/(clinic)/actions";
 import { AuditNotice } from "@/components/audit-notice";
 import { MergeNotices } from "@/components/duplicate-actions";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
@@ -22,13 +27,18 @@ import { Tabs } from "@/components/ui/tabs";
 import { RecordHeader, type RecordPerson } from "./record-header";
 import { RecordOverview } from "./record-overview";
 import { RecordTimeline } from "./record-timeline";
+import { RecordVitals } from "./record-vitals";
 import { timelineItems } from "./timeline-items";
+import { VitalTargetsModal } from "./vital-targets-modal";
+
+export const RECORD_TABS = ["overview", "timeline", "vitals"] as const;
+export type RecordTab = (typeof RECORD_TABS)[number];
 
 type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
 
 /**
  * A patient's or family member's record at the clinic: the header, then
- * Overview or Timeline (?tab=timeline). Notes, readings, prescriptions,
+ * Overview, Timeline (?tab=timeline) or Vitals (?tab=vitals). Notes, readings, prescriptions,
  * records and the medical summary come with viewRecords (a receptionist
  * only once the owner switches it on); without it, just who they are and
  * their visits.
@@ -47,7 +57,7 @@ export async function PatientRecord({
   staffCtx: StaffContext;
   detail: ClinicPatientDetail | ClinicFamilyMemberDetail;
   patientId: string;
-  tab: "overview" | "timeline";
+  tab: RecordTab;
   notice: AuditNoticeKind | undefined;
 }) {
   const t = await getTranslations();
@@ -91,14 +101,16 @@ export async function PatientRecord({
         }));
 
   const age = ageInYears(person.dob);
-  const flagReadings = age !== null && age >= 18;
+  const adult = age !== null && age >= 18;
+  // The patient's own targets, else the usual adult ranges (none for a child).
+  const ranges = rangesFor(timeline?.targets ?? {}, adult);
   const items = timelineItems({
     t,
     locale,
     clinicSlug,
     visits: detail.appointments,
     timeline,
-    flagReadings,
+    ranges,
     canWriteNotes: canEditClinical,
   });
   const path = recordPath(clinicSlug, { patientId, familyMemberId: familyMemberId ?? null });
@@ -164,9 +176,27 @@ export async function PatientRecord({
           items={[
             { key: "overview", label: t("clinic.record.tabs.overview"), href: path },
             { key: "timeline", label: t("clinic.record.tabs.timeline"), href: `${path}?tab=timeline` },
+            ...(timeline ? [{ key: "vitals", label: t("clinic.record.tabs.vitals"), href: `${path}?tab=vitals` }] : []),
           ]}
         />
-        {tab === "timeline" ? (
+        {tab === "vitals" && timeline ? (
+          <RecordVitals
+            locale={locale}
+            readings={timeline.readings}
+            ranges={ranges}
+            own={timeline.targets}
+            editTargets={
+              canEditClinical && (
+                <VitalTargetsModal
+                  targets={timeline.targets}
+                  adult={adult}
+                  subjectName={person.fullName}
+                  action={saveVitalTargetsAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId)}
+                />
+              )
+            }
+          />
+        ) : tab === "timeline" ? (
           <RecordTimeline
             items={items}
             viewRecord={viewClinicRecordAction.bind(null, clinicSlug, clinicId, patientId, familyMemberId)}
@@ -177,7 +207,7 @@ export async function PatientRecord({
             timeline={timeline}
             summary={summary}
             items={items}
-            flagReadings={flagReadings}
+            ranges={ranges}
             timelineHref={`${path}?tab=timeline`}
             family={family}
             editSummary={

@@ -1,4 +1,4 @@
-import { Activity, HeartPulse, Pill, Thermometer, Weight, type LucideIcon } from "lucide-react";
+import { Activity, Droplet, HeartPulse, Pill, Thermometer, Weight, Wind, type LucideIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Link } from "@/i18n/navigation";
@@ -6,7 +6,16 @@ import type { PatientTimeline, TimelineReading } from "@/lib/api/clinic";
 import type { MedicalSummary } from "@/lib/api/medical-summary";
 import { formatClinicDay } from "@/lib/format-time";
 import { daysSince, isStaleVitals, isUpcoming } from "@/lib/patient-display";
-import { bloodPressure, bloodPressureFlag, pulseFlag, temperatureFlag, type ReadingFlag } from "@/lib/readings";
+import {
+  bloodPressure,
+  bloodPressureFlag,
+  flagOf,
+  MEASURE_UNIT,
+  valueOf,
+  type Ranges,
+  type ReadingFlag,
+  type VitalMeasure,
+} from "@/lib/readings";
 import { Alert } from "@/components/ui/alert";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -16,13 +25,15 @@ import type { TimelineItem } from "./timeline-items";
 const FLAG_TONE: Record<ReadingFlag, BadgeTone> = { high: "red", low: "orange", normal: "green" };
 const RECENT = 4;
 
+type ReadingKey = "bloodPressure" | "pulse" | "glucose" | "spo2" | "temperature" | "weight";
+
 /** The record's first tab: latest readings, what happened last, medicines, history and family. */
 export async function RecordOverview({
   locale,
   timeline,
   summary,
   items,
-  flagReadings,
+  ranges,
   timelineHref,
   family,
   editSummary,
@@ -32,7 +43,8 @@ export async function RecordOverview({
   timeline: PatientTimeline | null;
   summary: MedicalSummary | null;
   items: TimelineItem[];
-  flagReadings: boolean;
+  /** What each reading is judged by (lib/readings). */
+  ranges: Ranges;
   timelineHref: string;
   family: Array<{ name: string; note: string; href: string }>;
   /** The "Edit medical summary" link, for staff who may. */
@@ -47,11 +59,13 @@ export async function RecordOverview({
   // Each measure from the latest visit that took it, not just the latest visit.
   const latest = (has: (r: TimelineReading) => boolean) => readings.find(has);
   const bp = latest((r) => bloodPressure(r) !== null);
-  const pulse = latest((r) => r.pulseBpm !== null);
-  const weight = latest((r) => r.weightKg !== null);
-  const temperature = latest((r) => r.temperatureF !== null);
+  const one = (key: Exclude<ReadingKey, "bloodPressure">, measure: VitalMeasure, icon: LucideIcon) => {
+    const reading = latest((r) => valueOf[measure](r) !== null);
+    const value = reading ? valueOf[measure](reading) : null;
+    return { key, icon, reading, value: value?.toString(), unit: MEASURE_UNIT[measure], flag: flagOf(value, ranges[measure]) };
+  };
   const cards: Array<{
-    key: "bloodPressure" | "pulse" | "weight" | "temperature";
+    key: ReadingKey;
     icon: LucideIcon;
     reading?: TimelineReading;
     value?: string | null;
@@ -64,25 +78,13 @@ export async function RecordOverview({
       reading: bp,
       value: bp && bloodPressure(bp),
       unit: "mmHg",
-      flag: bp && bloodPressureFlag(bp.systolicMmhg, bp.diastolicMmhg),
+      flag: bp && bloodPressureFlag(ranges, bp),
     },
-    {
-      key: "pulse",
-      icon: HeartPulse,
-      reading: pulse,
-      value: pulse && String(pulse.pulseBpm),
-      unit: "bpm",
-      flag: pulse && pulseFlag(pulse.pulseBpm!),
-    },
-    { key: "weight", icon: Weight, reading: weight, value: weight && String(Number(weight.weightKg)), unit: "kg" },
-    {
-      key: "temperature",
-      icon: Thermometer,
-      reading: temperature,
-      value: temperature && String(Number(temperature.temperatureF)),
-      unit: "°F",
-      flag: temperature && temperatureFlag(Number(temperature.temperatureF)),
-    },
+    one("pulse", "pulse", HeartPulse),
+    one("glucose", "glucose", Droplet),
+    one("spo2", "spo2", Wind),
+    one("temperature", "temperature", Thermometer),
+    one("weight", "weight", Weight),
   ];
 
   const list = (label: string, values: string[] | undefined) => (
@@ -117,7 +119,7 @@ export async function RecordOverview({
           {lastReading && isStaleVitals({ vitalsRecordedAt: lastReading }) && (
             <Alert tone="info" title={t("staleReadings", { days: daysSince(lastReading) })} />
           )}
-          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.75rem),1fr))] gap-4">
+          <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-4">
             {cards.map(({ key, icon: Icon, reading, value, unit, flag }) => (
               <div key={key} data-reading={key} className="rounded-lg border border-border bg-surface p-4 shadow-sm">
                 <dt className="flex min-h-6 items-center justify-between gap-2 text-xs font-semibold text-text-muted">
@@ -125,7 +127,7 @@ export async function RecordOverview({
                     <Icon aria-hidden className="size-4" />
                     {t(`readings.${key}`)}
                   </span>
-                  {flagReadings && flag && <Badge tone={FLAG_TONE[flag]}>{t(`flags.${flag}`)}</Badge>}
+                  {flag && <Badge tone={FLAG_TONE[flag]}>{t(`flags.${flag}`)}</Badge>}
                 </dt>
                 <dd>
                   {reading ? (

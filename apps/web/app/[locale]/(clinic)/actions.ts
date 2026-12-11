@@ -9,6 +9,8 @@ import {
   MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
   normalizePhone,
+  VITAL_MEASURES,
+  vitalTargetsSchema,
   WEEKDAY_KEYS,
   type ScheduleBreak,
   type VisitTypeFee,
@@ -46,6 +48,7 @@ import {
   getClinicRecordSignedUrl,
   inviteStaff,
   recordVitals,
+  saveVitalTargets,
   resetSecondStep,
   revokeStaff,
   unassignPatient,
@@ -334,6 +337,8 @@ function vitalsFrom(formData: FormData) {
     pulseBpm: optionalNumber(formData.get("pulseBpm")),
     weightKg: optionalNumber(formData.get("weightKg")),
     temperatureF: optionalNumber(formData.get("temperatureF")),
+    glucoseMgDl: optionalNumber(formData.get("glucoseMgDl")),
+    spo2Percent: optionalNumber(formData.get("spo2Percent")),
   };
 }
 
@@ -544,6 +549,41 @@ export async function upsertClinicMedicalSummaryAction(
       ? upsertFamilyMemberMedicalSummary(clinicId, patientId, familyMemberId, input)
       : upsertPatientMedicalSummary(clinicId, patientId, input),
     (await getTranslations("vault"))("summarySaved"),
+  );
+  revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+  return result;
+}
+
+/**
+ * The patient's own target ranges (the Vitals tab). A measure with both
+ * ends left empty goes back to the usual adult range.
+ */
+export async function saveVitalTargetsAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.vitals");
+  const input: Record<string, { low: number | null; high: number | null }> = {};
+  for (const measure of VITAL_MEASURES) {
+    const low = optionalNumber(formData.get(`${measure}.low`)) ?? null;
+    const high = optionalNumber(formData.get(`${measure}.high`)) ?? null;
+    if (low !== null || high !== null) input[measure] = { low, high };
+  }
+  const parsed = vitalTargetsSchema.safeParse(input);
+  if (!parsed.success) {
+    const measure = String(parsed.error.issues[0]?.path[0] ?? "");
+    const name = (VITAL_MEASURES as readonly string[]).includes(measure)
+      ? t(`measures.${measure as (typeof VITAL_MEASURES)[number]}`)
+      : "";
+    return { status: "error", message: t("targetInvalid", { measure: name }) };
+  }
+  const result = await changeResult(
+    saveVitalTargets(clinicId, patientId, familyMemberId, parsed.data),
+    t("targetsSaved"),
   );
   revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
   return result;
