@@ -15,6 +15,7 @@ import type {
   MoveVisitStageInput,
   RecordVitalsInput,
   VitalTargets,
+  AddMedicationInput,
   AddPatientInput,
   PatientListQuery,
   UpdatePatientCareInput,
@@ -84,6 +85,7 @@ import {
 } from '../booking/availability';
 import { staffNameAt } from '../../common/database/staff-name';
 import { ClinicalService } from '../clinical/clinical.service';
+import { MedicationsService } from '../medications/medications.service';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { doctorDelayMinutes } from './doctor-status.service';
@@ -135,6 +137,7 @@ export class ClinicService {
     private readonly patientMerges: PatientMergeService,
     private readonly notifications: NotificationDispatcher,
     private readonly clinicalService: ClinicalService,
+    private readonly medicationsService: MedicationsService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -1222,6 +1225,78 @@ export class ClinicService {
     await this.patientCare.save(clinicId, subject, callerId, input);
     const after = await this.patientCare.careOf(clinicId, subject);
     return { before, after };
+  }
+
+  /** The practice's medicines for this person (and records merged into theirs), with adherence. */
+  async listMedications(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId?: string,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
+    return this.medicationsService.listFor(
+      await this.patientMerges.organisationOf(clinicId),
+      subjects,
+    );
+  }
+
+  async addMedication(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    input: AddMedicationInput,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    return this.medicationsService.add(
+      await this.patientMerges.organisationOf(clinicId),
+      clinicId,
+      { patientId, familyMemberId: familyMemberId ?? null },
+      callerId,
+      input,
+    );
+  }
+
+  async stopMedication(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    medicationId: string,
+    reason: string | undefined,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
+    return this.medicationsService.stop(
+      await this.patientMerges.organisationOf(clinicId),
+      subjects,
+      medicationId,
+      callerId,
+      reason,
+    );
   }
 
   /** A patient's own vital target ranges at this practice; saving replaces them all. */

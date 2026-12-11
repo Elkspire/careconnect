@@ -215,7 +215,17 @@
     "awaitingConfirmation": "Waiting for the clinic to confirm.",
     "withdrawRequest": "Withdraw request",
     "withdrawRequestTitle": "Withdraw this request?",
-    "withdrawRequestBody": "The time is given back and the clinic stops waiting on you."
+    "withdrawRequestBody": "The time is given back and the clinic stops waiting on you.",
+    "medicines": {
+      "heading": "Today's medicines",
+      "take": "Take: {dose}",
+      "taken": "{dose} · taken {time}",
+      "undoLabel": "{dose}, taken {time}. Press to undo.",
+      "notToday": "Not due today",
+      "asNeeded": "Take when needed",
+      "from": "from {practice}",
+      "lastThirtyDays": "Taken in the last 30 days:"
+    }
   },
   "clinic": {
     "todayHeading": "Today",
@@ -600,6 +610,8 @@
         "patient_identity": "CNIC / B-Form",
         "patient_assignment": "junior doctor's patients",
         "patient_timeline": "record timeline",
+        "medications": "medication list",
+        "medication": "medication",
         "vital_targets": "vital targets"
       }
     },
@@ -1152,6 +1164,7 @@
       "tabs": {
         "overview": "Overview",
         "timeline": "Timeline",
+        "medications": "Medications",
         "vitals": "Vitals"
       },
       "gender": {
@@ -1226,6 +1239,60 @@
       "temperatureValue": "{value} °F",
       "glucoseValue": "Glucose {value} mg/dL",
       "spo2Value": "SpO2 {value}%"
+    },
+    "medications": {
+      "heading": "Medications",
+      "subtitle": "Adherence is from the patient's check-ins on CareConnect over the last 30 days.",
+      "add": "Add medication",
+      "save": "Add to record",
+      "added": "Medication added",
+      "ongoing": "ongoing",
+      "doses": "{taken} of {due} doses",
+      "empty": "No medications on the list",
+      "emptyHint": "Add the medicines this patient takes, so they can check off each dose on CareConnect.",
+      "stop": "Stop",
+      "stopTitle": "Stop {name}",
+      "stopHint": "It comes off the patient's list of today's medicines, and moves to past medications here.",
+      "stopReason": "Reason (optional)",
+      "stopConfirm": "Stop medication",
+      "stopped": "Medication stopped",
+      "past": "Past medications",
+      "stoppedBy": "Stopped by {name}",
+      "ended": "Course finished",
+      "columns": {
+        "medication": "Medication",
+        "schedule": "Schedule",
+        "dates": "Start – end",
+        "addedBy": "Added by",
+        "adherence": "Adherence",
+        "why": "Stopped"
+      },
+      "fields": {
+        "drugName": "Medicine",
+        "drugNameHint": "Name and strength, e.g. Losartan 50 mg",
+        "dose": "Dose",
+        "dosePlaceholder": "1 tablet",
+        "timing": "When to take it",
+        "timingNone": "No instruction",
+        "frequency": "How often",
+        "frequencies": {
+          "daily": "Every day",
+          "specific_days": "Specific days",
+          "as_needed": "As needed"
+        },
+        "days": "Days",
+        "timesPerDay": "Doses a day",
+        "startDate": "Start date",
+        "endDate": "End date (optional)"
+      },
+      "errors": {
+        "nameNeeded": "Enter the medicine's name.",
+        "daysNeeded": "Choose the days it's taken on.",
+        "timesNeeded": "Choose how many doses a day.",
+        "endBeforeStart": "The end date can't be before the start date.",
+        "invalid": "Check the medication's details.",
+        "alreadyStopped": "This medication was already stopped."
+      }
     },
     "glucoseLabel": "Blood glucose (mg/dL)",
     "spo2Label": "Oxygen, SpO2 (%)",
@@ -1624,5 +1691,33 @@
     "language": "Language",
     "both": "Both",
     "fullScreen": "Full screen"
+  },
+  "medicines": {
+    "frequency": {
+      "daily": "Every day",
+      "as_needed": "As needed"
+    },
+    "timesPerDay": "{count, plural, one {Once a day} =2 {Twice a day} other {# times a day}}",
+    "timing": {
+      "before_meal": "Before meals",
+      "with_meal": "With meals",
+      "after_meal": "After meals",
+      "empty_stomach": "On an empty stomach",
+      "bedtime": "At bedtime"
+    },
+    "slots": {
+      "once": "Today's dose",
+      "morning": "Morning",
+      "noon": "Noon",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "adherence": {
+      "measured": "{percent}%",
+      "no_check_ins": "No check-ins yet",
+      "too_soon": "New",
+      "as_needed": "As needed"
+    }
   }
 }

@@ -107,9 +107,11 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Overview (try Zubaida Khan): the latest blood pressure, heart rate, glucose, SpO2, temperature and weight, marked High, Low or Normal against the patient's own targets, or the usual adult ranges (none for children), then recent activity, medicines, medical history and family
 - Timeline: visits, notes, prescriptions, records and readings, newest first, with a filter for each. "Attach a report" on Today adds a record
 - Vitals: a trend chart per measure with its target band (hover, or focus a chart and use the arrow keys), then the measurement history. Zubaida has her own blood pressure target (under 130/80); "Edit targets" sets any measure's low and high, and empty ones go back to the usual range. Glucose and SpO2 are taken with the other vitals at check-in and on the queue board
+- Medications (try Zubaida Khan): what she's on, with adherence from her check-ins over the last 30 days (green 85% and up, orange from 70%, red below), and past medications with who stopped them and why. "Add medication" (every day, on specific days, or as needed; up to four doses a day) and "Stop" are for clinical staff. Adherence counts only from the day the patient first checked a dose off, so someone who never uses the app shows "No check-ins yet", not 0%
 - As the receptionist: the header without allergies or conditions, and only visits on the timeline
 - Status works itself out: New until the first visit, then Current; Discharged until they visit again
 - As the patient (bilal.ahmed@example.com): Home shows your MRN, mobile and CNIC; Family lets you add a child's B-Form
+- Home also lists today's medicines for Bilal and his son Ayaan: "Take" checks a dose off (press again to undo). That's what the clinic's Medications tab counts as adherence
 
 **Patients list** (Patients in the sidebar)
 - Data check banner: possible duplicates, patients missing a CNIC, vitals older than 90 days (Zubaida Khan). "Review issues" lists each; the X hides it until the numbers change

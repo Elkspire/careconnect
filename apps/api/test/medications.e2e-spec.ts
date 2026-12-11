@@ -1,0 +1,317 @@
+import { and, eq, inArray } from 'drizzle-orm';
+import {
+  appointments,
+  auditLog,
+  familyMembers,
+  medicationDoses,
+  medications,
+  practicePatients,
+} from '../src/common/database/schema';
+import { toClinicDateString } from '../src/modules/booking/availability';
+import {
+  createClinicWithOwner,
+  createPatient,
+  createTestApp,
+  freeVisitWindow,
+  SEED,
+  type TestApp,
+  type TestUser,
+  tokens,
+} from './support/app';
+
+const C = `/clinics/${SEED.clinicId}`;
+const DAY = 24 * 60 * 60 * 1000;
+const day = (daysAgo: number) =>
+  toClinicDateString(new Date(Date.now() - daysAgo * DAY));
+
+interface Medication {
+  id: string;
+  drugName: string;
+  frequency: string;
+  timesPerDay: number | null;
+  addedByName: string | null;
+  stoppedAt: string | null;
+  stoppedByName: string | null;
+  stopReason: string | null;
+  adherence: { status: string; percent?: number; taken?: number; due?: number };
+}
+interface TodayDose {
+  id: string;
+  drugName: string;
+  forName: string;
+  practiceName: string;
+  slots: Array<{ slot: number; takenAt: string | null }>;
+  adherence: { status: string };
+}
+
+/** The record's Medications tab, and the patient checking off doses at home. */
+describe('Medications and adherence (e2e)', () => {
+  let t: TestApp;
+  let patient: TestUser;
+  let other: TestUser;
+  let child: string;
+  let twiceDaily: string;
+  let asNeeded: string;
+
+  const staff = (
+    method: 'get' | 'post',
+    path: string,
+    token = tokens.doctor(),
+  ) =>
+    t.http()[method](`${C}/patients/${path}`).auth(token, { type: 'bearer' });
+  const list = async (path = patient.id) =>
+    (await staff('get', `${path}/medications`).expect(200))
+      .body as Medication[];
+  const mine = (user: TestUser) => ({
+    today: async () =>
+      (
+        await t
+          .http()
+          .get('/patients/me/medications/today')
+          .auth(user.token, { type: 'bearer' })
+          .expect(200)
+      ).body as TodayDose[],
+    take: (id: string, slot: number) =>
+      t
+        .http()
+        .post(`/patients/me/medications/${id}/doses`)
+        .auth(user.token, { type: 'bearer' })
+        .send({ slot }),
+    untake: (id: string, slot: number) =>
+      t
+        .http()
+        .delete(`/patients/me/medications/${id}/doses/${slot}`)
+        .auth(user.token, { type: 'bearer' }),
+  });
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    patient = await createPatient(t, 'Medication Patient');
+    other = await createPatient(t, 'Medication Other');
+    const [member] = await t.db
+      .insert(familyMembers)
+      .values({
+        patientId: patient.id,
+        fullName: 'Medication Child',
+        relationship: 'son',
+      })
+      .returning();
+    child = member!.id;
+    for (const familyMemberId of [null, child]) {
+      await t.db.insert(appointments).values({
+        clinicId: SEED.clinicId,
+        practitionerId: SEED.doctorId,
+        patientId: patient.id,
+        subjectType: familyMemberId ? 'family_member' : 'self',
+        familyMemberId,
+        ...(await freeVisitWindow(t, new Date(Date.now() - 50 * DAY))),
+        status: 'completed',
+      });
+    }
+  });
+
+  afterAll(async () => {
+    const people = [patient.id, other.id];
+    await t.db
+      .delete(medications)
+      .where(inArray(medications.patientId, people));
+    await t.db
+      .delete(appointments)
+      .where(inArray(appointments.patientId, people));
+    await t.db
+      .delete(practicePatients)
+      .where(inArray(practicePatients.patientId, people));
+    await t.close();
+  });
+
+  it('adds medicines to the list', async () => {
+    const res = await staff('post', `${patient.id}/medications`)
+      .send({
+        drugName: 'Amlodipine 5 mg',
+        dose: '1 tablet',
+        frequency: 'daily',
+        timesPerDay: 2,
+        timing: 'after_meal',
+        startDate: day(40),
+      })
+      .expect(201);
+    twiceDaily = (res.body as { id: string }).id;
+    asNeeded = (
+      (
+        await staff('post', `${patient.id}/medications`)
+          .send({
+            drugName: 'Paracetamol 500 mg',
+            frequency: 'as_needed',
+            startDate: day(10),
+          })
+          .expect(201)
+      ).body as { id: string }
+    ).id;
+    const meds = await list();
+    expect(meds.map((m) => m.drugName)).toEqual([
+      'Paracetamol 500 mg',
+      'Amlodipine 5 mg',
+    ]);
+    expect(meds[1]).toMatchObject({
+      timesPerDay: 2,
+      addedByName: expect.stringContaining('Ayesha') as string,
+      stoppedAt: null,
+      // Nothing checked off yet: no number, rather than 0%.
+      adherence: { status: 'no_check_ins' },
+    });
+    expect(meds[0]!.adherence).toEqual({ status: 'as_needed' });
+  });
+
+  it('refuses a schedule that makes no sense', async () => {
+    const add = (body: object) =>
+      staff('post', `${patient.id}/medications`).send({
+        drugName: 'Metformin',
+        startDate: day(0),
+        ...body,
+      });
+    await add({ frequency: 'daily' }).expect(400);
+    await add({ frequency: 'as_needed', timesPerDay: 1 }).expect(400);
+    await add({ frequency: 'specific_days', timesPerDay: 1 }).expect(400);
+    await add({ frequency: 'daily', timesPerDay: 5 }).expect(400);
+    await add({
+      frequency: 'daily',
+      timesPerDay: 1,
+      endDate: day(3),
+    }).expect(400);
+  });
+
+  it("lets the patient check off today's doses", async () => {
+    const me = mine(patient);
+    let today = await me.today();
+    const amlodipine = today.find((m) => m.id === twiceDaily)!;
+    expect(amlodipine).toMatchObject({
+      forName: 'Medication Patient',
+      practiceName: expect.any(String) as string,
+      slots: [
+        { slot: 1, takenAt: null },
+        { slot: 2, takenAt: null },
+      ],
+    });
+    // As needed: on the list, with no doses to check off.
+    expect(today.find((m) => m.id === asNeeded)!.slots).toEqual([]);
+
+    await me.take(twiceDaily, 1).expect(204);
+    await me.take(twiceDaily, 1).expect(204);
+    await me.take(twiceDaily, 3).expect(404);
+    await me.take(asNeeded, 1).expect(404);
+    today = await me.today();
+    expect(
+      today.find((m) => m.id === twiceDaily)!.slots[0]!.takenAt,
+    ).not.toBeNull();
+    await me.untake(twiceDaily, 1).expect(204);
+    today = await me.today();
+    expect(today.find((m) => m.id === twiceDaily)!.slots[0]!.takenAt).toBe(
+      null,
+    );
+  });
+
+  it("is never another patient's", async () => {
+    expect(await mine(other).today()).toEqual([]);
+    await mine(other).take(twiceDaily, 1).expect(404);
+    await mine(other).untake(twiceDaily, 1).expect(404);
+  });
+
+  it('works out adherence from the check-ins', async () => {
+    // Every morning dose for the last 20 days, no evening ones.
+    await t.db.insert(medicationDoses).values(
+      Array.from({ length: 20 }, (_, i) => ({
+        medicationId: twiceDaily,
+        dueOn: day(i + 1),
+        slot: 1,
+      })),
+    );
+    const [, amlodipine] = await list();
+    // Counted from the first check-in, 20 days ago: 20 of 40 doses.
+    expect(amlodipine!.adherence).toEqual({
+      status: 'measured',
+      percent: 50,
+      taken: 20,
+      due: 40,
+    });
+  });
+
+  it("keeps a family member's apart, for the account holder to check off", async () => {
+    await staff('post', `${patient.id}/family/${child}/medications`)
+      .send({
+        drugName: 'Salbutamol inhaler',
+        frequency: 'specific_days',
+        timesPerDay: 1,
+        days: [0, 1, 2, 3, 4, 5, 6],
+        startDate: day(5),
+      })
+      .expect(201);
+    expect(
+      (await list(`${patient.id}/family/${child}`)).map((m) => m.drugName),
+    ).toEqual(['Salbutamol inhaler']);
+    expect((await list()).map((m) => m.drugName)).not.toContain(
+      'Salbutamol inhaler',
+    );
+    const theirs = (await mine(patient).today()).find(
+      (m) => m.drugName === 'Salbutamol inhaler',
+    )!;
+    expect(theirs.forName).toBe('Medication Child');
+    await mine(patient).take(theirs.id, 1).expect(204);
+  });
+
+  it('stops a medicine, with who and why', async () => {
+    await staff('post', `${patient.id}/medications/${twiceDaily}/stop`)
+      .send({ reason: 'Ankle swelling' })
+      .expect(201);
+    const stopped = (await list()).find((m) => m.id === twiceDaily)!;
+    expect(stopped).toMatchObject({
+      stopReason: 'Ankle swelling',
+      stoppedByName: expect.stringContaining('Ayesha') as string,
+    });
+    expect(stopped.stoppedAt).not.toBeNull();
+    // Off the patient's day, and can't be stopped twice.
+    expect((await mine(patient).today()).map((m) => m.id)).not.toContain(
+      twiceDaily,
+    );
+    await staff('post', `${patient.id}/medications/${twiceDaily}/stop`)
+      .send({})
+      .expect(404);
+    // Not through someone else's record either.
+    await staff('post', `${other.id}/medications/${asNeeded}/stop`)
+      .send({})
+      .expect(404);
+  });
+
+  it('is for clinical staff at a clinic that has seen them, and audited', async () => {
+    await staff(
+      'get',
+      `${patient.id}/medications`,
+      tokens.receptionist(),
+    ).expect(403);
+    await staff('post', `${patient.id}/medications`, tokens.receptionist())
+      .send({})
+      .expect(403);
+    await staff('get', `${patient.id}/medications`, patient.token).expect(403);
+    const elsewhere = await createClinicWithOwner(t);
+    await t
+      .http()
+      .get(`/clinics/${elsewhere.clinicId}/patients/${patient.id}/medications`)
+      .auth(elsewhere.owner.token, { type: 'bearer' })
+      .expect(404);
+    const rows = await t.db
+      .select({ action: auditLog.action, type: auditLog.resourceType })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.patientId, patient.id),
+          inArray(auditLog.resourceType, ['medication', 'medications']),
+        ),
+      );
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        { action: 'view', type: 'medications' },
+        { action: 'create', type: 'medication' },
+        { action: 'update', type: 'medication' },
+      ]),
+    );
+  });
+});

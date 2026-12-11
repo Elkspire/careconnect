@@ -8,6 +8,7 @@ import {
   checkInAppointmentSchema,
   MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
+  addMedicationSchema,
   normalizePhone,
   VITAL_MEASURES,
   vitalTargetsSchema,
@@ -49,6 +50,8 @@ import {
   inviteStaff,
   recordVitals,
   saveVitalTargets,
+  addMedication,
+  stopMedication,
   resetSecondStep,
   revokeStaff,
   unassignPatient,
@@ -552,6 +555,81 @@ export async function upsertClinicMedicalSummaryAction(
   );
   revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
   return result;
+}
+
+/** Adds a medicine to the patient's list (the record's Medications tab). */
+export async function addMedicationAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.medications");
+  const text = (key: string) => String(formData.get(key) ?? "").trim() || undefined;
+  const frequency = text("frequency");
+  const parsed = addMedicationSchema.safeParse({
+    drugName: text("drugName") ?? "",
+    dose: text("dose"),
+    frequency,
+    timesPerDay: frequency === "as_needed" ? undefined : optionalNumber(formData.get("timesPerDay")),
+    days:
+      frequency === "specific_days"
+        ? formData.getAll("days").map(Number).filter((d) => Number.isInteger(d))
+        : undefined,
+    timing: text("timing"),
+    startDate: text("startDate") ?? "",
+    endDate: text("endDate"),
+  });
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0]?.path[0] ?? "");
+    const problem =
+      field === "drugName"
+        ? "nameNeeded"
+        : field === "days"
+          ? "daysNeeded"
+          : field === "endDate"
+            ? "endBeforeStart"
+            : field === "timesPerDay"
+              ? "timesNeeded"
+              : "invalid";
+    return { status: "error", message: t(`errors.${problem}`) };
+  }
+  const result = await changeResult(
+    addMedication(clinicId, patientId, familyMemberId, parsed.data),
+    t("added"),
+  );
+  revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+  return result;
+}
+
+export async function stopMedicationAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  medicationId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.medications");
+  const reason = String(formData.get("reason") ?? "").trim().slice(0, 200) || undefined;
+  try {
+    const result = await changeResult(
+      stopMedication(clinicId, patientId, familyMemberId, medicationId, reason),
+      t("stopped"),
+    );
+    revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+    return result;
+  } catch (err) {
+    // Stopped by someone else meanwhile.
+    if (err instanceof ApiError && err.status === 404) {
+      revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+      return { status: "error", message: t("errors.alreadyStopped") };
+    }
+    throw err;
+  }
 }
 
 /**

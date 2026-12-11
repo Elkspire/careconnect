@@ -9,6 +9,7 @@ import type {
   InviteStaffInput,
   RecordVitalsInput,
   VitalTargets,
+  AddMedicationInput,
   UpsertMedicalSummaryInput,
   AddPatientInput,
   PatientListQuery,
@@ -29,6 +30,8 @@ import type {
   CollectPayment,
   DoctorStatus,
   TriageFlag,
+  MedicationFrequency,
+  MedicationTiming,
   VisitStage,
   VisitType,
 } from "@careconnect/shared-types";
@@ -1056,4 +1059,71 @@ export async function emailVisitToken(clinicId: string, appointmentId: string): 
     method: "POST",
   });
   return parseJsonOrThrow(res, "Email token slip");
+}
+
+/** Why a medicine has, or hasn't, an adherence number (apps/api medications/adherence.ts). */
+export type Adherence =
+  | { status: "as_needed" }
+  | { status: "no_check_ins" }
+  | { status: "too_soon" }
+  | { status: "measured"; percent: number; taken: number; due: number };
+
+/** A medicine on the practice's list for a patient: the record's Medications tab. */
+export interface Medication {
+  id: string;
+  drugName: string;
+  dose: string | null;
+  frequency: MedicationFrequency;
+  timesPerDay: number | null;
+  /** Weekdays, 0 = Sunday, for specific_days. */
+  days: number[] | null;
+  timing: MedicationTiming | null;
+  startDate: string;
+  endDate: string | null;
+  createdAt: string;
+  addedByName: string | null;
+  stoppedAt: string | null;
+  stoppedByName: string | null;
+  stopReason: string | null;
+  lastTakenAt: string | null;
+  adherence: Adherence;
+}
+
+/** viewRecords; audited as a view. Newest first. */
+export async function listMedications(
+  clinicId: string,
+  patientId: string,
+  familyMemberId?: string,
+): Promise<Medication[]> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/medications`);
+  return parseJsonOrThrow(res, "List medications");
+}
+
+/** editRecords; audited. */
+export async function addMedication(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  input: AddMedicationInput,
+): Promise<{ id: string }> {
+  const res = await authedFetch(`${subjectPath(clinicId, patientId, familyMemberId)}/medications`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Add medication");
+}
+
+/** editRecords; audited. */
+export async function stopMedication(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  medicationId: string,
+  reason: string | undefined,
+): Promise<{ id: string }> {
+  const res = await authedFetch(
+    `${subjectPath(clinicId, patientId, familyMemberId)}/medications/${medicationId}/stop`,
+    { method: "POST", body: JSON.stringify({ reason }) },
+  );
+  return parseJsonOrThrow(res, "Stop medication");
 }
