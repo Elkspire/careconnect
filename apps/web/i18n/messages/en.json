@@ -611,7 +611,8 @@
         "patient_assignment": "junior doctor's patients",
         "patient_timeline": "record timeline",
         "medications": "medication list",
-        "medication": "medication"
+        "medication": "medication",
+        "vital_targets": "vital targets"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1163,7 +1164,8 @@
       "tabs": {
         "overview": "Overview",
         "timeline": "Timeline",
-        "medications": "Medications"
+        "medications": "Medications",
+        "vitals": "Vitals"
       },
       "gender": {
         "male": "Male",
@@ -1185,7 +1187,9 @@
         "bloodPressure": "Blood pressure",
         "pulse": "Heart rate",
         "weight": "Weight",
-        "temperature": "Temperature"
+        "temperature": "Temperature",
+        "glucose": "Blood glucose",
+        "spo2": "Oxygen (SpO2)"
       },
       "flags": {
         "high": "High",
@@ -1232,7 +1236,9 @@
       "bpValue": "BP {value}",
       "pulseValue": "{value} bpm",
       "weightValue": "{value} kg",
-      "temperatureValue": "{value} °F"
+      "temperatureValue": "{value} °F",
+      "glucoseValue": "Glucose {value} mg/dL",
+      "spo2Value": "SpO2 {value}%"
     },
     "medications": {
       "heading": "Medications",
@@ -1286,6 +1292,55 @@
         "endBeforeStart": "The end date can't be before the start date.",
         "invalid": "Check the medication's details.",
         "alreadyStopped": "This medication was already stopped."
+      }
+    },
+    "glucoseLabel": "Blood glucose (mg/dL)",
+    "spo2Label": "Oxygen, SpO2 (%)",
+    "vitals": {
+      "trends": "Trends",
+      "editTargets": "Edit targets",
+      "saveTargets": "Save targets",
+      "targetsSaved": "Targets saved",
+      "targetInvalid": "Check the {measure} target: the low end can't be above the high end, and both must be readings a device could give.",
+      "targetsHint": "Readings outside a target are flagged on the record. Leave a measure empty to use the usual adult range, shown in grey.",
+      "targetsHintChild": "Readings outside a target are flagged on the record. Children have no usual ranges here, so only the targets you set are flagged.",
+      "low": "Low",
+      "high": "High",
+      "target": "Target",
+      "between": "{low}–{high} {unit}",
+      "atLeast": "≥ {low} {unit}",
+      "atMost": "≤ {high} {unit}",
+      "ownTarget": "set for this patient",
+      "usualTarget": "usual adult range",
+      "noTarget": "No target set",
+      "noReadings": "No vitals recorded yet",
+      "noReadingsHint": "Vitals are taken at check-in or from the queue board, and show here.",
+      "notMeasured": "Not measured yet: {measures}.",
+      "chartLabel": "{measure}: {count, plural, one {# reading} other {# readings}} from {first} to {last}, latest {latest}.",
+      "history": "Measurement history",
+      "measures": {
+        "systolic": "Systolic blood pressure",
+        "diastolic": "Diastolic blood pressure",
+        "pulse": "Heart rate",
+        "glucose": "Blood glucose",
+        "spo2": "Oxygen saturation (SpO2)",
+        "temperature": "Temperature",
+        "weight": "Weight"
+      },
+      "columns": {
+        "date": "Date",
+        "bloodPressure": "BP",
+        "pulse": "Heart rate",
+        "glucose": "Glucose",
+        "spo2": "SpO2",
+        "temperature": "Temp.",
+        "weight": "Weight",
+        "recordedBy": "Recorded by"
+      },
+      "flags": {
+        "high": "High",
+        "low": "Low",
+        "normal": "Normal"
       }
     }
   },

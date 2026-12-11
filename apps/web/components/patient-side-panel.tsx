@@ -152,6 +152,8 @@ export async function PatientSidePanel({
                 {vital(t("pulseLabel"), vitals.pulseBpm !== null ? String(vitals.pulseBpm) : null)}
                 {vital(t("weightLabel"), vitals.weightKg !== null ? String(vitals.weightKg) : null)}
                 {vital(t("temperatureLabel"), vitals.temperatureF !== null ? String(vitals.temperatureF) : null)}
+                {vital(t("glucoseLabel"), vitals.glucoseMgDl !== null ? String(vitals.glucoseMgDl) : null)}
+                {vital(t("spo2Label"), vitals.spo2Percent !== null ? String(vitals.spo2Percent) : null)}
               </div>
               <p className="mt-1.5 text-xs text-text-muted">
                 {t("panel.vitalsRecorded", { date: formatClinicDate(vitals.recordedAt, locale) })}

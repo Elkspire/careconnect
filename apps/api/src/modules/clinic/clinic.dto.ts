@@ -10,6 +10,7 @@ import {
   notifyDelaySchema,
   setDoctorStatusSchema,
   recordVitalsSchema,
+  vitalTargetsSchema,
   addPatientSchema,
   patientListQuerySchema,
   patientSubjectSchema,
@@ -46,6 +47,7 @@ export class UpdateSecuritySettingsDto extends createZodDto(
   updateSecuritySettingsSchema,
 ) {}
 export class RecordVitalsDto extends createZodDto(recordVitalsSchema) {}
+export class VitalTargetsDto extends createZodDto(vitalTargetsSchema) {}
 // fileName/mimeType come from the uploaded file itself (multer), not a
 // separately-typed form field — see ClinicController.attachRecord and
 // VaultController.upload's identical pattern.

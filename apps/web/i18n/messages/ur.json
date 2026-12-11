@@ -611,7 +611,8 @@
         "patient_assignment": "جونیئر ڈاکٹر کے مریض",
         "patient_timeline": "ریکارڈ کی ٹائم لائن",
         "medications": "ادویات کی فہرست",
-        "medication": "دوا"
+        "medication": "دوا",
+        "vital_targets": "وائٹلز کے ہدف"
       }
     },
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
@@ -1163,7 +1164,8 @@
       "tabs": {
         "overview": "جائزہ",
         "timeline": "ٹائم لائن",
-        "medications": "ادویات"
+        "medications": "ادویات",
+        "vitals": "وائٹلز"
       },
       "gender": {
         "male": "مرد",
@@ -1185,7 +1187,9 @@
         "bloodPressure": "بلڈ پریشر",
         "pulse": "دل کی دھڑکن",
         "weight": "وزن",
-        "temperature": "درجہ حرارت"
+        "temperature": "درجہ حرارت",
+        "glucose": "شوگر",
+        "spo2": "آکسیجن (SpO2)"
       },
       "flags": {
         "high": "زیادہ",
@@ -1232,7 +1236,9 @@
       "bpValue": "بلڈ پریشر {value}",
       "pulseValue": "{value} bpm",
       "weightValue": "{value} kg",
-      "temperatureValue": "{value} °F"
+      "temperatureValue": "{value} °F",
+      "glucoseValue": "شوگر {value} mg/dL",
+      "spo2Value": "SpO2 {value}%"
     },
     "medications": {
       "heading": "ادویات",
@@ -1286,6 +1292,55 @@
         "endBeforeStart": "ختم کی تاریخ شروع سے پہلے نہیں ہو سکتی۔",
         "invalid": "دوا کی تفصیلات دیکھیں۔",
         "alreadyStopped": "یہ دوا پہلے ہی بند ہو چکی ہے۔"
+      }
+    },
+    "glucoseLabel": "شوگر (mg/dL)",
+    "spo2Label": "آکسیجن، SpO2 (%)",
+    "vitals": {
+      "trends": "رجحان",
+      "editTargets": "ہدف بدلیں",
+      "saveTargets": "ہدف محفوظ کریں",
+      "targetsSaved": "ہدف محفوظ ہو گئے",
+      "targetInvalid": "{measure} کا ہدف دیکھیں: کم حد زیادہ حد سے اوپر نہیں ہو سکتی، اور دونوں ایسی ریڈنگ ہوں جو آلہ دے سکے۔",
+      "targetsHint": "ہدف سے باہر ریڈنگز ریکارڈ پر نشان زد ہوتی ہیں۔ عام بالغ حد کے لیے خانہ خالی چھوڑ دیں، جو ہلکے رنگ میں دکھائی گئی ہے۔",
+      "targetsHintChild": "ہدف سے باہر ریڈنگز ریکارڈ پر نشان زد ہوتی ہیں۔ یہاں بچوں کی کوئی عام حد نہیں، اس لیے صرف آپ کے رکھے گئے ہدف پر نشان لگتا ہے۔",
+      "low": "کم از کم",
+      "high": "زیادہ سے زیادہ",
+      "target": "ہدف",
+      "between": "{low}–{high} {unit}",
+      "atLeast": "≥ {low} {unit}",
+      "atMost": "≤ {high} {unit}",
+      "ownTarget": "اس مریض کے لیے رکھا گیا",
+      "usualTarget": "عام بالغ حد",
+      "noTarget": "کوئی ہدف نہیں",
+      "noReadings": "ابھی کوئی وائٹلز درج نہیں",
+      "noReadingsHint": "وائٹلز چیک اِن پر یا قطار بورڈ سے لیے جاتے ہیں اور یہاں دکھائی دیتے ہیں۔",
+      "notMeasured": "ابھی نہیں ناپا گیا: {measures}۔",
+      "chartLabel": "{measure}: {first} سے {last} تک {count} ریڈنگز، آخری {latest}۔",
+      "history": "پیمائش کی تاریخ",
+      "measures": {
+        "systolic": "سسٹولک بلڈ پریشر",
+        "diastolic": "ڈایاسٹولک بلڈ پریشر",
+        "pulse": "دل کی دھڑکن",
+        "glucose": "شوگر",
+        "spo2": "آکسیجن (SpO2)",
+        "temperature": "درجہ حرارت",
+        "weight": "وزن"
+      },
+      "columns": {
+        "date": "تاریخ",
+        "bloodPressure": "بلڈ پریشر",
+        "pulse": "دھڑکن",
+        "glucose": "شوگر",
+        "spo2": "SpO2",
+        "temperature": "درجہ حرارت",
+        "weight": "وزن",
+        "recordedBy": "درج کرنے والا"
+      },
+      "flags": {
+        "high": "زیادہ",
+        "low": "کم",
+        "normal": "نارمل"
       }
     }
   },
