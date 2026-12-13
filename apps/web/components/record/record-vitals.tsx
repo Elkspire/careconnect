@@ -29,7 +29,7 @@ const COLUMNS = ["bloodPressure", "pulse", "glucose", "spo2", "temperature", "we
 /**
  * The record's Vitals tab: a trend chart per measure with its target band,
  * then every reading in a table. Targets are the patient's own where set,
- * otherwise the usual adult ones (none for a child).
+ * otherwise the usual ones (for a child, only temperature and oxygen).
  */
 export async function RecordVitals({
   locale,

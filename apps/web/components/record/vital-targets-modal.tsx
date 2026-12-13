@@ -3,7 +3,7 @@
 import { VITAL_BOUNDS, VITAL_MEASURES, type VitalTargets } from "@careconnect/validation";
 import { useTranslations } from "next-intl";
 import type { FormResult } from "@/lib/form-result";
-import { ADULT_TARGETS, MEASURE_UNIT } from "@/lib/readings";
+import { MEASURE_UNIT, usualTargets } from "@/lib/readings";
 import { Modal } from "@/components/ui/overlay";
 
 const inputClasses =
@@ -11,8 +11,9 @@ const inputClasses =
 
 /**
  * "Edit targets": each measure's low and high, both included. Empty ends
- * are open; a measure left empty uses the usual adult range (shown as the
- * placeholder), or for a child, isn't flagged.
+ * are open; a measure left empty uses its usual range (shown as the
+ * placeholder; for a child, only temperature and oxygen have one), or if
+ * it has none, isn't flagged.
  */
 export function VitalTargetsModal({
   targets,
@@ -38,7 +39,7 @@ export function VitalTargetsModal({
       <p className="mb-4 text-sm text-text-muted">{adult ? t("targetsHint") : t("targetsHintChild")}</p>
       <div className="flex flex-col gap-3">
         {VITAL_MEASURES.map((m) => {
-          const usual = adult ? ADULT_TARGETS[m] : undefined;
+          const usual = usualTargets(adult)[m];
           const { min, max, whole } = VITAL_BOUNDS[m];
           return (
             <div

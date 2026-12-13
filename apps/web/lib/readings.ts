@@ -4,26 +4,33 @@ import type { TimelineReading } from "@/lib/api/clinic";
 export type ReadingFlag = "high" | "low" | "normal";
 export type { VitalMeasure, VitalTarget };
 
-/**
- * The usual ranges for a resting adult, both ends included: what a reading
- * is judged by unless the patient has their own target for it. They don't
- * hold for children, so nobody under 18 (or of unknown age) gets them.
- * Glucose is a random (non-fasting) reading. There is no usual weight.
- */
-export const ADULT_TARGETS: Partial<Record<VitalMeasure, VitalTarget>> = {
-  systolic: { low: 90, high: 139 },
-  diastolic: { low: 60, high: 89 },
-  pulse: { low: 60, high: 100 },
-  glucose: { low: 70, high: 180 },
+/** The range each measure is judged by, if any. */
+export type Ranges = Partial<Record<VitalMeasure, VitalTarget>>;
+
+/** Fever, a low temperature and low oxygen mean the same at any age. */
+const ANY_AGE_TARGETS: Ranges = {
   spo2: { low: 95, high: null },
   temperature: { low: 95, high: 100.3 },
 };
 
-/** The range each measure is judged by, if any. */
-export type Ranges = Partial<Record<VitalMeasure, VitalTarget>>;
+/**
+ * The usual ranges for a resting adult, both ends included. Blood pressure,
+ * pulse and glucose don't hold for children, so nobody under 18 (or of
+ * unknown age) gets them. Glucose is a random (non-fasting) reading. There
+ * is no usual weight.
+ */
+const ADULT_TARGETS: Ranges = {
+  systolic: { low: 90, high: 139 },
+  diastolic: { low: 60, high: 89 },
+  pulse: { low: 60, high: 100 },
+  glucose: { low: 70, high: 180 },
+  ...ANY_AGE_TARGETS,
+};
 
-export const rangesFor = (own: VitalTargets, adult: boolean): Ranges =>
-  adult ? { ...ADULT_TARGETS, ...own } : { ...own };
+/** What a reading is judged by unless the patient has their own target for it. */
+export const usualTargets = (adult: boolean): Ranges => (adult ? ADULT_TARGETS : ANY_AGE_TARGETS);
+
+export const rangesFor = (own: VitalTargets, adult: boolean): Ranges => ({ ...usualTargets(adult), ...own });
 
 export const MEASURE_UNIT: Record<VitalMeasure, string> = {
   systolic: "mmHg",

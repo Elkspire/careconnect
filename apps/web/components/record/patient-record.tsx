@@ -112,7 +112,7 @@ export async function PatientRecord({
 
   const age = ageInYears(person.dob);
   const adult = age !== null && age >= 18;
-  // The patient's own targets, else the usual adult ranges (none for a child).
+  // The patient's own targets, else the usual ranges (for a child, only temperature and oxygen).
   const ranges = rangesFor(timeline?.targets ?? {}, adult);
   const items = timelineItems({
     t,

@@ -10,6 +10,7 @@ import {
   nationalIdSchema,
   addMedicationSchema,
   normalizePhone,
+  recordVitalsSchema,
   VITAL_MEASURES,
   vitalTargetsSchema,
   WEEKDAY_KEYS,
@@ -351,11 +352,12 @@ export async function recordVitalsAction(
   clinicId: string,
   formData: FormData,
 ): Promise<FormResult> {
+  const t = await getTranslations("clinic");
   const appointmentId = String(formData.get("appointmentId"));
-  const result = await changeResult(
-    recordVitals(clinicId, appointmentId, vitalsFrom(formData)),
-    (await getTranslations("clinic"))("vitalsSaved"),
-  );
+  // Checked here too, so a value the API would refuse comes back as a message, not an error page.
+  const vitals = recordVitalsSchema.safeParse(vitalsFrom(formData));
+  if (!vitals.success) return { status: "error", message: t("vitalsInvalid") };
+  const result = await changeResult(recordVitals(clinicId, appointmentId, vitals.data), t("vitalsSaved"));
   revalidateQueue(locale, clinicSlug);
   return result;
 }
