@@ -12,6 +12,7 @@ import { SupabaseAdminModule } from './common/supabase/supabase-admin.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BillingModule } from './modules/billing/billing.module';
 import { BookingModule } from './modules/booking/booking.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { ClinicalModule } from './modules/clinical/clinical.module';
@@ -39,6 +40,7 @@ import { VerificationModule } from './modules/verification/verification.module';
     PatientsModule,
     PractitionersModule,
     BookingModule,
+    BillingModule,
     ClinicModule,
     ClinicalModule,
     VaultModule,

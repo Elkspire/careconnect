@@ -330,6 +330,13 @@ export const PATIENT_PAYER = [
   "other",
 ] as const;
 export type PatientPayer = (typeof PATIENT_PAYER)[number];
+/** What a line on an invoice is (0053); payer cover rules are set per category. */
+export const SERVICE_CATEGORY = ["consultation", "procedure", "lab", "imaging", "other"] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORY)[number];
+
+/** How the patient paid at the desk (0053). Insurers' shares are cover, not payments. */
+export const PAYMENT_METHOD = ["cash", "jazzcash", "easypaisa", "card"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHOD)[number];
 
 /** How often a medicine is taken (0050): every day, on some weekdays, or only when needed. */
 export const MEDICATION_FREQUENCY = ["daily", "specific_days", "as_needed"] as const;

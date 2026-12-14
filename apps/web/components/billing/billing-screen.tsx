@@ -1,0 +1,165 @@
+"use client";
+
+import { Printer, Receipt } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
+import { Link } from "@/i18n/navigation";
+import type { BillableService, BillingDesk, DiscountPreset, Invoice } from "@/lib/api/billing";
+import { formatFee } from "@/lib/format-fee";
+import type { SettleActionResult } from "@/app/[locale]/(clinic)/billing-actions";
+import { Badge } from "@/components/ui/badge";
+import { InvoicePanel, type InvoiceActions } from "./invoice-panel";
+import { ReceiptDialog } from "./receipt";
+
+const card = "flex flex-col gap-2 rounded-xl border border-border bg-surface p-4";
+
+/**
+ * The front desk's Billing screen: who to collect from, today's payments
+ * (each receipt can be printed again), and the selected visit's invoice.
+ */
+export function BillingScreen({
+  desk,
+  selectedId,
+  invoice,
+  services,
+  discounts,
+  clinicName,
+  basePath,
+  actions,
+  loadInvoice,
+}: {
+  desk: BillingDesk;
+  selectedId: string | null;
+  invoice: Invoice | null;
+  services: BillableService[];
+  discounts: DiscountPreset[];
+  clinicName: string;
+  basePath: string;
+  actions: InvoiceActions | null;
+  loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
+}) {
+  const t = useTranslations("billing.desk");
+  const tMethod = useTranslations("billing.methods");
+  const locale = useLocale();
+  const rs = (n: number) => formatFee(n, locale);
+  const [receipt, setReceipt] = useState<{ invoice: Invoice; paymentId: string | null } | null>(null);
+  const [loading, startLoading] = useTransition();
+
+  const showSettled = (result: SettleActionResult) => {
+    if (result.invoice) setReceipt({ invoice: result.invoice, paymentId: result.paymentId ?? null });
+  };
+  const reprint = (invoiceId: string, paymentId: string) =>
+    startLoading(async () => {
+      const found = await loadInvoice(invoiceId);
+      if (found) setReceipt({ invoice: found, paymentId });
+    });
+
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <aside className="flex min-w-0 flex-col gap-4">
+        <section aria-labelledby="to-collect" className={card}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="to-collect" className="text-base font-bold text-text">
+              {t("toCollect")}
+            </h2>
+            <Badge tone={desk.toCollect.length ? "orange" : "gray"}>{desk.toCollect.length}</Badge>
+          </div>
+          {desk.toCollect.length === 0 ? (
+            <p className="rounded-lg bg-surface-muted px-3 py-5 text-center text-sm text-text-muted">
+              {t("nobody")}
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {desk.toCollect.map((v) => {
+                const on = v.appointmentId === selectedId;
+                return (
+                  <li key={v.appointmentId}>
+                    <Link
+                      href={`${basePath}?visit=${v.appointmentId}`}
+                      aria-current={on ? "true" : undefined}
+                      className={`tap-target flex items-center gap-3 rounded-lg border px-3 py-2.5 no-underline transition ${
+                        on ? "border-primary-700 bg-primary-50" : "border-border bg-surface hover:bg-surface-muted"
+                      }`}
+                    >
+                      <span dir="ltr" className="w-16 shrink-0 font-mono text-sm font-bold text-primary-700">
+                        {v.token ?? "—"}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <b dir="auto" className="block truncate text-sm text-text rtl:text-right">
+                          {v.patientFullName}
+                        </b>
+                        <span dir="auto" className="block truncate text-xs text-text-muted rtl:text-right">
+                          {v.practitionerFullName}
+                          {v.visitStage !== "billing" && ` · ${t("advance")}`}
+                        </span>
+                      </span>
+                      <b className="shrink-0 text-sm text-text">{rs(v.totals.balance)}</b>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section aria-labelledby="paid-today" className={card} aria-busy={loading}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 id="paid-today" className="text-base font-bold text-text">
+              {t("paidToday")}
+            </h2>
+            <span className="text-xs text-text-muted">{desk.paidToday.length}</span>
+          </div>
+          {desk.paidToday.length === 0 ? (
+            <p className="text-sm text-text-muted">{t("noneYet")}</p>
+          ) : (
+            <ul>
+              {desk.paidToday.map((p) => (
+                <li key={p.paymentId} className="flex items-center gap-2 border-b border-border py-1.5 last:border-0">
+                  <span dir="ltr" className="w-14 shrink-0 font-mono text-xs font-bold">
+                    {p.token ?? "—"}
+                  </span>
+                  <span dir="auto" className="min-w-0 flex-1 truncate text-sm rtl:text-right">
+                    {p.patientFullName}
+                  </span>
+                  <Badge tone="gray">{tMethod(p.method)}</Badge>
+                  <b className="shrink-0 text-sm">{rs(p.amount)}</b>
+                  <button
+                    type="button"
+                    onClick={() => reprint(p.invoiceId, p.paymentId)}
+                    aria-label={t("reprint", { name: p.patientFullName })}
+                    className="tap-target grid size-9 shrink-0 place-items-center rounded-md text-text-muted hover:bg-surface-muted hover:text-text"
+                  >
+                    <Printer aria-hidden className="size-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </aside>
+
+      {invoice && actions ? (
+        <InvoicePanel
+          key={invoice.id}
+          invoice={invoice}
+          services={services}
+          discounts={discounts}
+          actions={actions}
+          onSettled={showSettled}
+        />
+      ) : (
+        <section className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface px-6 py-12 text-center">
+          <Receipt aria-hidden className="size-8 text-text-faint" />
+          <p className="text-sm text-text-muted">{t("pick")}</p>
+        </section>
+      )}
+
+      <ReceiptDialog
+        invoice={receipt?.invoice ?? null}
+        paymentId={receipt?.paymentId ?? null}
+        clinicName={clinicName}
+        onClose={() => setReceipt(null)}
+      />
+    </div>
+  );
+}

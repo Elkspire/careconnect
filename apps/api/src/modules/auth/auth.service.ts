@@ -175,7 +175,7 @@ export class AuthService {
    *   - 'patient'      → has a patients row
    *   - 'practitioner' → a doctor: a practitioners row, or active staff as
    *                      owner / junior_doctor
-   *   - 'staff'        → active staff as receptionist
+   *   - 'staff'        → active staff as receptionist, nurse or billing
    * A brand-new number (or one with none of the above) may pick patient or
    * practitioner — onboarding takes it from there — but not staff:
    * receptionists can't sign themselves up, a clinic owner invites them.
@@ -223,18 +223,24 @@ export class AuthService {
       practitioner:
         !!practitioner ||
         staffRows.some((s) => s.role === 'owner' || s.role === 'junior_doctor'),
-      staff: staffRows.some((s) => s.role === 'receptionist'),
+      // Post-login sends each to their branch (billing staff to Billing).
+      staff: staffRows.some((s) =>
+        ['receptionist', 'nurse', 'billing'].includes(s.role),
+      ),
     };
 
     if (held[role]) {
       return { ok: true };
     }
-    // An account that holds nothing yet is effectively brand new.
+    // An account that holds nothing yet is effectively brand new. (Nurses
+    // and billing staff still count as that here, as they always have, so
+    // the other cards keep letting them in.)
+    const receptionist = staffRows.some((s) => s.role === 'receptionist');
     if (
       role !== 'staff' &&
       !held.patient &&
       !held.practitioner &&
-      !held.staff
+      !receptionist
     ) {
       return { ok: true };
     }

@@ -14,3 +14,4 @@ export * from "./vitals";
 export * from "./shares";
 export * from "./verification";
 export * from "./medications";
+export * from "./billing";

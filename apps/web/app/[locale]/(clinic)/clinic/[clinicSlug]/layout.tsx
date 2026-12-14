@@ -13,6 +13,7 @@ import {
   UserX,
   Users,
   MoonStar,
+  Receipt,
 } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -70,6 +71,7 @@ export default async function ClinicLayout(
           { href: `${base}/schedule`, label: t("nav.schedule"), icon: <Clock aria-hidden className={icon} /> },
           { href: `${base}/staff`, label: t("nav.staff"), icon: <UserCog aria-hidden className={icon} /> },
           { href: `${base}/analytics`, label: t("nav.analytics"), icon: <BarChart3 aria-hidden className={icon} /> },
+          { href: `${base}/billing`, label: t("nav.billing"), icon: <Receipt aria-hidden className={icon} /> },
           { href: `${base}/reviews`, label: t("nav.reviews"), icon: <Star aria-hidden className={icon} /> },
         { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
         {
@@ -86,7 +88,9 @@ export default async function ClinicLayout(
     // The front desk is its own workspace (queue and check-in on a rail).
     ...(!role || role === "owner" || role === "receptionist"
       ? [{ href: `/desk/${clinicSlug}`, label: t("nav.frontDesk"), icon: <MonitorCheck aria-hidden className={icon} /> }]
-      : []),
+      : role === "billing"
+        ? [{ href: `/desk/${clinicSlug}/billing`, label: t("nav.frontDesk"), icon: <MonitorCheck aria-hidden className={icon} /> }]
+        : []),
   ];
 
   return (

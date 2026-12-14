@@ -128,6 +128,7 @@ const SCHEDULE = 'manageSchedule';
 const VIEW = 'viewRecords';
 const EDIT = 'editRecords';
 const PATIENT_LOOKUP = 'viewRecords | manageSchedule';
+const BILLING = 'billingPayments';
 
 const C = '/clinics/:clinicId';
 const PATIENT = `${C}/patients/:patientId`;
@@ -179,6 +180,22 @@ const CLINIC_ROUTES: Record<string, string> = {
     'acceptAppointmentRequests',
   [`POST ${C}/appointment-requests/:appointmentId/decline`]:
     'acceptAppointmentRequests',
+
+  // Billing: the desk takes payments; prices, discounts and cover are the owner's.
+  [`GET ${C}/billing/settings`]: BILLING,
+  [`POST ${C}/billing/services`]: OWNER_ONLY,
+  [`PUT ${C}/billing/services/:serviceId`]: OWNER_ONLY,
+  [`DELETE ${C}/billing/services/:serviceId`]: OWNER_ONLY,
+  [`POST ${C}/billing/discounts`]: OWNER_ONLY,
+  [`DELETE ${C}/billing/discounts/:discountId`]: OWNER_ONLY,
+  [`PUT ${C}/billing/cover-rules`]: OWNER_ONLY,
+  [`GET ${C}/billing/desk`]: BILLING,
+  [`POST ${C}/appointments/:appointmentId/invoice`]: BILLING,
+  [`GET ${C}/invoices/:invoiceId`]: BILLING,
+  [`PUT ${C}/invoices/:invoiceId`]: BILLING,
+  [`POST ${C}/invoices/:invoiceId/items`]: BILLING,
+  [`DELETE ${C}/invoices/:invoiceId/items/:itemId`]: BILLING,
+  [`POST ${C}/invoices/:invoiceId/settle`]: BILLING,
 
   [`GET ${C}/patients`]: PATIENT_LOOKUP,
   [`GET ${PATIENT}`]: PATIENT_LOOKUP,
@@ -430,7 +447,9 @@ describe('Route permissions', () => {
       (r) =>
         !r.permissions.includes('manageSchedule') &&
         !r.permissions.includes('acceptAppointmentRequests') &&
-        !r.permissions.includes('messagePatients'),
+        !r.permissions.includes('messagePatients') &&
+        // Bills name the patient and their MRN, not their records.
+        !r.permissions.includes('billingPayments'),
     );
     expect(clinical).not.toEqual([]);
     for (const route of clinical) {
@@ -444,8 +463,13 @@ describe('Route permissions', () => {
     );
   });
 
-  it('has no route for billing staff yet', () => {
-    expect(names(reachableBy('billing'))).toEqual([]);
+  it('gives billing staff the Billing screen and nothing else', () => {
+    expect(names(reachableBy('billing'))).toEqual(
+      Object.entries(CLINIC_ROUTES)
+        .filter(([, rule]) => rule === BILLING)
+        .map(([name]) => name)
+        .sort(),
+    );
   });
 
   it('every /admin route, and nothing else, is behind AdminGuard', () => {
