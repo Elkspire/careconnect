@@ -34,7 +34,9 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
-import { formatVisitToken } from '../clinic/clinic.service';
+// Not from clinic.service: ClinicService depends on this service, and a
+// circular import leaves one of them undefined when Nest wires them up.
+import { formatVisitToken } from '../clinic/visit-token';
 import {
   coverPercentFor,
   invoiceTotals,
@@ -81,6 +83,9 @@ const visitColumns = {
 const visitFee = sql<
   string | null
 >`coalesce(${appointments.fee}, ${practiceVisitTypes.fee}, ${practitionerClinic.consultationFee})`;
+/** Who pays for the visit: as picked at check-in, else the patient's usual payer. */
+const visitPayer = sql<PatientPayer | null>`coalesce(${appointments.payer},
+  case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end)`;
 const visitTypeOfAppointment = and(
   eq(practiceVisitTypes.practitionerClinicId, practitionerClinic.id),
   eq(practiceVisitTypes.visitType, appointments.visitType),
@@ -257,8 +262,7 @@ export class BillingService {
           ...visitColumns,
           invoiceId: invoices.id,
           fee: visitFee,
-          payer: sql<PatientPayer | null>`coalesce(${appointments.payer},
-            case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end)`,
+          payer: visitPayer,
         })
         .from(appointments)
         .innerJoin(patients, eq(patients.id, appointments.patientId))
@@ -379,6 +383,58 @@ export class BillingService {
     };
   }
 
+  /**
+   * What a visit still owes: its invoice's balance, or if the desk hasn't
+   * opened one, the consultation at the payer's cover. 0 for a free visit.
+   */
+  async outstanding(appointmentId: string): Promise<number> {
+    const [visit] = await this.db
+      .select({
+        organisationId: clinics.organisationId,
+        fee: visitFee,
+        payer: visitPayer,
+        invoiceId: invoices.id,
+      })
+      .from(appointments)
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        practitionerClinic,
+        and(
+          eq(practitionerClinic.practitionerId, appointments.practitionerId),
+          eq(practitionerClinic.clinicId, appointments.clinicId),
+        ),
+      )
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .leftJoin(practiceVisitTypes, visitTypeOfAppointment)
+      .leftJoin(invoices, eq(invoices.appointmentId, appointments.id))
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    if (!visit) return 0;
+    if (visit.invoiceId) {
+      return (await this.totalsOf([visit.invoiceId])).get(visit.invoiceId)!
+        .balance;
+    }
+    const rules = await this.coverRules(visit.organisationId);
+    return invoiceTotals(
+      [
+        {
+          price: Math.round(Number(visit.fee ?? 0)),
+          coverPercent: coverPercentFor(
+            rules,
+            visit.payer ?? 'self_pay',
+            'consultation',
+          ),
+        },
+      ],
+      0,
+      0,
+    ).balance;
+  }
+
   /** Totals of several invoices, by id. */
   private async totalsOf(
     invoiceIds: string[],
@@ -433,8 +489,7 @@ export class BillingService {
         clinicId: appointments.clinicId,
         status: appointments.status,
         fee: visitFee,
-        payer: sql<PatientPayer | null>`coalesce(${appointments.payer},
-          case when ${appointments.familyMemberId} is null then ${patients.payer} else ${familyMembers.payer} end)`,
+        payer: visitPayer,
         practitionerFullName: practitioners.fullName,
         invoiceId: invoices.id,
       })

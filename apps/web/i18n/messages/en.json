@@ -960,8 +960,9 @@
         "vitals": "Vitals done",
         "ready": "Call in",
         "with_doctor": "Consult finished",
-        "billing": "Finish visit"
+        "billing": "Take payment"
       },
+      "paysAtDesk": "Paid at the front desk, which finishes the visit.",
       "back": "Back to {stage}",
       "minutes": "{minutes} min",
       "empty": "No one here",

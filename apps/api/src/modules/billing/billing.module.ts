@@ -5,5 +5,7 @@ import { BillingService } from './billing.service';
 @Module({
   controllers: [BillingController],
   providers: [BillingService],
+  // The queue asks it what a visit still owes before finishing it.
+  exports: [BillingService],
 })
 export class BillingModule {}

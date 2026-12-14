@@ -6,6 +6,7 @@ import { drizzle } from 'drizzle-orm/pg-proxy';
 import type { Database } from '../../common/database/database.module';
 import type { ClinicalService } from '../clinical/clinical.service';
 import type { MedicationsService } from '../medications/medications.service';
+import type { BillingService } from '../billing/billing.service';
 import type { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import type { VaultService } from '../vault/vault.service';
 import { appointments } from '../../common/database/schema';
@@ -45,6 +46,7 @@ function setup(
     { dispatch: jest.fn() } as unknown as NotificationDispatcher,
     {} as ClinicalService,
     {} as MedicationsService,
+    {} as BillingService,
   );
   return { service, queries };
 }
@@ -85,6 +87,7 @@ describe('ClinicService', () => {
       {} as NotificationDispatcher,
       {} as ClinicalService,
       {} as MedicationsService,
+      {} as BillingService,
     );
     let done = false;
     const request = service

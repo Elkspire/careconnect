@@ -78,6 +78,12 @@ describe('Visit stages (e2e)', () => {
         .send({ stage, from }),
   });
   const desk = () => as(tokens.receptionist());
+  /** No consultation fee: nothing to collect at Billing before finishing. */
+  const makeFree = () =>
+    t.db
+      .update(appointments)
+      .set({ fee: '0' })
+      .where(eq(appointments.id, appointmentId));
   const checkIn = () =>
     t
       .http()
@@ -116,6 +122,12 @@ describe('Visit stages (e2e)', () => {
       await desk().move(stage!, from).expect(201);
       expect((await today())?.visitStage).toBe(stage);
     }
+    // Not while the visit still owes its fee: Billing takes it, and
+    // finishes the visit as it does.
+    const unpaid = await desk().move('done', 'billing').expect(409);
+    expect(unpaid.body).toMatchObject({ code: 'unpaid' });
+    expect((await today())?.visitStage).toBe('billing');
+    await makeFree();
     await desk().move('done', 'billing').expect(201);
     // Still on today's board, under Done.
     expect(await today()).toMatchObject({
@@ -144,6 +156,7 @@ describe('Visit stages (e2e)', () => {
     const res = await desk().move('vitals').expect(409);
     expect(res.body).toMatchObject({ code: 'not_checked_in' });
     await checkIn();
+    await makeFree();
     await desk().move('done').expect(201);
     await desk().move('waiting').expect(409);
   });
