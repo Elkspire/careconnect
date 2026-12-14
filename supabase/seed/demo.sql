@@ -522,3 +522,38 @@ from (values
 ) as v(id, slot, back, miss),
 generate_series((now() at time zone 'Asia/Karachi')::date - v.back, (now() at time zone 'Asia/Karachi')::date - 1, interval '1 day') as d
 where (extract(doy from d)::int % v.miss) <> 0;
+
+-- ---- billing (0053): the practice's price list, discounts and payer cover ----
+-- The prototype's. Added where missing, so changes made while testing stay.
+insert into public.billable_services (organisation_id, name, category, price)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.name, v.category::public.service_category, v.price
+from (values
+  ('ECG', 'procedure', 800),
+  ('BP & sugar check', 'procedure', 200),
+  ('Injection (IM)', 'procedure', 300),
+  ('Nebulisation', 'procedure', 400),
+  ('Wound dressing', 'procedure', 500),
+  ('CBC — Chughtai Lab', 'lab', 950),
+  ('Ultrasound (OB)', 'imaging', 2500),
+  ('Medical certificate', 'other', 500)
+) as v(name, category, price)
+on conflict do nothing;
+insert into public.discount_presets (organisation_id, name, percent)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.name, v.percent
+from (values ('Senior citizen', 10), ('Welfare / Zakat', 50), ('Staff family', 100)) as v(name, percent)
+on conflict do nothing;
+-- Sehat Card pays for the consultation and lab tests; the insurers 80% of
+-- the consultation. Only when the owner hasn't set any.
+insert into public.payer_cover_rules (organisation_id, payer, category, percent)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.payer::public.patient_payer, v.category::public.service_category, v.percent
+from (values
+  ('sehat_card', 'consultation', 100),
+  ('sehat_card', 'lab', 100),
+  ('state_life', 'consultation', 80),
+  ('jubilee', 'consultation', 80),
+  ('efu', 'consultation', 80),
+  ('adamjee', 'consultation', 80)
+) as v(payer, category, percent)
+where not exists (
+  select 1 from public.payer_cover_rules r where r.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+);

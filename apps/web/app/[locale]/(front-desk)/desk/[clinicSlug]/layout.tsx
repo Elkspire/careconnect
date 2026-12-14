@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, Stethoscope, Users } from "lucide-react";
+import { CalendarDays, LayoutGrid, Receipt, Stethoscope, Users } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
@@ -7,13 +7,16 @@ import { SiteHeader } from "@/components/site-header";
 import { Alert } from "@/components/ui/alert";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import { LockScreenControls } from "@/components/lock-screen-controls";
+import { can } from "@/lib/staff-access";
 
 const icon = "size-5 shrink-0";
+const DESK_ROLES: readonly string[] = ["owner", "receptionist", "billing"];
 
 /**
  * The front desk workspace: the prototype's narrow icon rail for the
  * reception counter. For whoever runs the desk — a receptionist or the
- * owner; a junior doctor works from the clinic dashboard instead.
+ * owner — and billing staff, who see only Billing; a junior doctor works
+ * from the clinic dashboard instead.
  */
 export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk/[clinicSlug]">) {
   const { locale, clinicSlug } = await props.params;
@@ -25,7 +28,7 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
   ]);
   const staffCtx = me.clinicStaff.find((s) => s.status === "active" && s.clinicSlug === clinicSlug);
 
-  if (!staffCtx || (staffCtx.role !== "owner" && staffCtx.role !== "receptionist")) {
+  if (!staffCtx || !DESK_ROLES.includes(staffCtx.role)) {
     return (
       <>
         <SiteHeader />
@@ -44,12 +47,13 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
     redirect("/verify-device");
   }
   const base = `/desk/${clinicSlug}`;
+  const runsQueue = can(staffCtx, "manageSchedule");
   return (
     <AppShell
       variant="rail"
       subtitle={t("workspaceLabel")}
       navLabel={t("workspaceLabel")}
-      home={base}
+      home={runsQueue ? base : `${base}/billing`}
       title={t("title", { clinic: staffCtx.clinicName })}
       actions={<LockScreenControls hasPin={!!me.hasPin} locale={locale} />}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
@@ -58,9 +62,16 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
         role: tClinic(`roles.${staffCtx.role}` as "roles.owner"),
       }}
       nav={[
-        { href: base, label: t("nav.queue"), icon: <LayoutGrid aria-hidden className={icon} />, exact: true },
-        { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarDays aria-hidden className={icon} /> },
-        { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
+        ...(runsQueue
+          ? [
+              { href: base, label: t("nav.queue"), icon: <LayoutGrid aria-hidden className={icon} />, exact: true },
+              { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarDays aria-hidden className={icon} /> },
+              { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
+            ]
+          : []),
+        ...(can(staffCtx, "billingPayments")
+          ? [{ href: `${base}/billing`, label: t("nav.billing"), icon: <Receipt aria-hidden className={icon} /> }]
+          : []),
         {
           href: `/clinic/${clinicSlug}/today`,
           label: t("nav.clinic"),

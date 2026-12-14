@@ -17,12 +17,13 @@ export const PRACTITIONER_ROLES: readonly ClinicStaffRole[] = ["owner", "doctor"
 
 /**
  * Where a staff member starts at a branch: the day's queue if they run the
- * schedule, otherwise the patient list, otherwise notifications (billing
- * staff, until billing exists).
+ * schedule, otherwise the patient list, otherwise the desk's Billing screen
+ * (billing staff), otherwise notifications.
  */
 export function staffHome(staff: Pick<StaffRow, "clinicSlug" | "permissions">): string {
   const base = `/clinic/${staff.clinicSlug}`;
   if (can(staff, "manageSchedule")) return `${base}/today`;
   if (can(staff, "viewRecords")) return `${base}/patients`;
+  if (can(staff, "billingPayments")) return `/desk/${staff.clinicSlug}/billing`;
   return `${base}/notifications`;
 }

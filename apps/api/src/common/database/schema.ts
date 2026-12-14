@@ -1243,6 +1243,140 @@ export const medicationDoses = pgTable(
   (t) => [primaryKey({ columns: [t.medicationId, t.dueOn, t.slot] })],
 );
 
+// ---- billing (0053) ----
+
+export const serviceCategoryEnum = pgEnum('service_category', [
+  'consultation',
+  'procedure',
+  'lab',
+  'imaging',
+  'other',
+]);
+export const paymentMethodEnum = pgEnum('payment_method', [
+  'cash',
+  'jazzcash',
+  'easypaisa',
+  'card',
+]);
+
+/** The practice's price list: what the desk can add to a visit's invoice. */
+export const billableServices = pgTable('billable_services', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  category: serviceCategoryEnum('category').notNull(),
+  price: integer('price').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const discountPresets = pgTable('discount_presets', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  percent: smallint('percent').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** The share of a category a payer pays; no row means none. */
+export const payerCoverRules = pgTable(
+  'payer_cover_rules',
+  {
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    payer: patientPayerEnum('payer').notNull(),
+    category: serviceCategoryEnum('category').notNull(),
+    percent: smallint('percent').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.organisationId, t.payer, t.category] })],
+);
+
+/** One per visit. `number` is issued by a trigger (INV-<number>). */
+export const invoices = pgTable('invoices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  clinicId: uuid('branch_id')
+    .notNull()
+    .references(() => clinics.id, { onDelete: 'cascade' }),
+  appointmentId: uuid('appointment_id')
+    .notNull()
+    .unique()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  number: integer('number').notNull().default(0),
+  payer: patientPayerEnum('payer').notNull().default('self_pay'),
+  discountName: text('discount_name'),
+  discountPercent: smallint('discount_percent').notNull().default(0),
+  createdBy: uuid('created_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const invoiceItems = pgTable(
+  'invoice_items',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    serviceId: uuid('service_id').references(() => billableServices.id, {
+      onDelete: 'set null',
+    }),
+    isVisitFee: boolean('is_visit_fee').notNull().default(false),
+    description: text('description').notNull(),
+    category: serviceCategoryEnum('category').notNull(),
+    price: integer('price').notNull(),
+    coverPercent: smallint('cover_percent').notNull().default(0),
+    addedBy: uuid('added_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('invoice_items_invoice_idx').on(t.invoiceId)],
+);
+
+/** `number` is issued by a trigger (RCP-<number>). */
+export const invoicePayments = pgTable(
+  'invoice_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull().default(0),
+    amount: integer('amount').notNull(),
+    method: paymentMethodEnum('method').notNull(),
+    cashReceived: integer('cash_received'),
+    receivedBy: uuid('received_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('invoice_payments_invoice_idx').on(t.invoiceId)],
+);
+
 // ---- patient vault ----
 
 export const patientRecords = pgTable(

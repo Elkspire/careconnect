@@ -1,0 +1,207 @@
+import type {
+  BillableServiceInput,
+  DiscountPresetInput,
+  PayerCoverRulesInput,
+  SettleInvoiceInput,
+  UpdateInvoiceInput,
+} from "@careconnect/validation";
+import type {
+  CollectPayment,
+  PatientPayer,
+  PaymentMethod,
+  ServiceCategory,
+  VisitStage,
+} from "@careconnect/shared-types";
+import { authedFetch, parseJsonOrThrow } from "./authedFetch";
+
+/** Whole rupees. */
+export interface InvoiceTotals {
+  subtotal: number;
+  /** The payer's share. */
+  cover: number;
+  discount: number;
+  total: number;
+  paid: number;
+  balance: number;
+}
+
+export interface BillableService {
+  id: string;
+  name: string;
+  category: ServiceCategory;
+  price: number;
+}
+
+export interface DiscountPreset {
+  id: string;
+  name: string;
+  percent: number;
+}
+
+export interface CoverRule {
+  payer: Exclude<PatientPayer, "self_pay">;
+  category: ServiceCategory;
+  percent: number;
+}
+
+export interface BillingSettings {
+  services: BillableService[];
+  discounts: DiscountPreset[];
+  coverRules: CoverRule[];
+}
+
+interface VisitHeader {
+  appointmentId: string;
+  status: string;
+  visitStage: VisitStage | null;
+  collectPayment: CollectPayment | null;
+  scheduledStart: string;
+  token: string | null;
+  practitionerFullName: string;
+  patientFullName: string;
+  patientMrn: string;
+}
+
+export interface ToCollectRow extends VisitHeader {
+  invoiceId: string | null;
+  totals: InvoiceTotals;
+}
+
+export interface PaidTodayRow extends VisitHeader {
+  paymentId: string;
+  receiptNumber: number;
+  invoiceId: string;
+  amount: number;
+  method: PaymentMethod;
+  receivedAt: string;
+}
+
+export interface BillingDesk {
+  toCollect: ToCollectRow[];
+  paidToday: PaidTodayRow[];
+}
+
+export interface InvoiceItem {
+  id: string;
+  /** The service's name; for the visit fee, the doctor's name. */
+  description: string;
+  category: ServiceCategory;
+  price: number;
+  coverPercent: number;
+  cover: number;
+  isVisitFee: boolean;
+}
+
+export interface InvoicePayment {
+  id: string;
+  number: number;
+  amount: number;
+  method: PaymentMethod;
+  cashReceived: number | null;
+  receivedAt: string;
+}
+
+export interface Invoice extends VisitHeader {
+  id: string;
+  number: number;
+  payer: PatientPayer;
+  discountName: string | null;
+  discountPercent: number;
+  /** Lines and the payer can change until the patient leaves. */
+  open: boolean;
+  items: InvoiceItem[];
+  payments: InvoicePayment[];
+  totals: InvoiceTotals;
+}
+
+export interface SettleResult {
+  paymentId: string | null;
+  /** The doctor had finished: the visit is over. */
+  completed: boolean;
+  invoice: Invoice;
+}
+
+const base = (clinicId: string) => `/clinics/${clinicId}`;
+const send = (method: string, body?: unknown): RequestInit => ({
+  method,
+  ...(body !== undefined && { body: JSON.stringify(body) }),
+});
+
+export async function getBillingSettings(clinicId: string): Promise<BillingSettings> {
+  const res = await authedFetch(`${base(clinicId)}/billing/settings`);
+  return parseJsonOrThrow(res, "Load the price list");
+}
+
+export async function addBillableService(clinicId: string, input: BillableServiceInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/services`, send("POST", input));
+  await parseJsonOrThrow(res, "Add a service");
+}
+
+export async function updateBillableService(
+  clinicId: string,
+  serviceId: string,
+  input: BillableServiceInput,
+): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/services/${serviceId}`, send("PUT", input));
+  await parseJsonOrThrow(res, "Change a service");
+}
+
+export async function deleteBillableService(clinicId: string, serviceId: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/services/${serviceId}`, send("DELETE"));
+  await parseJsonOrThrow(res, "Remove a service");
+}
+
+export async function addDiscountPreset(clinicId: string, input: DiscountPresetInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/discounts`, send("POST", input));
+  await parseJsonOrThrow(res, "Add a discount");
+}
+
+export async function deleteDiscountPreset(clinicId: string, discountId: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/discounts/${discountId}`, send("DELETE"));
+  await parseJsonOrThrow(res, "Remove a discount");
+}
+
+export async function savePayerCoverRules(clinicId: string, input: PayerCoverRulesInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/cover-rules`, send("PUT", input));
+  await parseJsonOrThrow(res, "Save payer cover");
+}
+
+export async function getBillingDesk(clinicId: string): Promise<BillingDesk> {
+  const res = await authedFetch(`${base(clinicId)}/billing/desk`);
+  return parseJsonOrThrow(res, "Load billing");
+}
+
+/** The visit's invoice, opened on first look. */
+export async function openInvoice(clinicId: string, appointmentId: string): Promise<Invoice> {
+  const res = await authedFetch(`${base(clinicId)}/appointments/${appointmentId}/invoice`, send("POST"));
+  return parseJsonOrThrow(res, "Open the invoice");
+}
+
+export async function getInvoice(clinicId: string, invoiceId: string): Promise<Invoice> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}`);
+  return parseJsonOrThrow(res, "Load the invoice");
+}
+
+export async function updateInvoice(clinicId: string, invoiceId: string, input: UpdateInvoiceInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}`, send("PUT", input));
+  await parseJsonOrThrow(res, "Change the invoice");
+}
+
+export async function addInvoiceItem(clinicId: string, invoiceId: string, serviceId: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/items`, send("POST", { serviceId }));
+  await parseJsonOrThrow(res, "Add to the invoice");
+}
+
+export async function removeInvoiceItem(clinicId: string, invoiceId: string, itemId: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/items/${itemId}`, send("DELETE"));
+  await parseJsonOrThrow(res, "Remove from the invoice");
+}
+
+export async function settleInvoice(
+  clinicId: string,
+  invoiceId: string,
+  input: SettleInvoiceInput,
+): Promise<SettleResult> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/settle`, send("POST", input));
+  return parseJsonOrThrow(res, "Take payment");
+}

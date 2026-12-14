@@ -46,7 +46,7 @@ Sign in with the email; the password is always **careconnect123**.
 | hina.shah@example.com | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
 | usman.tariq@example.com | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
 | sadia.bibi@example.com | Sadia Bibi, nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
-| imran.ali@example.com | Imran Ali, billing at Gulberg (only notifications until billing exists) | /clinic/khan-skin-clinic-gulberg/notifications |
+| imran.ali@example.com | Imran Ali, billing at Gulberg (the desk's Billing screen only) | /desk/khan-skin-clinic-gulberg/billing |
 | admin@example.com | Platform admin | /admin/practitioners |
 | bilal.ahmed@example.com | Patient, Bilal Ahmed | / |
 
@@ -176,9 +176,17 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - No-show (once the visit's time has come): the patient is asked to "book again", with a link to that doctor's open slots. The page says if it couldn't reach them: locally nothing goes out by SMS or WhatsApp, so it's in the patient's notifications only, with a Book again link (sign in as Bilal). Patients the clinic registered without an app account can't be messaged. Visits nobody marks still become no-shows, with the same message, when the no-show job runs
 - Book again on a no-show opens Phone booking with the patient and doctor picked
 - Phone booking: find the caller by phone, name or MRN, then doctor, type (if the doctor offers more than in-clinic), day and slot. Not on the list: New caller takes name, mobile and email, registers them and books in one go (the invite is in Mailpit)
-- Narrow icon rail: Queue, Appointments, Patients, Clinic
+- Narrow icon rail: Queue, Appointments, Patients, Billing, Clinic
+- Billing: move a patient to Billing on the queue board and they appear under To collect (so does anyone checked in to pay in advance). Their invoice opens with the consultation at the doctor's fee; the payer's cover comes off it (State Life, Jubilee, EFU and Adamjee pay 80% of the consultation, Sehat Card all of it and lab tests). Add services from the price list, pick a discount (it comes off after the cover), change the payer. Cash needs the amount handed over and shows the change; JazzCash, Easypaisa and Card are just recorded. Paying at Billing ends the visit; paying in advance leaves them in the queue, and anything added later is collected at the end. The receipt prints on its own; Paid today reprints it
+- Imran Ali (billing) signs in with "I'm clinic staff" and lands on Billing, with nothing else in the rail
 - Check a patient in here, then open the clinic's Today page: it shows there too
 - The junior doctor is refused at /desk/khan-skin-clinic-gulberg
+
+**Billing settings** (owner: Billing in the sidebar)
+- Services: the price list the desk adds from (name, category, price). Names are unique, any case. Changing a price doesn't touch bills already made
+- Discount presets: name and percent off
+- Payer cover: each payer's share of each category, 0 to 100%; empty is none. Applies to bills opened afterwards, or when a bill's payer is changed
+- The receptionist is refused here
 
 **Admin** (admin@example.com)
 - Verification and Reported reviews in the sidebar, with how many are waiting
