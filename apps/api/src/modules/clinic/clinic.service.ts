@@ -88,6 +88,7 @@ import { staffNameAt } from '../../common/database/staff-name';
 import { ClinicalService } from '../clinical/clinical.service';
 import { MedicationsService } from '../medications/medications.service';
 import { BillingService } from '../billing/billing.service';
+import { formatVisitToken } from './visit-token';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { doctorDelayMinutes } from './doctor-status.service';
@@ -111,16 +112,6 @@ const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
 const contactEmail = sql<
   string | null
 >`coalesce(${patients.email}, ${authUsers.email})`;
-
-/** "A-012": the doctor's letter and the day's number. Null before check-in. */
-export function formatVisitToken(
-  prefix: string | null,
-  tokenNumber: number | null,
-): string | null {
-  if (tokenNumber === null) return null;
-  const number = String(tokenNumber).padStart(3, '0');
-  return prefix ? `${prefix}-${number}` : number;
-}
 
 /** The latest visit they came to: not one booked, cancelled or missed. */
 const lastAttendedVisit =

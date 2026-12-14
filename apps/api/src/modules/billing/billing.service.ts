@@ -34,7 +34,9 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
-import { formatVisitToken } from '../clinic/clinic.service';
+// Not from clinic.service: ClinicService depends on this service, and a
+// circular import leaves one of them undefined when Nest wires them up.
+import { formatVisitToken } from '../clinic/visit-token';
 import {
   coverPercentFor,
   invoiceTotals,

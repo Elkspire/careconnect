@@ -9,7 +9,7 @@ import {
   practitionerClinic,
   practitioners,
 } from '../../common/database/schema';
-import { formatVisitToken } from './clinic.service';
+import { formatVisitToken } from './visit-token';
 import { clinicToday, effectiveDoctorStatus } from './doctor-status.service';
 
 /** How many upcoming tokens the TV lists per doctor. */
