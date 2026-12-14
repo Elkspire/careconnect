@@ -8,6 +8,7 @@ import type {
   VisitTypeFee,
   InviteStaffInput,
   RecordVitalsInput,
+  VitalMeasure,
   VitalTargets,
   AddMedicationInput,
   UpsertMedicalSummaryInput,
@@ -761,6 +762,34 @@ export async function recordVitals(
 export async function getVitals(clinicId: string, appointmentId: string): Promise<Vitals | null> {
   const res = await authedFetch(`/clinics/${clinicId}/appointments/${appointmentId}/vitals`);
   return parseJsonOrThrow(res, "Get vitals");
+}
+
+/** A high-acuity alert: a visit's vitals out of the patient's targets or the usual ranges. */
+export interface VitalAlert {
+  id: string;
+  /** The record it shows on (merges followed). */
+  patientId: string;
+  familyMemberId: string | null;
+  fullName: string;
+  mrn: string;
+  dob: string | null;
+  gender: string | null;
+  readings: Array<{ measure: VitalMeasure; value: number; flag: "high" | "low" }>;
+  raisedAt: string;
+  /** The visit's doctor. */
+  doctorName: string | null;
+  recordedByName: string | null;
+}
+
+/** Open alerts at this branch, newest first: the Today page. */
+export async function listVitalAlerts(clinicId: string): Promise<VitalAlert[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/vital-alerts`);
+  return parseJsonOrThrow(res, "List vital alerts");
+}
+
+export async function acknowledgeVitalAlert(clinicId: string, alertId: string): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/vital-alerts/${alertId}/acknowledge`, { method: "POST" });
+  return parseJsonOrThrow(res, "Acknowledge vital alert");
 }
 
 export async function getClinicAnalytics(clinicId: string): Promise<ClinicAnalytics> {

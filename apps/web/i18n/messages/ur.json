@@ -1297,6 +1297,18 @@
     },
     "glucoseLabel": "شوگر (mg/dL)",
     "spo2Label": "آکسیجن، SpO2 (%)",
+    "alerts": {
+      "heading": "زیادہ شدت کے الرٹ",
+      "subtitle": "مریض کے ہدف یا عام حد سے باہر وائٹلز۔ ہر الرٹ یہاں رہتا ہے جب تک کوئی معالج اسے تسلیم نہ کرے۔",
+      "open": "{count} کھلے",
+      "reading": "{measure} {value} · {flag}",
+      "source": "کلینک وائٹلز · {time}",
+      "recordedBy": "{name} نے درج کیا",
+      "doctor": "ڈاکٹر: {name}",
+      "openRecord": "ریکارڈ کھولیں",
+      "acknowledge": "تسلیم کریں",
+      "acknowledgeLabel": "{name} کا الرٹ تسلیم کریں"
+    },
     "vitals": {
       "trends": "رجحان",
       "editTargets": "ہدف بدلیں",

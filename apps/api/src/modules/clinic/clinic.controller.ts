@@ -1197,6 +1197,31 @@ export class ClinicController {
     );
   }
 
+  /**
+   * Open high-acuity alerts at this branch: vitals out of range, for the
+   * Today page. Clinical staff only, like recording them.
+   */
+  @Get(':clinicId/vital-alerts')
+  @RequireStaffPermission('editRecords')
+  @Audit('view', 'vital_alerts')
+  listVitalAlerts(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+  ) {
+    return this.clinicService.listVitalAlerts(clinicId, user.id);
+  }
+
+  @Post(':clinicId/vital-alerts/:alertId/acknowledge')
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'vital_alert')
+  acknowledgeVitalAlert(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('alertId', ParseUUIDPipe) alertId: string,
+  ) {
+    return this.clinicService.acknowledgeVitalAlert(clinicId, user.id, alertId);
+  }
+
   @Get(':clinicId/appointments/:appointmentId/vitals')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'vitals')

@@ -9,6 +9,7 @@ import {
   eq,
   gte,
   inArray,
+  isNotNull,
   isNull,
   min,
   or,
@@ -23,6 +24,7 @@ import {
   medications,
   organisations,
   patients,
+  practicePatientMerges,
   practitioners,
 } from '../../common/database/schema';
 import { toClinicDateString } from '../booking/availability';
@@ -59,6 +61,25 @@ const staffName = (userId: AnyColumn) =>
   )`;
 
 const today = () => toClinicDateString(new Date());
+
+/**
+ * A practice merged the medicine's record into one of this account's
+ * people (0033): the account sees it at home as that person's. Joined to
+ * medications; no row if it wasn't merged, or not into this account.
+ */
+const mergedIntoAccount = (patientId: string) =>
+  and(
+    eq(practicePatientMerges.organisationId, medications.organisationId),
+    eq(practicePatientMerges.mergedPatientId, medications.patientId),
+    sql`${practicePatientMerges.mergedFamilyMemberId} is not distinct from ${medications.familyMemberId}`,
+    isNull(practicePatientMerges.undoneAt),
+    eq(practicePatientMerges.keptPatientId, patientId),
+  );
+
+/** Who an account sees a medicine as theirs for: the merged-into person, else its own. */
+const shownForMember = sql<
+  string | null
+>`case when ${practicePatientMerges.id} is null then ${medications.familyMemberId} else ${practicePatientMerges.keptFamilyMemberId} end`;
 
 /**
  * Medicines a practice keeps for its patients, and the doses patients check
@@ -161,7 +182,8 @@ export class MedicationsService {
 
   /**
    * The patient's side: today's doses of every medicine they or their
-   * family are on, at any practice, with each one's adherence.
+   * family are on, at any practice, with each one's adherence. Medicines
+   * on a record a practice merged into one of theirs count as theirs.
    */
   async todayFor(patientId: string) {
     const day = today();
@@ -170,6 +192,7 @@ export class MedicationsService {
         id: medications.id,
         patientId: medications.patientId,
         familyMemberId: medications.familyMemberId,
+        shownForMemberId: shownForMember,
         forName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
         practiceName: organisations.name,
         drugName: medications.drugName,
@@ -183,15 +206,19 @@ export class MedicationsService {
         stoppedAt: medications.stoppedAt,
       })
       .from(medications)
-      .innerJoin(patients, eq(patients.id, medications.patientId))
+      .leftJoin(practicePatientMerges, mergedIntoAccount(patientId))
+      .innerJoin(patients, eq(patients.id, patientId))
       .innerJoin(
         organisations,
         eq(organisations.id, medications.organisationId),
       )
-      .leftJoin(familyMembers, eq(familyMembers.id, medications.familyMemberId))
+      .leftJoin(familyMembers, sql`${familyMembers.id} = ${shownForMember}`)
       .where(
         and(
-          eq(medications.patientId, patientId),
+          or(
+            eq(medications.patientId, patientId),
+            isNotNull(practicePatientMerges.id),
+          ),
           isNull(medications.stoppedAt),
           sql`${medications.startDate} <= ${day}`,
           or(
@@ -201,10 +228,7 @@ export class MedicationsService {
         ),
       )
       // Their own first, then each family member's.
-      .orderBy(
-        sql`${medications.familyMemberId} nulls first`,
-        medications.drugName,
-      );
+      .orderBy(sql`${shownForMember} nulls first`, medications.drugName);
     const [adherence, todays] = await Promise.all([
       this.adherenceFor(rows),
       this.dosesOn(
@@ -212,20 +236,23 @@ export class MedicationsService {
         day,
       ),
     ]);
-    return rows.map(({ patientId: _p, stoppedAt: _s, ...m }) => {
-      const due = dosesDueOn({ ...m, stoppedOn: null }, day);
-      return {
-        ...m,
-        today: day,
-        slots: Array.from({ length: due }, (_, i) => ({
-          slot: i + 1,
-          takenAt:
-            todays.find((d) => d.medicationId === m.id && d.slot === i + 1)
-              ?.takenAt ?? null,
-        })),
-        ...adherence.get(m.id)!,
-      };
-    });
+    return rows.map(
+      ({ patientId: _p, stoppedAt: _s, shownForMemberId, ...m }) => {
+        const due = dosesDueOn({ ...m, stoppedOn: null }, day);
+        return {
+          ...m,
+          familyMemberId: shownForMemberId,
+          today: day,
+          slots: Array.from({ length: due }, (_, i) => ({
+            slot: i + 1,
+            takenAt:
+              todays.find((d) => d.medicationId === m.id && d.slot === i + 1)
+                ?.takenAt ?? null,
+          })),
+          ...adherence.get(m.id)!,
+        };
+      },
+    );
   }
 
   private async dosesOn(medicationIds: string[], day: string) {
@@ -276,7 +303,7 @@ export class MedicationsService {
       );
   }
 
-  /** One of the patient's or their family's medicines, or not found. */
+  /** One of the patient's or their family's medicines (merges followed), or not found. */
   private async mine(patientId: string, medicationId: string) {
     const [m] = await this.db
       .select({
@@ -288,10 +315,14 @@ export class MedicationsService {
         stoppedAt: medications.stoppedAt,
       })
       .from(medications)
+      .leftJoin(practicePatientMerges, mergedIntoAccount(patientId))
       .where(
         and(
           eq(medications.id, medicationId),
-          eq(medications.patientId, patientId),
+          or(
+            eq(medications.patientId, patientId),
+            isNotNull(practicePatientMerges.id),
+          ),
         ),
       )
       .limit(1);

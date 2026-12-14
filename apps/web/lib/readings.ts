@@ -1,36 +1,13 @@
-import type { VitalMeasure, VitalTarget, VitalTargets } from "@careconnect/validation";
+import { flagOf, type ReadingFlag, type VitalMeasure, type VitalRanges, type VitalTarget } from "@careconnect/validation";
 import type { TimelineReading } from "@/lib/api/clinic";
 
-export type ReadingFlag = "high" | "low" | "normal";
+// The ranges, and how a reading is judged by them, are shared with the API,
+// which raises an alert for a reading out of range.
+export { flagOf, rangesFor, usualTargets, type ReadingFlag } from "@careconnect/validation";
 export type { VitalMeasure, VitalTarget };
 
 /** The range each measure is judged by, if any. */
-export type Ranges = Partial<Record<VitalMeasure, VitalTarget>>;
-
-/** Fever, a low temperature and low oxygen mean the same at any age. */
-const ANY_AGE_TARGETS: Ranges = {
-  spo2: { low: 95, high: null },
-  temperature: { low: 95, high: 100.3 },
-};
-
-/**
- * The usual ranges for a resting adult, both ends included. Blood pressure,
- * pulse and glucose don't hold for children, so nobody under 18 (or of
- * unknown age) gets them. Glucose is a random (non-fasting) reading. There
- * is no usual weight.
- */
-const ADULT_TARGETS: Ranges = {
-  systolic: { low: 90, high: 139 },
-  diastolic: { low: 60, high: 89 },
-  pulse: { low: 60, high: 100 },
-  glucose: { low: 70, high: 180 },
-  ...ANY_AGE_TARGETS,
-};
-
-/** What a reading is judged by unless the patient has their own target for it. */
-export const usualTargets = (adult: boolean): Ranges => (adult ? ADULT_TARGETS : ANY_AGE_TARGETS);
-
-export const rangesFor = (own: VitalTargets, adult: boolean): Ranges => ({ ...usualTargets(adult), ...own });
+export type Ranges = VitalRanges;
 
 export const MEASURE_UNIT: Record<VitalMeasure, string> = {
   systolic: "mmHg",
@@ -54,13 +31,6 @@ export const valueOf: Record<VitalMeasure, (r: TimelineReading) => number | null
   temperature: (r) => num(r.temperatureF),
   weight: (r) => num(r.weightKg),
 };
-
-export function flagOf(value: number | null, range: VitalTarget | undefined): ReadingFlag | null {
-  if (value === null || !range) return null;
-  if (range.high !== null && value > range.high) return "high";
-  if (range.low !== null && value < range.low) return "low";
-  return "normal";
-}
 
 export function bloodPressureFlag(
   ranges: Ranges,

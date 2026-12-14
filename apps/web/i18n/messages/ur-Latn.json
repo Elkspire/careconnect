@@ -1297,6 +1297,18 @@
     },
     "glucoseLabel": "Sugar (mg/dL)",
     "spo2Label": "Oxygen, SpO2 (%)",
+    "alerts": {
+      "heading": "Zyada shiddat ke alerts",
+      "subtitle": "Mareez ke hadaf ya aam hadd se bahar vitals. Har alert yahan rehta hai jab tak koi mualij use tasleem na kare.",
+      "open": "{count} khulay",
+      "reading": "{measure} {value} · {flag}",
+      "source": "Clinic vitals · {time}",
+      "recordedBy": "{name} ne likha",
+      "doctor": "Doctor: {name}",
+      "openRecord": "Record kholein",
+      "acknowledge": "Tasleem karein",
+      "acknowledgeLabel": "{name} ka alert tasleem karein"
+    },
     "vitals": {
       "trends": "Rujhaan",
       "editTargets": "Hadaf badlein",

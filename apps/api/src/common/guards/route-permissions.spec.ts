@@ -222,6 +222,8 @@ const CLINIC_ROUTES: Record<string, string> = {
 
   [`GET ${VITALS}`]: VIEW,
   [`PUT ${VITALS}`]: EDIT,
+  [`GET ${C}/vital-alerts`]: EDIT,
+  [`POST ${C}/vital-alerts/:alertId/acknowledge`]: EDIT,
   [`GET ${C}/appointments/recent`]: EDIT,
   [`POST ${C}/records`]: EDIT,
 
@@ -270,6 +272,8 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`POST ${FAMILY}/medications/:medicationId/stop`]: 'update medication',
   [`GET ${VITALS}`]: 'view vitals',
   [`PUT ${VITALS}`]: 'update vitals',
+  [`GET ${C}/vital-alerts`]: 'view vital_alerts',
+  [`POST ${C}/vital-alerts/:alertId/acknowledge`]: 'update vital_alert',
   [`GET ${PATIENT}/vitals/latest`]: 'view vitals',
   [`GET ${FAMILY}/vitals/latest`]: 'view vitals',
   [`PUT ${PATIENT}/care`]: 'update patient_care',

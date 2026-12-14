@@ -29,7 +29,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { VitalTargets } from '@careconnect/validation';
+import type { VitalMeasure, VitalTargets } from '@careconnect/validation';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -1118,6 +1118,46 @@ export const vitals = pgTable('vitals', {
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
+});
+
+/** One reading of a vitals check that was out of range: what an alert says. */
+export interface OutOfRangeReading {
+  measure: VitalMeasure;
+  value: number;
+  flag: 'high' | 'low';
+}
+
+/**
+ * A high-acuity alert (0052): a visit's vitals out of the patient's
+ * targets or the usual ranges, open on the Today page until a clinician
+ * acknowledges it. On the record the visit shows on (merges followed).
+ */
+export const vitalAlerts = pgTable('vital_alerts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  branchId: uuid('branch_id')
+    .notNull()
+    .references(() => clinics.id, { onDelete: 'cascade' }),
+  appointmentId: uuid('appointment_id')
+    .notNull()
+    .unique()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  patientId: uuid('patient_id')
+    .notNull()
+    .references(() => patients.id, { onDelete: 'cascade' }),
+  familyMemberId: uuid('family_member_id').references(() => familyMembers.id, {
+    onDelete: 'cascade',
+  }),
+  readings: jsonb('readings').$type<OutOfRangeReading[]>().notNull(),
+  raisedAt: timestamp('raised_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  acknowledgedAt: timestamp('acknowledged_at', { withTimezone: true }),
+  acknowledgedBy: uuid('acknowledged_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
 });
 
 // Same values as packages/shared-types MEDICATION_FREQUENCY / MEDICATION_TIMING (0050).

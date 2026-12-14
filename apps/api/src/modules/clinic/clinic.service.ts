@@ -63,6 +63,7 @@ import {
   practitionerClinic,
   practitionerLeave,
   practitioners,
+  vitalAlerts,
   vitals,
   waitlistEntries,
   organisations,
@@ -93,7 +94,9 @@ import { careKey, PatientCareService } from './patient-care.service';
 import {
   PatientMergeService,
   type PracticeSubject,
+  subjectFromKey,
 } from './patient-merge.service';
+import { isAdultOn, outOfRange } from './vital-alerts';
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
@@ -2811,25 +2814,201 @@ export class ClinicService {
     if (input.spo2Percent !== undefined)
       measurements.spo2Percent = input.spo2Percent;
 
-    const [row] = await this.db
-      .insert(vitals)
-      .values({ appointmentId, recordedBy, ...measurements })
-      .onConflictDoUpdate({
-        target: vitals.appointmentId,
-        set: { ...measurements, recordedBy, updatedAt: new Date() },
+    // What the readings are judged by: the targets on the record the visit
+    // shows on (its own, or the one it was merged into), else the usual ranges.
+    const organisationId = await this.patientMerges.organisationOf(clinicId);
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    const record = subjectFromKey(shownAs(careKey(appointment)));
+    const [targets, dob] = await Promise.all([
+      this.patientCare.targetsOf(clinicId, record),
+      this.dobOf(record),
+    ]);
+    const adult = isAdultOn(dob, toClinicDateString(new Date()));
+
+    // One transaction, so the Today page's live signal comes once the
+    // alert is saved too.
+    return this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .insert(vitals)
+        .values({ appointmentId, recordedBy, ...measurements })
+        .onConflictDoUpdate({
+          target: vitals.appointmentId,
+          set: { ...measurements, recordedBy, updatedAt: new Date() },
+        })
+        .returning();
+      // Vitals taken: the patient is ready for the doctor.
+      await tx
+        .update(appointments)
+        .set({ visitStage: 'ready' })
+        .where(
+          and(
+            eq(appointments.id, appointmentId),
+            inArray(appointments.visitStage, ['waiting', 'vitals']),
+          ),
+        );
+
+      // Judged on the whole saved check, not only what this save changed.
+      const readings = outOfRange(row!, targets, adult);
+      const [open] = await tx
+        .select({
+          readings: vitalAlerts.readings,
+          acknowledgedAt: vitalAlerts.acknowledgedAt,
+        })
+        .from(vitalAlerts)
+        .where(eq(vitalAlerts.appointmentId, appointmentId))
+        .limit(1);
+      if (readings.length === 0) {
+        // Corrected (a typo, say): an alert nobody has acted on goes.
+        await tx
+          .delete(vitalAlerts)
+          .where(
+            and(
+              eq(vitalAlerts.appointmentId, appointmentId),
+              isNull(vitalAlerts.acknowledgedAt),
+            ),
+          );
+        return row;
+      }
+      const changed =
+        JSON.stringify(open?.readings) !== JSON.stringify(readings);
+      if (open && !changed) return row;
+      // New, or out of range in a new way: open (again) for the doctor.
+      await tx
+        .insert(vitalAlerts)
+        .values({
+          organisationId,
+          branchId: clinicId,
+          appointmentId,
+          ...record,
+          readings,
+        })
+        .onConflictDoUpdate({
+          target: vitalAlerts.appointmentId,
+          set: {
+            readings,
+            raisedAt: new Date(),
+            acknowledgedAt: null,
+            acknowledgedBy: null,
+          },
+        });
+      // High acuity at the practice, as if a clinician had set it. Never
+      // lowered here: only staff decide the patient is out of danger.
+      await tx
+        .insert(practicePatients)
+        .values({
+          organisationId,
+          ...record,
+          acuity: 'high',
+          updatedBy: recordedBy,
+        })
+        .onConflictDoUpdate({
+          target: [
+            practicePatients.organisationId,
+            practicePatients.patientId,
+            practicePatients.familyMemberId,
+          ],
+          set: { acuity: 'high', updatedBy: recordedBy, updatedAt: new Date() },
+          setWhere: sql`${practicePatients.acuity} is distinct from 'high'`,
+        });
+      return row;
+    });
+  }
+
+  /** A person's date of birth, for which usual ranges apply. */
+  private async dobOf(subject: Subject): Promise<string | null> {
+    const [row] = subject.familyMemberId
+      ? await this.db
+          .select({ dob: familyMembers.dob })
+          .from(familyMembers)
+          .where(eq(familyMembers.id, subject.familyMemberId))
+          .limit(1)
+      : await this.db
+          .select({ dob: patients.dob })
+          .from(patients)
+          .where(eq(patients.id, subject.patientId))
+          .limit(1);
+    return row?.dob ?? null;
+  }
+
+  /**
+   * Open high-acuity alerts at this branch, newest first (the Today page).
+   * A junior doctor sees only their assigned patients'.
+   */
+  async listVitalAlerts(clinicId: string, callerId: string) {
+    const assigned = await this.assignedOnly(clinicId, callerId, appointments);
+    const rows = await this.db
+      .select({
+        id: vitalAlerts.id,
+        patientId: vitalAlerts.patientId,
+        familyMemberId: vitalAlerts.familyMemberId,
+        fullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+        mrn: sql<string>`coalesce(${familyMembers.mrn}, ${patients.mrn})`,
+        dob: sql<
+          string | null
+        >`case when ${vitalAlerts.familyMemberId} is null then ${patients.dob} else ${familyMembers.dob} end`,
+        gender: sql<
+          string | null
+        >`case when ${vitalAlerts.familyMemberId} is null then ${patients.gender} else ${familyMembers.gender} end`,
+        readings: vitalAlerts.readings,
+        raisedAt: vitalAlerts.raisedAt,
+        doctorName: practitioners.fullName,
+        recordedByName: staffNameAt(clinicId, vitals.recordedBy),
       })
-      .returning();
-    // Vitals taken: the patient is ready for the doctor.
-    await this.db
-      .update(appointments)
-      .set({ visitStage: 'ready' })
+      .from(vitalAlerts)
+      .innerJoin(appointments, eq(appointments.id, vitalAlerts.appointmentId))
+      .innerJoin(patients, eq(patients.id, vitalAlerts.patientId))
+      .leftJoin(familyMembers, eq(familyMembers.id, vitalAlerts.familyMemberId))
+      .leftJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .leftJoin(vitals, eq(vitals.appointmentId, vitalAlerts.appointmentId))
       .where(
         and(
-          eq(appointments.id, appointmentId),
-          inArray(appointments.visitStage, ['waiting', 'vitals']),
+          eq(vitalAlerts.branchId, clinicId),
+          isNull(vitalAlerts.acknowledgedAt),
+          assigned,
         ),
-      );
-    return row;
+      )
+      .orderBy(desc(vitalAlerts.raisedAt));
+    return rows;
+  }
+
+  /** A clinician has seen the alert and acted on it: it leaves the Today page. */
+  async acknowledgeVitalAlert(
+    clinicId: string,
+    callerId: string,
+    alertId: string,
+  ) {
+    const [alert] = await this.db
+      .select({
+        patientId: vitalAlerts.patientId,
+        familyMemberId: vitalAlerts.familyMemberId,
+      })
+      .from(vitalAlerts)
+      .where(
+        and(eq(vitalAlerts.id, alertId), eq(vitalAlerts.branchId, clinicId)),
+      )
+      .limit(1);
+    const notFound = () => new NotFoundException('Alert not found');
+    if (!alert) throw notFound();
+    await this.assertJuniorDoctorAssigned(
+      clinicId,
+      callerId,
+      alert.patientId,
+      alert.familyMemberId,
+      notFound,
+    );
+    const [row] = await this.db
+      .update(vitalAlerts)
+      .set({ acknowledgedAt: new Date(), acknowledgedBy: callerId })
+      .where(
+        and(eq(vitalAlerts.id, alertId), isNull(vitalAlerts.acknowledgedAt)),
+      )
+      .returning({ id: vitalAlerts.id });
+    // Acknowledged by someone else meanwhile.
+    if (!row) throw notFound();
+    return { id: row.id, ...alert };
   }
 
   /**
