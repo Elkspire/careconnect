@@ -266,6 +266,7 @@ export default async function ClinicTodayPage(
           canRecordVitals={canRecordVitals}
           moveAction={moveAction}
           vitalsAction={vitalsAction}
+          billingPath={can(staffCtx, "billingPayments") ? `/desk/${clinicSlug}/billing` : undefined}
         />
       )}
 

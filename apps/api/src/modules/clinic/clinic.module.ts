@@ -15,6 +15,8 @@ import { DoctorStatusService } from './doctor-status.service';
 import { WaitingRoomController } from './waiting-room.controller';
 import { WaitingRoomService } from './waiting-room.service';
 
+import { BillingModule } from '../billing/billing.module';
+
 @Module({
   imports: [
     VaultModule,
@@ -22,6 +24,7 @@ import { WaitingRoomService } from './waiting-room.service';
     NotificationsModule,
     ClinicalModule,
     MedicationsModule,
+    BillingModule,
   ],
   controllers: [ClinicController, WaitingRoomController],
   providers: [
