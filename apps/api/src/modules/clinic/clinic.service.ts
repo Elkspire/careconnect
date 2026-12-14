@@ -96,7 +96,7 @@ import {
   type PracticeSubject,
   subjectFromKey,
 } from './patient-merge.service';
-import { isAdultOn, outOfRange } from './vital-alerts';
+import { isAdultOn, outOfRange, sameReadings } from './vital-alerts';
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
@@ -2869,9 +2869,7 @@ export class ClinicService {
           );
         return row;
       }
-      const changed =
-        JSON.stringify(open?.readings) !== JSON.stringify(readings);
-      if (open && !changed) return row;
+      if (open && sameReadings(open.readings, readings)) return row;
       // New, or out of range in a new way: open (again) for the doctor.
       await tx
         .insert(vitalAlerts)

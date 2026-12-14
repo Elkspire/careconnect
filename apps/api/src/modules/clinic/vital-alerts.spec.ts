@@ -1,4 +1,9 @@
-import { isAdultOn, outOfRange, type SavedVitals } from './vital-alerts';
+import {
+  isAdultOn,
+  outOfRange,
+  sameReadings,
+  type SavedVitals,
+} from './vital-alerts';
 
 const none: SavedVitals = {
   systolicMmhg: null,
@@ -80,6 +85,25 @@ describe('outOfRange', () => {
         true,
       ),
     ).toEqual([{ measure: 'weight', value: 140, flag: 'high' }]);
+  });
+});
+
+describe('sameReadings', () => {
+  const spo2 = { measure: 'spo2', value: 89, flag: 'low' } as const;
+  const bp = { measure: 'systolic', value: 182, flag: 'high' } as const;
+
+  it('ignores key order (as jsonb gives it back) and reading order', () => {
+    const fromDb = JSON.parse(
+      '{"flag":"low","value":89,"measure":"spo2"}',
+    ) as typeof spo2;
+    expect(sameReadings([fromDb], [spo2])).toBe(true);
+    expect(sameReadings([spo2, bp], [bp, spo2])).toBe(true);
+  });
+
+  it('tells a new value, flag or measure apart', () => {
+    expect(sameReadings([spo2], [{ ...spo2, value: 88 }])).toBe(false);
+    expect(sameReadings([spo2], [spo2, bp])).toBe(false);
+    expect(sameReadings([bp], [{ ...bp, flag: 'low' }])).toBe(false);
   });
 });
 

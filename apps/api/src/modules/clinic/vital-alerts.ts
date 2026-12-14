@@ -21,6 +21,22 @@ export function isAdultOn(dob: string | null, today: string): boolean {
 }
 
 /**
+ * Whether two alerts say the same: the same measures, values and flags.
+ * Not JSON text: jsonb gives keys back in its own order.
+ */
+export function sameReadings(
+  a: OutOfRangeReading[],
+  b: OutOfRangeReading[],
+): boolean {
+  const key = (rs: OutOfRangeReading[]) =>
+    rs
+      .map((r) => `${r.measure}:${r.value}:${r.flag}`)
+      .sort()
+      .join(',');
+  return key(a) === key(b);
+}
+
+/**
  * The readings of a vitals check outside the patient's own targets, or the
  * usual ranges where they have none: what a high-acuity alert says. The
  * web app judges the record's charts by the same rules.
