@@ -557,3 +557,80 @@ from (values
 where not exists (
   select 1 from public.payer_cover_rules r where r.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
 );
+
+-- ---- payments and insurance claims (0054): past visits billed to payers ----
+-- Re-created with the visits (they're eeeeeeee-...-02xx, cleared above): a
+-- claim at each stage, with its history, and the patient's share paid by
+-- cash, card (with the POS approval code) or JazzCash, or billed to the payer.
+insert into public.appointments (
+  id, patient_id, subject_type, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, fee, booked_by_user_id
+)
+select v.id, v.patient_id, 'self', '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  date_trunc('hour', now()) - v.ago, date_trunc('hour', now()) - v.ago + interval '20 minutes',
+  'completed', 2500, '11111111-1111-1111-1111-111111111111'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000201'::uuid, 'dddddddd-0000-0000-0000-000000000004'::uuid, interval '25 days'),
+  ('eeeeeeee-0000-0000-0000-000000000202', 'dddddddd-0000-0000-0000-000000000005', interval '12 days'),
+  ('eeeeeeee-0000-0000-0000-000000000203', 'dddddddd-0000-0000-0000-000000000002', interval '6 days'),
+  ('eeeeeeee-0000-0000-0000-000000000204', 'dddddddd-0000-0000-0000-000000000001', interval '3 days'),
+  ('eeeeeeee-0000-0000-0000-000000000205', 'dddddddd-0000-0000-0000-000000000003', interval '40 days')
+) as v(id, patient_id, ago);
+
+with claim (id, payer, cover, paid_with, reference, billed, status, approved, payer_ref) as (values
+  ('eeeeeeee-0000-0000-0000-000000000201'::uuid, 'state_life', 80, 'cash', null, false, 'paid', 2000, 'SL-448190'),
+  ('eeeeeeee-0000-0000-0000-000000000202', 'jubilee', 80, 'card', '004417', false, 'query_raised', null, null),
+  ('eeeeeeee-0000-0000-0000-000000000203', 'sehat_card', 100, null, null, false, 'in_review', null, 'SC-2291-77'),
+  ('eeeeeeee-0000-0000-0000-000000000204', 'efu', 80, null, null, true, 'submitted', null, null),
+  ('eeeeeeee-0000-0000-0000-000000000205', 'adamjee', 80, 'jazzcash', 'JC-5E0A1C99D2F04B17', false, 'rejected', null, null)
+),
+invoice as (
+  insert into public.invoices (organisation_id, branch_id, appointment_id, payer, created_by, created_at, updated_at)
+  select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', a.branch_id, a.id, claim.payer::public.patient_payer,
+    '11111111-1111-1111-1111-111111111111', a.scheduled_start, a.scheduled_end
+  from claim join public.appointments a on a.id = claim.id
+  returning id, appointment_id, created_at
+),
+fee as (
+  insert into public.invoice_items (invoice_id, is_visit_fee, description, category, price, cover_percent, added_by, created_at)
+  select invoice.id, true, p.full_name, 'consultation', 2500, claim.cover,
+    '11111111-1111-1111-1111-111111111111', invoice.created_at
+  from invoice
+  join claim on claim.id = invoice.appointment_id
+  join public.practitioners p on p.id = '11111111-1111-1111-1111-111111111111'
+),
+payment as (
+  insert into public.invoice_payments (organisation_id, invoice_id, amount, method, cash_received, reference, received_by, received_at)
+  select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', invoice.id, 2500 - 25 * claim.cover, claim.paid_with::public.payment_method,
+    case when claim.paid_with = 'cash' then 1000 end, claim.reference,
+    '99999999-9999-9999-9999-999999999999', invoice.created_at + interval '25 minutes'
+  from invoice join claim on claim.id = invoice.appointment_id
+  where claim.paid_with is not null
+)
+insert into public.insurance_claims (
+  organisation_id, branch_id, invoice_id, payer, amount, status, approved_amount, payer_reference,
+  created_by, created_at, updated_at
+)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', invoice.id,
+  claim.payer::public.patient_payer, case when claim.billed then 2500 else 25 * claim.cover end,
+  claim.status::public.claim_status, claim.approved, claim.payer_ref,
+  '99999999-9999-9999-9999-999999999999', invoice.created_at + interval '25 minutes', now() - interval '1 day'
+from invoice join claim on claim.id = invoice.appointment_id;
+
+insert into public.insurance_claim_events (claim_id, status, note, created_by, created_at)
+select c.id, v.status::public.claim_status, v.note, '99999999-9999-9999-9999-999999999999', c.created_at + v.after
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000201'::uuid, 'submitted', null, interval '0'),
+  ('eeeeeeee-0000-0000-0000-000000000201', 'in_review', null, interval '2 days'),
+  ('eeeeeeee-0000-0000-0000-000000000201', 'approved', null, interval '9 days'),
+  ('eeeeeeee-0000-0000-0000-000000000201', 'paid', 'Paid with the month''s State Life settlement', interval '18 days'),
+  ('eeeeeeee-0000-0000-0000-000000000202', 'submitted', null, interval '0'),
+  ('eeeeeeee-0000-0000-0000-000000000202', 'query_raised', 'Jubilee asked for a copy of the prescription', interval '5 days'),
+  ('eeeeeeee-0000-0000-0000-000000000203', 'submitted', null, interval '0'),
+  ('eeeeeeee-0000-0000-0000-000000000203', 'in_review', null, interval '1 day'),
+  ('eeeeeeee-0000-0000-0000-000000000204', 'submitted', 'Patient''s share billed to EFU at the desk', interval '0'),
+  ('eeeeeeee-0000-0000-0000-000000000205', 'submitted', null, interval '0'),
+  ('eeeeeeee-0000-0000-0000-000000000205', 'rejected', 'Policy had lapsed before the visit', interval '14 days')
+) as v(appointment_id, status, note, after)
+join public.invoices i on i.appointment_id = v.appointment_id
+join public.insurance_claims c on c.invoice_id = i.id;

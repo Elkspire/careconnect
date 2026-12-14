@@ -2,9 +2,15 @@
 
 import { Printer, Receipt } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
-import { Link } from "@/i18n/navigation";
-import type { BillableService, BillingDesk, DiscountPreset, Invoice } from "@/lib/api/billing";
+import { useEffect, useState, useTransition } from "react";
+import { Link, useRouter } from "@/i18n/navigation";
+import type {
+  BillableService,
+  BillingDesk,
+  DiscountPreset,
+  Invoice,
+  PaymentRequestState,
+} from "@/lib/api/billing";
 import { formatFee } from "@/lib/format-fee";
 import type { SettleActionResult } from "@/app/[locale]/(clinic)/billing-actions";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +18,8 @@ import { InvoicePanel, type InvoiceActions } from "./invoice-panel";
 import { ReceiptDialog } from "./receipt";
 
 const card = "flex flex-col gap-2 rounded-xl border border-border bg-surface p-4";
+/** How often the desk asks after a wallet request. Realtime usually beats it. */
+const POLL_MS = 2500;
 
 /**
  * The front desk's Billing screen: who to collect from, today's payments
@@ -27,6 +35,7 @@ export function BillingScreen({
   basePath,
   actions,
   loadInvoice,
+  checkRequest,
 }: {
   desk: BillingDesk;
   selectedId: string | null;
@@ -37,6 +46,7 @@ export function BillingScreen({
   basePath: string;
   actions: InvoiceActions | null;
   loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
+  checkRequest: (requestId: string) => Promise<PaymentRequestState | null>;
 }) {
   const t = useTranslations("billing.desk");
   const tMethod = useTranslations("billing.methods");
@@ -44,6 +54,49 @@ export function BillingScreen({
   const rs = (n: number) => formatFee(n, locale);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; paymentId: string | null } | null>(null);
   const [loading, startLoading] = useTransition();
+  const router = useRouter();
+
+  // A wallet request on the open invoice: watch it until the patient answers.
+  // Kept after the invoice moves on (paid at billing, the visit ends and the
+  // next patient's invoice opens), so the receipt still shows.
+  const [watched, setWatched] = useState<{ id: string; invoiceId: string } | null>(null);
+  const [finished, setFinished] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ invoiceId: string; message: string } | null>(null);
+  const sent = invoice?.pendingRequest;
+  // (Until the refresh lands, the invoice can still show one that's over.)
+  if (sent && watched?.id !== sent.id && finished !== sent.id) {
+    setWatched({ id: sent.id, invoiceId: invoice.id });
+    setNotice(null);
+  }
+  useEffect(() => {
+    if (!watched) return;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      const state = await checkRequest(watched.id);
+      if (stopped || state?.status === "pending") return;
+      stopped = true;
+      clearInterval(timer);
+      setWatched(null);
+      setFinished(watched.id);
+      if (state?.status === "approved") {
+        const paid = await loadInvoice(watched.invoiceId);
+        if (paid) setReceipt({ invoice: paid, paymentId: state.paymentId });
+      } else if (state && state.status !== "cancelled") {
+        const message =
+          state.status === "declined"
+            ? t("requestDeclined", { reason: state.failureReason ?? "" })
+            : state.status === "expired"
+              ? t("requestExpired")
+              : t("requestFailed", { reason: state.failureReason ?? "" });
+        setNotice({ invoiceId: watched.invoiceId, message });
+      }
+      router.refresh();
+    }, POLL_MS);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [watched, checkRequest, loadInvoice, router, t]);
 
   const showSettled = (result: SettleActionResult) => {
     if (result.invoice) setReceipt({ invoice: result.invoice, paymentId: result.paymentId ?? null });
@@ -146,6 +199,7 @@ export function BillingScreen({
           discounts={discounts}
           actions={actions}
           onSettled={showSettled}
+          notice={notice?.invoiceId === invoice.id ? notice.message : null}
         />
       ) : (
         <section className="flex flex-col items-center gap-2 rounded-xl border border-border bg-surface px-6 py-12 text-center">

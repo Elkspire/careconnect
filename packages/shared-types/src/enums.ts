@@ -338,6 +338,24 @@ export type ServiceCategory = (typeof SERVICE_CATEGORY)[number];
 export const PAYMENT_METHOD = ["cash", "jazzcash", "easypaisa", "card"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHOD)[number];
 
+/** Wallets the desk sends a "request to pay" to (0054). */
+export const WALLET_METHOD = ["jazzcash", "easypaisa"] as const;
+export type WalletMethod = (typeof WALLET_METHOD)[number];
+
+/**
+ * How the desk settles a bill on the spot: cash, the card machine, or
+ * billing what's left to the payer as a claim. Wallets go by request.
+ */
+export const SETTLE_METHOD = ["cash", "card", "claim"] as const;
+export type SettleMethod = (typeof SETTLE_METHOD)[number];
+
+export const PAYMENT_REQUEST_STATUS = ["pending", "approved", "declined", "expired", "cancelled", "failed"] as const;
+export type PaymentRequestStatus = (typeof PAYMENT_REQUEST_STATUS)[number];
+
+/** An insurance claim's way through the payer (0054). */
+export const CLAIM_STATUS = ["submitted", "in_review", "query_raised", "approved", "rejected", "paid"] as const;
+export type ClaimStatus = (typeof CLAIM_STATUS)[number];
+
 /** How often a medicine is taken (0050): every day, on some weekdays, or only when needed. */
 export const MEDICATION_FREQUENCY = ["daily", "specific_days", "as_needed"] as const;
 export type MedicationFrequency = (typeof MEDICATION_FREQUENCY)[number];

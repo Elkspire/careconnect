@@ -1621,7 +1621,8 @@
       "appointments": "Appointments",
       "patients": "Mareez",
       "clinic": "Clinic",
-      "billing": "Billing"
+      "billing": "Billing",
+      "claims": "Daawe"
     }
   },
   "partner": {
@@ -1756,7 +1757,13 @@
       "invoice_closed": "Yeh visit khatam ho chuka hai, is liye bill nahin badal sakta.",
       "below_paid": "Mareez is se zyada pehle hi ada kar chuka hai.",
       "not_checked_in": "Bill mareez ke check-in ke baad khulta hai.",
-      "gone": "Yeh ab maujood nahin. Page taaza kar diya gaya hai."
+      "gone": "Yeh ab maujood nahin. Page taaza kar diya gaya hai.",
+      "payment_pending": "Mareez ke phone par adaigi ki darkhwast zer-e-iltiwa hai. Bill badalne ya doosra tareeqa apnane se pehle ise mansookh karein.",
+      "cannot_claim": "Sirf ada kunanda wala visit hi usay bill kiya ja sakta hai, doctor ke farigh hone ke baad.",
+      "wallets_not_set_up": "Is clinic ke liye JazzCash aur Easypaisa abhi set up nahin. Naqd ya card lein.",
+      "gateway_unreachable": "Abhi wallet se rabta nahin ho saka. Dobara koshish karein, ya naqd ya card lein.",
+      "request_finished": "Is darkhwast ka jawab pehle hi aa chuka hai.",
+      "over_claimed": "Ada kunanda daawe se zyada manzoor nahin kar sakta."
     },
     "desk": {
       "heading": "Billing",
@@ -1785,8 +1792,7 @@
       "method": "Tareeqa-e-adaigi",
       "cashReceived": "Wusool shuda naqd",
       "change": "Wapas karne wali raqam",
-      "cardHint": "Card POS machine par lein, phir adaigi yahan darj karein.",
-      "walletHint": "Mareez se kahein ke {amount} clinic ke {method} account mein bheje. Raqam aane par darj karein.",
+      "cardHint": "Card POS machine par lein, phir us ki parchi se manzoori code likhein.",
       "closeNothing": "Bill band karein (kuch ada nahin karna)",
       "completeCash": "Adaigi mukammal karein · {amount}",
       "record": "Adaigi darj karein · {amount}",
@@ -1794,7 +1800,27 @@
       "updated": "Bill update ho gaya.",
       "payInvalid": "Tareeqa-e-adaigi aur wusool shuda naqd dekhein.",
       "paid": "Adaigi darj ho gayi.",
-      "closed": "Bill band ho gaya."
+      "closed": "Bill band ho gaya.",
+      "billTo": "{payer} ko bill karein",
+      "walletMobile": "Mareez ka {method} number",
+      "walletMobileHint": "Darkhwast isi number par jayegi. Mareez apne MPIN se manzoor karega.",
+      "sendRequest": "Darkhwast bhejein · {amount}",
+      "requestSent": "Darkhwast mareez ke phone par bhej di gayi.",
+      "mobileInvalid": "Pakistani mobile number darj karein, jaise 0300 1234567.",
+      "waitingTitle": "Mareez ka intezar",
+      "waiting": "{mobile} se {method} par {amount} maange gaye. Jawab aane tak bill ruka rahega.",
+      "expiresIn": "{time} mein khatam",
+      "cancelRequest": "Darkhwast mansookh karein",
+      "requestCancelled": "Darkhwast mansookh ho gayi.",
+      "openTestPhone": "Test phone kholein",
+      "sandboxNote": "Sandbox: koi asal raqam muntaqil nahin hoti.",
+      "requestDeclined": "Mareez ke wallet ne inkaar kiya: {reason}",
+      "requestExpired": "Mareez ke jawab se pehle darkhwast ka waqt khatam ho gaya. Dobara bhejein ya doosra tareeqa apnayein.",
+      "requestFailed": "Adaigi nahin ho saki: {reason}",
+      "cardReference": "Manzoori code (ikhtiyari)",
+      "claimHint": "{amount} {payer} ke daawe mein shamil honge. Mareez abhi kuch ada nahin karega.",
+      "billPayer": "{payer} ko bill karein · {amount}",
+      "billedToPayer": "Ada kunanda ko bill kar diya gaya."
     },
     "receipt": {
       "title": "Adaigi wusool ho gayi",
@@ -1814,7 +1840,9 @@
       "stillDue": "Still due",
       "thanks": "Shukriya",
       "print": "Print karein",
-      "done": "Ho gaya"
+      "done": "Ho gaya",
+      "reference": "Ref: {reference}",
+      "claim": "Claim {number} to {payer}"
     },
     "settings": {
       "heading": "Billing",
@@ -1860,6 +1888,69 @@
       "coverSave": "Cover mehfooz karein",
       "coverInvalid": "Har khane mein 0 se 100 tak poora adad darj karein.",
       "coverSaved": "Ada kunanda ka cover mehfooz ho gaya."
+    },
+    "claims": {
+      "heading": "Insurance daawe",
+      "noAccess": "Daawe adaigi lene wale staff ke liye hain.",
+      "prompt": "Ada kunanda wale visit ka bill banne par daawa khulta hai. Ada kunanda ki adaigi tak har ek ko aage barhate rahein.",
+      "all": "Sab",
+      "open": "Khule daawe",
+      "awaited": "Ada kunandagan se mutawaqqa",
+      "claim": "Daawa",
+      "patient": "Mareez",
+      "payer": "Ada kunanda",
+      "visit": "Visit",
+      "amount": "Daawa shuda",
+      "approved": "Manzoor shuda",
+      "status": "Haisiyat",
+      "actions": "Iqdamaat",
+      "none": "Abhi koi daawa nahin",
+      "noneHint": "Ada kunanda wale mareez ka bill desk par banne par yahan nazar aayenge.",
+      "noneFiltered": "Is haisiyat ka koi daawa nahin.",
+      "update": "Update",
+      "updateClaim": "Daawa {number} update karein",
+      "invoice": "Bill {number}",
+      "newStatus": "Nayi haisiyat",
+      "approvedAmount": "Manzoor shuda raqam (Rs)",
+      "payerReference": "Ada kunanda ka hawala",
+      "note": "Note",
+      "noteHint": "Sawal ya inkaar ke liye zaroori: ada kunanda ne kya poocha, ya kyun inkaar kiya.",
+      "history": "Tareekhcha",
+      "save": "Mehfooz karein",
+      "cancel": "Mansookh",
+      "needsAmount": "Batayein ada kunanda ne kitni raqam manzoor ki.",
+      "needsNote": "Note likhein: ada kunanda ne kya poocha, ya kyun inkaar kiya.",
+      "invalid": "Raqam, hawala aur note dekhein.",
+      "saved": "Daawa update ho gaya.",
+      "statuses": {
+        "submitted": "Jama shuda",
+        "in_review": "Zer-e-jaiza",
+        "query_raised": "Sawal uthaya gaya",
+        "approved": "Manzoor",
+        "rejected": "Mustarad",
+        "paid": "Ada shuda"
+      }
+    }
+  },
+  "sandboxWallet": {
+    "metaTitle": "Test wallet",
+    "title": "Test wallet",
+    "banner": "Sandbox: yeh page mareez ki JazzCash ya Easypaisa app ki jagah hai. Koi asal raqam muntaqil nahin hoti.",
+    "asking": "{clinic} maang raha hai",
+    "account": "{method} account {mobile} se",
+    "mpin": "MPIN",
+    "mpinHint": "Koi bhi 4 ya 5 hindse manzoor karte hain. 0000 nakafi balance wale wallet ki tarah hai.",
+    "approve": "Manzoor karein",
+    "decline": "Inkaar karein",
+    "badMpin": "MPIN 4 ya 5 hindson ka hota hai.",
+    "expiresIn": "{time} mein khatam",
+    "gone": "Yahan aisi koi darkhwast nahin. Ho sakta hai yeh kisi aur mahaul ki ho.",
+    "outcome": {
+      "approved": "Ada ho gaya. Aap yeh page band kar sakte hain.",
+      "declined": "Inkaar ho gaya. Clinic ko bata diya gaya hai.",
+      "expired": "Is darkhwast ka waqt khatam ho gaya.",
+      "cancelled": "Clinic ne yeh darkhwast mansookh kar di.",
+      "failed": "Yeh adaigi nahin ho saki."
     }
   }
 }

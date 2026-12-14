@@ -3,12 +3,18 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
-import type { PatientPayer } from '@careconnect/shared-types';
+import type {
+  PatientPayer,
+  PaymentMethod,
+  PaymentRequestStatus,
+} from '@careconnect/shared-types';
 import type {
   BillableServiceInput,
   DiscountPresetInput,
   PayerCoverRulesInput,
+  PaymentRequestInput,
   SettleInvoiceInput,
   UpdateInvoiceInput,
 } from '@careconnect/validation';
@@ -20,11 +26,14 @@ import {
   clinics,
   discountPresets,
   familyMembers,
+  insuranceClaimEvents,
+  insuranceClaims,
   invoiceItems,
   invoicePayments,
   invoices,
   patients,
   payerCoverRules,
+  paymentRequests,
   practiceVisitTypes,
   practitionerClinic,
   practitioners,
@@ -44,8 +53,35 @@ import {
   type CoverRule,
   type InvoiceTotals,
 } from './invoice-totals';
+import {
+  newProviderRef,
+  PAYMENT_REQUEST_TTL_MS,
+  WALLET_GATEWAY,
+  type WalletGateway,
+} from './wallet-gateway';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/** Where a wallet request has got to. */
+export interface RequestState {
+  id: string;
+  invoiceId: string;
+  status: PaymentRequestStatus;
+  expiresAt: Date;
+  paymentId: string | null;
+  /** Declined or failed: why, in the wallet's words. */
+  failureReason: string | null;
+}
+
+/** An open invoice, locked by lockOpenInvoice. */
+interface LockedInvoice {
+  id: string;
+  organisationId: string;
+  clinicId: string;
+  appointmentId: string;
+  payer: PatientPayer;
+  visitStage: string | null;
+}
 
 /** A second service or preset with the same name (any case) in the practice. */
 function isUniqueViolation(err: unknown): boolean {
@@ -93,7 +129,10 @@ const visitTypeOfAppointment = and(
 
 @Injectable()
 export class BillingService {
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    @Inject(WALLET_GATEWAY) private readonly gateway: WalletGateway,
+  ) {}
 
   private async organisationOf(clinicId: string): Promise<string> {
     const [branch] = await this.db
@@ -618,14 +657,55 @@ export class BillingService {
           amount: invoicePayments.amount,
           method: invoicePayments.method,
           cashReceived: invoicePayments.cashReceived,
+          reference: invoicePayments.reference,
           receivedAt: invoicePayments.receivedAt,
         })
         .from(invoicePayments)
         .where(eq(invoicePayments.invoiceId, invoiceId))
         .orderBy(asc(invoicePayments.receivedAt)),
     ]);
+    await this.expireStaleRequests(this.db, invoiceId);
+    const [[pendingRequest], [claim]] = await Promise.all([
+      this.db
+        .select({
+          id: paymentRequests.id,
+          method: paymentRequests.method,
+          mobile: paymentRequests.mobile,
+          amount: paymentRequests.amount,
+          gateway: paymentRequests.gateway,
+          providerRef: paymentRequests.providerRef,
+          createdAt: paymentRequests.createdAt,
+          expiresAt: paymentRequests.expiresAt,
+        })
+        .from(paymentRequests)
+        .where(
+          and(
+            eq(paymentRequests.invoiceId, invoiceId),
+            eq(paymentRequests.status, 'pending'),
+          ),
+        )
+        .limit(1),
+      this.db
+        .select({
+          number: insuranceClaims.number,
+          payer: insuranceClaims.payer,
+          amount: insuranceClaims.amount,
+          status: insuranceClaims.status,
+        })
+        .from(insuranceClaims)
+        .where(eq(insuranceClaims.invoiceId, invoiceId))
+        .limit(1),
+    ]);
 
     const { tokenPrefix, ...visit } = head;
+    const totals = invoiceTotals(
+      items,
+      head.discountPercent,
+      payments.reduce((sum, p) => sum + p.amount, 0),
+    );
+    // Billed to the payer at the desk: the patient's share went on the
+    // claim, so nothing is left for them to pay.
+    const billedToPayer = claim ? Math.max(0, claim.amount - totals.cover) : 0;
     return {
       ...visit,
       token: formatVisitToken(tokenPrefix, head.tokenNumber),
@@ -636,11 +716,20 @@ export class BillingService {
         cover: percentOf(i.price, i.coverPercent),
       })),
       payments,
-      totals: invoiceTotals(
-        items,
-        head.discountPercent,
-        payments.reduce((sum, p) => sum + p.amount, 0),
-      ),
+      /** A JazzCash / Easypaisa request waiting on the patient. */
+      pendingRequest: pendingRequest
+        ? {
+            ...pendingRequest,
+            // Only the sandbox has a page to play the patient's phone.
+            sandboxRef:
+              pendingRequest.gateway === 'sandbox'
+                ? pendingRequest.providerRef
+                : null,
+          }
+        : null,
+      claim: claim ?? null,
+      billedToPayer,
+      totals: { ...totals, balance: totals.balance - billedToPayer },
     };
   }
 
@@ -658,24 +747,7 @@ export class BillingService {
     ) => Promise<void>,
   ) {
     await this.db.transaction(async (tx) => {
-      const [invoice] = await tx
-        .select({
-          organisationId: invoices.organisationId,
-          payer: invoices.payer,
-          status: appointments.status,
-        })
-        .from(invoices)
-        .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
-        .where(and(eq(invoices.id, invoiceId), eq(invoices.clinicId, clinicId)))
-        .for('update', { of: invoices })
-        .limit(1);
-      if (!invoice) throw notFound();
-      if (invoice.status !== 'checked_in') {
-        throw new ConflictException({
-          code: 'invoice_closed',
-          message: 'The visit has finished; its invoice can no longer change',
-        });
-      }
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
       await change(tx, invoice);
       const totals = (await this.totalsOf([invoiceId], tx)).get(invoiceId)!;
       if (totals.balance < 0) {
@@ -799,9 +871,159 @@ export class BillingService {
   }
 
   /**
+   * The invoice's row, locked for the rest of the transaction so two desks
+   * (or a desk and a wallet approval) take turns. Only while the patient is
+   * in the clinic, and not while a wallet request waits on the patient
+   * unless that request is what's being settled.
+   */
+  private async lockOpenInvoice(
+    tx: Tx,
+    clinicId: string,
+    invoiceId: string,
+    { forRequest = false } = {},
+  ) {
+    await this.expireStaleRequests(tx, invoiceId);
+    const [invoice] = await tx
+      .select({
+        id: invoices.id,
+        organisationId: invoices.organisationId,
+        clinicId: invoices.clinicId,
+        appointmentId: invoices.appointmentId,
+        payer: invoices.payer,
+        status: appointments.status,
+        visitStage: appointments.visitStage,
+      })
+      .from(invoices)
+      .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
+      .where(and(eq(invoices.id, invoiceId), eq(invoices.clinicId, clinicId)))
+      .for('update', { of: invoices })
+      .limit(1);
+    if (!invoice) throw notFound();
+    if (invoice.status !== 'checked_in') {
+      throw new ConflictException({
+        code: 'invoice_closed',
+        message: 'The visit has finished; its invoice can no longer change',
+      });
+    }
+    if (!forRequest) {
+      const [pending] = await tx
+        .select({ id: paymentRequests.id })
+        .from(paymentRequests)
+        .where(
+          and(
+            eq(paymentRequests.invoiceId, invoiceId),
+            eq(paymentRequests.status, 'pending'),
+          ),
+        )
+        .limit(1);
+      if (pending) {
+        throw new ConflictException({
+          code: 'payment_pending',
+          message:
+            'A wallet payment is waiting on the patient; cancel it first',
+        });
+      }
+    }
+    return invoice;
+  }
+
+  /** Requests the patient never answered in time. */
+  private async expireStaleRequests(tx: Database | Tx, invoiceId: string) {
+    await tx
+      .update(paymentRequests)
+      .set({
+        status: 'expired',
+        resolvedAt: sql`${paymentRequests.expiresAt}`,
+      })
+      .where(
+        and(
+          eq(paymentRequests.invoiceId, invoiceId),
+          eq(paymentRequests.status, 'pending'),
+          lt(paymentRequests.expiresAt, new Date()),
+        ),
+      );
+  }
+
+  /**
+   * Records a payment against a locked invoice and, if the doctor has
+   * finished, ends the visit. Returns the payment's id.
+   */
+  private async takePayment(
+    tx: Tx,
+    invoice: LockedInvoice,
+    payment: {
+      amount: number;
+      method: PaymentMethod;
+      cashReceived?: number;
+      reference?: string;
+      receivedBy: string | null;
+    },
+  ): Promise<string> {
+    const [row] = await tx
+      .insert(invoicePayments)
+      .values({
+        organisationId: invoice.organisationId,
+        invoiceId: invoice.id,
+        ...payment,
+      })
+      .returning({ id: invoicePayments.id });
+    return row!.id;
+  }
+
+  /**
+   * The visit is paid off and the doctor has finished: the payer's share
+   * (and, with billToPayer, what the patient would have paid) becomes a
+   * claim, and the patient leaves the queue.
+   */
+  private async finishVisit(
+    tx: Tx,
+    invoice: LockedInvoice,
+    { billToPayer, by }: { billToPayer: number; by: string | null },
+  ) {
+    const totals = (await this.totalsOf([invoice.id], tx)).get(invoice.id)!;
+    const claimed = totals.cover + billToPayer;
+    if (invoice.payer !== 'self_pay' && claimed > 0) {
+      const [claim] = await tx
+        .insert(insuranceClaims)
+        .values({
+          organisationId: invoice.organisationId,
+          clinicId: invoice.clinicId,
+          invoiceId: invoice.id,
+          payer: invoice.payer,
+          amount: claimed,
+          createdBy: by,
+        })
+        .onConflictDoNothing({ target: insuranceClaims.invoiceId })
+        .returning({ id: insuranceClaims.id });
+      if (claim) {
+        await tx
+          .insert(insuranceClaimEvents)
+          .values({ claimId: claim.id, status: 'submitted', createdBy: by });
+      }
+    }
+    await tx
+      .update(appointments)
+      .set({ status: 'completed' })
+      .where(
+        and(
+          eq(appointments.id, invoice.appointmentId),
+          eq(appointments.status, 'checked_in'),
+        ),
+      );
+  }
+
+  private touch(tx: Tx, invoiceId: string) {
+    return tx
+      .update(invoices)
+      .set({ updatedAt: new Date() })
+      .where(eq(invoices.id, invoiceId));
+  }
+
+  /**
    * Takes what's left to pay, if anything, and (once the doctor has
    * finished) ends the visit. An advance payment leaves the patient in the
-   * queue. Refused if the balance isn't what the desk saw.
+   * queue. "claim" bills what's left to the payer instead, at the end of
+   * the visit only. Refused if the balance isn't what the desk saw.
    */
   async settle(
     clinicId: string,
@@ -810,25 +1032,7 @@ export class BillingService {
     callerId: string,
   ) {
     const result = await this.db.transaction(async (tx) => {
-      const [invoice] = await tx
-        .select({
-          organisationId: invoices.organisationId,
-          appointmentId: invoices.appointmentId,
-          status: appointments.status,
-          visitStage: appointments.visitStage,
-        })
-        .from(invoices)
-        .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
-        .where(and(eq(invoices.id, invoiceId), eq(invoices.clinicId, clinicId)))
-        .for('update', { of: invoices })
-        .limit(1);
-      if (!invoice) throw notFound();
-      if (invoice.status !== 'checked_in') {
-        throw new ConflictException({
-          code: 'invoice_closed',
-          message: 'The visit has finished; its invoice can no longer change',
-        });
-      }
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
       const { balance } = (await this.totalsOf([invoiceId], tx)).get(
         invoiceId,
       )!;
@@ -838,42 +1042,265 @@ export class BillingService {
           message: 'The invoice has changed; check the amount and try again',
         });
       }
+      const finished = invoice.visitStage === 'billing';
+      const billToPayer = input.method === 'claim' && balance > 0;
+      if (billToPayer && (invoice.payer === 'self_pay' || !finished)) {
+        throw new ConflictException({
+          code: 'cannot_claim',
+          message:
+            'Only a visit with a payer, once the doctor has finished, can be billed to the payer',
+        });
+      }
 
       let paymentId: string | null = null;
-      if (balance > 0) {
-        const [payment] = await tx
-          .insert(invoicePayments)
-          .values({
-            organisationId: invoice.organisationId,
-            invoiceId,
-            amount: balance,
-            method: input.method!,
-            cashReceived:
-              input.method === 'cash' ? input.cashReceived : undefined,
-            receivedBy: callerId,
-          })
-          .returning({ id: invoicePayments.id });
-        paymentId = payment!.id;
+      if (balance > 0 && !billToPayer) {
+        paymentId = await this.takePayment(tx, invoice, {
+          amount: balance,
+          method: input.method as 'cash' | 'card',
+          cashReceived:
+            input.method === 'cash' ? input.cashReceived : undefined,
+          reference: input.method === 'card' ? input.reference : undefined,
+          receivedBy: callerId,
+        });
       }
-      await tx
-        .update(invoices)
-        .set({ updatedAt: new Date() })
-        .where(eq(invoices.id, invoiceId));
-
-      const completed = invoice.visitStage === 'billing';
-      if (completed) {
-        await tx
-          .update(appointments)
-          .set({ status: 'completed' })
-          .where(
-            and(
-              eq(appointments.id, invoice.appointmentId),
-              eq(appointments.status, 'checked_in'),
-            ),
-          );
+      await this.touch(tx, invoiceId);
+      if (finished) {
+        await this.finishVisit(tx, invoice, {
+          billToPayer: billToPayer ? balance : 0,
+          by: callerId,
+        });
       }
-      return { paymentId, completed };
+      return { paymentId, completed: finished };
     });
     return { ...result, invoice: await this.invoice(clinicId, invoiceId) };
+  }
+
+  // ---- JazzCash / Easypaisa: request to pay ----
+
+  /**
+   * Sends the balance to the patient's wallet as a payment request. The
+   * invoice is held as it is until the patient answers (or it expires,
+   * or the desk cancels it).
+   */
+  async requestPayment(
+    clinicId: string,
+    invoiceId: string,
+    input: PaymentRequestInput,
+    callerId: string,
+  ) {
+    if (!this.gateway.enabled) {
+      throw new ServiceUnavailableException({
+        code: 'wallets_not_set_up',
+        message: 'JazzCash and Easypaisa payments are not set up',
+      });
+    }
+    // Ours, sent to the provider as its transaction reference.
+    const providerRef = newProviderRef(input.method);
+    const { amount, clinicName } = await this.db.transaction(async (tx) => {
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
+      const { balance } = (await this.totalsOf([invoiceId], tx)).get(
+        invoiceId,
+      )!;
+      if (balance !== input.amount || balance <= 0) {
+        throw new ConflictException({
+          code: 'amount_changed',
+          message: 'The invoice has changed; check the amount and try again',
+        });
+      }
+      await tx.insert(paymentRequests).values({
+        organisationId: invoice.organisationId,
+        clinicId,
+        invoiceId,
+        method: input.method,
+        mobile: input.mobile,
+        amount: balance,
+        gateway: this.gateway.name,
+        providerRef,
+        createdBy: callerId,
+        expiresAt: new Date(Date.now() + PAYMENT_REQUEST_TTL_MS),
+      });
+      await this.touch(tx, invoiceId);
+      const [clinic] = await tx
+        .select({ name: clinics.name })
+        .from(clinics)
+        .where(eq(clinics.id, clinicId))
+        .limit(1);
+      return { amount: balance, clinicName: clinic?.name ?? 'CareConnect' };
+    });
+    // Outside the transaction: a real provider can take a minute while the
+    // patient finds their phone. Its answer comes back through resolveRequest.
+    try {
+      await this.gateway.requestPayment({
+        providerRef,
+        method: input.method,
+        mobile: input.mobile,
+        amount,
+        description: clinicName,
+      });
+    } catch {
+      await this.resolveRequest(providerRef, {
+        approved: false,
+        failed: true,
+        reason: 'The wallet provider could not be reached',
+      });
+      throw new ServiceUnavailableException({
+        code: 'gateway_unreachable',
+        message: 'The wallet provider could not be reached; try again',
+      });
+    }
+    return this.requestStatus(clinicId, { providerRef });
+  }
+
+  /** Where a request has got to; with the invoice once it's paid. */
+  async requestStatus(
+    clinicId: string,
+    by: { id: string } | { providerRef: string },
+  ): Promise<RequestState> {
+    const [request] = await this.db
+      .select({
+        id: paymentRequests.id,
+        invoiceId: paymentRequests.invoiceId,
+        status: paymentRequests.status,
+        expiresAt: paymentRequests.expiresAt,
+        paymentId: paymentRequests.paymentId,
+        failureReason: paymentRequests.failureReason,
+      })
+      .from(paymentRequests)
+      .where(
+        and(
+          eq(paymentRequests.clinicId, clinicId),
+          'id' in by
+            ? eq(paymentRequests.id, by.id)
+            : eq(paymentRequests.providerRef, by.providerRef),
+        ),
+      )
+      .limit(1);
+    if (!request) throw new NotFoundException('Payment request not found');
+    if (request.status === 'pending' && request.expiresAt < new Date()) {
+      await this.expireStaleRequests(this.db, request.invoiceId);
+      return this.requestStatus(clinicId, { id: request.id });
+    }
+    return request;
+  }
+
+  /** The desk gives up waiting (wrong number, the patient will pay cash). */
+  async cancelRequest(clinicId: string, requestId: string) {
+    const [row] = await this.db
+      .update(paymentRequests)
+      .set({ status: 'cancelled', resolvedAt: new Date() })
+      .where(
+        and(
+          eq(paymentRequests.id, requestId),
+          eq(paymentRequests.clinicId, clinicId),
+          eq(paymentRequests.status, 'pending'),
+        ),
+      )
+      .returning({ id: paymentRequests.id });
+    if (!row) {
+      throw new ConflictException({
+        code: 'request_finished',
+        message: 'The patient has already answered this request',
+      });
+    }
+    return this.requestStatus(clinicId, { id: requestId });
+  }
+
+  /**
+   * The patient's answer, from the gateway: approved becomes a payment
+   * (and, if the doctor has finished, ends the visit); anything else just
+   * closes the request. Answering twice changes nothing.
+   */
+  async resolveRequest(
+    providerRef: string,
+    outcome:
+      | { approved: true }
+      | { approved: false; reason: string; failed?: boolean },
+  ) {
+    return this.db.transaction(async (tx) => {
+      const [request] = await tx
+        .select()
+        .from(paymentRequests)
+        .where(eq(paymentRequests.providerRef, providerRef))
+        .for('update')
+        .limit(1);
+      if (!request) throw new NotFoundException('Payment request not found');
+      if (request.status !== 'pending') return request.status;
+      const close = (
+        status: 'approved' | 'declined' | 'expired' | 'failed',
+        extra: { failureReason?: string; paymentId?: string } = {},
+      ) =>
+        tx
+          .update(paymentRequests)
+          .set({ status, resolvedAt: new Date(), ...extra })
+          .where(eq(paymentRequests.id, request.id));
+
+      if (request.expiresAt < new Date()) {
+        await close('expired');
+        return 'expired' as const;
+      }
+      if (!outcome.approved) {
+        const status = outcome.failed ? 'failed' : 'declined';
+        await close(status, { failureReason: outcome.reason });
+        return status;
+      }
+      let invoice: LockedInvoice;
+      try {
+        invoice = await this.lockOpenInvoice(
+          tx,
+          request.clinicId,
+          request.invoiceId,
+          { forRequest: true },
+        );
+      } catch {
+        await close('failed', { failureReason: 'The visit had finished' });
+        return 'failed' as const;
+      }
+      const paymentId = await this.takePayment(tx, invoice, {
+        amount: request.amount,
+        method: request.method,
+        reference: providerRef,
+        receivedBy: request.createdBy,
+      });
+      await close('approved', { paymentId });
+      await this.touch(tx, invoice.id);
+      if (invoice.visitStage === 'billing') {
+        await this.finishVisit(tx, invoice, {
+          billToPayer: 0,
+          by: request.createdBy,
+        });
+      }
+      return 'approved' as const;
+    });
+  }
+
+  /** The sandbox's test page: what the patient's phone would show. */
+  async sandboxRequest(providerRef: string) {
+    const [row] = await this.db
+      .select({
+        providerRef: paymentRequests.providerRef,
+        clinicId: paymentRequests.clinicId,
+        clinicName: clinics.name,
+        method: paymentRequests.method,
+        mobile: paymentRequests.mobile,
+        amount: paymentRequests.amount,
+        status: paymentRequests.status,
+        expiresAt: paymentRequests.expiresAt,
+        gateway: paymentRequests.gateway,
+      })
+      .from(paymentRequests)
+      .innerJoin(clinics, eq(clinics.id, paymentRequests.clinicId))
+      .where(eq(paymentRequests.providerRef, providerRef))
+      .limit(1);
+    if (!row || row.gateway !== 'sandbox') {
+      throw new NotFoundException('Payment request not found');
+    }
+    const { clinicId, gateway: _gateway, ...shown } = row;
+    const current = await this.requestStatus(clinicId, { providerRef });
+    return {
+      ...shown,
+      status: current.status,
+      // Last four digits only: anyone with the link sees this page.
+      mobile: `•••• ${row.mobile.slice(-4)}`,
+    };
   }
 }

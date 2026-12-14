@@ -2,15 +2,20 @@ import type {
   BillableServiceInput,
   DiscountPresetInput,
   PayerCoverRulesInput,
+  PaymentRequestInput,
   SettleInvoiceInput,
+  UpdateClaimInput,
   UpdateInvoiceInput,
 } from "@careconnect/validation";
 import type {
+  ClaimStatus,
   CollectPayment,
   PatientPayer,
   PaymentMethod,
+  PaymentRequestStatus,
   ServiceCategory,
   VisitStage,
+  WalletMethod,
 } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 
@@ -98,7 +103,30 @@ export interface InvoicePayment {
   amount: number;
   method: PaymentMethod;
   cashReceived: number | null;
+  /** The card machine's approval code, or the wallet's transaction id. */
+  reference: string | null;
   receivedAt: string;
+}
+
+/** A JazzCash / Easypaisa request waiting on the patient's phone. */
+export interface PendingPaymentRequest {
+  id: string;
+  method: WalletMethod;
+  mobile: string;
+  amount: number;
+  gateway: string;
+  providerRef: string;
+  createdAt: string;
+  expiresAt: string;
+  /** Set on the sandbox only: the simulated phone's page. */
+  sandboxRef: string | null;
+}
+
+export interface InvoiceClaim {
+  number: number;
+  payer: Exclude<PatientPayer, "self_pay">;
+  amount: number;
+  status: ClaimStatus;
 }
 
 export interface Invoice extends VisitHeader {
@@ -112,6 +140,41 @@ export interface Invoice extends VisitHeader {
   items: InvoiceItem[];
   payments: InvoicePayment[];
   totals: InvoiceTotals;
+  /** While set, the invoice can't change or be paid another way. */
+  pendingRequest: PendingPaymentRequest | null;
+  /** What the payer is asked for, once the visit is billed. */
+  claim: InvoiceClaim | null;
+  /** The patient's share, put on the claim at the desk instead of paid. */
+  billedToPayer: number;
+}
+
+export interface PaymentRequestState {
+  id: string;
+  invoiceId: string;
+  status: PaymentRequestStatus;
+  expiresAt: string;
+  paymentId: string | null;
+  /** Declined or failed: why, in the wallet's words. */
+  failureReason: string | null;
+}
+
+export interface Claim {
+  id: string;
+  number: number;
+  invoiceId: string;
+  invoiceNumber: number;
+  payer: Exclude<PatientPayer, "self_pay">;
+  amount: number;
+  approvedAmount: number | null;
+  status: ClaimStatus;
+  payerReference: string | null;
+  createdAt: string;
+  updatedAt: string;
+  visitAt: string;
+  practitionerFullName: string;
+  patientFullName: string;
+  patientMrn: string;
+  history: Array<{ status: ClaimStatus; note: string | null; createdAt: string }>;
 }
 
 export interface SettleResult {
@@ -204,4 +267,34 @@ export async function settleInvoice(
 ): Promise<SettleResult> {
   const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/settle`, send("POST", input));
   return parseJsonOrThrow(res, "Take payment");
+}
+
+/** Sends a JazzCash / Easypaisa request to the patient's phone. */
+export async function requestWalletPayment(
+  clinicId: string,
+  invoiceId: string,
+  input: PaymentRequestInput,
+): Promise<PaymentRequestState> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/payment-requests`, send("POST", input));
+  return parseJsonOrThrow(res, "Send the payment request");
+}
+
+export async function getPaymentRequest(clinicId: string, requestId: string): Promise<PaymentRequestState> {
+  const res = await authedFetch(`${base(clinicId)}/payment-requests/${requestId}`, { cache: "no-store" });
+  return parseJsonOrThrow(res, "Check the payment request");
+}
+
+export async function cancelPaymentRequest(clinicId: string, requestId: string): Promise<PaymentRequestState> {
+  const res = await authedFetch(`${base(clinicId)}/payment-requests/${requestId}/cancel`, send("POST"));
+  return parseJsonOrThrow(res, "Cancel the payment request");
+}
+
+export async function listClaims(clinicId: string): Promise<Claim[]> {
+  const res = await authedFetch(`${base(clinicId)}/claims`);
+  return parseJsonOrThrow(res, "Load claims");
+}
+
+export async function updateClaim(clinicId: string, claimId: string, input: UpdateClaimInput): Promise<Claim> {
+  const res = await authedFetch(`${base(clinicId)}/claims/${claimId}`, send("PUT", input));
+  return parseJsonOrThrow(res, "Update the claim");
 }

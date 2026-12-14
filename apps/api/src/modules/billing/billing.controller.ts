@@ -20,10 +20,13 @@ import {
   BillableServiceDto,
   DiscountPresetDto,
   PayerCoverRulesDto,
+  PaymentRequestDto,
   SettleInvoiceDto,
+  UpdateClaimDto,
   UpdateInvoiceDto,
 } from './billing.dto';
 import { BillingService } from './billing.service';
+import { ClaimsService } from './claims.service';
 
 /**
  * The front desk's Billing screen (billingPayments) and the owner's price
@@ -32,7 +35,10 @@ import { BillingService } from './billing.service';
  */
 @Controller('clinics')
 export class BillingController {
-  constructor(private readonly billing: BillingService) {}
+  constructor(
+    private readonly billing: BillingService,
+    private readonly claims: ClaimsService,
+  ) {}
 
   @Get(':clinicId/billing/settings')
   @RequireStaffPermission('billingPayments')
@@ -167,5 +173,54 @@ export class BillingController {
     @Body() body: SettleInvoiceDto,
   ) {
     return this.billing.settle(clinicId, invoiceId, body, user.id);
+  }
+
+  /** Sends the balance to the patient's JazzCash or Easypaisa to approve. */
+  @Post(':clinicId/invoices/:invoiceId/payment-requests')
+  @RequireStaffPermission('billingPayments')
+  requestPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Body() body: PaymentRequestDto,
+  ) {
+    return this.billing.requestPayment(clinicId, invoiceId, body, user.id);
+  }
+
+  @Get(':clinicId/payment-requests/:requestId')
+  @RequireStaffPermission('billingPayments')
+  paymentRequest(
+    @Param('clinicId') clinicId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.billing.requestStatus(clinicId, { id: requestId });
+  }
+
+  @Post(':clinicId/payment-requests/:requestId/cancel')
+  @RequireStaffPermission('billingPayments')
+  @HttpCode(200)
+  cancelPaymentRequest(
+    @Param('clinicId') clinicId: string,
+    @Param('requestId', ParseUUIDPipe) requestId: string,
+  ) {
+    return this.billing.cancelRequest(clinicId, requestId);
+  }
+
+  /** The branch's insurance claims, newest first, each with its history. */
+  @Get(':clinicId/claims')
+  @RequireStaffPermission('billingPayments')
+  listClaims(@Param('clinicId') clinicId: string) {
+    return this.claims.list(clinicId);
+  }
+
+  @Put(':clinicId/claims/:claimId')
+  @RequireStaffPermission('billingPayments')
+  updateClaim(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('claimId', ParseUUIDPipe) claimId: string,
+    @Body() body: UpdateClaimDto,
+  ) {
+    return this.claims.update(clinicId, claimId, body, user.id);
   }
 }
