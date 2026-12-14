@@ -1620,7 +1620,8 @@
       "appointments": "Appointments",
       "patients": "Patients",
       "clinic": "Clinic",
-      "billing": "Billing"
+      "billing": "Billing",
+      "claims": "Claims"
     }
   },
   "partner": {
@@ -1755,7 +1756,13 @@
       "invoice_closed": "This visit has finished, so its invoice can't change.",
       "below_paid": "The patient has already paid more than this would come to.",
       "not_checked_in": "Invoices open once the patient is checked in.",
-      "gone": "That's no longer there. The page has been refreshed."
+      "gone": "That's no longer there. The page has been refreshed.",
+      "payment_pending": "A payment request is waiting on the patient's phone. Cancel it first to change the invoice or take another method.",
+      "cannot_claim": "Only a visit with a payer can be billed to them, once the doctor has finished.",
+      "wallets_not_set_up": "JazzCash and Easypaisa aren't set up for this practice yet. Take cash or card.",
+      "gateway_unreachable": "Couldn't reach the wallet just now. Try again, or take cash or card.",
+      "request_finished": "That request has already been answered.",
+      "over_claimed": "The payer can't approve more than was claimed."
     },
     "desk": {
       "heading": "Billing",
@@ -1784,8 +1791,7 @@
       "method": "Payment method",
       "cashReceived": "Cash received",
       "change": "Change to return",
-      "cardHint": "Take the card on the POS machine, then record the payment here.",
-      "walletHint": "Ask the patient to send {amount} to the clinic's {method} account. Record it once it arrives.",
+      "cardHint": "Take the card on the POS machine, then type the approval code from its slip.",
       "closeNothing": "Close invoice (nothing to pay)",
       "completeCash": "Complete payment · {amount}",
       "record": "Record payment · {amount}",
@@ -1793,7 +1799,27 @@
       "updated": "Invoice updated.",
       "payInvalid": "Check the payment method and the cash received.",
       "paid": "Payment recorded.",
-      "closed": "Invoice closed."
+      "closed": "Invoice closed.",
+      "billTo": "Bill to {payer}",
+      "walletMobile": "Patient's {method} number",
+      "walletMobileHint": "The request goes to this number. The patient approves it with their MPIN.",
+      "sendRequest": "Send request · {amount}",
+      "requestSent": "Request sent to the patient's phone.",
+      "mobileInvalid": "Enter a Pakistani mobile number, like 0300 1234567.",
+      "waitingTitle": "Waiting for the patient",
+      "waiting": "{amount} requested on {method} from {mobile}. The invoice is held until they answer.",
+      "expiresIn": "Expires in {time}",
+      "cancelRequest": "Cancel request",
+      "requestCancelled": "Request cancelled.",
+      "openTestPhone": "Open the test phone",
+      "sandboxNote": "Sandbox: no real money moves.",
+      "requestDeclined": "The patient's wallet declined: {reason}",
+      "requestExpired": "The request ran out before the patient answered. Send it again or take another method.",
+      "requestFailed": "The payment didn't go through: {reason}",
+      "cardReference": "Approval code (optional)",
+      "claimHint": "{amount} goes on the claim to {payer}. The patient pays nothing now.",
+      "billPayer": "Bill {payer} · {amount}",
+      "billedToPayer": "Billed to the payer."
     },
     "receipt": {
       "title": "Payment received",
@@ -1813,7 +1839,9 @@
       "stillDue": "Still due",
       "thanks": "Thank you",
       "print": "Print",
-      "done": "Done"
+      "done": "Done",
+      "reference": "Ref: {reference}",
+      "claim": "Claim {number} to {payer}"
     },
     "settings": {
       "heading": "Billing",
@@ -1859,6 +1887,69 @@
       "coverSave": "Save cover",
       "coverInvalid": "Each box takes a whole number from 0 to 100.",
       "coverSaved": "Payer cover saved."
+    },
+    "claims": {
+      "heading": "Insurance claims",
+      "noAccess": "Claims are for staff who take payments.",
+      "prompt": "A claim opens when a visit with a payer is billed. Keep each one moving until the payer pays.",
+      "all": "All",
+      "open": "Open claims",
+      "awaited": "Awaited from payers",
+      "claim": "Claim",
+      "patient": "Patient",
+      "payer": "Payer",
+      "visit": "Visit",
+      "amount": "Claimed",
+      "approved": "Approved",
+      "status": "Status",
+      "actions": "Actions",
+      "none": "No claims yet",
+      "noneHint": "They appear here when a patient with a payer is billed at the desk.",
+      "noneFiltered": "No claims with this status.",
+      "update": "Update",
+      "updateClaim": "Update claim {number}",
+      "invoice": "Invoice {number}",
+      "newStatus": "New status",
+      "approvedAmount": "Approved amount (Rs)",
+      "payerReference": "Payer's reference",
+      "note": "Note",
+      "noteHint": "Needed for a query or a rejection: what the payer asked, or why they refused.",
+      "history": "History",
+      "save": "Save",
+      "cancel": "Cancel",
+      "needsAmount": "Say how much the payer approved.",
+      "needsNote": "Add a note: what the payer asked, or why they refused.",
+      "invalid": "Check the amount, reference and note.",
+      "saved": "Claim updated.",
+      "statuses": {
+        "submitted": "Submitted",
+        "in_review": "In review",
+        "query_raised": "Query raised",
+        "approved": "Approved",
+        "rejected": "Rejected",
+        "paid": "Paid"
+      }
+    }
+  },
+  "sandboxWallet": {
+    "metaTitle": "Test wallet",
+    "title": "Test wallet",
+    "banner": "Sandbox: this page stands in for the patient's JazzCash or Easypaisa app. No real money moves.",
+    "asking": "{clinic} is asking for",
+    "account": "From {method} account {mobile}",
+    "mpin": "MPIN",
+    "mpinHint": "Any 4 or 5 digits approves. 0000 acts as a wallet without enough balance.",
+    "approve": "Approve",
+    "decline": "Decline",
+    "badMpin": "The MPIN is 4 or 5 digits.",
+    "expiresIn": "Expires in {time}",
+    "gone": "No such request here. It may belong to a different environment.",
+    "outcome": {
+      "approved": "Paid. You can close this page.",
+      "declined": "Declined. The clinic has been told.",
+      "expired": "This request has expired.",
+      "cancelled": "The clinic cancelled this request.",
+      "failed": "This payment didn't go through."
     }
   }
 }

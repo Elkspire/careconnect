@@ -6,7 +6,9 @@ import {
   billableServiceSchema,
   discountPresetSchema,
   payerCoverRulesSchema,
+  paymentRequestSchema,
   settleInvoiceSchema,
+  updateClaimSchema,
   updateInvoiceSchema,
 } from "@careconnect/validation";
 import { PATIENT_PAYER, SERVICE_CATEGORY } from "@careconnect/shared-types";
@@ -16,19 +18,37 @@ import {
   addBillableService,
   addDiscountPreset,
   addInvoiceItem,
+  cancelPaymentRequest,
   deleteBillableService,
   deleteDiscountPreset,
   getInvoice,
+  getPaymentRequest,
   removeInvoiceItem,
+  requestWalletPayment,
   savePayerCoverRules,
   settleInvoice,
   updateBillableService,
+  updateClaim,
   updateInvoice,
+  type Claim,
   type Invoice,
+  type PaymentRequestState,
 } from "@/lib/api/billing";
 
 /** The API's refusals the desk can do something about, by code. */
-const KNOWN_CODES = ["duplicate_name", "amount_changed", "invoice_closed", "below_paid", "not_checked_in"] as const;
+const KNOWN_CODES = [
+  "duplicate_name",
+  "amount_changed",
+  "invoice_closed",
+  "below_paid",
+  "not_checked_in",
+  "payment_pending",
+  "cannot_claim",
+  "wallets_not_set_up",
+  "gateway_unreachable",
+  "request_finished",
+  "over_claimed",
+] as const;
 
 async function failure(err: unknown): Promise<FormResult> {
   const t = await getTranslations("billing.errors");
@@ -214,10 +234,12 @@ export async function settleInvoiceAction(
   const t = await getTranslations("billing.desk");
   const cash = String(formData.get("cashReceived") ?? "").replace(/\D/g, "");
   const method = String(formData.get("paymentMethod") ?? "") || undefined;
+  const reference = String(formData.get("reference") ?? "").trim();
   const parsed = settleInvoiceSchema.safeParse({
     amount: formData.get("amount"),
     method,
     cashReceived: method === "cash" && cash !== "" ? cash : undefined,
+    reference: method === "card" && reference !== "" ? reference : undefined,
   });
   if (!parsed.success) return { status: "error", message: t("payInvalid") };
   let settled;
@@ -229,7 +251,7 @@ export async function settleInvoiceAction(
   revalidateDesk(locale, clinicSlug);
   return {
     status: "success",
-    message: settled.paymentId ? t("paid") : t("closed"),
+    message: settled.paymentId ? t("paid") : method === "claim" ? t("billedToPayer") : t("closed"),
     invoice: settled.invoice,
     paymentId: settled.paymentId,
   };
@@ -243,4 +265,97 @@ export async function loadInvoiceAction(clinicId: string, invoiceId: string): Pr
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
   }
+}
+
+// ---- wallets: a request to the patient's phone ----
+
+export async function requestWalletPaymentAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  invoiceId: string,
+  formData: FormData,
+): Promise<FormResult & { request?: PaymentRequestState }> {
+  const t = await getTranslations("billing.desk");
+  const parsed = paymentRequestSchema.safeParse({
+    method: formData.get("paymentMethod"),
+    mobile: formData.get("mobile"),
+    amount: formData.get("amount"),
+  });
+  if (!parsed.success) {
+    const badMobile = parsed.error.issues.some((i) => i.path[0] === "mobile");
+    return { status: "error", message: badMobile ? t("mobileInvalid") : t("payInvalid") };
+  }
+  let request;
+  try {
+    request = await requestWalletPayment(clinicId, invoiceId, parsed.data);
+  } catch (err) {
+    return failure(err);
+  }
+  revalidateDesk(locale, clinicSlug);
+  return { status: "success", message: t("requestSent"), request };
+}
+
+/** Polled by the desk while the patient decides. Null once it's gone. */
+export async function paymentRequestStatusAction(
+  clinicId: string,
+  requestId: string,
+): Promise<PaymentRequestState | null> {
+  try {
+    return await getPaymentRequest(clinicId, requestId);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
+export async function cancelPaymentRequestAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  requestId: string,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.desk");
+  const result = await run(() => cancelPaymentRequest(clinicId, requestId), t("requestCancelled"));
+  revalidateDesk(locale, clinicSlug);
+  return result;
+}
+
+// ---- insurance claims ----
+
+export async function updateClaimAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  claimId: string,
+  formData: FormData,
+): Promise<FormResult & { claim?: Claim }> {
+  const t = await getTranslations("billing.claims");
+  const approved = String(formData.get("approvedAmount") ?? "").replace(/\D/g, "");
+  const reference = String(formData.get("payerReference") ?? "").trim();
+  const note = String(formData.get("note") ?? "").trim();
+  const parsed = updateClaimSchema.safeParse({
+    status: formData.get("status"),
+    approvedAmount: approved === "" ? undefined : approved,
+    payerReference: reference === "" ? undefined : reference,
+    note: note === "" ? undefined : note,
+  });
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    const message =
+      field === "approvedAmount" && approved === ""
+        ? t("needsAmount")
+        : field === "note" && note === ""
+          ? t("needsNote")
+          : t("invalid");
+    return { status: "error", message };
+  }
+  let claim;
+  try {
+    claim = await updateClaim(clinicId, claimId, parsed.data);
+  } catch (err) {
+    return failure(err);
+  }
+  revalidatePath(`/${locale}/desk/${clinicSlug}/claims`);
+  return { status: "success", message: t("saved"), claim };
 }

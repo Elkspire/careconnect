@@ -34,6 +34,8 @@ export function ReceiptSlip({
   const earlier = invoice.payments.filter((p) => p !== payment && p.receivedAt < (payment?.receivedAt ?? "~"));
   const when = payment?.receivedAt ?? new Date().toISOString();
   const rs = (n: number) => formatFee(n, locale);
+  // Cover, plus the patient's share if the desk billed it to the payer.
+  const payerShare = invoice.totals.cover + invoice.billedToPayer;
   const row = "flex justify-between gap-3";
   const rule = <div className="my-2 border-t border-dashed border-border-strong" />;
 
@@ -61,13 +63,13 @@ export function ReceiptSlip({
           <span>{rs(item.price)}</span>
         </div>
       ))}
-      {(invoice.totals.cover > 0 || invoice.totals.discount > 0) && (
+      {(payerShare > 0 || invoice.totals.discount > 0) && (
         <>
           {rule}
-          {invoice.totals.cover > 0 && (
+          {payerShare > 0 && (
             <div className={row}>
               <span>{t("covered", { payer: tPayer(invoice.payer) })}</span>
-              <span>− {rs(invoice.totals.cover)}</span>
+              <span>− {rs(payerShare)}</span>
             </div>
           )}
           {invoice.totals.discount > 0 && (
@@ -91,6 +93,7 @@ export function ReceiptSlip({
         </span>
         <span>{rs(payment?.amount ?? 0)}</span>
       </div>
+      {payment?.reference && <p>{t("reference", { reference: payment.reference })}</p>}
       {payment?.cashReceived != null && payment.cashReceived > payment.amount && (
         <div className={row}>
           <span>{t("change")}</span>
@@ -102,6 +105,11 @@ export function ReceiptSlip({
           <span>{t("stillDue")}</span>
           <span>{rs(invoice.totals.balance)}</span>
         </div>
+      )}
+      {invoice.claim && (
+        <p>
+          {t("claim", { number: billingNumber("CLM", invoice.claim.number), payer: tPayer(invoice.claim.payer) })}
+        </p>
       )}
       {rule}
       <p className="text-center">

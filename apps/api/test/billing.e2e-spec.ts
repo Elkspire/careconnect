@@ -3,6 +3,8 @@ import { and, eq, like } from 'drizzle-orm';
 import {
   appointments,
   authUsers,
+  invoicePayments,
+  paymentRequests,
   billableServices,
   clinicStaff,
   clinics,
@@ -48,8 +50,43 @@ interface Invoice {
     cover: number;
     isVisitFee: boolean;
   }>;
-  payments: Array<{ id: string; number: number; amount: number }>;
+  payments: Array<{
+    id: string;
+    number: number;
+    amount: number;
+    method: string;
+    reference: string | null;
+  }>;
   totals: Totals;
+  pendingRequest: {
+    id: string;
+    method: string;
+    amount: number;
+    sandboxRef: string | null;
+  } | null;
+  claim: {
+    number: number;
+    payer: string;
+    amount: number;
+    status: string;
+  } | null;
+  billedToPayer: number;
+}
+interface RequestState {
+  id: string;
+  status: string;
+  paymentId: string | null;
+}
+interface Claim {
+  id: string;
+  number: number;
+  invoiceId: string;
+  payer: string;
+  amount: number;
+  approvedAmount: number | null;
+  status: string;
+  payerReference: string | null;
+  history: Array<{ status: string; note: string | null }>;
 }
 interface Desk {
   toCollect: Array<{ appointmentId: string; totals: Totals }>;
@@ -321,7 +358,7 @@ describe('Billing (e2e)', () => {
 
       const invoice = await open(id);
       const advance = await call('post', `/invoices/${invoice.id}/settle`)
-        .send({ amount: 1500, method: 'jazzcash' })
+        .send({ amount: 1500, method: 'card', reference: '004512' })
         .expect(200);
       expect((advance.body as { completed: boolean }).completed).toBe(false);
       list = ((await call('get', '/billing/desk').expect(200)).body as Desk)
@@ -409,6 +446,354 @@ describe('Billing (e2e)', () => {
         })
         .returning();
       await call('post', `/appointments/${row!.id}/invoice`).expect(409);
+    });
+    describe('paid from a wallet', () => {
+      const sandbox = (path: string) =>
+        t.http().get(`/payments/sandbox${path}`);
+      const phone = (path: string) => t.http().post(`/payments/sandbox${path}`);
+      const status = async (appointmentId: string) =>
+        (
+          await t.db
+            .select({ status: appointments.status })
+            .from(appointments)
+            .where(eq(appointments.id, appointmentId))
+        )[0]!.status;
+      async function requested(
+        invoice: Invoice,
+        amount = invoice.totals.balance,
+      ) {
+        const res = await call(
+          'post',
+          `/invoices/${invoice.id}/payment-requests`,
+        )
+          .send({ method: 'jazzcash', mobile: '0300 1234567', amount })
+          .expect(201);
+        const state = res.body as RequestState;
+        const now = (await call('get', `/invoices/${invoice.id}`).expect(200))
+          .body as Invoice;
+        return { state, ref: now.pendingRequest!.sandboxRef! };
+      }
+
+      it('holds the invoice while the patient decides, then pays it', async () => {
+        const id = await checkedIn();
+        await toBilling(id);
+        const invoice = await open(id);
+        const { state, ref } = await requested(invoice);
+        expect(state.status).toBe('pending');
+        expect(ref).toMatch(/^JC-[0-9A-F]{16}$/);
+
+        // Nothing moves while the patient’s phone is ringing.
+        await call('post', `/invoices/${invoice.id}/items`)
+          .send({ serviceId: nebulisation })
+          .expect(409);
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 1500, method: 'cash' })
+          .expect(409);
+        await call('post', `/invoices/${invoice.id}/payment-requests`)
+          .send({ method: 'easypaisa', mobile: '03001234567', amount: 1500 })
+          .expect(409);
+
+        // The patient's phone sees who's asking and how much, not the number.
+        const shown = (await sandbox(`/${ref}`).expect(200)).body as {
+          amount: number;
+          mobile: string;
+          status: string;
+        };
+        expect(shown).toMatchObject({ amount: 1500, status: 'pending' });
+        expect(shown.mobile).toBe('•••• 4567');
+
+        await phone(`/${ref}/approve`).send({ mpin: '12' }).expect(400);
+        const approved = await phone(`/${ref}/approve`)
+          .send({ mpin: '1234' })
+          .expect(200);
+        expect(approved.body).toEqual({ status: 'approved' });
+        // A second tap changes nothing.
+        await phone(`/${ref}/approve`)
+          .send({ mpin: '1234' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'approved' }));
+
+        const after = (
+          await call('get', `/payment-requests/${state.id}`).expect(200)
+        ).body as RequestState;
+        expect(after.status).toBe('approved');
+        const paid = (await call('get', `/invoices/${invoice.id}`).expect(200))
+          .body as Invoice;
+        expect(paid.payments).toEqual([
+          expect.objectContaining({
+            id: after.paymentId,
+            amount: 1500,
+            method: 'jazzcash',
+            reference: ref,
+          }),
+        ]);
+        expect(paid.pendingRequest).toBeNull();
+        expect(paid.open).toBe(false);
+        expect(await status(id)).toBe('completed');
+      });
+
+      it('takes an advance from a wallet and leaves the visit waiting', async () => {
+        const id = await checkedIn({ collectPayment: 'advance' });
+        const invoice = await open(id);
+        const { ref } = await requested(invoice);
+        await phone(`/${ref}/approve`).send({ mpin: '54321' }).expect(200);
+        expect(await status(id)).toBe('checked_in');
+        const now = (await call('get', `/invoices/${invoice.id}`).expect(200))
+          .body as Invoice;
+        expect(now.totals.balance).toBe(0);
+        expect(now.open).toBe(true);
+      });
+
+      it('lets the patient decline, and the desk cancel', async () => {
+        const id = await checkedIn();
+        await toBilling(id);
+        const invoice = await open(id);
+
+        // The sandbox's empty wallet.
+        let { state, ref } = await requested(invoice);
+        await phone(`/${ref}/approve`)
+          .send({ mpin: '0000' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'declined' }));
+
+        ({ state, ref } = await requested(invoice));
+        await phone(`/${ref}/decline`)
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'declined' }));
+
+        ({ state, ref } = await requested(invoice));
+        await call('post', `/payment-requests/${state.id}/cancel`)
+          .expect(200)
+          .expect(({ body }) =>
+            expect((body as RequestState).status).toBe('cancelled'),
+          );
+        await call('post', `/payment-requests/${state.id}/cancel`).expect(409);
+        // Too late to approve a cancelled request.
+        await phone(`/${ref}/approve`)
+          .send({ mpin: '1234' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'cancelled' }));
+
+        const now = (await call('get', `/invoices/${invoice.id}`).expect(200))
+          .body as Invoice;
+        expect(now.payments).toEqual([]);
+        expect(now.open).toBe(true);
+        expect(await status(id)).toBe('checked_in');
+      });
+
+      it('lets an unanswered request run out', async () => {
+        const id = await checkedIn();
+        const invoice = await open(id);
+        const { state, ref } = await requested(invoice);
+        await t.db
+          .update(paymentRequests)
+          .set({ expiresAt: new Date(Date.now() - 1000) })
+          .where(eq(paymentRequests.id, state.id));
+        await phone(`/${ref}/approve`)
+          .send({ mpin: '1234' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'expired' }));
+        await call('get', `/payment-requests/${state.id}`)
+          .expect(200)
+          .expect(({ body }) =>
+            expect((body as RequestState).status).toBe('expired'),
+          );
+        // The invoice is free again.
+        await call('post', `/invoices/${invoice.id}/items`)
+          .send({ serviceId: nebulisation })
+          .expect(201);
+      });
+
+      it('asks only for what the desk saw, from a mobile wallet number', async () => {
+        const id = await checkedIn();
+        const invoice = await open(id);
+        const ask = (body: object) =>
+          call('post', `/invoices/${invoice.id}/payment-requests`).send(body);
+        await ask({
+          method: 'jazzcash',
+          mobile: '042 1234567',
+          amount: 1500,
+        }).expect(400);
+        await ask({
+          method: 'card',
+          mobile: '03001234567',
+          amount: 1500,
+        }).expect(400);
+        await ask({
+          method: 'easypaisa',
+          mobile: '03001234567',
+          amount: 1400,
+        }).expect(409);
+        await sandbox('/JC-0000000000000000').expect(404);
+      });
+
+      it('keeps each practice to its own requests', async () => {
+        const id = await checkedIn();
+        const invoice = await open(id);
+        const { state } = await requested(invoice);
+        await t
+          .http()
+          .get(`/clinics/${otherClinic.clinicId}/payment-requests/${state.id}`)
+          .auth(otherClinic.owner.token, { type: 'bearer' })
+          .expect(404);
+        await t
+          .http()
+          .get(`${CLINIC}/payment-requests/${state.id}`)
+          .auth(otherClinic.owner.token, { type: 'bearer' })
+          .expect(403);
+        await call('post', `/payment-requests/${state.id}/cancel`).expect(200);
+      });
+    });
+
+    it('keeps the card machine’s approval code, and only for cards', async () => {
+      const id = await checkedIn();
+      await toBilling(id);
+      const invoice = await open(id);
+      await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'cash', reference: '123456' })
+        .expect(400);
+      await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'jazzcash' })
+        .expect(400);
+      const body: unknown = (
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 1500, method: 'card', reference: ' 778899 ' })
+          .expect(200)
+      ).body;
+      expect((body as { invoice: Invoice }).invoice.payments).toEqual([
+        expect.objectContaining({ method: 'card', reference: '778899' }),
+      ]);
+      const [row] = await t.db
+        .select({ reference: invoicePayments.reference })
+        .from(invoicePayments)
+        .where(eq(invoicePayments.invoiceId, invoice.id));
+      expect(row?.reference).toBe('778899');
+    });
+
+    describe('insurance claims', () => {
+      const claims = async () =>
+        (await call('get', '/claims').expect(200)).body as Claim[];
+
+      it('claims the payer’s cover when the visit is paid', async () => {
+        const id = await checkedIn({ payer: 'state_life' });
+        await toBilling(id);
+        const invoice = await open(id);
+        const body: unknown = (
+          await call('post', `/invoices/${invoice.id}/settle`)
+            .send({ amount: 300, method: 'cash' })
+            .expect(200)
+        ).body;
+        expect((body as { invoice: Invoice }).invoice.claim).toMatchObject({
+          payer: 'state_life',
+          amount: 1200,
+          status: 'submitted',
+        });
+        const claim = (await claims()).find((c) => c.invoiceId === invoice.id);
+        expect(claim).toMatchObject({ amount: 1200, status: 'submitted' });
+        expect(claim!.history).toEqual([
+          expect.objectContaining({ status: 'submitted' }),
+        ]);
+      });
+
+      it('bills the whole balance to the payer instead of the patient', async () => {
+        const id = await checkedIn({ payer: 'state_life' });
+        const invoice = await open(id);
+        // Not before the doctor is done.
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 300, method: 'claim' })
+          .expect(409);
+        await toBilling(id);
+        const body: unknown = (
+          await call('post', `/invoices/${invoice.id}/settle`)
+            .send({ amount: 300, method: 'claim' })
+            .expect(200)
+        ).body;
+        const result = body as {
+          paymentId: string | null;
+          completed: boolean;
+          invoice: Invoice;
+        };
+        expect(result.completed).toBe(true);
+        expect(result.invoice.payments).toEqual([]);
+        expect(result.invoice.claim).toMatchObject({ amount: 1500 });
+        // Nothing left for the patient: their share is on the claim.
+        expect(result.invoice.billedToPayer).toBe(300);
+        expect(result.invoice.totals.balance).toBe(0);
+      });
+
+      it('won’t bill a patient paying for themselves to a payer', async () => {
+        const id = await checkedIn();
+        await toBilling(id);
+        const invoice = await open(id);
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 1500, method: 'claim' })
+          .expect(409);
+      });
+
+      it('follows a claim through to payment, with its history', async () => {
+        const id = await checkedIn({ payer: 'sehat_card' });
+        await toBilling(id);
+        const invoice = await open(id);
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 0 })
+          .expect(200);
+        const claim = (await claims()).find((c) => c.invoiceId === invoice.id)!;
+        expect(claim.amount).toBe(1500);
+        const step = (body: object) =>
+          call('put', `/claims/${claim.id}`).send(body);
+
+        await step({ status: 'query_raised' }).expect(400);
+        await step({
+          status: 'query_raised',
+          note: 'Need the referral slip',
+        }).expect(200);
+        await step({ status: 'approved' }).expect(400);
+        await step({ status: 'approved', approvedAmount: 2000 }).expect(409);
+        await step({
+          status: 'approved',
+          approvedAmount: 1400,
+          payerReference: 'SC-99812',
+        }).expect(200);
+        const body: unknown = (
+          await step({
+            status: 'paid',
+            approvedAmount: 1400,
+          }).expect(200)
+        ).body;
+        expect(body).toMatchObject({
+          status: 'paid',
+          approvedAmount: 1400,
+          payerReference: 'SC-99812',
+        });
+        expect((body as Claim).history.map((h) => h.status)).toEqual([
+          'submitted',
+          'query_raised',
+          'approved',
+          'paid',
+        ]);
+        expect((body as Claim).history[1]!.note).toBe('Need the referral slip');
+      });
+
+      it('keeps claims within the practice', async () => {
+        const [claim] = await claims();
+        await t
+          .http()
+          .get(`/clinics/${otherClinic.clinicId}/claims`)
+          .auth(otherClinic.owner.token, { type: 'bearer' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual([]));
+        await t
+          .http()
+          .put(`/clinics/${otherClinic.clinicId}/claims/${claim!.id}`)
+          .auth(otherClinic.owner.token, { type: 'bearer' })
+          .send({ status: 'in_review' })
+          .expect(404);
+        await t
+          .http()
+          .get(`${CLINIC}/claims`)
+          .auth(otherClinic.owner.token, { type: 'bearer' })
+          .expect(403);
+      });
     });
   });
 

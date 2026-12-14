@@ -117,10 +117,15 @@ const PUBLIC_ROUTES = [
   'GET /directory/specialties',
   'GET /health',
   'GET /notifications/push/vapid-public-key',
+  // The sandbox wallet's stand-in for the patient's phone; the unguessable
+  // reference is the permission, and it's gone unless the sandbox is on.
+  'GET /payments/sandbox/:ref',
   'GET /practitioners/:practitionerId/reviews',
   'GET /shares/view/:token',
   // The key in the link is the permission: tokens only, no patient details.
   'GET /waiting-room/:key',
+  'POST /payments/sandbox/:ref/approve',
+  'POST /payments/sandbox/:ref/decline',
 ];
 
 const OWNER_ONLY = 'owner only';
@@ -196,6 +201,11 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/invoices/:invoiceId/items`]: BILLING,
   [`DELETE ${C}/invoices/:invoiceId/items/:itemId`]: BILLING,
   [`POST ${C}/invoices/:invoiceId/settle`]: BILLING,
+  [`POST ${C}/invoices/:invoiceId/payment-requests`]: BILLING,
+  [`GET ${C}/payment-requests/:requestId`]: BILLING,
+  [`POST ${C}/payment-requests/:requestId/cancel`]: BILLING,
+  [`GET ${C}/claims`]: BILLING,
+  [`PUT ${C}/claims/:claimId`]: BILLING,
 
   [`GET ${C}/patients`]: PATIENT_LOOKUP,
   [`GET ${PATIENT}`]: PATIENT_LOOKUP,

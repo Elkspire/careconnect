@@ -1367,6 +1367,8 @@ export const invoicePayments = pgTable(
     amount: integer('amount').notNull(),
     method: paymentMethodEnum('method').notNull(),
     cashReceived: integer('cash_received'),
+    // 0054: the POS slip's approval code, or the wallet's transaction id.
+    reference: text('reference'),
     receivedBy: uuid('received_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -1703,4 +1705,112 @@ export const expoPushTokens = pgTable(
       .defaultNow(),
   },
   (t) => [index('expo_push_tokens_user_idx').on(t.userId)],
+);
+
+// ---- wallet requests and insurance claims (0054) ----
+
+export const paymentRequestStatusEnum = pgEnum('payment_request_status', [
+  'pending',
+  'approved',
+  'declined',
+  'expired',
+  'cancelled',
+  'failed',
+]);
+export const claimStatusEnum = pgEnum('claim_status', [
+  'submitted',
+  'in_review',
+  'query_raised',
+  'approved',
+  'rejected',
+  'paid',
+]);
+
+/** A JazzCash / Easypaisa "request to pay" sent to the patient's phone. */
+export const paymentRequests = pgTable(
+  'payment_requests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    method: paymentMethodEnum('method').notNull(),
+    mobile: text('mobile').notNull(),
+    amount: integer('amount').notNull(),
+    status: paymentRequestStatusEnum('status').notNull().default('pending'),
+    gateway: text('gateway').notNull(),
+    providerRef: text('provider_ref').notNull().unique(),
+    failureReason: text('failure_reason'),
+    paymentId: uuid('payment_id').references(() => invoicePayments.id, {
+      onDelete: 'set null',
+    }),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [index('payment_requests_invoice_idx').on(t.invoiceId)],
+);
+
+/** What a payer owes for a visit. `number` is issued by a trigger (CL-<number>). */
+export const insuranceClaims = pgTable(
+  'insurance_claims',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .unique()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull().default(0),
+    payer: patientPayerEnum('payer').notNull(),
+    amount: integer('amount').notNull(),
+    status: claimStatusEnum('status').notNull().default('submitted'),
+    approvedAmount: integer('approved_amount'),
+    payerReference: text('payer_reference'),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('insurance_claims_branch_idx').on(t.clinicId, t.status)],
+);
+
+export const insuranceClaimEvents = pgTable(
+  'insurance_claim_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    claimId: uuid('claim_id')
+      .notNull()
+      .references(() => insuranceClaims.id, { onDelete: 'cascade' }),
+    status: claimStatusEnum('status').notNull(),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('insurance_claim_events_claim_idx').on(t.claimId, t.createdAt)],
 );

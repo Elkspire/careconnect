@@ -11,8 +11,11 @@ import { Alert } from "@/components/ui/alert";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   addInvoiceItemAction,
+  cancelPaymentRequestAction,
   loadInvoiceAction,
+  paymentRequestStatusAction,
   removeInvoiceItemAction,
+  requestWalletPaymentAction,
   settleInvoiceAction,
   updateInvoiceAction,
 } from "../../../../(clinic)/billing-actions";
@@ -69,10 +72,13 @@ export default async function FrontDeskBillingPage(props: PageProps<"/[locale]/d
                 addItem: addInvoiceItemAction.bind(null, locale, clinicSlug, clinicId, invoice.id),
                 removeItem: removeInvoiceItemAction.bind(null, locale, clinicSlug, clinicId, invoice.id),
                 settle: settleInvoiceAction.bind(null, locale, clinicSlug, clinicId, invoice.id),
+                requestPayment: requestWalletPaymentAction.bind(null, locale, clinicSlug, clinicId, invoice.id),
+                cancelRequest: cancelPaymentRequestAction.bind(null, locale, clinicSlug, clinicId),
               }
             : null
         }
         loadInvoice={loadInvoiceAction.bind(null, clinicId)}
+        checkRequest={paymentRequestStatusAction.bind(null, clinicId)}
       />
       <LiveQueue branchId={clinicId} />
     </>
