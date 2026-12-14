@@ -38,6 +38,7 @@ import { type AuditNoticeKind, changeResult, orSavedUnrecorded, unlessRefused } 
 import type { FormResult } from "@/lib/form-result";
 import { ApiError } from "@/lib/api/authedFetch";
 import {
+  acknowledgeVitalAlert,
   assignPatient,
   attachRecord,
   checkIn,
@@ -557,6 +558,25 @@ export async function upsertClinicMedicalSummaryAction(
   );
   revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
   return result;
+}
+
+/**
+ * A clinician has seen a high-acuity alert (the Today page) and acted on
+ * it. Already acknowledged by someone else is fine: the page just reloads.
+ */
+export async function acknowledgeVitalAlertAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  alertId: string,
+): Promise<void> {
+  try {
+    // Saved but not recorded in the audit log: acknowledged all the same.
+    await orSavedUnrecorded(acknowledgeVitalAlert(clinicId, alertId));
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidateQueue(locale, clinicSlug);
 }
 
 /** Adds a medicine to the patient's list (the record's Medications tab). */

@@ -2,9 +2,11 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
   appointments,
   auditLog,
+  clinics,
   familyMembers,
   medicationDoses,
   medications,
+  practicePatientMerges,
   practicePatients,
 } from '../src/common/database/schema';
 import { toClinicDateString } from '../src/modules/booking/availability';
@@ -313,5 +315,61 @@ describe('Medications and adherence (e2e)', () => {
         { action: 'update', type: 'medication' },
       ]),
     );
+  });
+
+  it("shows a merged record's medicines to the account it was merged into", async () => {
+    // The practice found the child also on another account, and merged
+    // that record into the child's here (0033).
+    const [branch] = await t.db
+      .select({ organisationId: clinics.organisationId })
+      .from(clinics)
+      .where(eq(clinics.id, SEED.clinicId));
+    const organisationId = branch!.organisationId;
+    const [merge] = await t.db
+      .insert(practicePatientMerges)
+      .values({
+        organisationId,
+        keptPatientId: patient.id,
+        keptFamilyMemberId: child,
+        mergedPatientId: other.id,
+      })
+      .returning();
+    const [vitaminD] = await t.db
+      .insert(medications)
+      .values({
+        organisationId,
+        branchId: SEED.clinicId,
+        patientId: other.id,
+        drugName: 'Vitamin D 1000 IU',
+        frequency: 'daily',
+        timesPerDay: 1,
+        startDate: day(5),
+      })
+      .returning();
+    try {
+      const theirs = (await mine(patient).today()).find(
+        (m) => m.id === vitaminD!.id,
+      );
+      // Shown, and checked off, as the child's.
+      expect(theirs).toMatchObject({
+        forName: 'Medication Child',
+        familyMemberId: child,
+      });
+      await mine(patient).take(vitaminD!.id, 1).expect(204);
+
+      // Separated again: no longer theirs.
+      await t.db
+        .update(practicePatientMerges)
+        .set({ undoneAt: new Date() })
+        .where(eq(practicePatientMerges.id, merge!.id));
+      expect((await mine(patient).today()).map((m) => m.id)).not.toContain(
+        vitaminD!.id,
+      );
+      await mine(patient).untake(vitaminD!.id, 1).expect(404);
+    } finally {
+      await t.db
+        .delete(practicePatientMerges)
+        .where(eq(practicePatientMerges.id, merge!.id));
+    }
   });
 });

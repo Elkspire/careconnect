@@ -1297,6 +1297,18 @@
     },
     "glucoseLabel": "Blood glucose (mg/dL)",
     "spo2Label": "Oxygen, SpO2 (%)",
+    "alerts": {
+      "heading": "High-acuity alerts",
+      "subtitle": "Vitals outside the patient’s targets or the usual ranges. Each stays here until a clinician acknowledges it.",
+      "open": "{count} open",
+      "reading": "{measure} {value} · {flag}",
+      "source": "Clinic vitals · {time}",
+      "recordedBy": "Recorded by {name}",
+      "doctor": "Doctor: {name}",
+      "openRecord": "Open record",
+      "acknowledge": "Acknowledge",
+      "acknowledgeLabel": "Acknowledge the alert for {name}"
+    },
     "vitals": {
       "trends": "Trends",
       "editTargets": "Edit targets",

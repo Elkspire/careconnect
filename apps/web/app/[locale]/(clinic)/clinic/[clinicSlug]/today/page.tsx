@@ -7,6 +7,7 @@ import {
   listClinicWaitlist,
   listDoctorStatus,
   listToday,
+  listVitalAlerts,
 } from "@/lib/api/clinic";
 import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
@@ -36,10 +37,11 @@ import { QueueBoard } from "@/components/queue/queue-board";
 import { DoctorStatusStrip } from "@/components/queue/doctor-status-strip";
 import { TvLinkButton } from "@/components/tv/tv-link-button";
 import { AuditNotice } from "@/components/audit-notice";
-import { auditNoticeFrom } from "@/lib/api/audit";
+import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
 import { waitingByDoctor } from "@/lib/waiting-by-doctor";
 import { LiveQueue } from "@/components/live-queue";
+import { VitalAlerts } from "@/components/vital-alerts";
 
 /** When the page read the queue: the board's wait timers count on from here. */
 function renderedAt(): number {
@@ -78,7 +80,7 @@ export default async function ClinicTodayPage(
   const canAttachRecords = can(staffCtx, "editRecords");
 
   const isOwner = staffCtx.role === "owner";
-  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors] =
+  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors, alerts] =
     await Promise.all([
       listToday(clinicId),
       listClinicWaitlist(clinicId),
@@ -88,6 +90,9 @@ export default async function ClinicTodayPage(
       // Junior doctors' prescriptions wait for the owner's co-sign.
       isOwner ? listAwaitingCosign(clinicId) : Promise.resolve([]),
       listDoctorStatus(clinicId),
+      // High-acuity alerts are for the clinical staff who take vitals.
+      // Null: the API couldn't record the look, so it refused it.
+      canRecordVitals ? unlessRefused(listVitalAlerts(clinicId)) : Promise.resolve([]),
     ]);
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
@@ -196,6 +201,12 @@ export default async function ClinicTodayPage(
             }
           />
         </div>
+      )}
+
+      {alerts ? (
+        <VitalAlerts locale={locale} clinicSlug={clinicSlug} clinicId={clinicId} alerts={alerts} />
+      ) : (
+        <AuditNotice kind="refused" />
       )}
 
       {awaitingCosign.length > 0 && (

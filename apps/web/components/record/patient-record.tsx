@@ -35,6 +35,7 @@ import { RecordTimeline } from "./record-timeline";
 import { RecordVitals } from "./record-vitals";
 import { timelineItems } from "./timeline-items";
 import { VitalTargetsModal } from "./vital-targets-modal";
+import { LiveRefresh } from "@/components/live-queue";
 
 export const RECORD_TABS = ["overview", "timeline", "vitals", "medications"] as const;
 export type RecordTab = (typeof RECORD_TABS)[number];
@@ -127,6 +128,13 @@ export async function PatientRecord({
 
   return (
     <div className="flex flex-col gap-5">
+      {/* The nurse's vitals appear here without a reload. */}
+      {clinical && (
+        <LiveRefresh
+          topic={`record:${clinicId}:${patientId}${familyMemberId ? `:${familyMemberId}` : ""}`}
+          catchUp={false}
+        />
+      )}
       <Link
         href={`/clinic/${clinicSlug}/patients`}
         className="inline-flex items-center gap-1.5 self-start text-sm font-medium text-primary-700 hover:text-primary-800"
