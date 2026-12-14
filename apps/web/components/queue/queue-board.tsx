@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { VISIT_STAGE, type VisitStage } from "@careconnect/shared-types";
+import { Link } from "@/i18n/navigation";
 import type { TodayAppointment } from "@/lib/api/clinic";
 import { formatClinicTime } from "@/lib/format-time";
 import { Card } from "@/components/ui/card";
@@ -106,6 +107,7 @@ export function QueueBoard({
   canRecordVitals,
   moveAction,
   vitalsAction,
+  billingPath,
 }: {
   appointments: TodayAppointment[];
   /** When the server read the queue (ms), the wait timers' starting clock. */
@@ -114,6 +116,11 @@ export function QueueBoard({
   canRecordVitals: boolean;
   moveAction: (formData: FormData) => Promise<void>;
   vitalsAction: ComponentProps<typeof Modal>["formAction"];
+  /**
+   * The desk's Billing screen, for staff who take payments. A visit at
+   * billing is finished there, once paid; the API refuses it unpaid here.
+   */
+  billingPath?: string;
 }) {
   const t = useTranslations("clinic");
   const tVisit = useTranslations("visitTypes");
@@ -457,17 +464,28 @@ export function QueueBoard({
                       {body(
                         appt,
                         <>
-                          <form action={formMove(appt)} className="mt-3">
-                            <input type="hidden" name="appointmentId" value={appt.appointmentId} />
-                            <input type="hidden" name="from" value={stage} />
-                            <SubmitButton
-                              name="stage"
-                              value={next}
-                              className="tap-target w-full rounded-md bg-primary-600 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-700"
+                          {stage !== "billing" ? (
+                            <form action={formMove(appt)} className="mt-3">
+                              <input type="hidden" name="appointmentId" value={appt.appointmentId} />
+                              <input type="hidden" name="from" value={stage} />
+                              <SubmitButton
+                                name="stage"
+                                value={next}
+                                className="tap-target w-full rounded-md bg-primary-600 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-700"
+                              >
+                                {t(`queue.next.${stage}`)}
+                              </SubmitButton>
+                            </form>
+                          ) : billingPath ? (
+                            <Link
+                              href={`${billingPath}?visit=${appt.appointmentId}`}
+                              className="tap-target mt-3 inline-flex w-full items-center justify-center rounded-md bg-primary-600 px-3 py-1.5 text-sm font-semibold text-text-on-primary transition hover:bg-primary-700"
                             >
-                              {t(`queue.next.${stage}`)}
-                            </SubmitButton>
-                          </form>
+                              {t("queue.next.billing")}
+                            </Link>
+                          ) : (
+                            <p className="mt-3 text-xs text-text-muted">{t("queue.paysAtDesk")}</p>
+                          )}
                           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
                             {canRecordVitals && stage !== "billing" && (
                               <Modal

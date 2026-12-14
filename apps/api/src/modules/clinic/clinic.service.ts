@@ -87,6 +87,8 @@ import {
 import { staffNameAt } from '../../common/database/staff-name';
 import { ClinicalService } from '../clinical/clinical.service';
 import { MedicationsService } from '../medications/medications.service';
+import { BillingService } from '../billing/billing.service';
+import { formatVisitToken } from './visit-token';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { doctorDelayMinutes } from './doctor-status.service';
@@ -111,16 +113,6 @@ const contactEmail = sql<
   string | null
 >`coalesce(${patients.email}, ${authUsers.email})`;
 
-/** "A-012": the doctor's letter and the day's number. Null before check-in. */
-export function formatVisitToken(
-  prefix: string | null,
-  tokenNumber: number | null,
-): string | null {
-  if (tokenNumber === null) return null;
-  const number = String(tokenNumber).padStart(3, '0');
-  return prefix ? `${prefix}-${number}` : number;
-}
-
 /** The latest visit they came to: not one booked, cancelled or missed. */
 const lastAttendedVisit =
   sql<Date | null>`max(${appointments.scheduledStart}) filter (where ${appointments.status} in ('checked_in', 'completed'))`.mapWith(
@@ -141,6 +133,7 @@ export class ClinicService {
     private readonly notifications: NotificationDispatcher,
     private readonly clinicalService: ClinicalService,
     private readonly medicationsService: MedicationsService,
+    private readonly billing: BillingService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -2586,6 +2579,19 @@ export class ClinicService {
       appointment.familyMemberId,
       () => new NotFoundException('Appointment not found at this clinic'),
     );
+
+    // Finishing ends the invoice too (it can't change or take payments
+    // after): not while the visit still owes anything. Billing takes the
+    // payment, and finishes the visit as it does.
+    if (
+      input.stage === 'done' &&
+      (await this.billing.outstanding(appointmentId)) > 0
+    ) {
+      throw new ConflictException({
+        code: 'unpaid',
+        message: 'Take the payment at Billing before finishing the visit',
+      });
+    }
 
     // Guarded on the row as it is now, so two desks can't both move the
     // same patient from what each saw. The stage itself (and when it

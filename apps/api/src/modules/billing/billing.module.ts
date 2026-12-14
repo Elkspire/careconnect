@@ -8,5 +8,7 @@ import { walletGatewayProvider } from './wallet-gateway';
 @Module({
   controllers: [BillingController, SandboxWalletController],
   providers: [BillingService, ClaimsService, walletGatewayProvider],
+  // The queue asks it what a visit still owes before finishing it.
+  exports: [BillingService],
 })
 export class BillingModule {}
