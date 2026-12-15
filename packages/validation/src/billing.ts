@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CLAIM_STATUS,
   PATIENT_PAYER,
+  PAYMENT_METHOD,
   SERVICE_CATEGORY,
   SETTLE_METHOD,
   WALLET_METHOD,
@@ -134,3 +135,65 @@ export const updateClaimSchema = z
     path: ["note"],
   });
 export type UpdateClaimInput = z.infer<typeof updateClaimSchema>;
+
+/**
+ * An NTN as it's typed (spaces, with or without the dashes) to FBR's
+ * 1234567-8, or an individual's CNIC as 12345-1234567-1. Blank clears it.
+ */
+export const ntnSchema = z
+  .string()
+  .transform((v) => {
+    const raw = v.replace(/[\s-]/g, "").toUpperCase();
+    if (raw === "") return null;
+    return raw.length === 13
+      ? `${raw.slice(0, 5)}-${raw.slice(5, 12)}-${raw.slice(12)}`
+      : `${raw.slice(0, 7)}-${raw.slice(7)}`;
+  })
+  .pipe(
+    z
+      .string()
+      .regex(/^([A-Z0-9]\d{6}-\d|\d{5}-\d{7}-\d)$/, "An NTN like 1234567-8, or a 13-digit CNIC")
+      .nullable(),
+  );
+
+/** The owner's: the practice's NTN, and the branch's change for the day. */
+export const billingDetailsSchema = z.object({
+  ntn: ntnSchema,
+  openingFloat: rupees,
+});
+export type BillingDetailsInput = z.infer<typeof billingDetailsSchema>;
+
+/** A day in Pakistan that exists: 2026-02-30 doesn't. */
+export const businessDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, "No such day");
+
+/**
+ * Closes a day. `expectedCash` is what the desk saw: if a payment came in
+ * since, nothing is closed.
+ */
+export const closeDaySchema = z.object({
+  date: businessDateSchema,
+  expectedCash: z.coerce.number().int().min(0),
+  countedCash: z.coerce.number().int().min(0).max(1_000_000_000),
+  note: z.string().trim().max(500).optional(),
+});
+export type CloseDayInput = z.infer<typeof closeDaySchema>;
+
+/** Giving back all or part of one payment. */
+export const refundPaymentSchema = z.object({
+  amount: rupees.refine((n) => n > 0, "More than 0"),
+  /** The way it was paid, or cash. */
+  method: z.enum(PAYMENT_METHOD),
+  reason: z.string().trim().min(1).max(200),
+  /** The card machine's or the wallet's reference for it. */
+  reference: z.string().trim().min(1).max(40).optional(),
+});
+export type RefundPaymentInput = z.infer<typeof refundPaymentSchema>;
+
+export const reopenDaySchema = z.object({ date: businessDateSchema });
+export type ReopenDayInput = z.infer<typeof reopenDaySchema>;

@@ -370,7 +370,7 @@ export const MEDICATION_TIMING = [
 ] as const;
 export type MedicationTiming = (typeof MEDICATION_TIMING)[number];
 
-/** A visit note's "History of present illness" chips (0057). */
+/** A visit note's "History of present illness" chips (0059). */
 export const VISIT_SYMPTOM = [
   "headache",
   "dizziness",

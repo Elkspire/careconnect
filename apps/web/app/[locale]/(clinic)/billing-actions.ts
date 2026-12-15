@@ -4,9 +4,12 @@ import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import {
   billableServiceSchema,
+  billingDetailsSchema,
+  closeDaySchema,
   discountPresetSchema,
   payerCoverRulesSchema,
   paymentRequestSchema,
+  refundPaymentSchema,
   settleInvoiceSchema,
   updateClaimSchema,
   updateInvoiceSchema,
@@ -19,13 +22,18 @@ import {
   addDiscountPreset,
   addInvoiceItem,
   cancelPaymentRequest,
+  closeDay,
   deleteBillableService,
   deleteDiscountPreset,
   getInvoice,
   getPaymentRequest,
   removeInvoiceItem,
+  refundPayment,
+  reopenDay,
   requestWalletPayment,
+  saveBillingDetails,
   savePayerCoverRules,
+  sendReceipt,
   settleInvoice,
   updateBillableService,
   updateClaim,
@@ -48,6 +56,16 @@ const KNOWN_CODES = [
   "gateway_unreachable",
   "request_finished",
   "over_claimed",
+  "day_closed",
+  "cash_changed",
+  "requests_waiting",
+  "day_not_closed",
+  "no_email",
+  "receipt_not_sent",
+  "visit_open",
+  "refund_method",
+  "over_refund",
+  "drawer_short",
 ] as const;
 
 async function failure(err: unknown): Promise<FormResult> {
@@ -76,6 +94,7 @@ function revalidateSettings(locale: string, clinicSlug: string) {
 
 function revalidateDesk(locale: string, clinicSlug: string) {
   revalidatePath(`/${locale}/desk/${clinicSlug}/billing`);
+  revalidatePath(`/${locale}/desk/${clinicSlug}/day-close`);
   // Paying at billing ends the visit: the queue changes too.
   revalidatePath(`/${locale}/desk/${clinicSlug}`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
@@ -267,6 +286,39 @@ export async function loadInvoiceAction(clinicId: string, invoiceId: string): Pr
   }
 }
 
+/** The receipt's "Send by email". */
+export async function sendReceiptAction(clinicId: string, invoiceId: string, paymentId: string): Promise<FormResult> {
+  const t = await getTranslations("billing.receipt");
+  try {
+    const { sentTo } = await sendReceipt(clinicId, invoiceId, paymentId);
+    return { status: "success", message: t("sentTo", { email: sentTo }) };
+  } catch (err) {
+    return failure(err);
+  }
+}
+
+/** Records money given back; the desk hands it over itself. */
+export async function refundPaymentAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.refund");
+  const parsed = refundPaymentSchema.safeParse({
+    amount: formData.get("amount"),
+    method: formData.get("refundMethod"),
+    reason: formData.get("reason"),
+    reference: formData.get("reference") || undefined,
+  });
+  if (!parsed.success) return { status: "error", message: t("invalid") };
+  const result = await run(() => refundPayment(clinicId, invoiceId, paymentId, parsed.data), t("done"));
+  revalidateDesk(locale, clinicSlug);
+  return result;
+}
+
 // ---- wallets: a request to the patient's phone ----
 
 export async function requestWalletPaymentAction(
@@ -358,4 +410,56 @@ export async function updateClaimAction(
   }
   revalidatePath(`/${locale}/desk/${clinicSlug}/claims`);
   return { status: "success", message: t("saved"), claim };
+}
+
+// ---- the NTN, and closing the day ----
+
+export async function saveBillingDetailsAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  _prev: FormResult | null,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.settings");
+  const parsed = billingDetailsSchema.safeParse({
+    ntn: String(formData.get("ntn") ?? ""),
+    openingFloat: formData.get("openingFloat"),
+  });
+  if (!parsed.success) {
+    const badNtn = parsed.error.issues.some((i) => i.path[0] === "ntn");
+    return { status: "error", message: badNtn ? t("ntnInvalid") : t("floatInvalid") };
+  }
+  const result = await run(() => saveBillingDetails(clinicId, parsed.data), t("detailsSaved"));
+  revalidateSettings(locale, clinicSlug);
+  revalidatePath(`/${locale}/desk/${clinicSlug}/day-close`);
+  return result;
+}
+
+export async function closeDayAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  count: { date: string; expectedCash: number; countedCash: number },
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.dayClose");
+  const parsed = closeDaySchema.safeParse({ ...count, note: String(formData.get("note") ?? "") });
+  if (!parsed.success) return { status: "error", message: t("invalid") };
+  const result = await run(() => closeDay(clinicId, parsed.data), t("closedNow"));
+  // Refused because something changed: show the desk the new figures too.
+  revalidateDesk(locale, clinicSlug);
+  return result;
+}
+
+export async function reopenDayAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  date: string,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.dayClose");
+  const result = await run(() => reopenDay(clinicId, date), t("reopened"));
+  revalidateDesk(locale, clinicSlug);
+  return result;
 }

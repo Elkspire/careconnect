@@ -254,7 +254,7 @@ export function DeskAppointments({
                             {tSchedule("reschedule")}
                           </button>
                         )}
-                        {a.status === "booked" && (
+                        {(a.status === "booked" || a.status === "checked_in") && (
                           <button type="button" className={rowButton} onClick={() => show({ kind: "cancel", row: a })}>
                             {t("cancel")}
                           </button>
@@ -349,6 +349,9 @@ function RowDialog({
       {kind === "cancel" && (
         <>
           <p className="mb-3 text-sm text-text-muted">{tSchedule("cancelBody")}</p>
+          {row.status === "checked_in" && row.collectPayment === "advance" && (
+            <p className="mb-3 rounded-md bg-info-bg px-3 py-2 text-sm text-info-fg">{t("cancelRefund")}</p>
+          )}
           <FormField label={tSchedule("cancelReasonLabel")}>
             <input type="text" name="reason" maxLength={300} className={inputClasses} />
           </FormField>

@@ -16,6 +16,8 @@ import {
   patients,
   practitioners,
 } from '../../common/database/schema';
+import { postToLedger } from '../ledger/ledger';
+import { claimLines } from './ledger-postings';
 
 /** The newest this many: a branch's working list, not an archive. */
 const CLAIMS_SHOWN = 500;
@@ -97,7 +99,13 @@ export class ClaimsService {
   ) {
     await this.db.transaction(async (tx) => {
       const [claim] = await tx
-        .select({ amount: insuranceClaims.amount })
+        .select({
+          organisationId: insuranceClaims.organisationId,
+          payer: insuranceClaims.payer,
+          amount: insuranceClaims.amount,
+          status: insuranceClaims.status,
+          approvedAmount: insuranceClaims.approvedAmount,
+        })
         .from(insuranceClaims)
         .where(
           and(
@@ -118,7 +126,7 @@ export class ClaimsService {
         });
       }
       const approves = input.status === 'approved' || input.status === 'paid';
-      await tx
+      const [updated] = await tx
         .update(insuranceClaims)
         .set({
           status: input.status,
@@ -128,12 +136,28 @@ export class ClaimsService {
           }),
           updatedAt: new Date(),
         })
-        .where(eq(insuranceClaims.id, claimId));
-      await tx.insert(insuranceClaimEvents).values({
-        claimId,
-        status: input.status,
-        note: input.note || null,
+        .where(eq(insuranceClaims.id, claimId))
+        .returning({
+          amount: insuranceClaims.amount,
+          status: insuranceClaims.status,
+          approvedAmount: insuranceClaims.approvedAmount,
+        });
+      const [event] = await tx
+        .insert(insuranceClaimEvents)
+        .values({
+          claimId,
+          status: input.status,
+          note: input.note || null,
+          createdBy: callerId,
+        })
+        .returning({ id: insuranceClaimEvents.id });
+      await postToLedger(tx, {
+        organisationId: claim.organisationId,
+        clinicId,
+        kind: 'claim',
+        sourceId: event!.id,
         createdBy: callerId,
+        lines: claimLines(claim.payer, claim, updated!),
       });
     });
     const all = await this.list(clinicId);

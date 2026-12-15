@@ -22,6 +22,7 @@ import {
   pgTable,
   primaryKey,
   smallint,
+  uniqueIndex,
   text,
   time,
   timestamp,
@@ -948,7 +949,7 @@ export const clinicalNotes = pgTable(
       .references(() => practitioners.id, { onDelete: 'cascade' }),
     notes: text('notes').notNull(),
     diagnosis: text('diagnosis'),
-    /** History of present illness, as picked (0057). */
+    /** History of present illness, as picked (0059). */
     history: jsonb('history')
       .$type<VisitHistory>()
       .notNull()
@@ -1395,6 +1396,38 @@ export const invoicePayments = pgTable(
   (t) => [index('invoice_payments_invoice_idx').on(t.invoiceId)],
 );
 
+/** Money given back (0058). Never edited or deleted (a trigger refuses). */
+export const invoiceRefunds = pgTable(
+  'invoice_refunds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => invoicePayments.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull().default(0),
+    amount: integer('amount').notNull(),
+    method: paymentMethodEnum('method').notNull(),
+    reason: text('reason').notNull(),
+    reference: text('reference'),
+    refundedBy: uuid('refunded_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    refundedAt: timestamp('refunded_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('invoice_refunds_invoice_idx').on(t.invoiceId),
+    index('invoice_refunds_payment_idx').on(t.paymentId),
+  ],
+);
+
 // ---- patient vault ----
 
 export const patientRecords = pgTable(
@@ -1831,7 +1864,7 @@ export const insuranceClaimEvents = pgTable(
   (t) => [index('insurance_claim_events_claim_idx').on(t.claimId, t.createdAt)],
 );
 
-/** Ready-made visit notes, shared across the practice (0057). */
+/** Ready-made visit notes, shared across the practice (0059). */
 export const noteTemplates = pgTable('note_templates', {
   id: uuid('id').primaryKey().defaultRandom(),
   organisationId: uuid('organisation_id')
@@ -1854,3 +1887,174 @@ export const noteTemplates = pgTable('note_templates', {
     .notNull()
     .defaultNow(),
 });
+
+// ---- NTN and day close (0055) ----
+
+/** Not on organisations, which anyone can read: an NTN can be a CNIC. */
+export const practiceBillingDetails = pgTable('practice_billing_details', {
+  organisationId: uuid('organisation_id')
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  ntn: text('ntn'),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** The change each branch's drawer starts the day with. */
+export const branchCashDrawers = pgTable('branch_cash_drawers', {
+  clinicId: uuid('branch_id')
+    .primaryKey()
+    .references(() => clinics.id, { onDelete: 'cascade' }),
+  openingFloat: integer('opening_float').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** A branch's day, closed; with reopenedAt, closed and then reopened. */
+export const dayCloses = pgTable(
+  'day_closes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    businessDate: date('business_date').notNull(),
+    openingFloat: integer('opening_float').notNull(),
+    cashPayments: integer('cash_payments').notNull(),
+    cashRefunds: integer('cash_refunds').notNull().default(0),
+    expectedCash: integer('expected_cash')
+      .notNull()
+      .generatedAlwaysAs(sql`opening_float + cash_payments - cash_refunds`),
+    countedCash: integer('counted_cash').notNull(),
+    note: text('note'),
+    closedBy: uuid('closed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    closedAt: timestamp('closed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    reopenedBy: uuid('reopened_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    reopenedAt: timestamp('reopened_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('day_closes_one_per_day')
+      .on(t.clinicId, t.businessDate)
+      .where(sql`reopened_at is null`),
+  ],
+);
+
+// ---- double-entry ledger (0056) ----
+
+/** The chart of accounts, as ledger_accounts has it. */
+export const LEDGER_ACCOUNTS = [
+  'cash',
+  'jazzcash',
+  'easypaisa',
+  'card',
+  'bank',
+  'patients',
+  'payers',
+  'service_income',
+  'discounts',
+  'refunds',
+  'claim_shortfall',
+  'cash_over_short',
+  'due_from_careconnect',
+  'commission',
+  'gateway_fees',
+  'gateway',
+  'owed_to_partners',
+  'commission_income',
+] as const;
+export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
+
+export const ledgerAccountTypeEnum = pgEnum('ledger_account_type', [
+  'asset',
+  'liability',
+  'income',
+  'expense',
+]);
+
+export const ledgerAccounts = pgTable('ledger_accounts', {
+  code: text('code').$type<LedgerAccount>().primaryKey(),
+  type: ledgerAccountTypeEnum('type').notNull(),
+  description: text('description').notNull(),
+});
+
+export const ledgerTransactionKindEnum = pgEnum('ledger_transaction_kind', [
+  'payment',
+  'visit',
+  'claim',
+  'day_close',
+  'day_reopen',
+  'online_payment',
+  'gateway_settlement',
+  'payout',
+  'refund',
+]);
+export type LedgerTransactionKind =
+  (typeof ledgerTransactionKindEnum.enumValues)[number];
+
+/** Never edited or deleted (a trigger refuses). Write with postToLedger. */
+export const ledgerTransactions = pgTable(
+  'ledger_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Whose books. */
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id').references(() => clinics.id, {
+      onDelete: 'set null',
+    }),
+    kind: ledgerTransactionKindEnum('kind').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique().on(t.organisationId, t.kind, t.sourceId),
+    index('ledger_transactions_occurred_idx').on(
+      t.organisationId,
+      t.occurredAt,
+    ),
+  ],
+);
+
+/** Debits above zero, credits below; a transaction's add up to zero. */
+export const ledgerLines = pgTable(
+  'ledger_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => ledgerTransactions.id, { onDelete: 'cascade' }),
+    account: text('account')
+      .$type<LedgerAccount>()
+      .notNull()
+      .references(() => ledgerAccounts.code),
+    amount: integer('amount').notNull(),
+    payer: patientPayerEnum('payer'),
+    partnerId: uuid('partner_id').references(() => organisations.id),
+  },
+  (t) => [
+    index('ledger_lines_transaction_idx').on(t.transactionId),
+    index('ledger_lines_partner_idx')
+      .on(t.partnerId)
+      .where(sql`partner_id is not null`),
+  ],
+);

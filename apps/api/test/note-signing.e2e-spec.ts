@@ -33,7 +33,7 @@ interface Note {
 }
 
 /**
- * Visit notes (0057_note_drafts_templates.sql): a draft saves as it's
+ * Visit notes (0059_note_drafts_templates.sql): a draft saves as it's
  * typed, until a doctor signs it. Then it can't change, and the patient
  * sees it. Templates are shared across the practice.
  */

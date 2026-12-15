@@ -2580,37 +2580,36 @@ export class ClinicService {
       () => new NotFoundException('Appointment not found at this clinic'),
     );
 
-    // Finishing ends the invoice too (it can't change or take payments
-    // after): not while the visit still owes anything. Billing takes the
-    // payment, and finishes the visit as it does.
-    if (
-      input.stage === 'done' &&
-      (await this.billing.outstanding(appointmentId)) > 0
-    ) {
-      throw new ConflictException({
-        code: 'unpaid',
-        message: 'Take the payment at Billing before finishing the visit',
-      });
-    }
-
     // Guarded on the row as it is now, so two desks can't both move the
     // same patient from what each saw. The stage itself (and when it
     // changed) is kept by a trigger: see 0043_visit_stages.sql.
-    const [row] = await this.db
-      .update(appointments)
-      .set(
-        input.stage === 'done'
-          ? { status: 'completed' }
-          : { visitStage: input.stage },
-      )
-      .where(
-        and(
-          eq(appointments.id, appointmentId),
-          eq(appointments.status, 'checked_in'),
-          input.from ? eq(appointments.visitStage, input.from) : undefined,
-        ),
-      )
-      .returning();
+    const { stage } = input;
+    const move = async (db: Pick<Database, 'update'>) => {
+      const [moved] = await db
+        .update(appointments)
+        .set(stage === 'done' ? { status: 'completed' } : { visitStage: stage })
+        .where(
+          and(
+            eq(appointments.id, appointmentId),
+            eq(appointments.status, 'checked_in'),
+            input.from ? eq(appointments.visitStage, input.from) : undefined,
+          ),
+        )
+        .returning();
+      return moved;
+    };
+    // Finishing ends the invoice too (it can't change or take payments
+    // after): not while the patient still owes anything. Billing takes the
+    // payment, and finishes the visit as it does.
+    const row =
+      stage === 'done'
+        ? await this.billing.finishUnpaid(
+            clinicId,
+            appointmentId,
+            callerId,
+            move,
+          )
+        : await move(this.db);
     if (row) {
       return row;
     }

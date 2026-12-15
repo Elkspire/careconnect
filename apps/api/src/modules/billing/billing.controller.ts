@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
@@ -18,15 +19,23 @@ import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard'
 import {
   AddInvoiceItemDto,
   BillableServiceDto,
+  BillingDetailsDto,
+  CloseDayDto,
+  DayCloseQueryDto,
   DiscountPresetDto,
   PayerCoverRulesDto,
   PaymentRequestDto,
+  RefundPaymentDto,
+  ReopenDayDto,
   SettleInvoiceDto,
   UpdateClaimDto,
   UpdateInvoiceDto,
 } from './billing.dto';
 import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
+import { DayCloseService } from './day-close.service';
+import { ReceiptsService } from './receipts.service';
+import { RefundsService } from './refunds.service';
 
 /**
  * The front desk's Billing screen (billingPayments) and the owner's price
@@ -38,6 +47,9 @@ export class BillingController {
   constructor(
     private readonly billing: BillingService,
     private readonly claims: ClaimsService,
+    private readonly dayClose: DayCloseService,
+    private readonly receipts: ReceiptsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   @Get(':clinicId/billing/settings')
@@ -101,6 +113,44 @@ export class BillingController {
     @Body() body: PayerCoverRulesDto,
   ) {
     return this.billing.saveCoverRules(clinicId, body);
+  }
+
+  /** The practice's NTN, and this branch's opening float. */
+  @Put(':clinicId/billing/details')
+  @RequireClinicRole('owner')
+  saveDetails(
+    @Param('clinicId') clinicId: string,
+    @Body() body: BillingDetailsDto,
+  ) {
+    return this.billing.saveDetails(clinicId, body);
+  }
+
+  /** A day's collections and cash drawer; today unless ?date= says. */
+  @Get(':clinicId/day-close')
+  @RequireStaffPermission('billingPayments')
+  day(@Param('clinicId') clinicId: string, @Query() query: DayCloseQueryDto) {
+    return this.dayClose.day(clinicId, query.date);
+  }
+
+  @Post(':clinicId/day-close')
+  @RequireStaffPermission('billingPayments')
+  closeDay(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: CloseDayDto,
+  ) {
+    return this.dayClose.close(clinicId, body, user.id);
+  }
+
+  @Post(':clinicId/day-close/reopen')
+  @RequireClinicRole('owner')
+  @HttpCode(200)
+  reopenDay(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: ReopenDayDto,
+  ) {
+    return this.dayClose.reopen(clinicId, body.date, user.id);
   }
 
   /** Who to collect from today, and what's been taken. */
@@ -173,6 +223,31 @@ export class BillingController {
     @Body() body: SettleInvoiceDto,
   ) {
     return this.billing.settle(clinicId, invoiceId, body, user.id);
+  }
+
+  /** Emails the patient their receipt. */
+  @Post(':clinicId/invoices/:invoiceId/payments/:paymentId/send')
+  @RequireStaffPermission('billingPayments')
+  @HttpCode(200)
+  sendReceipt(
+    @Param('clinicId') clinicId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+  ) {
+    return this.receipts.send(clinicId, invoiceId, paymentId);
+  }
+
+  /** Gives back all or part of a payment, once the visit is over. */
+  @Post(':clinicId/invoices/:invoiceId/payments/:paymentId/refund')
+  @RequireStaffPermission('billingPayments')
+  refundPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body() body: RefundPaymentDto,
+  ) {
+    return this.refunds.refund(clinicId, invoiceId, paymentId, body, user.id);
   }
 
   /** Sends the balance to the patient's JazzCash or Easypaisa to approve. */

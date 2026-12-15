@@ -124,3 +124,22 @@ export class PrescriptionAwaitingCosignEvent {
     public readonly prescribedBy: string,
   ) {}
 }
+
+export const EVENT_DAY_CLOSED = 'billing.day_closed';
+
+/** The desk closed the day: the owner gets the summary. */
+export class DayClosedEvent {
+  constructor(
+    public readonly clinicId: string,
+    public readonly closedBy: string,
+    public readonly day: {
+      /** YYYY-MM-DD, in Pakistan. */
+      date: string;
+      collected: number;
+      refunded: number;
+      expectedCash: number;
+      countedCash: number;
+      note: string | null;
+    },
+  ) {}
+}

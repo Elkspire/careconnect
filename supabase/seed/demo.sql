@@ -229,6 +229,11 @@ where u.id = '55555555-5555-5555-5555-555555555555'
   );
 
 -- ---- today's queue, re-created around the current time ----
+-- Some were paid on days that are closed, which can't be changed (0057):
+-- those guards are lifted until the closes are re-created below.
+alter table public.invoices disable trigger invoices_keep_closed;
+alter table public.invoice_payments disable trigger invoice_payments_keep_closed;
+alter table public.day_closes disable trigger day_closes_keep;
 delete from public.appointments where id::text like 'eeeeeeee-0000-0000-0000-%';
 
 -- A visit four months ago with vitals, so the data check's "vitals older
@@ -635,7 +640,7 @@ from (values
 join public.invoices i on i.appointment_id = v.appointment_id
 join public.insurance_claims c on c.invoice_id = i.id;
 
--- ---- note templates (0057) ----
+-- ---- note templates (0059) ----
 insert into public.note_templates (organisation_id, name, notes, diagnosis, history, created_by) values
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Eczema follow-up',
    E'Skin: dry, scaly patches. No weeping or signs of infection.\nAdvised emollient twice daily and lukewarm baths. Review in four weeks.',
@@ -644,3 +649,56 @@ insert into public.note_templates (organisation_id, name, notes, diagnosis, hist
    E'Chest clear. Heart sounds normal. No ankle swelling.\nAdvised less salt and 30 minutes of walking a day.',
    'Hypertension', '{"symptoms": ["headache"], "onset": "gradual", "timing": ["morning"]}', '11111111-1111-1111-1111-111111111111')
 on conflict do nothing;
+
+-- ---- NTN and day close (0055) ----
+-- Only when the owner hasn't set them.
+insert into public.practice_billing_details (organisation_id, ntn)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '1234567-8')
+on conflict do nothing;
+insert into public.branch_cash_drawers (branch_id, opening_float)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 5000), ('cccccccc-0000-0000-0000-0000000000d5', 3000)
+on conflict do nothing;
+-- Today opens again if it was closed while testing. The two past days with
+-- payments in the last month are closed: one balanced, one Rs 500 short.
+delete from public.day_closes
+where id::text like 'eeeeeeee-0000-0000-0000-%'
+  or (branch_id in ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'cccccccc-0000-0000-0000-0000000000d5')
+    and business_date = (now() at time zone 'Asia/Karachi')::date);
+insert into public.day_closes (
+  id, organisation_id, branch_id, business_date, opening_float, cash_payments, counted_cash, note, closed_by, closed_at
+)
+select v.id, i.organisation_id, i.branch_id, d.day, 5000, v.cash, v.counted, v.note,
+  '99999999-9999-9999-9999-999999999999', (d.day + time '21:10') at time zone 'Asia/Karachi'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000301'::uuid, 'eeeeeeee-0000-0000-0000-000000000201'::uuid, 500, 5500, null),
+  ('eeeeeeee-0000-0000-0000-000000000302', 'eeeeeeee-0000-0000-0000-000000000202', 0, 4500, 'Rs 500 short: change given twice to token A-012')
+) as v(id, appointment_id, cash, counted, note)
+join public.invoices i on i.appointment_id = v.appointment_id
+join public.invoice_payments p on p.invoice_id = i.id
+cross join lateral (select (p.received_at at time zone 'Asia/Karachi')::date as day) d
+on conflict do nothing;
+
+alter table public.invoices enable trigger invoices_keep_closed;
+alter table public.invoice_payments enable trigger invoice_payments_keep_closed;
+alter table public.day_closes enable trigger day_closes_keep;
+
+-- ---- the ledger (0056): the visits, payments, claims and closes above ----
+-- What an earlier run posted about rows since re-created goes first. The
+-- books refuse that, so their guard is lifted for it.
+alter table public.ledger_transactions disable trigger ledger_transactions_keep;
+delete from public.ledger_transactions t
+where t.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  and (
+    t.source_id::text like 'eeeeeeee-%'
+    or not case t.kind
+      when 'payment' then exists (select 1 from public.invoice_payments p where p.id = t.source_id)
+      when 'visit' then exists (select 1 from public.invoices i where i.id = t.source_id)
+      when 'claim' then exists (select 1 from public.insurance_claim_events e where e.id = t.source_id)
+      when 'day_close' then exists (select 1 from public.day_closes d where d.id = t.source_id)
+      when 'day_reopen' then exists (select 1 from public.day_closes d where d.id = t.source_id)
+      when 'refund' then exists (select 1 from public.invoice_refunds r where r.id = t.source_id)
+      else true
+    end
+  );
+alter table public.ledger_transactions enable trigger ledger_transactions_keep;
+select public.ledger_catch_up();

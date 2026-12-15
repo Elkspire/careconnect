@@ -78,7 +78,7 @@ const noteChanged = () =>
  * see it marked as waiting.
  *
  * Signing: a note is a draft, saved as it's typed, until a doctor signs
- * it. From then on it can't change (a trigger refuses too, 0057), and only
+ * it. From then on it can't change (a trigger refuses too, 0059), and only
  * then does the patient see it. The prescription has its own rule above:
  * the patient gets it when it goes out, signed note or not.
  */

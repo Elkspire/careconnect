@@ -961,6 +961,7 @@
         "billing": "Take payment"
       },
       "paysAtDesk": "Paid at the front desk, which finishes the visit.",
+      "takeAdvance": "Take advance · {amount}",
       "back": "Back to {stage}",
       "minutes": "{minutes} min",
       "empty": "No one here",
@@ -1017,6 +1018,7 @@
       "back": "Back",
       "continue": "Continue",
       "issueToken": "Issue token",
+      "takeAdvance": "Take advance · {amount}",
       "done": "Done",
       "checkedIn": "Checked in",
       "yourToken": "Your token",
@@ -1102,6 +1104,7 @@
       "loading": "Getting the link…"
     },
     "deskAppointments": {
+      "cancelRefund": "If they've already paid, refund it under Billing after cancelling.",
       "heading": "Appointments",
       "today": "Today",
       "tomorrow": "Tomorrow",
@@ -1589,6 +1592,8 @@
     "login": "Your login is deleted and you'll be signed out.",
     "confirmLabel": "Type <word>DELETE</word> to confirm",
     "confirmMismatch": "Please type DELETE exactly to confirm.",
+    "billedTitle": "This account can't be deleted",
+    "billedBody": "{practices} has billed visits with you, and its accounts need them. You can ask the practice to remove your access instead.",
     "deleteFailed": "Your account couldn't be deleted. Please try again.",
     "deleteButton": "Permanently delete my account",
     "cancel": "Cancel",
@@ -1620,7 +1625,8 @@
       "patients": "Patients",
       "clinic": "Clinic",
       "billing": "Billing",
-      "claims": "Claims"
+      "claims": "Claims",
+      "dayClose": "Day close"
     }
   },
   "partner": {
@@ -1761,7 +1767,17 @@
       "wallets_not_set_up": "JazzCash and Easypaisa aren't set up for this practice yet. Take cash or card.",
       "gateway_unreachable": "Couldn't reach the wallet just now. Try again, or take cash or card.",
       "request_finished": "That request has already been answered.",
-      "over_claimed": "The payer can't approve more than was claimed."
+      "over_claimed": "The payer can't approve more than was claimed.",
+      "day_closed": "The day is closed, so no more payments can be taken. The owner can reopen it under Day close.",
+      "cash_changed": "The expected cash changed while you were counting. Check it and count again.",
+      "requests_waiting": "A wallet payment is waiting on a patient. Let it finish or cancel it first.",
+      "day_not_closed": "That day isn't closed.",
+      "no_email": "No email on file for this patient.",
+      "receipt_not_sent": "Couldn't send the receipt. Try again, or print it.",
+      "visit_open": "Finish or cancel the visit before refunding it.",
+      "refund_method": "Refund it the way it was paid, or in cash.",
+      "over_refund": "That's more than is left of this payment.",
+      "drawer_short": "There isn't that much cash in the drawer. Check the opening float, or refund it another way."
     },
     "desk": {
       "heading": "Billing",
@@ -1770,6 +1786,10 @@
       "nobody": "Nobody waiting to pay. Patients appear here when the doctor finishes, or at check-in if they pay in advance.",
       "advance": "paying in advance",
       "paidToday": "Paid today",
+      "toRefund": "To refund",
+      "toRefundHint": "Paid in advance, then cancelled.",
+      "refundTo": "Refund {name}",
+      "refunded": "{amount} refunded",
       "noneYet": "No payments yet today.",
       "reprint": "Print {name}'s receipt again",
       "pick": "Pick a patient to open their invoice.",
@@ -1818,7 +1838,8 @@
       "cardReference": "Approval code (optional)",
       "claimHint": "{amount} goes on the claim to {payer}. The patient pays nothing now.",
       "billPayer": "Bill {payer} · {amount}",
-      "billedToPayer": "Billed to the payer."
+      "billedToPayer": "Billed to the payer.",
+      "dayClosed": "The day is closed: no more payments today. The owner can reopen it under Day close."
     },
     "receipt": {
       "title": "Payment received",
@@ -1832,6 +1853,8 @@
       "consultation": "Consultation",
       "covered": "{payer} covers",
       "paidBefore": "Paid before",
+      "paidLater": "Paid later",
+      "refunded": "Refunded",
       "paidWith": "PAID ({method})",
       "nothingToPay": "NOTHING TO PAY",
       "change": "Change",
@@ -1840,7 +1863,11 @@
       "print": "Print",
       "done": "Done",
       "reference": "Ref: {reference}",
-      "claim": "Claim {number} to {payer}"
+      "claim": "Claim {number} to {payer}",
+      "ntn": "NTN {ntn}",
+      "send": "Send by email",
+      "sent": "Emailed",
+      "sentTo": "Receipt sent to {email}."
     },
     "settings": {
       "heading": "Billing",
@@ -1885,7 +1912,16 @@
       "coverHint": "Changes apply to bills opened from now on, and to a bill whose payer is changed.",
       "coverSave": "Save cover",
       "coverInvalid": "Each box takes a whole number from 0 to 100.",
-      "coverSaved": "Payer cover saved."
+      "coverSaved": "Payer cover saved.",
+      "detailsHeading": "Receipts and cash drawer",
+      "detailsHint": "Your NTN prints on every receipt, at every branch. The opening float is for this branch's day close.",
+      "ntn": "NTN",
+      "ntnHint": "7 digits and a check digit, or your 13-digit CNIC. Leave empty to print none.",
+      "openingFloat": "Opening float (Rs)",
+      "openingFloatHint": "Change left in the drawer at {branch} each morning.",
+      "ntnInvalid": "Enter an NTN like 1234567-8, or a 13-digit CNIC.",
+      "floatInvalid": "Enter the opening float in whole rupees.",
+      "detailsSaved": "Saved."
     },
     "claims": {
       "heading": "Insurance claims",
@@ -1928,6 +1964,68 @@
         "rejected": "Rejected",
         "paid": "Paid"
       }
+    },
+    "refund": {
+      "title": "Refund {name}",
+      "paid": "Paid {amount} by {method}, receipt {receipt}.",
+      "amount": "Amount (up to {max})",
+      "method": "How you're giving it back",
+      "cashHint": "Hand the cash over from the drawer. Expected cash goes down by the same amount.",
+      "otherHint": "Reverse it in {method} yourself first. This only records it.",
+      "reference": "Reference (optional)",
+      "reason": "Reason",
+      "reasonPlaceholder": "e.g. Visit cancelled",
+      "submit": "Record refund",
+      "invalid": "Check the amount and the reason.",
+      "done": "Refund recorded."
+    },
+    "dayClose": {
+      "heading": "Day close",
+      "noAccess": "Day close is for staff who take payments.",
+      "prompt": "Count the drawer and check it against the day's cash payments.",
+      "showing": "Showing {day}",
+      "backToToday": "Back to today",
+      "closedBy": "Closed by {name}, {day} {time}.",
+      "reopen": "Reopen day",
+      "reopenTitle": "Reopen {day}?",
+      "reopenHint": "The day will need closing again. This close is kept on record.",
+      "reopened": "Day reopened.",
+      "notClosed": "These days took payments but were never closed:",
+      "collected": "Collected",
+      "seen": "Patients seen",
+      "noShows": "No-shows",
+      "stillToPay": "Still to pay",
+      "byMethod": "Collections by method",
+      "total": "Total",
+      "claimed": "Also billed to payers: {amount} (not collected yet).",
+      "drawer": "Cash drawer",
+      "openingFloat": "Opening float",
+      "cashPayments": "Cash payments",
+      "refunded": "Refunded",
+      "net": "Collected less refunds",
+      "cashRefunds": "Cash refunds",
+      "expected": "Expected cash",
+      "counted": "Counted cash",
+      "countedHint": "Count all the cash in the drawer, opening float included.",
+      "balanced": "Drawer balanced",
+      "over": "{amount} over",
+      "short": "{amount} short",
+      "requestsWaiting": "{count, plural, one {# wallet payment is} other {# wallet payments are}} waiting on a patient. Finish or cancel before closing.",
+      "closeDay": "Close day",
+      "confirmTitle": "Close {day}?",
+      "confirmHint": "No more payments can be taken for this day after closing. Only the owner can reopen it. The owner is sent a summary.",
+      "unpaidWarning": "{count, plural, one {# patient hasn't} other {# patients haven't}} paid yet. They can't pay today once you close.",
+      "note": "Note for the owner (optional)",
+      "noteColumn": "Note",
+      "notePlaceholder": "e.g. Rs 500 short: change given twice to token A-012",
+      "invalid": "Check the counted cash.",
+      "closedNow": "Day closed. The owner has been sent a summary.",
+      "allClaims": "All claims",
+      "history": "Last 30 days",
+      "noHistory": "No days closed yet.",
+      "day": "Day",
+      "difference": "Difference",
+      "closedByColumn": "Closed by"
     }
   },
   "sandboxWallet": {

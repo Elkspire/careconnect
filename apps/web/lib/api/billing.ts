@@ -1,8 +1,11 @@
 import type {
   BillableServiceInput,
+  BillingDetailsInput,
+  CloseDayInput,
   DiscountPresetInput,
   PayerCoverRulesInput,
   PaymentRequestInput,
+  RefundPaymentInput,
   SettleInvoiceInput,
   UpdateClaimInput,
   UpdateInvoiceInput,
@@ -53,6 +56,10 @@ export interface BillingSettings {
   services: BillableService[];
   discounts: DiscountPreset[];
   coverRules: CoverRule[];
+  /** The practice's, printed on receipts. */
+  ntn: string | null;
+  /** This branch's cash drawer at the start of the day. */
+  openingFloat: number;
 }
 
 interface VisitHeader {
@@ -73,6 +80,8 @@ export interface ToCollectRow extends VisitHeader {
 }
 
 export interface PaidTodayRow extends VisitHeader {
+  /** Already given back. */
+  refunded: number;
   paymentId: string;
   receiptNumber: number;
   invoiceId: string;
@@ -82,8 +91,12 @@ export interface PaidTodayRow extends VisitHeader {
 }
 
 export interface BillingDesk {
+  /** Closed for the day: no more payments unless the owner reopens it. */
+  dayClosed: boolean;
   toCollect: ToCollectRow[];
   paidToday: PaidTodayRow[];
+  /** Paid in advance for a visit since cancelled, in the last 90 days. */
+  toRefund: PaidTodayRow[];
 }
 
 export interface InvoiceItem {
@@ -122,6 +135,16 @@ export interface PendingPaymentRequest {
   sandboxRef: string | null;
 }
 
+export interface InvoiceRefund {
+  id: string;
+  paymentId: string;
+  number: number;
+  amount: number;
+  method: PaymentMethod;
+  reference: string | null;
+  refundedAt: string;
+}
+
 export interface InvoiceClaim {
   number: number;
   payer: Exclude<PatientPayer, "self_pay">;
@@ -130,6 +153,8 @@ export interface InvoiceClaim {
 }
 
 export interface Invoice extends VisitHeader {
+  /** The branch, as its receipts are headed. */
+  issuer: { name: string; address: string; ntn: string | null };
   id: string;
   number: number;
   payer: PatientPayer;
@@ -139,6 +164,8 @@ export interface Invoice extends VisitHeader {
   open: boolean;
   items: InvoiceItem[];
   payments: InvoicePayment[];
+  /** Given back since; `totals` stays as it was paid. */
+  refunds: InvoiceRefund[];
   totals: InvoiceTotals;
   /** While set, the invoice can't change or be paid another way. */
   pendingRequest: PendingPaymentRequest | null;
@@ -234,6 +261,21 @@ export async function getBillingDesk(clinicId: string): Promise<BillingDesk> {
   return parseJsonOrThrow(res, "Load billing");
 }
 
+/**
+ * What each patient who chose to pay in advance still owes, by appointment.
+ * Empty if it can't be read: the queue works without it.
+ */
+export async function getAdvancesDue(clinicId: string): Promise<Record<string, number>> {
+  try {
+    const { toCollect } = await getBillingDesk(clinicId);
+    return Object.fromEntries(
+      toCollect.filter((v) => v.visitStage !== "billing").map((v) => [v.appointmentId, v.totals.balance]),
+    );
+  } catch {
+    return {};
+  }
+}
+
 /** The visit's invoice, opened on first look. */
 export async function openInvoice(clinicId: string, appointmentId: string): Promise<Invoice> {
   const res = await authedFetch(`${base(clinicId)}/appointments/${appointmentId}/invoice`, send("POST"));
@@ -243,6 +285,32 @@ export async function openInvoice(clinicId: string, appointmentId: string): Prom
 export async function getInvoice(clinicId: string, invoiceId: string): Promise<Invoice> {
   const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}`);
   return parseJsonOrThrow(res, "Load the invoice");
+}
+
+/** Emails a payment's receipt to the patient; resolves with the masked address. */
+/** Gives back all or part of a payment, once the visit is over. */
+export async function refundPayment(
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+  input: RefundPaymentInput,
+): Promise<void> {
+  const res = await authedFetch(
+    `${base(clinicId)}/invoices/${invoiceId}/payments/${paymentId}/refund`,
+    send("POST", input),
+  );
+  await parseJsonOrThrow(res, "Refund the payment");
+}
+
+export async function sendReceipt(
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+): Promise<{ sentTo: string }> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/payments/${paymentId}/send`, {
+    method: "POST",
+  });
+  return parseJsonOrThrow(res, "Send the receipt");
 }
 
 export async function updateInvoice(clinicId: string, invoiceId: string, input: UpdateInvoiceInput): Promise<void> {
@@ -297,4 +365,62 @@ export async function listClaims(clinicId: string): Promise<Claim[]> {
 export async function updateClaim(clinicId: string, claimId: string, input: UpdateClaimInput): Promise<Claim> {
   const res = await authedFetch(`${base(clinicId)}/claims/${claimId}`, send("PUT", input));
   return parseJsonOrThrow(res, "Update the claim");
+}
+
+export interface DayCloseRecord {
+  /** YYYY-MM-DD in Pakistan. */
+  date: string;
+  openingFloat: number;
+  cashPayments: number;
+  cashRefunds: number;
+  expectedCash: number;
+  countedCash: number;
+  note: string | null;
+  closedAt: string;
+  closedByName: string | null;
+}
+
+export interface DayClose {
+  date: string;
+  isToday: boolean;
+  byMethod: Record<PaymentMethod, number>;
+  collected: number;
+  /** Given back, by any method; not taken off `collected`. */
+  refunded: number;
+  /** Put on payers' claims: owed, not collected. */
+  claimed: number;
+  openingFloat: number;
+  cashPayments: number;
+  cashRefunds: number;
+  expectedCash: number;
+  seen: number;
+  noShows: number;
+  stillToPay: number;
+  /** Wallet requests patients haven't answered: the day can't close yet. */
+  waitingRequests: number;
+  close: DayCloseRecord | null;
+  history: DayCloseRecord[];
+  /** Past days with payments that were never closed. */
+  notClosed: string[];
+}
+
+export async function saveBillingDetails(clinicId: string, input: BillingDetailsInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/details`, send("PUT", input));
+  await parseJsonOrThrow(res, "Save the billing details");
+}
+
+/** Today, unless a date (YYYY-MM-DD) is given. */
+export async function getDayClose(clinicId: string, date?: string): Promise<DayClose> {
+  const res = await authedFetch(`${base(clinicId)}/day-close${date ? `?date=${encodeURIComponent(date)}` : ""}`);
+  return parseJsonOrThrow(res, "Load the day close");
+}
+
+export async function closeDay(clinicId: string, input: CloseDayInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/day-close`, send("POST", input));
+  await parseJsonOrThrow(res, "Close the day");
+}
+
+export async function reopenDay(clinicId: string, date: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/day-close/reopen`, send("POST", { date }));
+  await parseJsonOrThrow(res, "Reopen the day");
 }
