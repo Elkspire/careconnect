@@ -33,6 +33,7 @@ import {
 import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
 import { DayCloseService } from './day-close.service';
+import { ReceiptsService } from './receipts.service';
 
 /**
  * The front desk's Billing screen (billingPayments) and the owner's price
@@ -45,6 +46,7 @@ export class BillingController {
     private readonly billing: BillingService,
     private readonly claims: ClaimsService,
     private readonly dayClose: DayCloseService,
+    private readonly receipts: ReceiptsService,
   ) {}
 
   @Get(':clinicId/billing/settings')
@@ -218,6 +220,18 @@ export class BillingController {
     @Body() body: SettleInvoiceDto,
   ) {
     return this.billing.settle(clinicId, invoiceId, body, user.id);
+  }
+
+  /** Emails the patient their receipt. */
+  @Post(':clinicId/invoices/:invoiceId/payments/:paymentId/send')
+  @RequireStaffPermission('billingPayments')
+  @HttpCode(200)
+  sendReceipt(
+    @Param('clinicId') clinicId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+  ) {
+    return this.receipts.send(clinicId, invoiceId, paymentId);
   }
 
   /** Sends the balance to the patient's JazzCash or Easypaisa to approve. */

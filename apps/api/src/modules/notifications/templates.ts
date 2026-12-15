@@ -18,7 +18,9 @@ export type TemplateKey =
   | 'waitlist_slot_available'
   | 'staff_invited'
   | 'prescription_awaiting_cosign'
-  | 'visit_token';
+  | 'visit_token'
+  | 'day_closed'
+  | 'payment_receipt';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -66,6 +68,44 @@ const STAFF_ROLE_LABELS: Record<NotificationLocale, Record<string, string>> = {
     billing: 'Billing staff',
   },
 };
+
+const PAYMENT_METHOD_LABELS: Record<
+  NotificationLocale,
+  Record<string, string>
+> = {
+  en: {
+    cash: 'Cash',
+    jazzcash: 'JazzCash',
+    easypaisa: 'Easypaisa',
+    card: 'Card',
+  },
+  ur: {
+    cash: 'نقد',
+    jazzcash: 'جاز کیش',
+    easypaisa: 'ایزی پیسہ',
+    card: 'کارڈ',
+  },
+  'ur-Latn': {
+    cash: 'Naqd',
+    jazzcash: 'JazzCash',
+    easypaisa: 'Easypaisa',
+    card: 'Card',
+  },
+};
+
+/** "Rs 2,500", in every language. */
+const rupees = (amount: number | string | undefined) =>
+  `Rs ${Number(amount).toLocaleString('en-US')}`;
+
+/** Counted cash against expected: p.difference is "0", "500" or "-500". */
+function drawerLine(
+  p: Record<string, string>,
+  words: { balanced: string; over: string; short: string },
+): string {
+  const difference = Number(p.difference);
+  if (difference === 0) return words.balanced;
+  return `${rupees(Math.abs(difference))} ${difference > 0 ? words.over : words.short}`;
+}
 
 const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
   appointment_booked: {
@@ -185,6 +225,22 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName} میں آپ کا ٹوکن ${p.token} ہے۔\nڈاکٹر: ${p.practitionerName}\nمریض: ${p.patientName}\nآپ سے پہلے: ${p.ahead} · متوقع انتظار ~${p.minutes} منٹ\nاپنے نمبر کے لیے اسکرین دیکھیں۔`,
     'ur-Latn': (p) =>
       `${p.clinicName} mein aap ka token ${p.token} hai.\nDoctor: ${p.practitionerName}\nMareez: ${p.patientName}\nAap se pehle: ${p.ahead} · andazan intezar ~${p.minutes} minute\nApne number ke liye screen dekhein.`,
+  },
+  day_closed: {
+    en: (p) =>
+      `${p.clinicName}: ${p.closedByName || 'The front desk'} closed ${p.day}.\nCollected: ${rupees(p.collected)}\nCash expected: ${rupees(p.expected)}\nCash counted: ${rupees(p.counted)}\nDrawer: ${drawerLine(p, { balanced: 'balanced', over: 'over', short: 'short' })}${p.note ? `\nNote: ${p.note}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName}: ${p.closedByName || 'فرنٹ ڈیسک'} نے ${p.day} کا دن بند کر دیا۔\nکل وصولی: ${rupees(p.collected)}\nمتوقع نقد: ${rupees(p.expected)}\nگنا ہوا نقد: ${rupees(p.counted)}\nدراز: ${drawerLine(p, { balanced: 'برابر', over: 'زیادہ', short: 'کم' })}${p.note ? `\nنوٹ: ${p.note}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName}: ${p.closedByName || 'Front desk'} ne ${p.day} ka din band kar diya.\nKul wusooli: ${rupees(p.collected)}\nMutawaqqa naqd: ${rupees(p.expected)}\nGina hua naqd: ${rupees(p.counted)}\nDaraaz: ${drawerLine(p, { balanced: 'barabar', over: 'zyada', short: 'kam' })}${p.note ? `\nNote: ${p.note}` : ''}`,
+  },
+  payment_receipt: {
+    en: (p) =>
+      `${p.clinicName}: payment received.\nReceipt: ${p.receipt}\nPatient: ${p.patientName}\nPaid: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS.en[p.method ?? ''] ?? p.method})\nDate: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nThank you.`,
+    ur: (p) =>
+      `${p.clinicName}: ادائیگی وصول ہو گئی۔\nرسید: ${p.receipt}\nمریض: ${p.patientName}\nادا شدہ: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS.ur[p.method ?? ''] ?? p.method})\nتاریخ: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nشکریہ۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName}: adaigi wusool ho gayi.\nReceipt: ${p.receipt}\nMareez: ${p.patientName}\nAda shuda: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS['ur-Latn'][p.method ?? ''] ?? p.method})\nTareekh: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nShukriya.`,
   },
 };
 

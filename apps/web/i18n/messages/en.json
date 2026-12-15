@@ -1768,7 +1768,9 @@
       "day_closed": "The day is closed, so no more payments can be taken. The owner can reopen it under Day close.",
       "cash_changed": "The expected cash changed while you were counting. Check it and count again.",
       "requests_waiting": "A wallet payment is waiting on a patient. Let it finish or cancel it first.",
-      "day_not_closed": "That day isn't closed."
+      "day_not_closed": "That day isn't closed.",
+      "no_email": "No email on file for this patient.",
+      "receipt_not_sent": "Couldn't send the receipt. Try again, or print it."
     },
     "desk": {
       "heading": "Billing",
@@ -1840,6 +1842,7 @@
       "consultation": "Consultation",
       "covered": "{payer} covers",
       "paidBefore": "Paid before",
+      "paidLater": "Paid later",
       "paidWith": "PAID ({method})",
       "nothingToPay": "NOTHING TO PAY",
       "change": "Change",
@@ -1849,7 +1852,10 @@
       "done": "Done",
       "reference": "Ref: {reference}",
       "claim": "Claim {number} to {payer}",
-      "ntn": "NTN {ntn}"
+      "ntn": "NTN {ntn}",
+      "send": "Send by email",
+      "sent": "Emailed",
+      "sentTo": "Receipt sent to {email}."
     },
     "settings": {
       "heading": "Billing",
@@ -1978,13 +1984,14 @@
       "requestsWaiting": "{count, plural, one {# wallet payment is} other {# wallet payments are}} waiting on a patient. Finish or cancel before closing.",
       "closeDay": "Close day",
       "confirmTitle": "Close {day}?",
-      "confirmHint": "No more payments can be taken for this day after closing. Only the owner can reopen it.",
+      "confirmHint": "No more payments can be taken for this day after closing. Only the owner can reopen it. The owner is sent a summary.",
       "unpaidWarning": "{count, plural, one {# patient hasn't} other {# patients haven't}} paid yet. They can't pay today once you close.",
       "note": "Note for the owner (optional)",
       "noteColumn": "Note",
       "notePlaceholder": "e.g. Rs 500 short: change given twice to token A-012",
       "invalid": "Check the counted cash.",
-      "closedNow": "Day closed.",
+      "closedNow": "Day closed. The owner has been sent a summary.",
+      "allClaims": "All claims",
       "history": "Last 30 days",
       "noHistory": "No days closed yet.",
       "day": "Day",

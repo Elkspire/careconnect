@@ -4,6 +4,7 @@ import {
   appointments,
   authUsers,
   invoicePayments,
+  notificationLog,
   paymentRequests,
   practiceBillingDetails,
   billableServices,
@@ -834,13 +835,36 @@ describe('Billing (e2e)', () => {
     const closeDay = (body: object) => call('post', '/day-close').send(body);
     const clearCloses = () =>
       t.db.delete(dayCloses).where(eq(dayCloses.clinicId, SEED.clinicId));
+    // The seeded receptionist, who closes the day, has no name of their own.
+    const nameDesk = (fullName: string | null) =>
+      t.db
+        .update(clinicStaff)
+        .set({ fullName })
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
     const saved: {
+      deskName: string | null;
       details?: typeof practiceBillingDetails.$inferSelect;
       drawer?: typeof branchCashDrawers.$inferSelect;
       closes: Array<typeof dayCloses.$inferSelect>;
-    } = { closes: [] };
+    } = { deskName: null, closes: [] };
 
     beforeAll(async () => {
+      const [receptionist] = await t.db
+        .select({ fullName: clinicStaff.fullName })
+        .from(clinicStaff)
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
+      saved.deskName = receptionist!.fullName;
+      await nameDesk('Desk Closer');
       [saved.details] = await t.db
         .select()
         .from(practiceBillingDetails)
@@ -857,6 +881,7 @@ describe('Billing (e2e)', () => {
     });
     afterEach(clearCloses);
     afterAll(async () => {
+      await nameDesk(saved.deskName);
       await details({
         ntn: saved.details?.ntn ?? '',
         openingFloat: saved.drawer?.openingFloat ?? 0,
@@ -893,6 +918,46 @@ describe('Billing (e2e)', () => {
         issuer: { ntn: null },
       });
       await details({ ntn: '', openingFloat: 0 }, desk()).expect(403);
+    });
+
+    it('emails a receipt to the patient, for that invoice’s payments only', async () => {
+      const appointmentId = await checkedIn({ collectPayment: 'advance' });
+      const invoice = await open(appointmentId);
+      const paid = await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'cash' })
+        .expect(200);
+      const { paymentId } = paid.body as { paymentId: string };
+      // CI has no SMTP server set up, so the send itself fails there (503).
+      const res = await call(
+        'post',
+        `/invoices/${invoice.id}/payments/${paymentId}/send`,
+      );
+      expect([200, 503]).toContain(res.status);
+      if (res.status === 200) {
+        expect(res.body).toEqual({
+          sentTo: expect.stringMatching(/\*\*\*@example\.com$/) as string,
+        });
+      } else {
+        expect(res.body).toMatchObject({ code: 'receipt_not_sent' });
+      }
+      const tried = await t.db
+        .select({
+          channel: notificationLog.channel,
+          message: notificationLog.message,
+        })
+        .from(notificationLog)
+        .where(
+          and(
+            eq(notificationLog.eventType, 'billing.receipt_sent'),
+            eq(notificationLog.relatedAppointmentId, appointmentId),
+          ),
+        );
+      expect(tried.map((r) => r.channel)).toEqual(['email']);
+      expect(tried[0]!.message).toContain('Rs 1,500');
+      await call(
+        'post',
+        `/invoices/${invoice.id}/payments/${randomUUID()}/send`,
+      ).expect(404);
     });
 
     it('expects the float and the day’s cash, not the other payments', async () => {
@@ -938,8 +1003,26 @@ describe('Billing (e2e)', () => {
         expectedCash,
         countedCash: expectedCash - 500,
         note: 'Change given twice',
+        closedByName: 'Desk Closer',
       });
-      expect((closed.body as Day).close!.closedByName).toBeTruthy();
+      // The owner is told at once, whatever the quiet hours.
+      const summary = await t.db
+        .select({
+          channel: notificationLog.channel,
+          message: notificationLog.message,
+        })
+        .from(notificationLog)
+        .where(
+          and(
+            eq(notificationLog.eventType, 'billing.day_closed'),
+            eq(notificationLog.recipientUserId, SEED.doctorId),
+            like(notificationLog.message, '%Desk Closer%Change given twice%'),
+          ),
+        );
+      expect(summary.map((s) => s.channel)).toEqual(
+        expect.arrayContaining(['email', 'in_app']),
+      );
+      expect(summary[0]!.message).toContain('Rs 500');
       await closeDay({
         date: today(),
         expectedCash,
