@@ -963,6 +963,7 @@
         "billing": "ادائیگی لیں"
       },
       "paysAtDesk": "ادائیگی فرنٹ ڈیسک پر ہوتی ہے، جس سے وزٹ مکمل ہو جاتا ہے۔",
+      "takeAdvance": "پیشگی ادائیگی لیں · {amount}",
       "back": "واپس: {stage}",
       "minutes": "{minutes} منٹ",
       "empty": "کوئی نہیں",
@@ -1019,6 +1020,7 @@
       "back": "واپس",
       "continue": "آگے",
       "issueToken": "ٹوکن جاری کریں",
+      "takeAdvance": "پیشگی ادائیگی لیں · {amount}",
       "done": "ہو گیا",
       "checkedIn": "چیک ان ہو گیا",
       "yourToken": "آپ کا ٹوکن",
@@ -1104,6 +1106,7 @@
       "loading": "لنک حاصل کیا جا رہا ہے…"
     },
     "deskAppointments": {
+      "cancelRefund": "اگر وہ ادائیگی کر چکے ہیں تو منسوخ کرنے کے بعد بلنگ میں ریفنڈ کریں۔",
       "heading": "اپائنٹمنٹس",
       "today": "آج",
       "tomorrow": "کل",

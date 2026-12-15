@@ -36,6 +36,7 @@ import {
 } from "@careconnect/shared-types";
 import { type AuditNoticeKind, changeResult, orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import type { FormResult } from "@/lib/form-result";
+import { getAdvancesDue } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/authedFetch";
 import {
   acknowledgeVitalAlert,
@@ -135,6 +136,8 @@ export type CheckInWizardResult =
       checkedInAt: string;
       /** null: none entered. false: the check-in worked but the vitals weren't saved. */
       vitalsSaved: boolean | null;
+      /** Paying in advance: how much, and the Billing screen open on them. */
+      advance: { due: number; href: string } | null;
     }
   | { status: "error"; message: string };
 
@@ -190,6 +193,9 @@ export async function checkInWizardAction(
       vitalsSaved = false;
     }
   }
+  const { appointmentId, collectPayment } = parsed.data;
+  // Nothing due if the payer covers it all, or for staff who don't take payments.
+  const due = collectPayment === "advance" ? (await getAdvancesDue(clinicId))[appointmentId] : undefined;
   revalidateQueue(locale, clinicSlug);
   return {
     status: "success",
@@ -198,6 +204,7 @@ export async function checkInWizardAction(
     estimatedWaitMinutes: checkedIn.estimatedWaitMinutes,
     checkedInAt: checkedIn.updatedAt,
     vitalsSaved,
+    advance: due ? { due, href: `/desk/${clinicSlug}/billing?visit=${appointmentId}` } : null,
   };
 }
 

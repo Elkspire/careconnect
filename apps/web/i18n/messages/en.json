@@ -963,6 +963,7 @@
         "billing": "Take payment"
       },
       "paysAtDesk": "Paid at the front desk, which finishes the visit.",
+      "takeAdvance": "Take advance · {amount}",
       "back": "Back to {stage}",
       "minutes": "{minutes} min",
       "empty": "No one here",
@@ -1019,6 +1020,7 @@
       "back": "Back",
       "continue": "Continue",
       "issueToken": "Issue token",
+      "takeAdvance": "Take advance · {amount}",
       "done": "Done",
       "checkedIn": "Checked in",
       "yourToken": "Your token",
@@ -1104,6 +1106,7 @@
       "loading": "Getting the link…"
     },
     "deskAppointments": {
+      "cancelRefund": "If they've already paid, refund it under Billing after cancelling.",
       "heading": "Appointments",
       "today": "Today",
       "tomorrow": "Tomorrow",

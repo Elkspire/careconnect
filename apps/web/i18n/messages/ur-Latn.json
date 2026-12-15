@@ -963,6 +963,7 @@
         "billing": "Adaigi lein"
       },
       "paysAtDesk": "Adaigi front desk par hoti hai, jis se visit mukammal ho jata hai.",
+      "takeAdvance": "Advance lein · {amount}",
       "back": "Wapas: {stage}",
       "minutes": "{minutes} min",
       "empty": "Koi nahin",
@@ -1019,6 +1020,7 @@
       "back": "Wapas",
       "continue": "Aage",
       "issueToken": "Token jaari karein",
+      "takeAdvance": "Advance lein · {amount}",
       "done": "Ho gaya",
       "checkedIn": "Check in ho gaya",
       "yourToken": "Aap ka token",
@@ -1104,6 +1106,7 @@
       "loading": "Link hasil kiya ja raha hai…"
     },
     "deskAppointments": {
+      "cancelRefund": "Agar woh adaigi kar chuke hain to cancel karne ke baad Billing mein refund karein.",
       "heading": "Appointments",
       "today": "Aaj",
       "tomorrow": "Kal",
