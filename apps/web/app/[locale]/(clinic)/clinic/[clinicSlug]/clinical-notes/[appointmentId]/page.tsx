@@ -1,3 +1,4 @@
+import { PRACTITIONER_STAFF_ROLES } from "@careconnect/shared-types";
 import { NotebookPen, Pill } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -5,6 +6,7 @@ import {
   getAppointmentAllergies,
   getClinicalNote,
   getPrescription,
+  listNoteTemplates,
 } from "@/lib/api/clinical";
 import { getVitals } from "@/lib/api/clinic";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
@@ -13,11 +15,15 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Alert } from "@/components/ui/alert";
 import { ListRow } from "@/components/ui/list-row";
-import { FormField } from "@/components/ui/form-field";
+import { NoteEditor } from "@/components/notes/note-editor";
+import { NoteView } from "@/components/notes/note-view";
 import {
   cosignPrescriptionAction,
-  saveClinicalNoteAction,
+  deleteNoteTemplateAction,
   saveClinicalPrescriptionAction,
+  saveNoteDraftAction,
+  saveNoteTemplateAction,
+  signNoteAction,
 } from "../../../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
@@ -77,6 +83,7 @@ export default async function ClinicalNotePage(
       getAppointmentAllergies(clinicId, appointmentId),
       getPrescription(clinicId, appointmentId),
       getVitals(clinicId, appointmentId),
+      canEditNote ? listNoteTemplates(clinicId) : [],
     ]),
   );
   if (!clinical) {
@@ -90,15 +97,7 @@ export default async function ClinicalNotePage(
       </div>
     );
   }
-  const [note, allergies, prescriptionItems, vitals] = clinical;
-  const action = saveClinicalNoteAction.bind(
-    null,
-    locale,
-    clinicSlug,
-    clinicId,
-    appointmentId,
-    note !== null,
-  );
+  const [note, allergies, prescriptionItems, vitals, templates] = clinical;
   const prescriptionAction = saveClinicalPrescriptionAction.bind(
     null,
     locale,
@@ -117,7 +116,7 @@ export default async function ClinicalNotePage(
   const rows = Array.from({ length: PRESCRIPTION_ROWS }, (_, i) => prescriptionItems[i] ?? null);
 
   return (
-    <div className="max-w-2xl">
+    <div className="max-w-5xl">
       <PageHeader icon={NotebookPen} kicker="CareConnect" title={t("notesHeading")} />
 
       {notice && <AuditNotice kind={notice} />}
@@ -172,41 +171,24 @@ export default async function ClinicalNotePage(
 
       {allergyWarning}
 
-      <Card padding="lg" className="mt-6">
-        <div className="mb-4 flex items-center gap-2">
-          <NotebookPen aria-hidden className="size-4 text-primary-600" />
-          <b className="font-semibold text-text">{t("notesHeading")}</b>
-        </div>
-        <form action={action} className="flex flex-col gap-4">
-          {/* Read-only for those who may view but not edit. */}
-          <fieldset disabled={!canEditNote} className="contents">
-          <FormField label={t("notesLabel")}>
-            <textarea
-              name="notes"
-              required
-              defaultValue={note?.notes}
-              rows={6}
-              className={inputClasses}
-            />
-          </FormField>
-          <FormField label={t("diagnosisLabel")}>
-            <input
-              type="text"
-              name="diagnosis"
-              defaultValue={note?.diagnosis ?? ""}
-              className={inputClasses}
-            />
-          </FormField>
-          </fieldset>
-          {canEditNote && (
-          <SubmitButton
-            className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
-          >
-            {t("saveNote")}
-          </SubmitButton>
-          )}
-        </form>
-      </Card>
+      {canEditNote && !note?.signedAt ? (
+        <NoteEditor
+          initial={{
+            notes: note?.notes ?? "",
+            diagnosis: note?.diagnosis ?? "",
+            history: note?.history ?? { symptoms: [], onset: null, timing: [] },
+          }}
+          initialRevision={note?.revision ?? null}
+          canSign={PRACTITIONER_STAFF_ROLES.includes(staffCtx.role)}
+          templates={templates}
+          saveAction={saveNoteDraftAction.bind(null, locale, clinicId, appointmentId)}
+          signAction={signNoteAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
+          saveTemplateAction={saveNoteTemplateAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
+          deleteTemplateAction={deleteNoteTemplateAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
+        />
+      ) : (
+        <NoteView note={note} />
+      )}
 
       {note && (
         <Card padding="lg" className="mt-6">

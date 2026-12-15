@@ -303,9 +303,6 @@
     "noJuniorDoctors": "Invite an active junior doctor above before assigning patients.",
     "noAssignments": "No patients assigned yet.",
     "notesHeading": "Clinical notes",
-    "notesLabel": "Notes",
-    "diagnosisLabel": "Diagnosis",
-    "saveNote": "Save note",
     "prescriptionHeading": "Prescription",
     "drugNameLabel": "Drug",
     "dosageLabel": "Dosage",
@@ -606,6 +603,7 @@
         "medical_summary": "medical summary",
         "vitals": "vitals",
         "clinical_note": "clinical note",
+        "clinical_note_signature": "clinical note, signed",
         "prescription": "prescription",
         "prescription_cosign": "prescription",
         "patient_care": "care details",
@@ -1951,6 +1949,100 @@
       "expired": "This request has expired.",
       "cancelled": "The clinic cancelled this request.",
       "failed": "This payment didn't go through."
+    }
+  },
+  "visitNote": {
+    "historyHeading": "History of present illness",
+    "symptoms": "Symptoms",
+    "onset": "Onset",
+    "timing": "Timing",
+    "listSeparator": ", ",
+    "symptom": {
+      "headache": "Headache",
+      "dizziness": "Dizziness",
+      "blurred_vision": "Blurred vision",
+      "chest_pain": "Chest pain",
+      "breathlessness": "Breathlessness",
+      "tingling_feet": "Tingling feet",
+      "fever": "Fever",
+      "cough": "Cough",
+      "sore_throat": "Sore throat",
+      "abdominal_pain": "Stomach pain",
+      "vomiting": "Vomiting",
+      "diarrhoea": "Diarrhoea",
+      "fatigue": "Tiredness",
+      "joint_pain": "Joint pain",
+      "back_pain": "Back pain",
+      "rash": "Rash",
+      "itching": "Itching"
+    },
+    "onsetOption": {
+      "gradual": "Gradual onset",
+      "sudden": "Sudden onset"
+    },
+    "timingOption": {
+      "morning": "Morning",
+      "evening": "Evening",
+      "constant": "Constant",
+      "intermittent": "Intermittent"
+    },
+    "examination": "Physical examination",
+    "examinationPlaceholder": "Write findings and remarks…",
+    "diagnosis": "Diagnosis",
+    "draft": "Draft",
+    "nothingYet": "No note has been written for this visit.",
+    "signedBy": "Signed by {name} on {date}. It can't be changed.",
+    "signedAt": "Saved on {date}, before notes were signed. It can't be changed.",
+    "patientDraft": "The doctor hasn't finished the note for this visit yet.",
+    "status": {
+      "idle": "Saves by itself · visible to care team only",
+      "saving": "Saving…",
+      "saved": "Autosaved {time} · visible to care team only",
+      "failed": "Not saved. Trying again…",
+      "notSaved": "Not saved",
+      "unrecorded": "Your note is saved, but the change couldn't be added to the audit trail."
+    },
+    "stopped": {
+      "changed": "Someone else changed this note",
+      "signed": "This note has been signed",
+      "body": "Your latest changes weren't saved. Copy anything you need from below, then reload to see the note as it is now.",
+      "reload": "Reload"
+    },
+    "sign": {
+      "button": "Sign & save note",
+      "title": "Sign this note?",
+      "body": "Once signed, the note can't be changed, and the patient can see it. The prescription isn't affected.",
+      "confirm": "Sign note",
+      "done": "Note signed.",
+      "doctorsOnly": "A doctor signs the note."
+    },
+    "errors": {
+      "empty": "There's nothing in this note to sign yet.",
+      "notSaved": "The note couldn't be saved, so it isn't signed. Try again.",
+      "changed": "Someone else changed this note. Close this and reload the page before signing."
+    },
+    "templates": {
+      "open": "Templates",
+      "heading": "Note templates",
+      "prompt": "Shared with everyone in the practice who writes notes. Using one adds to your note and replaces nothing.",
+      "none": "No templates yet.",
+      "use": "Use",
+      "edit": "Edit",
+      "delete": "Delete",
+      "keep": "Keep",
+      "confirmDelete": "Delete it for the whole practice?",
+      "saveThis": "Save this note as a template",
+      "newHeading": "New template",
+      "editHeading": "Edit template",
+      "privacy": "Leave out anything about a particular patient.",
+      "name": "Template name",
+      "save": "Save template",
+      "saved": "Template saved.",
+      "deleted": "Template deleted.",
+      "empty": "Add some text, a diagnosis or a chip first.",
+      "nameNeeded": "Give the template a name.",
+      "duplicate": "The practice already has a template with this name.",
+      "gone": "This template has been deleted."
     }
   }
 }

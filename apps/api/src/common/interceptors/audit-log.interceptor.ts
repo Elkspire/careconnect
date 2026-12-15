@@ -103,7 +103,15 @@ export class AuditLogInterceptor implements NestInterceptor {
         // by now, so a change can't be refused — it fails all the same, but
         // says it was saved so nobody repeats it. The entry itself is logged.
         try {
-          await this.auditLogService.record(entry);
+          if (
+            !meta.oncePerMinutes ||
+            !(await this.auditLogService.recordedWithin(
+              entry,
+              meta.oncePerMinutes,
+            ))
+          ) {
+            await this.auditLogService.record(entry);
+          }
         } catch (err) {
           const error = err as Error;
           this.logger.error(

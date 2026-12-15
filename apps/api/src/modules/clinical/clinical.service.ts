@@ -6,12 +6,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import type {
-  CreateClinicalNoteInput,
-  SavePrescriptionInput,
-  UpdateClinicalNoteInput,
+import {
+  type CreateClinicalNoteInput,
+  isEmptyNote,
+  type SavePrescriptionInput,
+  type SignClinicalNoteInput,
+  type UpdateClinicalNoteInput,
 } from '@careconnect/validation';
 import {
+  PRACTITIONER_STAFF_ROLES,
   staffPermissions,
   type AppointmentSubjectType,
 } from '@careconnect/shared-types';
@@ -39,6 +42,18 @@ import {
 /** How much of a note the record's timeline shows; the rest is a click away. */
 const EXCERPT_LENGTH = 300;
 
+const noteSigned = () =>
+  new ConflictException({
+    code: 'note_signed',
+    message: 'This note is signed and can no longer be changed',
+  });
+
+const noteChanged = () =>
+  new ConflictException({
+    code: 'note_changed',
+    message: 'Someone else has changed this note; reload to see it',
+  });
+
 /**
  * Physically isolated: this is the only module that ever touches
  * clinical_notes. Who may read or write a note is decided in two layers:
@@ -61,6 +76,11 @@ const EXCERPT_LENGTH = 300;
  * owner. Until the owner co-signs, the patient doesn't see it — not in
  * their history, not in a share, not through RLS (0030) — while staff
  * see it marked as waiting.
+ *
+ * Signing: a note is a draft, saved as it's typed, until a doctor signs
+ * it. From then on it can't change (a trigger refuses too, 0057), and only
+ * then does the patient see it. The prescription has its own rule above:
+ * the patient gets it when it goes out, signed note or not.
  */
 @Injectable()
 export class ClinicalService {
@@ -190,9 +210,13 @@ export class ClinicalService {
         practitionerId: appointment.practitionerId,
         notes: input.notes,
         diagnosis: input.diagnosis,
+        history: input.history,
         createdBy: callerId,
       })
+      .onConflictDoNothing({ target: clinicalNotes.appointmentId })
       .returning();
+    // Someone else started it a moment ago: theirs stands.
+    if (!row) throw await this.whyNotDraft(input.appointmentId);
     return row;
   }
 
@@ -226,6 +250,9 @@ export class ClinicalService {
       prescribedByName: row.note.prescribedBy
         ? await this.staffName(clinicId, row.note.prescribedBy)
         : null,
+      signedByName: row.note.signedBy
+        ? await this.staffName(clinicId, row.note.signedBy)
+        : null,
     };
   }
 
@@ -249,46 +276,88 @@ export class ClinicalService {
     return row?.name ?? null;
   }
 
+  /** A draft, saved as it's typed. */
   async updateNote(
     callerId: string,
     clinicId: string,
     appointmentId: string,
-    input: UpdateClinicalNoteInput,
+    { revision, ...input }: UpdateClinicalNoteInput,
   ) {
-    const [existing] = await this.db
-      .select({
-        practitionerId: clinicalNotes.practitionerId,
-        patientId: clinicalNotes.patientId,
-        appointmentClinicId: appointments.clinicId,
-        familyMemberId: appointments.familyMemberId,
-      })
-      .from(clinicalNotes)
-      .innerJoin(appointments, eq(appointments.id, clinicalNotes.appointmentId))
-      .where(eq(clinicalNotes.appointmentId, appointmentId))
-      .limit(1);
-    if (!existing || existing.appointmentClinicId !== clinicId) {
-      throw new NotFoundException('Clinical note not found');
-    }
-    if (
-      existing.practitionerId !== callerId &&
-      !(await this.isBranchClinicianFor(
-        callerId,
-        clinicId,
-        existing.patientId,
-        existing.familyMemberId,
-      ))
-    ) {
-      throw new NotFoundException('Clinical note not found');
-    }
-
+    await this.getAuthorizedNote(callerId, clinicId, appointmentId);
     const [row] = await this.db
       .update(clinicalNotes)
-      .set(input)
-      .where(eq(clinicalNotes.appointmentId, appointmentId))
+      .set({ ...input, revision: sql`${clinicalNotes.revision} + 1` })
+      .where(this.draftAt(appointmentId, revision))
       .returning();
-    if (!row) {
-      throw new NotFoundException('Clinical note not found');
+    if (!row) throw await this.whyNotDraft(appointmentId);
+    return row;
+  }
+
+  /** The note if it's still a draft, and at this revision if one is given. */
+  private draftAt(appointmentId: string, revision?: number) {
+    return and(
+      eq(clinicalNotes.appointmentId, appointmentId),
+      isNull(clinicalNotes.signedAt),
+      revision === undefined ? undefined : eq(clinicalNotes.revision, revision),
+    );
+  }
+
+  private async whyNotDraft(appointmentId: string) {
+    const [note] = await this.db
+      .select({ signedAt: clinicalNotes.signedAt })
+      .from(clinicalNotes)
+      .where(eq(clinicalNotes.appointmentId, appointmentId))
+      .limit(1);
+    if (!note) return new NotFoundException('Clinical note not found');
+    return note.signedAt ? noteSigned() : noteChanged();
+  }
+
+  /**
+   * Signs the note as it stands at this revision: exactly what the doctor
+   * was looking at. Nurses write notes too, but a doctor signs them.
+   */
+  async signNote(
+    callerId: string,
+    clinicId: string,
+    appointmentId: string,
+    { revision }: SignClinicalNoteInput,
+  ) {
+    const { note } = await this.getAuthorizedNote(
+      callerId,
+      clinicId,
+      appointmentId,
+    );
+    const [staffRow] = await this.db
+      .select({ role: clinicStaff.role })
+      .from(clinicStaff)
+      .where(
+        and(
+          eq(clinicStaff.clinicId, clinicId),
+          eq(clinicStaff.userId, callerId),
+          eq(clinicStaff.status, 'active'),
+        ),
+      )
+      .limit(1);
+    if (!staffRow || !PRACTITIONER_STAFF_ROLES.includes(staffRow.role)) {
+      throw new ForbiddenException('Only a doctor can sign a note');
     }
+    if (note.signedAt) throw noteSigned();
+    if (note.revision !== revision) throw noteChanged();
+    if (isEmptyNote(note)) {
+      throw new ConflictException({
+        code: 'note_empty',
+        message: 'There is nothing in this note to sign',
+      });
+    }
+    const [row] = await this.db
+      .update(clinicalNotes)
+      .set({ signedAt: new Date(), signedBy: callerId })
+      .where(this.draftAt(appointmentId, revision))
+      .returning({
+        appointmentId: clinicalNotes.appointmentId,
+        signedAt: clinicalNotes.signedAt,
+      });
+    if (!row) throw await this.whyNotDraft(appointmentId);
     return row;
   }
 
@@ -300,7 +369,9 @@ export class ClinicalService {
    * practitionerId/junior-doctor membership): a patient has always been
    * allowed to see what's written about them, this is just the first
    * place that actually exposes it. clinical_notes itself never leaves
-   * this module — the route only returns the fields below.
+   * this module — the route only returns the fields below. A draft's text
+   * isn't among them: `notes` is null until it's signed, and the visit is
+   * left out altogether unless it has a prescription.
    *
    * `subject` narrows to one specific subject (self, or one family
    * member) — used by SharesModule to build a second-opinion share's
@@ -325,8 +396,10 @@ export class ClinicalService {
         noteId: clinicalNotes.id,
         prescriptionAwaitingCosign: clinicalNotes.prescriptionAwaitingCosign,
         appointmentId: clinicalNotes.appointmentId,
+        signedAt: clinicalNotes.signedAt,
         notes: clinicalNotes.notes,
         diagnosis: clinicalNotes.diagnosis,
+        history: clinicalNotes.history,
         createdAt: clinicalNotes.createdAt,
         subjectType: appointments.subjectType,
         familyMemberFullName: familyMembers.fullName,
@@ -377,10 +450,18 @@ export class ClinicalService {
       itemsByNoteId.set(item.clinicalNoteId, list);
     }
 
-    return visits.map(({ noteId, ...visit }) => ({
-      ...visit,
-      prescriptionItems: itemsByNoteId.get(noteId) ?? [],
-    }));
+    return visits
+      .map(({ noteId, signedAt, ...visit }) => ({
+        ...visit,
+        ...(!signedAt && { notes: null, diagnosis: null, history: null }),
+        prescriptionItems: itemsByNoteId.get(noteId) ?? [],
+      }))
+      .filter(
+        (v) =>
+          v.notes !== null ||
+          v.prescriptionAwaitingCosign ||
+          v.prescriptionItems.length > 0,
+      );
   }
 
   /**
@@ -432,6 +513,8 @@ export class ClinicalService {
         appointmentId: clinicalNotes.appointmentId,
         notes: clinicalNotes.notes,
         diagnosis: clinicalNotes.diagnosis,
+        history: clinicalNotes.history,
+        signedAt: clinicalNotes.signedAt,
         createdAt: clinicalNotes.createdAt,
         authorName: staffNameAt(clinicId, clinicalNotes.createdBy),
         prescribedByName: staffNameAt(clinicId, clinicalNotes.prescribedBy),
@@ -474,6 +557,8 @@ export class ClinicalService {
           r.notes.length > EXCERPT_LENGTH
             ? `${r.notes.slice(0, EXCERPT_LENGTH).trimEnd()}…`
             : r.notes,
+        history: r.history,
+        signed: r.signedAt !== null,
         authorName: r.authorName,
       })),
       prescriptions: rows.flatMap((r) => {
@@ -544,7 +629,7 @@ export class ClinicalService {
     return summary?.allergies ?? [];
   }
 
-  /** Shared by savePrescription/getPrescription: find the note + the same owner/junior-doctor check as everywhere else in this file. */
+  /** Shared by everything that acts on one note: find the note + the same owner/junior-doctor check as everywhere else in this file. */
   private async getAuthorizedNote(
     callerId: string,
     clinicId: string,

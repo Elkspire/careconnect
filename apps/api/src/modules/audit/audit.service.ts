@@ -72,6 +72,25 @@ export class AuditLogService {
     await this.recordMany([entry]);
   }
 
+  /** Whether this person's same change to the same thing is on record from the last few minutes. */
+  async recordedWithin(entry: AuditEntry, minutes: number): Promise<boolean> {
+    if (!entry.resourceId) return false;
+    const [row] = await this.db
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.actorUserId, entry.actorUserId),
+          eq(auditLog.action, entry.action),
+          eq(auditLog.resourceType, entry.resourceType),
+          eq(auditLog.resourceId, entry.resourceId),
+          gte(auditLog.createdAt, new Date(Date.now() - minutes * 60_000)),
+        ),
+      )
+      .limit(1);
+    return !!row;
+  }
+
   /** Several entries in one insert: one event seen from each of a user's branches. */
   async recordMany(entries: AuditEntry[]): Promise<void> {
     if (entries.length === 0) return;

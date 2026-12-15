@@ -1,7 +1,9 @@
 import type {
   CreateClinicalNoteInput,
+  NoteTemplateInput,
   PrescriptionItemInput,
   UpdateClinicalNoteInput,
+  VisitHistory,
 } from "@careconnect/validation";
 import { savedEitherWay } from "./audit";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
@@ -13,6 +15,14 @@ export interface ClinicalNote {
   practitionerId: string;
   notes: string;
   diagnosis: string | null;
+  /** History of present illness, as picked. */
+  history: VisitHistory;
+  /** Goes up with each change; a change names the one it's changing. */
+  revision: number;
+  /** Null while it's a draft. A signed note can't be changed. */
+  signedAt: string | null;
+  /** Null on a signed note from before signing, or if their account is gone. */
+  signedByName?: string | null;
   /** Who saved the current prescription, and their name at this branch. */
   prescribedBy: string | null;
   prescribedByName?: string | null;
@@ -55,6 +65,52 @@ export async function updateClinicalNote(
   return parseJsonOrThrow(res, "Update clinical note");
 }
 
+/** Signs the note as it stands at this revision; it can't change after. */
+export async function signClinicalNote(
+  clinicId: string,
+  appointmentId: string,
+  revision: number,
+): Promise<{ signedAt: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/${appointmentId}/sign`, {
+    method: "POST",
+    body: JSON.stringify({ revision }),
+  });
+  return parseJsonOrThrow(res, "Sign clinical note");
+}
+
+/** A ready-made note, shared across the practice. */
+export interface NoteTemplate {
+  id: string;
+  name: string;
+  notes: string;
+  diagnosis: string | null;
+  history: VisitHistory;
+  /** Theirs, or they own the practice. */
+  canEdit: boolean;
+}
+
+export async function listNoteTemplates(clinicId: string): Promise<NoteTemplate[]> {
+  return parseJsonOrThrow(await authedFetch(`/clinics/${clinicId}/note-templates`), "List note templates");
+}
+
+/** Adds a template, or changes the one with this id. */
+export async function saveNoteTemplate(
+  clinicId: string,
+  templateId: string | undefined,
+  input: NoteTemplateInput,
+): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/note-templates${templateId ? `/${templateId}` : ""}`, {
+    method: templateId ? "PUT" : "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save note template");
+}
+
+export async function deleteNoteTemplate(clinicId: string, templateId: string): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/note-templates/${templateId}`, { method: "DELETE" });
+  await parseJsonOrThrow(res, "Delete note template");
+}
+
 export interface PrescriptionItem {
   drugName: string;
   dosage: string | null;
@@ -65,8 +121,10 @@ export interface PrescriptionItem {
 
 export interface MyClinicalHistoryEntry {
   appointmentId: string;
-  notes: string;
+  /** Null, like the diagnosis and history, until the doctor signs the note. */
+  notes: string | null;
   diagnosis: string | null;
+  history: VisitHistory | null;
   createdAt: string;
   subjectType: string;
   familyMemberFullName: string | null;

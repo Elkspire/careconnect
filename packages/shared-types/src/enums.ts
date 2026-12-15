@@ -369,3 +369,29 @@ export const MEDICATION_TIMING = [
   "bedtime",
 ] as const;
 export type MedicationTiming = (typeof MEDICATION_TIMING)[number];
+
+/** A visit note's "History of present illness" chips (0057). */
+export const VISIT_SYMPTOM = [
+  "headache",
+  "dizziness",
+  "blurred_vision",
+  "chest_pain",
+  "breathlessness",
+  "tingling_feet",
+  "fever",
+  "cough",
+  "sore_throat",
+  "abdominal_pain",
+  "vomiting",
+  "diarrhoea",
+  "fatigue",
+  "joint_pain",
+  "back_pain",
+  "rash",
+  "itching",
+] as const;
+export type VisitSymptom = (typeof VISIT_SYMPTOM)[number];
+export const SYMPTOM_ONSET = ["gradual", "sudden"] as const;
+export type SymptomOnset = (typeof SYMPTOM_ONSET)[number];
+export const SYMPTOM_TIMING = ["morning", "evening", "constant", "intermittent"] as const;
+export type SymptomTiming = (typeof SYMPTOM_TIMING)[number];

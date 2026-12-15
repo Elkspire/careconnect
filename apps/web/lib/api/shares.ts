@@ -1,4 +1,4 @@
-import type { CreateShareInput } from "@careconnect/validation";
+import type { CreateShareInput, VisitHistory } from "@careconnect/validation";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import { apiFetch } from "./config";
 
@@ -27,8 +27,10 @@ export interface SharedPrescriptionItem {
 
 export interface SharedVisit {
   appointmentId: string;
-  notes: string;
+  /** Null, like the diagnosis and history, until the doctor signs the note. */
+  notes: string | null;
   diagnosis: string | null;
+  history: VisitHistory | null;
   createdAt: string;
   subjectType: string;
   familyMemberFullName: string | null;

@@ -2,6 +2,7 @@ import { FolderHeart, Share2, Upload } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { listVaultRecords, type VaultRecord } from "@/lib/api/vault";
 import { listFamilyMembers, type FamilyMember } from "@/lib/api/patients";
+import { historyText } from "@/lib/visit-history";
 import { listMyClinicalHistory, type MyClinicalHistoryEntry } from "@/lib/api/clinical";
 import {
   getFamilyMemberMedicalSummary,
@@ -146,9 +147,11 @@ function MedicalSummaryCard({
 function HistorySection({
   entries,
   t,
+  tn,
   locale,
 }: {
   entries: MyClinicalHistoryEntry[];
+  tn: Awaited<ReturnType<typeof getTranslations<"visitNote">>>;
   t: Awaited<ReturnType<typeof getTranslations<"vault">>>;
   locale: string;
 }) {
@@ -175,7 +178,9 @@ function HistorySection({
                 ? ` · ${entry.familyMemberFullName}`
                 : ""}
             </p>
-            {entry.notes && <p>{entry.notes}</p>}
+            {entry.notes === null && <p className="text-sm text-text-muted">{tn("patientDraft")}</p>}
+            {historyText(tn, entry.history) && <p>{historyText(tn, entry.history)}</p>}
+            {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
             {entry.prescriptionAwaitingCosign && (
               <p className="mt-2 text-sm text-text-muted">{t("prescriptionAwaitingCosign")}</p>
             )}
@@ -376,8 +381,9 @@ function ShareSection({
 export default async function VaultPage(props: PageProps<"/[locale]/patient/vault">) {
   const { locale } = await props.params;
   const notice = auditNoticeFrom((await props.searchParams).audit);
-  const [t, records, familyMembers, myMedicalSummary, history, shares] = await Promise.all([
+  const [t, tn, records, familyMembers, myMedicalSummary, history, shares] = await Promise.all([
     getTranslations("vault"),
+    getTranslations("visitNote"),
     listVaultRecords(),
     listFamilyMembers(),
     getMyMedicalSummary(),
@@ -518,7 +524,7 @@ export default async function VaultPage(props: PageProps<"/[locale]/patient/vaul
         </div>
       </Card>
 
-      {history.length > 0 && <HistorySection entries={history} t={t} locale={locale} />}
+      {history.length > 0 && <HistorySection entries={history} t={t} tn={tn} locale={locale} />}
 
       <ShareSection
         shares={shares}

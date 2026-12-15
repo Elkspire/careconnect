@@ -17,6 +17,11 @@ export interface AuditMeta {
    * a view, which returns nothing unrecorded.
    */
   alwaysReturn?: string[];
+  /**
+   * For a change that saves itself as someone types: one entry per person
+   * and resource in this many minutes, not one per save.
+   */
+  oncePerMinutes?: number;
 }
 
 /** Marks a route for AuditLogInterceptor — see modules/clinic, clinical and vault. */
@@ -25,10 +30,12 @@ export const Audit = (
   resourceType: string,
   actorRole?: string,
   alwaysReturn?: string[],
+  oncePerMinutes?: number,
 ) =>
   SetMetadata(AUDIT_KEY, {
     action,
     resourceType,
     actorRole,
     alwaysReturn,
+    oncePerMinutes,
   } satisfies AuditMeta);
