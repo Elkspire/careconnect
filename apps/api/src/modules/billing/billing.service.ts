@@ -19,7 +19,18 @@ import type {
   SettleInvoiceInput,
   UpdateInvoiceInput,
 } from '@careconnect/validation';
-import { and, asc, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
@@ -32,6 +43,7 @@ import {
   insuranceClaims,
   invoiceItems,
   invoicePayments,
+  invoiceRefunds,
   invoices,
   patients,
   payerCoverRules,
@@ -132,6 +144,16 @@ const visitTypeOfAppointment = and(
   eq(practiceVisitTypes.practitionerClinicId, practitionerClinic.id),
   eq(practiceVisitTypes.visitType, appointments.visitType),
 );
+
+/** What's already been given back of a payment. */
+const refundedOfPayment =
+  sql<number>`(select coalesce(sum(${invoiceRefunds.amount}), 0)
+  from ${invoiceRefunds} where ${invoiceRefunds.paymentId} = ${invoicePayments.id})`.mapWith(
+    Number,
+  );
+
+/** How far back the desk is shown cancelled visits that were paid for. */
+const REFUND_DAYS = 90;
 
 @Injectable()
 export class BillingService {
@@ -421,7 +443,44 @@ export class BillingService {
           Number(a.visitStage === 'billing'),
       );
 
-    const paidToday = await this.db
+    const payments = (which: SQL | undefined) =>
+      this.paymentsTaken(and(eq(invoices.clinicId, clinicId), which));
+    const [paidToday, toRefund] = await Promise.all([
+      payments(
+        and(
+          gte(invoicePayments.receivedAt, dayStart),
+          lt(invoicePayments.receivedAt, dayEnd),
+        ),
+      ),
+      // Paid in advance, then cancelled: the practice owes it back.
+      payments(
+        and(
+          eq(appointments.status, 'cancelled'),
+          gte(
+            invoicePayments.receivedAt,
+            new Date(dayStart.getTime() - REFUND_DAYS * DAY_MS),
+          ),
+          sql`${invoicePayments.amount} > ${refundedOfPayment}`,
+        ),
+      ),
+    ]);
+
+    return {
+      /** Closed for the day: no more payments unless the owner reopens it. */
+      dayClosed: await isDayClosed(
+        this.db,
+        clinicId,
+        toClinicDateString(new Date()),
+      ),
+      toCollect,
+      paidToday,
+      toRefund,
+    };
+  }
+
+  /** Payments with whose visit each was for, newest first. */
+  private async paymentsTaken(which: SQL | undefined) {
+    const rows = await this.db
       .select({
         paymentId: invoicePayments.id,
         receiptNumber: invoicePayments.number,
@@ -429,6 +488,7 @@ export class BillingService {
         amount: invoicePayments.amount,
         method: invoicePayments.method,
         receivedAt: invoicePayments.receivedAt,
+        refunded: refundedOfPayment,
         ...visitColumns,
       })
       .from(invoicePayments)
@@ -450,28 +510,12 @@ export class BillingService {
         familyMembers,
         eq(familyMembers.id, appointments.familyMemberId),
       )
-      .where(
-        and(
-          eq(invoices.clinicId, clinicId),
-          gte(invoicePayments.receivedAt, dayStart),
-          lt(invoicePayments.receivedAt, dayEnd),
-        ),
-      )
+      .where(which)
       .orderBy(desc(invoicePayments.receivedAt));
-
-    return {
-      /** Closed for the day: no more payments unless the owner reopens it. */
-      dayClosed: await isDayClosed(
-        this.db,
-        clinicId,
-        toClinicDateString(new Date()),
-      ),
-      toCollect,
-      paidToday: paidToday.map(({ tokenPrefix, ...p }) => ({
-        ...p,
-        token: formatVisitToken(tokenPrefix, p.tokenNumber),
-      })),
-    };
+    return rows.map(({ tokenPrefix, ...p }) => ({
+      ...p,
+      token: formatVisitToken(tokenPrefix, p.tokenNumber),
+    }));
   }
 
   /**
@@ -743,7 +787,7 @@ export class BillingService {
       .limit(1);
     if (!head) throw notFound();
 
-    const [items, payments] = await Promise.all([
+    const [items, payments, refunds] = await Promise.all([
       this.db
         .select({
           id: invoiceItems.id,
@@ -769,6 +813,19 @@ export class BillingService {
         .from(invoicePayments)
         .where(eq(invoicePayments.invoiceId, invoiceId))
         .orderBy(asc(invoicePayments.receivedAt)),
+      this.db
+        .select({
+          id: invoiceRefunds.id,
+          paymentId: invoiceRefunds.paymentId,
+          number: invoiceRefunds.number,
+          amount: invoiceRefunds.amount,
+          method: invoiceRefunds.method,
+          reference: invoiceRefunds.reference,
+          refundedAt: invoiceRefunds.refundedAt,
+        })
+        .from(invoiceRefunds)
+        .where(eq(invoiceRefunds.invoiceId, invoiceId))
+        .orderBy(asc(invoiceRefunds.refundedAt)),
     ]);
     await this.expireStaleRequests(this.db, invoiceId);
     const [[pendingRequest], [claim]] = await Promise.all([
@@ -837,6 +894,8 @@ export class BillingService {
         cover: percentOf(i.price, i.coverPercent),
       })),
       payments,
+      /** Given back since; `totals` stays as it was paid. */
+      refunds,
       /** A JazzCash / Easypaisa request waiting on the patient. */
       pendingRequest: pendingRequest
         ? {

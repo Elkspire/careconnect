@@ -144,6 +144,18 @@ export function DayCloseScreen({
               <dt className="text-base font-bold">{t("total")}</dt>
               <dd className="text-lg font-bold">{rs(day.collected)}</dd>
             </div>
+            {day.refunded > 0 && (
+              <>
+                <div className={`${row} pt-2`}>
+                  <dt>{t("refunded")}</dt>
+                  <dd className="font-semibold">− {rs(day.refunded)}</dd>
+                </div>
+                <div className={`${row} pt-2`}>
+                  <dt className="font-bold">{t("net")}</dt>
+                  <dd className="font-bold">{rs(day.collected - day.refunded)}</dd>
+                </div>
+              </>
+            )}
           </dl>
           {day.claimed > 0 && (
             <p className="rounded-md bg-surface-muted px-3 py-2 text-sm text-text-muted">
@@ -165,6 +177,12 @@ export function DayCloseScreen({
               <dt>{t("cashPayments")}</dt>
               <dd className="font-semibold">{rs(day.cashPayments)}</dd>
             </div>
+            {day.cashRefunds > 0 && (
+              <div className={row}>
+                <dt>{t("cashRefunds")}</dt>
+                <dd className="font-semibold">− {rs(day.cashRefunds)}</dd>
+              </div>
+            )}
             <div className={`${row} border-t border-border pt-2`}>
               <dt className="text-base font-bold">{t("expected")}</dt>
               <dd className="text-lg font-bold" data-testid="expected">

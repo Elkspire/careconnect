@@ -1,6 +1,6 @@
 "use client";
 
-import { Printer, Receipt } from "lucide-react";
+import { Printer, Receipt, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition } from "react";
 import { Link, useRouter } from "@/i18n/navigation";
@@ -9,14 +9,17 @@ import type {
   BillingDesk,
   DiscountPreset,
   Invoice,
+  PaidTodayRow,
   PaymentRequestState,
 } from "@/lib/api/billing";
 import type { FormResult } from "@/lib/form-result";
 import { formatFee } from "@/lib/format-fee";
+import { formatClinicDay } from "@/lib/format-time";
 import type { SettleActionResult } from "@/app/[locale]/(clinic)/billing-actions";
 import { Badge } from "@/components/ui/badge";
 import { InvoicePanel, type InvoiceActions } from "./invoice-panel";
 import { ReceiptDialog } from "./receipt";
+import { RefundDialog, refundable } from "./refund-dialog";
 
 const card = "flex flex-col gap-2 rounded-xl border border-border bg-surface p-4";
 /** How often the desk asks after a wallet request. Realtime usually beats it. */
@@ -37,6 +40,7 @@ export function BillingScreen({
   loadInvoice,
   checkRequest,
   sendReceipt,
+  refund,
 }: {
   desk: BillingDesk;
   selectedId: string | null;
@@ -48,12 +52,14 @@ export function BillingScreen({
   loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
   checkRequest: (requestId: string) => Promise<PaymentRequestState | null>;
   sendReceipt: (invoiceId: string, paymentId: string) => Promise<FormResult>;
+  refund: (invoiceId: string, paymentId: string, formData: FormData) => Promise<FormResult>;
 }) {
   const t = useTranslations("billing.desk");
   const tMethod = useTranslations("billing.methods");
   const locale = useLocale();
   const rs = (n: number) => formatFee(n, locale);
   const [receipt, setReceipt] = useState<{ invoice: Invoice; paymentId: string | null } | null>(null);
+  const [refunding, setRefunding] = useState<PaidTodayRow | null>(null);
   const [loading, startLoading] = useTransition();
   const router = useRouter();
 
@@ -156,6 +162,32 @@ export function BillingScreen({
           )}
         </section>
 
+        {desk.toRefund.length > 0 && (
+          <section aria-labelledby="to-refund" className={card}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="to-refund" className="text-base font-bold text-text">
+                {t("toRefund")}
+              </h2>
+              <Badge tone="orange">{desk.toRefund.length}</Badge>
+            </div>
+            <p className="text-xs text-text-muted">{t("toRefundHint")}</p>
+            <ul>
+              {desk.toRefund.map((p) => (
+                <li key={p.paymentId} className="flex items-center gap-2 border-b border-border py-1.5 last:border-0">
+                  <span className="min-w-0 flex-1">
+                    <b dir="auto" className="block truncate text-sm rtl:text-right">
+                      {p.patientFullName}
+                    </b>
+                    <span className="block text-xs text-text-muted">{formatClinicDay(p.receivedAt, locale)}</span>
+                  </span>
+                  <b className="shrink-0 text-sm">{rs(refundable(p))}</b>
+                  <RefundButton payment={p} disabled={desk.dayClosed} onClick={() => setRefunding(p)} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section aria-labelledby="paid-today" className={card} aria-busy={loading}>
           <div className="flex items-center justify-between gap-2">
             <h2 id="paid-today" className="text-base font-bold text-text">
@@ -176,7 +208,16 @@ export function BillingScreen({
                     {p.patientFullName}
                   </span>
                   <Badge tone="gray">{tMethod(p.method)}</Badge>
-                  <b className="shrink-0 text-sm">{rs(p.amount)}</b>
+                  <span className="shrink-0 text-end text-sm">
+                    <b className="block">{rs(p.amount)}</b>
+                    {p.refunded > 0 && (
+                      <span className="block text-xs text-danger-fg">{t("refunded", { amount: rs(p.refunded) })}</span>
+                    )}
+                  </span>
+                  {/* One that's cancelled is under To refund. */}
+                  {p.status === "completed" && refundable(p) > 0 && (
+                    <RefundButton payment={p} disabled={desk.dayClosed} onClick={() => setRefunding(p)} />
+                  )}
                   <button
                     type="button"
                     onClick={() => reprint(p.invoiceId, p.paymentId)}
@@ -215,6 +256,38 @@ export function BillingScreen({
         send={sendReceipt}
         onClose={() => setReceipt(null)}
       />
+      {refunding && (
+        <RefundDialog
+          key={refunding.paymentId}
+          payment={refunding}
+          refund={refund}
+          onClose={() => setRefunding(null)}
+        />
+      )}
     </div>
+  );
+}
+
+function RefundButton({
+  payment,
+  disabled,
+  onClick,
+}: {
+  payment: PaidTodayRow;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const t = useTranslations("billing.desk");
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      aria-label={t("refundTo", { name: payment.patientFullName })}
+      title={t("refundTo", { name: payment.patientFullName })}
+      className="tap-target grid size-9 shrink-0 place-items-center rounded-md text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-50"
+    >
+      <Undo2 aria-hidden className="size-4" />
+    </button>
   );
 }

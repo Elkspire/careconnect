@@ -4,6 +4,7 @@ import {
   claimLines,
   countedCashLines,
   paymentLines,
+  refundLines,
   visitLines,
 } from './ledger-postings';
 
@@ -47,6 +48,20 @@ describe('what billing writes in the ledger', () => {
     expect(balances(advance, visitLines(small, 'self_pay', 0)).patients).toBe(
       -200,
     );
+  });
+
+  it('gives back an advance, or takes a finished visit’s refund off income', () => {
+    expect(
+      balances(paymentLines('cash', 500), refundLines('cash', 500, false)),
+    ).toEqual({});
+    const visit = invoiceTotals([{ price: 500, coverPercent: 0 }], 0, 500);
+    expect(
+      balances(
+        paymentLines('card', 500),
+        visitLines(visit, 'self_pay', 0),
+        refundLines('cash', 200, true),
+      ),
+    ).toEqual({ card: 500, cash: -200, refunds: 200, service_income: -500 });
   });
 
   it('puts the patient’s share on the payer when it’s billed to them', () => {

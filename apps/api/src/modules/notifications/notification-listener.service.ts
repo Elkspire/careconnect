@@ -517,6 +517,7 @@ export class NotificationListenerService {
                 { timeZone: 'Asia/Karachi', dateStyle: 'medium' },
               ),
               collected: String(day.collected),
+              refunded: String(day.refunded),
               expected: String(day.expectedCash),
               counted: String(day.countedCash),
               difference: String(day.countedCash - day.expectedCash),

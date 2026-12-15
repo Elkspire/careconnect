@@ -815,8 +815,10 @@ describe('Billing (e2e)', () => {
       date: string;
       openingFloat: number;
       cashPayments: number;
+      cashRefunds: number;
       expectedCash: number;
       collected: number;
+      refunded: number;
       byMethod: Record<string, number>;
       close: {
         countedCash: number;
@@ -1229,6 +1231,112 @@ describe('Billing (e2e)', () => {
       // Nobody owes anything: each was paid, or billed to the payer.
       expect(grew('visit', 'patients') + grew('payment', 'patients')).toBe(0);
       expect(grew('day_close', 'cash')).toBe(-7);
+    });
+
+    it('refunds a cancelled advance from the drawer, and no more than was paid', async () => {
+      const refund = (invoice: Invoice, body: object) =>
+        call(
+          'post',
+          `/invoices/${invoice.id}/payments/${invoice.payments[0]!.id}/refund`,
+        ).send({ reason: 'Visit cancelled', ...body });
+      const code = (expected: string) => (res: { body: object }) =>
+        expect(res.body).toMatchObject({ code: expected });
+      const toRefund = async () =>
+        (
+          (await call('get', '/billing/desk').expect(200)).body as {
+            toRefund: Array<{ invoiceId: string; refunded: number }>;
+          }
+        ).toRefund;
+
+      const id = await checkedIn({ collectPayment: 'advance' });
+      const { id: invoiceId } = await open(id);
+      await call('post', `/invoices/${invoiceId}/settle`)
+        .send({ amount: 1500, method: 'cash' })
+        .expect(200);
+      const invoice = await open(id);
+      const before = await day();
+      const books = await ledgerBalances(t.db, organisationId);
+
+      await refund(invoice, { amount: 1500, method: 'cash' })
+        .expect(409)
+        .expect(code('visit_open'));
+      await t.db
+        .update(appointments)
+        .set({ status: 'cancelled' })
+        .where(eq(appointments.id, id));
+      expect((await toRefund()).map((p) => p.invoiceId)).toContain(invoiceId);
+      await refund(invoice, { amount: 1501, method: 'cash' })
+        .expect(409)
+        .expect(code('over_refund'));
+      await refund(invoice, { amount: 1500, method: 'card' })
+        .expect(409)
+        .expect(code('refund_method'));
+      await refund(invoice, {
+        amount: 1500,
+        method: 'cash',
+        reason: ' ',
+      }).expect(400);
+
+      await refund(invoice, { amount: 500, method: 'cash' }).expect(201);
+      expect(
+        (await toRefund()).find((p) => p.invoiceId === invoiceId),
+      ).toMatchObject({ refunded: 500 });
+      // Two desks at once: only one can give back the rest.
+      const both = await Promise.all([
+        refund(invoice, { amount: 1000, method: 'cash' }),
+        refund(invoice, { amount: 1000, method: 'cash' }),
+      ]);
+      expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+      expect((await toRefund()).map((p) => p.invoiceId)).not.toContain(
+        invoiceId,
+      );
+
+      const after = await day();
+      expect(after.collected).toBe(before.collected);
+      expect(after.refunded - before.refunded).toBe(1500);
+      expect(after.expectedCash).toBe(before.expectedCash - 1500);
+      const now = await ledgerBalances(t.db, organisationId);
+      expect(now.cash! - books.cash!).toBe(-1500);
+      expect(now.patients! - books.patients!).toBe(1500);
+    });
+
+    it('takes a finished visit’s refund off income, and not once the day is closed', async () => {
+      const id = await checkedIn();
+      await toBilling(id);
+      const { id: invoiceId } = await open(id);
+      await call('post', `/invoices/${invoiceId}/settle`)
+        .send({ amount: 1500, method: 'card' })
+        .expect(200);
+      const { payments } = await open(id);
+      const refund = (amount: number) =>
+        call(
+          'post',
+          `/invoices/${invoiceId}/payments/${payments[0]!.id}/refund`,
+        ).send({
+          amount,
+          method: 'card',
+          reason: 'Goodwill',
+          reference: 'V12',
+        });
+      const before = await ledgerBalances(t.db, organisationId);
+      const { expectedCash } = await day();
+      await refund(400).expect(201);
+      const after = await ledgerBalances(t.db, organisationId);
+      expect(after.card! - before.card!).toBe(-400);
+      expect((after.refunds ?? 0) - (before.refunds ?? 0)).toBe(400);
+      // By card, so the drawer is as it was.
+      expect((await day()).expectedCash).toBe(expectedCash);
+
+      await closeDay({
+        date: today(),
+        expectedCash,
+        countedCash: expectedCash,
+      }).expect(201);
+      await refund(100)
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'day_closed' }),
+        );
     });
 
     it('can’t be edited once closed, even in the database', async () => {

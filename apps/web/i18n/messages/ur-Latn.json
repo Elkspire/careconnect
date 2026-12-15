@@ -1772,7 +1772,11 @@
       "requests_waiting": "Wallet ki ek adaigi mareez ke jawab ki muntazir hai. Pehle use mukammal hone dein ya mansookh karein.",
       "day_not_closed": "Yeh din band nahin hai.",
       "no_email": "Is mareez ka koi email darj nahin.",
-      "receipt_not_sent": "Receipt nahin bheji ja saki. Dobara koshish karein, ya print karein."
+      "receipt_not_sent": "Receipt nahin bheji ja saki. Dobara koshish karein, ya print karein.",
+      "visit_open": "Refund se pehle visit mukammal ya cancel karein.",
+      "refund_method": "Refund usi tareeqe se karein jis se adaigi hui thi, ya cash mein.",
+      "over_refund": "Yeh is adaigi ki baqi raqam se zyada hai.",
+      "drawer_short": "Drawer mein itna cash nahin hai. Opening float check karein, ya kisi aur tareeqe se refund karein."
     },
     "desk": {
       "heading": "Billing",
@@ -1781,6 +1785,10 @@
       "nobody": "Koi adaigi ka muntazir nahin. Doctor ke farigh karne par, ya peshgi adaigi par check-in ke waqt, mareez yahan aate hain.",
       "advance": "peshgi adaigi",
       "paidToday": "Aaj ki adaigiyan",
+      "toRefund": "Refund karna hai",
+      "toRefundHint": "Advance ke baad cancel hue.",
+      "refundTo": "{name} ko refund karein",
+      "refunded": "{amount} refund hue",
       "noneYet": "Aaj abhi koi adaigi nahin.",
       "reprint": "{name} ki raseed dobara print karein",
       "pick": "Bill kholne ke liye mareez chunein.",
@@ -1845,6 +1853,7 @@
       "covered": "{payer} covers",
       "paidBefore": "Paid before",
       "paidLater": "Paid later",
+      "refunded": "Refund",
       "paidWith": "PAID ({method})",
       "nothingToPay": "NOTHING TO PAY",
       "change": "Change",
@@ -1955,6 +1964,20 @@
         "paid": "Ada shuda"
       }
     },
+    "refund": {
+      "title": "{name} ko refund",
+      "paid": "{method} se {amount} ada hue, receipt {receipt}.",
+      "amount": "Raqam (zyada se zyada {max})",
+      "method": "Wapsi ka tareeqa",
+      "cashHint": "Drawer se cash de dein. Expected cash utna hi kam ho jaayega.",
+      "otherHint": "Pehle khud {method} mein raqam wapas karein. Yahan sirf record hota hai.",
+      "reference": "Reference (optional)",
+      "reason": "Wajah",
+      "reasonPlaceholder": "Maslan visit cancel ho gaya",
+      "submit": "Refund record karein",
+      "invalid": "Raqam aur wajah check karein.",
+      "done": "Refund record ho gaya."
+    },
     "dayClose": {
       "heading": "Day close",
       "noAccess": "Day close adaigi lene wale staff ke liye hai.",
@@ -1977,6 +2000,9 @@
       "drawer": "Cash daraaz",
       "openingFloat": "Ibtidai naqd",
       "cashPayments": "Naqd adaigiyan",
+      "refunded": "Refund",
+      "net": "Refund nikaal kar wusooli",
+      "cashRefunds": "Cash refund",
       "expected": "Mutawaqqa naqd",
       "counted": "Gina hua naqd",
       "countedHint": "Daraaz ka saara naqd ginein, ibtidai naqd samet.",

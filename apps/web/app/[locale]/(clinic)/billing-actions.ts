@@ -9,6 +9,7 @@ import {
   discountPresetSchema,
   payerCoverRulesSchema,
   paymentRequestSchema,
+  refundPaymentSchema,
   settleInvoiceSchema,
   updateClaimSchema,
   updateInvoiceSchema,
@@ -27,6 +28,7 @@ import {
   getInvoice,
   getPaymentRequest,
   removeInvoiceItem,
+  refundPayment,
   reopenDay,
   requestWalletPayment,
   saveBillingDetails,
@@ -60,6 +62,10 @@ const KNOWN_CODES = [
   "day_not_closed",
   "no_email",
   "receipt_not_sent",
+  "visit_open",
+  "refund_method",
+  "over_refund",
+  "drawer_short",
 ] as const;
 
 async function failure(err: unknown): Promise<FormResult> {
@@ -289,6 +295,28 @@ export async function sendReceiptAction(clinicId: string, invoiceId: string, pay
   } catch (err) {
     return failure(err);
   }
+}
+
+/** Records money given back; the desk hands it over itself. */
+export async function refundPaymentAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("billing.refund");
+  const parsed = refundPaymentSchema.safeParse({
+    amount: formData.get("amount"),
+    method: formData.get("refundMethod"),
+    reason: formData.get("reason"),
+    reference: formData.get("reference") || undefined,
+  });
+  if (!parsed.success) return { status: "error", message: t("invalid") };
+  const result = await run(() => refundPayment(clinicId, invoiceId, paymentId, parsed.data), t("done"));
+  revalidateDesk(locale, clinicSlug);
+  return result;
 }
 
 // ---- wallets: a request to the patient's phone ----

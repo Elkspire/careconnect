@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   CLAIM_STATUS,
   PATIENT_PAYER,
+  PAYMENT_METHOD,
   SERVICE_CATEGORY,
   SETTLE_METHOD,
   WALLET_METHOD,
@@ -182,6 +183,17 @@ export const closeDaySchema = z.object({
   note: z.string().trim().max(500).optional(),
 });
 export type CloseDayInput = z.infer<typeof closeDaySchema>;
+
+/** Giving back all or part of one payment. */
+export const refundPaymentSchema = z.object({
+  amount: rupees.refine((n) => n > 0, "More than 0"),
+  /** The way it was paid, or cash. */
+  method: z.enum(PAYMENT_METHOD),
+  reason: z.string().trim().min(1).max(200),
+  /** The card machine's or the wallet's reference for it. */
+  reference: z.string().trim().min(1).max(40).optional(),
+});
+export type RefundPaymentInput = z.infer<typeof refundPaymentSchema>;
 
 export const reopenDaySchema = z.object({ date: businessDateSchema });
 export type ReopenDayInput = z.infer<typeof reopenDaySchema>;

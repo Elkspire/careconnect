@@ -686,6 +686,7 @@ where t.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
       when 'claim' then exists (select 1 from public.insurance_claim_events e where e.id = t.source_id)
       when 'day_close' then exists (select 1 from public.day_closes d where d.id = t.source_id)
       when 'day_reopen' then exists (select 1 from public.day_closes d where d.id = t.source_id)
+      when 'refund' then exists (select 1 from public.invoice_refunds r where r.id = t.source_id)
       else true
     end
   );

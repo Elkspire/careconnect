@@ -7,6 +7,7 @@ import {
   discountPresetSchema,
   payerCoverRulesSchema,
   paymentRequestSchema,
+  refundPaymentSchema,
   reopenDaySchema,
   sandboxApproveSchema,
   settleInvoiceSchema,
@@ -30,4 +31,5 @@ export class DayCloseQueryDto extends createZodDto(
   z.object({ date: businessDateSchema.optional() }),
 ) {}
 export class CloseDayDto extends createZodDto(closeDaySchema) {}
+export class RefundPaymentDto extends createZodDto(refundPaymentSchema) {}
 export class ReopenDayDto extends createZodDto(reopenDaySchema) {}

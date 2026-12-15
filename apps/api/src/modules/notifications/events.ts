@@ -136,6 +136,7 @@ export class DayClosedEvent {
       /** YYYY-MM-DD, in Pakistan. */
       date: string;
       collected: number;
+      refunded: number;
       expectedCash: number;
       countedCash: number;
       note: string | null;
