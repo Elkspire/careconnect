@@ -32,6 +32,8 @@ The lines are worked out in `apps/api/src/modules/billing/ledger-postings.ts`.
 | --- | --- | --- |
 | `payment` | `cash`, `jazzcash`, `easypaisa` or `card` | `patients` |
 | `visit`: a visit finishes | `patients`, `payers`, `discounts` | `service_income` at full price |
+| `refund`: an advance, the visit cancelled | `patients` | `cash`, `jazzcash`, `easypaisa` or `card` |
+| `refund`: a finished visit | `refunds` (off income) | the same |
 | `claim`: rejected, or approved for less | `claim_shortfall` | `payers` |
 | `claim`: paid | `bank` | `payers` |
 | `day_close`: drawer short (the reverse if over) | `cash_over_short` | `cash` |

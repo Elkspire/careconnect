@@ -6,6 +6,7 @@ describe('the day close summary', () => {
     closedByName: 'Nadia Hussain',
     day: '15 Dec 2026',
     collected: '12500',
+    refunded: '0',
     expected: '7500',
     counted: '7000',
     difference: '-500',
@@ -17,6 +18,10 @@ describe('the day close summary', () => {
     expect(text).toContain('Nadia Hussain closed 15 Dec 2026');
     expect(text).toContain('Collected: Rs 12,500');
     expect(text).toContain('Drawer: Rs 500 short');
+    expect(text).not.toContain('Refunded');
+    expect(
+      renderTemplate('day_closed', 'en', { ...day, refunded: '1500' }),
+    ).toContain('Refunded: Rs 1,500');
     expect(text).toContain('Note: Change given twice');
   });
 

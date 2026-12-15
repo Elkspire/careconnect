@@ -228,11 +228,11 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
   },
   day_closed: {
     en: (p) =>
-      `${p.clinicName}: ${p.closedByName || 'The front desk'} closed ${p.day}.\nCollected: ${rupees(p.collected)}\nCash expected: ${rupees(p.expected)}\nCash counted: ${rupees(p.counted)}\nDrawer: ${drawerLine(p, { balanced: 'balanced', over: 'over', short: 'short' })}${p.note ? `\nNote: ${p.note}` : ''}`,
+      `${p.clinicName}: ${p.closedByName || 'The front desk'} closed ${p.day}.\nCollected: ${rupees(p.collected)}${Number(p.refunded) > 0 ? `\nRefunded: ${rupees(p.refunded)}` : ''}\nCash expected: ${rupees(p.expected)}\nCash counted: ${rupees(p.counted)}\nDrawer: ${drawerLine(p, { balanced: 'balanced', over: 'over', short: 'short' })}${p.note ? `\nNote: ${p.note}` : ''}`,
     ur: (p) =>
-      `${p.clinicName}: ${p.closedByName || 'فرنٹ ڈیسک'} نے ${p.day} کا دن بند کر دیا۔\nکل وصولی: ${rupees(p.collected)}\nمتوقع نقد: ${rupees(p.expected)}\nگنا ہوا نقد: ${rupees(p.counted)}\nدراز: ${drawerLine(p, { balanced: 'برابر', over: 'زیادہ', short: 'کم' })}${p.note ? `\nنوٹ: ${p.note}` : ''}`,
+      `${p.clinicName}: ${p.closedByName || 'فرنٹ ڈیسک'} نے ${p.day} کا دن بند کر دیا۔\nکل وصولی: ${rupees(p.collected)}${Number(p.refunded) > 0 ? `\nواپس کیے: ${rupees(p.refunded)}` : ''}\nمتوقع نقد: ${rupees(p.expected)}\nگنا ہوا نقد: ${rupees(p.counted)}\nدراز: ${drawerLine(p, { balanced: 'برابر', over: 'زیادہ', short: 'کم' })}${p.note ? `\nنوٹ: ${p.note}` : ''}`,
     'ur-Latn': (p) =>
-      `${p.clinicName}: ${p.closedByName || 'Front desk'} ne ${p.day} ka din band kar diya.\nKul wusooli: ${rupees(p.collected)}\nMutawaqqa naqd: ${rupees(p.expected)}\nGina hua naqd: ${rupees(p.counted)}\nDaraaz: ${drawerLine(p, { balanced: 'barabar', over: 'zyada', short: 'kam' })}${p.note ? `\nNote: ${p.note}` : ''}`,
+      `${p.clinicName}: ${p.closedByName || 'Front desk'} ne ${p.day} ka din band kar diya.\nKul wusooli: ${rupees(p.collected)}${Number(p.refunded) > 0 ? `\nWapas kiye: ${rupees(p.refunded)}` : ''}\nMutawaqqa naqd: ${rupees(p.expected)}\nGina hua naqd: ${rupees(p.counted)}\nDaraaz: ${drawerLine(p, { balanced: 'barabar', over: 'zyada', short: 'kam' })}${p.note ? `\nNote: ${p.note}` : ''}`,
   },
   payment_receipt: {
     en: (p) =>

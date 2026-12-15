@@ -1380,6 +1380,38 @@ export const invoicePayments = pgTable(
   (t) => [index('invoice_payments_invoice_idx').on(t.invoiceId)],
 );
 
+/** Money given back (0058). Never edited or deleted (a trigger refuses). */
+export const invoiceRefunds = pgTable(
+  'invoice_refunds',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => invoicePayments.id, { onDelete: 'cascade' }),
+    number: integer('number').notNull().default(0),
+    amount: integer('amount').notNull(),
+    method: paymentMethodEnum('method').notNull(),
+    reason: text('reason').notNull(),
+    reference: text('reference'),
+    refundedBy: uuid('refunded_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    refundedAt: timestamp('refunded_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('invoice_refunds_invoice_idx').on(t.invoiceId),
+    index('invoice_refunds_payment_idx').on(t.paymentId),
+  ],
+);
+
 // ---- patient vault ----
 
 export const patientRecords = pgTable(
@@ -1854,9 +1886,10 @@ export const dayCloses = pgTable(
     businessDate: date('business_date').notNull(),
     openingFloat: integer('opening_float').notNull(),
     cashPayments: integer('cash_payments').notNull(),
+    cashRefunds: integer('cash_refunds').notNull().default(0),
     expectedCash: integer('expected_cash')
       .notNull()
-      .generatedAlwaysAs(sql`opening_float + cash_payments`),
+      .generatedAlwaysAs(sql`opening_float + cash_payments - cash_refunds`),
     countedCash: integer('counted_cash').notNull(),
     note: text('note'),
     closedBy: uuid('closed_by').references(() => authUsers.id, {
@@ -1890,6 +1923,7 @@ export const LEDGER_ACCOUNTS = [
   'payers',
   'service_income',
   'discounts',
+  'refunds',
   'claim_shortfall',
   'cash_over_short',
   'due_from_careconnect',
@@ -1923,6 +1957,7 @@ export const ledgerTransactionKindEnum = pgEnum('ledger_transaction_kind', [
   'online_payment',
   'gateway_settlement',
   'payout',
+  'refund',
 ]);
 export type LedgerTransactionKind =
   (typeof ledgerTransactionKindEnum.enumValues)[number];

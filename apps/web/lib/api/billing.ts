@@ -5,6 +5,7 @@ import type {
   DiscountPresetInput,
   PayerCoverRulesInput,
   PaymentRequestInput,
+  RefundPaymentInput,
   SettleInvoiceInput,
   UpdateClaimInput,
   UpdateInvoiceInput,
@@ -79,6 +80,8 @@ export interface ToCollectRow extends VisitHeader {
 }
 
 export interface PaidTodayRow extends VisitHeader {
+  /** Already given back. */
+  refunded: number;
   paymentId: string;
   receiptNumber: number;
   invoiceId: string;
@@ -92,6 +95,8 @@ export interface BillingDesk {
   dayClosed: boolean;
   toCollect: ToCollectRow[];
   paidToday: PaidTodayRow[];
+  /** Paid in advance for a visit since cancelled, in the last 90 days. */
+  toRefund: PaidTodayRow[];
 }
 
 export interface InvoiceItem {
@@ -130,6 +135,16 @@ export interface PendingPaymentRequest {
   sandboxRef: string | null;
 }
 
+export interface InvoiceRefund {
+  id: string;
+  paymentId: string;
+  number: number;
+  amount: number;
+  method: PaymentMethod;
+  reference: string | null;
+  refundedAt: string;
+}
+
 export interface InvoiceClaim {
   number: number;
   payer: Exclude<PatientPayer, "self_pay">;
@@ -149,6 +164,8 @@ export interface Invoice extends VisitHeader {
   open: boolean;
   items: InvoiceItem[];
   payments: InvoicePayment[];
+  /** Given back since; `totals` stays as it was paid. */
+  refunds: InvoiceRefund[];
   totals: InvoiceTotals;
   /** While set, the invoice can't change or be paid another way. */
   pendingRequest: PendingPaymentRequest | null;
@@ -256,6 +273,20 @@ export async function getInvoice(clinicId: string, invoiceId: string): Promise<I
 }
 
 /** Emails a payment's receipt to the patient; resolves with the masked address. */
+/** Gives back all or part of a payment, once the visit is over. */
+export async function refundPayment(
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+  input: RefundPaymentInput,
+): Promise<void> {
+  const res = await authedFetch(
+    `${base(clinicId)}/invoices/${invoiceId}/payments/${paymentId}/refund`,
+    send("POST", input),
+  );
+  await parseJsonOrThrow(res, "Refund the payment");
+}
+
 export async function sendReceipt(
   clinicId: string,
   invoiceId: string,
@@ -326,6 +357,7 @@ export interface DayCloseRecord {
   date: string;
   openingFloat: number;
   cashPayments: number;
+  cashRefunds: number;
   expectedCash: number;
   countedCash: number;
   note: string | null;
@@ -338,10 +370,13 @@ export interface DayClose {
   isToday: boolean;
   byMethod: Record<PaymentMethod, number>;
   collected: number;
+  /** Given back, by any method; not taken off `collected`. */
+  refunded: number;
   /** Put on payers' claims: owed, not collected. */
   claimed: number;
   openingFloat: number;
   cashPayments: number;
+  cashRefunds: number;
   expectedCash: number;
   seen: number;
   noShows: number;

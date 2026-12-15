@@ -34,6 +34,9 @@ export function ReceiptSlip({
   const earlier = invoice.payments.filter((p) => p !== payment && p.receivedAt < (payment?.receivedAt ?? "~"));
   // A reprint: what was paid after this receipt.
   const later = payment ? invoice.payments.filter((p) => p !== payment && p.receivedAt > payment.receivedAt) : [];
+  const refunded = invoice.refunds
+    .filter((r) => !payment || r.paymentId === payment.id)
+    .reduce((sum, r) => sum + r.amount, 0);
   const when = payment?.receivedAt ?? new Date().toISOString();
   const rs = (n: number) => formatFee(n, locale);
   // Cover, plus the patient's share if the desk billed it to the payer.
@@ -114,7 +117,13 @@ export function ReceiptSlip({
           <span>{rs(later.reduce((sum, p) => sum + p.amount, 0))}</span>
         </div>
       )}
-      {invoice.totals.balance > 0 && (
+      {refunded > 0 && (
+        <div className={`${row} font-bold`}>
+          <span>{t("refunded")}</span>
+          <span>− {rs(refunded)}</span>
+        </div>
+      )}
+      {invoice.totals.balance > 0 && invoice.status !== "cancelled" && (
         <div className={row}>
           <span>{t("stillDue")}</span>
           <span>{rs(invoice.totals.balance)}</span>

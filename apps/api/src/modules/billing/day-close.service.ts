@@ -30,6 +30,7 @@ import {
   dayCloses,
   insuranceClaims,
   invoicePayments,
+  invoiceRefunds,
   invoices,
   paymentRequests,
   practitioners,
@@ -53,7 +54,7 @@ const DAYS_BACK = 30;
 /**
  * The end of the day at the desk: what came in by each method, and the
  * cash that should be in the drawer (the float and the day's cash
- * payments) against what was counted.
+ * payments, less cash refunds) against what was counted.
  */
 @Injectable()
 export class DayCloseService {
@@ -123,6 +124,42 @@ export class DayCloseService {
     ) as Record<PaymentMethod, number>;
   }
 
+  /** What was given back that day, by how: whenever it had been paid. */
+  private async refunds(
+    db: Database | Tx,
+    clinicId: string,
+    { start, end }: { start: Date; end: Date },
+  ) {
+    const rows = await db
+      .select({
+        method: invoiceRefunds.method,
+        amount: sum(invoiceRefunds.amount).mapWith(Number),
+      })
+      .from(invoiceRefunds)
+      .innerJoin(invoices, eq(invoices.id, invoiceRefunds.invoiceId))
+      .where(
+        and(
+          eq(invoices.clinicId, clinicId),
+          gte(invoiceRefunds.refundedAt, start),
+          lt(invoiceRefunds.refundedAt, end),
+        ),
+      )
+      .groupBy(invoiceRefunds.method);
+    return {
+      cash: rows.find((r) => r.method === 'cash')?.amount ?? 0,
+      total: rows.reduce((total, r) => total + r.amount, 0),
+    };
+  }
+
+  /** What the drawer should be holding. Take lockDrawer first. */
+  async cashInDrawer(tx: Tx, clinicId: string, date: string) {
+    const bounds = this.bounds(date);
+    const openingFloat = await this.openingFloat(tx, clinicId);
+    const { cash } = await this.collections(tx, clinicId, bounds);
+    const refunds = await this.refunds(tx, clinicId, bounds);
+    return openingFloat + cash - refunds.cash;
+  }
+
   /** Requests a patient could still approve: their money isn't in yet. */
   private async waitingRequests(db: Database | Tx, clinicId: string) {
     const [row] = await db
@@ -145,6 +182,7 @@ export class DayCloseService {
         date: dayCloses.businessDate,
         openingFloat: dayCloses.openingFloat,
         cashPayments: dayCloses.cashPayments,
+        cashRefunds: dayCloses.cashRefunds,
         expectedCash: dayCloses.expectedCash,
         countedCash: dayCloses.countedCash,
         note: dayCloses.note,
@@ -178,19 +216,23 @@ export class DayCloseService {
     const today = clinicDateTime(toClinicDateString(new Date()), '00:00');
     const since = new Date(today.getTime() - DAYS_BACK * DAY_MS);
     const paidOn = sql<string>`to_char(${invoicePayments.receivedAt} at time zone 'Asia/Karachi', 'YYYY-MM-DD')`;
+    const refundedOn = sql<string>`to_char(${invoiceRefunds.refundedAt} at time zone 'Asia/Karachi', 'YYYY-MM-DD')`;
 
     const [
       closes,
       byMethod,
+      refunds,
       setFloat,
       [visits],
       [claims],
       waitingRequests,
       paidDays,
+      refundDays,
       desk,
     ] = await Promise.all([
       this.closesSince(clinicId, toClinicDateString(since)),
       this.collections(this.db, clinicId, bounds),
+      this.refunds(this.db, clinicId, bounds),
       this.openingFloat(this.db, clinicId),
       this.db
         .select({
@@ -240,6 +282,17 @@ export class DayCloseService {
         )
         .groupBy(sql`1`)
         .orderBy(sql`1 desc`),
+      this.db
+        .selectDistinct({ date: refundedOn })
+        .from(invoiceRefunds)
+        .innerJoin(invoices, eq(invoices.id, invoiceRefunds.invoiceId))
+        .where(
+          and(
+            eq(invoices.clinicId, clinicId),
+            gte(invoiceRefunds.refundedAt, since),
+            lt(invoiceRefunds.refundedAt, today),
+          ),
+        ),
       isToday ? this.billing.desk(clinicId) : null,
     ]);
 
@@ -247,25 +300,30 @@ export class DayCloseService {
     // Once closed, as it was then: the owner may have changed the float.
     const openingFloat = close?.openingFloat ?? setFloat;
     const cashPayments = close?.cashPayments ?? byMethod.cash;
+    const cashRefunds = close?.cashRefunds ?? refunds.cash;
     return {
       date,
       isToday,
       byMethod,
       collected: PAYMENT_METHOD.reduce((total, m) => total + byMethod[m], 0),
+      /** Given back, by any method; not taken off `collected`. */
+      refunded: refunds.total,
       /** Put on payers' claims: owed, not collected. */
       claimed: claims!.amount,
       openingFloat,
       cashPayments,
-      expectedCash: openingFloat + cashPayments,
+      cashRefunds,
+      expectedCash: openingFloat + cashPayments - cashRefunds,
       seen: visits!.seen,
       noShows: visits!.noShows,
       stillToPay: desk?.toCollect.length ?? 0,
       waitingRequests,
       close,
       history: closes,
-      /** Past days that took payments and were never closed. */
-      notClosed: paidDays
-        .map((d) => d.date)
+      /** Past days that moved money and were never closed. */
+      notClosed: [...new Set([...paidDays, ...refundDays].map((d) => d.date))]
+        .sort()
+        .reverse()
         .filter((d) => !closes.some((c) => c.date === d)),
     };
   }
@@ -284,7 +342,8 @@ export class DayCloseService {
       }
       const openingFloat = await this.openingFloat(tx, clinicId);
       const { cash } = await this.collections(tx, clinicId, bounds);
-      if (openingFloat + cash !== input.expectedCash) {
+      const refunds = await this.refunds(tx, clinicId, bounds);
+      if (openingFloat + cash - refunds.cash !== input.expectedCash) {
         throw new ConflictException({
           code: 'cash_changed',
           message: 'The expected cash has changed; check the count again',
@@ -304,6 +363,7 @@ export class DayCloseService {
           businessDate: input.date,
           openingFloat,
           cashPayments: cash,
+          cashRefunds: refunds.cash,
           countedCash: input.countedCash,
           note: input.note || null,
           closedBy: callerId,
@@ -326,6 +386,7 @@ export class DayCloseService {
       new DayClosedEvent(clinicId, callerId, {
         date: input.date,
         collected: day.collected,
+        refunded: day.refunded,
         expectedCash: input.expectedCash,
         countedCash: input.countedCash,
         note: input.note || null,

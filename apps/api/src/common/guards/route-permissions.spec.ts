@@ -206,6 +206,7 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`DELETE ${C}/invoices/:invoiceId/items/:itemId`]: BILLING,
   [`POST ${C}/invoices/:invoiceId/settle`]: BILLING,
   [`POST ${C}/invoices/:invoiceId/payments/:paymentId/send`]: BILLING,
+  [`POST ${C}/invoices/:invoiceId/payments/:paymentId/refund`]: BILLING,
   [`POST ${C}/invoices/:invoiceId/payment-requests`]: BILLING,
   [`GET ${C}/payment-requests/:requestId`]: BILLING,
   [`POST ${C}/payment-requests/:requestId/cancel`]: BILLING,

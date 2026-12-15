@@ -25,6 +25,7 @@ import {
   DiscountPresetDto,
   PayerCoverRulesDto,
   PaymentRequestDto,
+  RefundPaymentDto,
   ReopenDayDto,
   SettleInvoiceDto,
   UpdateClaimDto,
@@ -34,6 +35,7 @@ import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
 import { DayCloseService } from './day-close.service';
 import { ReceiptsService } from './receipts.service';
+import { RefundsService } from './refunds.service';
 
 /**
  * The front desk's Billing screen (billingPayments) and the owner's price
@@ -47,6 +49,7 @@ export class BillingController {
     private readonly claims: ClaimsService,
     private readonly dayClose: DayCloseService,
     private readonly receipts: ReceiptsService,
+    private readonly refunds: RefundsService,
   ) {}
 
   @Get(':clinicId/billing/settings')
@@ -232,6 +235,19 @@ export class BillingController {
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
   ) {
     return this.receipts.send(clinicId, invoiceId, paymentId);
+  }
+
+  /** Gives back all or part of a payment, once the visit is over. */
+  @Post(':clinicId/invoices/:invoiceId/payments/:paymentId/refund')
+  @RequireStaffPermission('billingPayments')
+  refundPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
+    @Body() body: RefundPaymentDto,
+  ) {
+    return this.refunds.refund(clinicId, invoiceId, paymentId, body, user.id);
   }
 
   /** Sends the balance to the patient's JazzCash or Easypaisa to approve. */

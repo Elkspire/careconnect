@@ -23,6 +23,21 @@ export function paymentLines(
 }
 
 /**
+ * Money given back. An advance on a cancelled visit was the patient's all
+ * along; a finished visit was already earned, so it comes off income.
+ */
+export function refundLines(
+  method: PaymentMethod,
+  amount: number,
+  visitFinished: boolean,
+): LedgerLine[] {
+  return [
+    { account: visitFinished ? 'refunds' : 'patients', amount },
+    { account: method, amount: -amount },
+  ];
+}
+
+/**
  * A finished visit: earned at full price, owed by the patient and the
  * payer, less the discount. `billToPayer` is the patient's share put on
  * the payer's claim.

@@ -1772,7 +1772,11 @@
       "requests_waiting": "A wallet payment is waiting on a patient. Let it finish or cancel it first.",
       "day_not_closed": "That day isn't closed.",
       "no_email": "No email on file for this patient.",
-      "receipt_not_sent": "Couldn't send the receipt. Try again, or print it."
+      "receipt_not_sent": "Couldn't send the receipt. Try again, or print it.",
+      "visit_open": "Finish or cancel the visit before refunding it.",
+      "refund_method": "Refund it the way it was paid, or in cash.",
+      "over_refund": "That's more than is left of this payment.",
+      "drawer_short": "There isn't that much cash in the drawer. Check the opening float, or refund it another way."
     },
     "desk": {
       "heading": "Billing",
@@ -1781,6 +1785,10 @@
       "nobody": "Nobody waiting to pay. Patients appear here when the doctor finishes, or at check-in if they pay in advance.",
       "advance": "paying in advance",
       "paidToday": "Paid today",
+      "toRefund": "To refund",
+      "toRefundHint": "Paid in advance, then cancelled.",
+      "refundTo": "Refund {name}",
+      "refunded": "{amount} refunded",
       "noneYet": "No payments yet today.",
       "reprint": "Print {name}'s receipt again",
       "pick": "Pick a patient to open their invoice.",
@@ -1845,6 +1853,7 @@
       "covered": "{payer} covers",
       "paidBefore": "Paid before",
       "paidLater": "Paid later",
+      "refunded": "Refunded",
       "paidWith": "PAID ({method})",
       "nothingToPay": "NOTHING TO PAY",
       "change": "Change",
@@ -1955,6 +1964,20 @@
         "paid": "Paid"
       }
     },
+    "refund": {
+      "title": "Refund {name}",
+      "paid": "Paid {amount} by {method}, receipt {receipt}.",
+      "amount": "Amount (up to {max})",
+      "method": "How you're giving it back",
+      "cashHint": "Hand the cash over from the drawer. Expected cash goes down by the same amount.",
+      "otherHint": "Reverse it in {method} yourself first. This only records it.",
+      "reference": "Reference (optional)",
+      "reason": "Reason",
+      "reasonPlaceholder": "e.g. Visit cancelled",
+      "submit": "Record refund",
+      "invalid": "Check the amount and the reason.",
+      "done": "Refund recorded."
+    },
     "dayClose": {
       "heading": "Day close",
       "noAccess": "Day close is for staff who take payments.",
@@ -1977,6 +2000,9 @@
       "drawer": "Cash drawer",
       "openingFloat": "Opening float",
       "cashPayments": "Cash payments",
+      "refunded": "Refunded",
+      "net": "Collected less refunds",
+      "cashRefunds": "Cash refunds",
       "expected": "Expected cash",
       "counted": "Counted cash",
       "countedHint": "Count all the cash in the drawer, opening float included.",

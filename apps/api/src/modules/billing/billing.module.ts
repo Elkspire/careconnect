@@ -5,6 +5,7 @@ import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
 import { DayCloseService } from './day-close.service';
 import { ReceiptsService } from './receipts.service';
+import { RefundsService } from './refunds.service';
 import { SandboxWalletController } from './sandbox-wallet.controller';
 import { walletGatewayProvider } from './wallet-gateway';
 
@@ -16,6 +17,7 @@ import { walletGatewayProvider } from './wallet-gateway';
     ClaimsService,
     DayCloseService,
     ReceiptsService,
+    RefundsService,
     walletGatewayProvider,
   ],
   // The queue asks it what a visit still owes before finishing it.
