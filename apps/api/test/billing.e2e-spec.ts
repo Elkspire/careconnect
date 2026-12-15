@@ -4,6 +4,7 @@ import {
   appointments,
   authUsers,
   invoicePayments,
+  notificationLog,
   paymentRequests,
   practiceBillingDetails,
   billableServices,
@@ -910,6 +911,46 @@ describe('Billing (e2e)', () => {
       await details({ ntn: '', openingFloat: 0 }, desk()).expect(403);
     });
 
+    it('emails a receipt to the patient, for that invoice’s payments only', async () => {
+      const appointmentId = await checkedIn({ collectPayment: 'advance' });
+      const invoice = await open(appointmentId);
+      const paid = await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'cash' })
+        .expect(200);
+      const { paymentId } = paid.body as { paymentId: string };
+      // CI has no SMTP server set up, so the send itself fails there (503).
+      const res = await call(
+        'post',
+        `/invoices/${invoice.id}/payments/${paymentId}/send`,
+      );
+      expect([200, 503]).toContain(res.status);
+      if (res.status === 200) {
+        expect(res.body).toEqual({
+          sentTo: expect.stringMatching(/\*\*\*@example\.com$/) as string,
+        });
+      } else {
+        expect(res.body).toMatchObject({ code: 'receipt_not_sent' });
+      }
+      const tried = await t.db
+        .select({
+          channel: notificationLog.channel,
+          message: notificationLog.message,
+        })
+        .from(notificationLog)
+        .where(
+          and(
+            eq(notificationLog.eventType, 'billing.receipt_sent'),
+            eq(notificationLog.relatedAppointmentId, appointmentId),
+          ),
+        );
+      expect(tried.map((r) => r.channel)).toEqual(['email']);
+      expect(tried[0]!.message).toContain('Rs 1,500');
+      await call(
+        'post',
+        `/invoices/${invoice.id}/payments/${randomUUID()}/send`,
+      ).expect(404);
+    });
+
     it('expects the float and the day’s cash, not the other payments', async () => {
       await details({ ntn: '', openingFloat: 5000 }).expect(200);
       const before = await day();
@@ -955,6 +996,24 @@ describe('Billing (e2e)', () => {
         note: 'Change given twice',
         closedByName: 'Desk Closer',
       });
+      // The owner is told at once, whatever the quiet hours.
+      const summary = await t.db
+        .select({
+          channel: notificationLog.channel,
+          message: notificationLog.message,
+        })
+        .from(notificationLog)
+        .where(
+          and(
+            eq(notificationLog.eventType, 'billing.day_closed'),
+            eq(notificationLog.recipientUserId, SEED.doctorId),
+            like(notificationLog.message, '%Desk Closer%Change given twice%'),
+          ),
+        );
+      expect(summary.map((s) => s.channel)).toEqual(
+        expect.arrayContaining(['email', 'in_app']),
+      );
+      expect(summary[0]!.message).toContain('Rs 500');
       await closeDay({
         date: today(),
         expectedCash,

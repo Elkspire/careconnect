@@ -5,6 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PAYMENT_METHOD, type PaymentMethod } from '@careconnect/shared-types';
 import type { CloseDayInput } from '@careconnect/validation';
 import {
@@ -38,6 +39,7 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
+import { DayClosedEvent, EVENT_DAY_CLOSED } from '../notifications/events';
 import { BillingService } from './billing.service';
 import { dayClosed, isDayClosed, lockDrawer } from './cash-drawer';
 
@@ -56,6 +58,7 @@ export class DayCloseService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly billing: BillingService,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
 
   /** The day's bounds; refuses one to come, or too long ago to still count. */
@@ -297,7 +300,19 @@ export class DayCloseService {
         closedBy: callerId,
       });
     });
-    return this.day(clinicId, input.date);
+    const day = await this.day(clinicId, input.date);
+    // Awaited: Vercel can freeze the function once the response is sent.
+    await this.eventEmitter.emitAsync(
+      EVENT_DAY_CLOSED,
+      new DayClosedEvent(clinicId, callerId, {
+        date: input.date,
+        collected: day.collected,
+        expectedCash: input.expectedCash,
+        countedCash: input.countedCash,
+        note: input.note || null,
+      }),
+    );
+    return day;
   }
 
   /** The owner's: payments can be taken again, and the day closed again. */

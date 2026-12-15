@@ -255,6 +255,18 @@ export async function getInvoice(clinicId: string, invoiceId: string): Promise<I
   return parseJsonOrThrow(res, "Load the invoice");
 }
 
+/** Emails a payment's receipt to the patient; resolves with the masked address. */
+export async function sendReceipt(
+  clinicId: string,
+  invoiceId: string,
+  paymentId: string,
+): Promise<{ sentTo: string }> {
+  const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}/payments/${paymentId}/send`, {
+    method: "POST",
+  });
+  return parseJsonOrThrow(res, "Send the receipt");
+}
+
 export async function updateInvoice(clinicId: string, invoiceId: string, input: UpdateInvoiceInput): Promise<void> {
   const res = await authedFetch(`${base(clinicId)}/invoices/${invoiceId}`, send("PUT", input));
   await parseJsonOrThrow(res, "Change the invoice");

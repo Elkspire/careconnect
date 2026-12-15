@@ -2,7 +2,7 @@ import { toNotificationLocale, type NotificationLocale } from './templates';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OnEvent } from '@nestjs/event-emitter';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
@@ -22,6 +22,7 @@ import {
   AppointmentRequestDeclinedEvent,
   AppointmentRequestedEvent,
   AppointmentRescheduledEvent,
+  DayClosedEvent,
   EVENT_APPOINTMENT_BOOKED,
   EVENT_APPOINTMENT_REQUEST_DECLINED,
   EVENT_APPOINTMENT_REQUESTED,
@@ -34,6 +35,7 @@ import {
   EVENT_WAITLIST_OFFERED,
   EVENT_STAFF_INVITED,
   EVENT_PRESCRIPTION_AWAITING_COSIGN,
+  EVENT_DAY_CLOSED,
   type NoShowMessage,
   PatientCheckedInEvent,
   PrescriptionAwaitingCosignEvent,
@@ -462,6 +464,70 @@ export class NotificationListenerService {
           clinicId: event.clinicId,
         }),
       ),
+    );
+  }
+
+  /**
+   * The day's summary to the branch's owner, by email and in the app. Sent
+   * at once: the day is usually closed in the evening, within quiet hours.
+   */
+  @OnEvent(EVENT_DAY_CLOSED)
+  async onDayClosed(event: DayClosedEvent): Promise<void> {
+    const { clinicId, closedBy, day } = event;
+    const staff = await this.db
+      .select({
+        userId: clinicStaff.userId,
+        role: clinicStaff.role,
+        status: clinicStaff.status,
+        name: sql<
+          string | null
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName})`,
+        languages: practitioners.languages,
+        email: authUsers.email,
+        clinicName: clinics.name,
+      })
+      .from(clinicStaff)
+      .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
+      .innerJoin(authUsers, eq(authUsers.id, clinicStaff.userId))
+      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
+      .where(
+        and(
+          eq(clinicStaff.clinicId, clinicId),
+          or(eq(clinicStaff.role, 'owner'), eq(clinicStaff.userId, closedBy)),
+        ),
+      );
+    const closer = staff.find((s) => s.userId === closedBy);
+
+    await Promise.all(
+      staff
+        .filter((s) => s.role === 'owner' && s.status === 'active')
+        .map((owner) =>
+          this.dispatcher.dispatch({
+            eventType: EVENT_DAY_CLOSED,
+            templateKey: 'day_closed',
+            recipient: {
+              userId: owner.userId,
+              email: owner.email ?? undefined,
+            },
+            payload: {
+              clinicName: owner.clinicName,
+              closedByName: closer?.name ?? '',
+              day: new Date(`${day.date}T12:00:00+05:00`).toLocaleDateString(
+                'en-GB',
+                { timeZone: 'Asia/Karachi', dateStyle: 'medium' },
+              ),
+              collected: String(day.collected),
+              expected: String(day.expectedCash),
+              counted: String(day.countedCash),
+              difference: String(day.countedCash - day.expectedCash),
+              note: day.note ?? '',
+            },
+            locale: toNotificationLocale(owner.languages?.[0]),
+            clinicId,
+            bypassQuietHours: true,
+            channels: ['email', 'in_app'],
+          }),
+        ),
     );
   }
 

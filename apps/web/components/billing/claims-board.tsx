@@ -9,6 +9,7 @@ import type { Claim } from "@/lib/api/billing";
 import { billingNumber } from "@/lib/billing-number";
 import { formatFee } from "@/lib/format-fee";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/format-time";
+import { OPEN_CLAIMS } from "@/lib/open-claims";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard, KpiGrid } from "@/components/ui/kpi-card";
@@ -23,8 +24,6 @@ export const CLAIM_TONE: Record<ClaimStatus, BadgeTone> = {
   rejected: "red",
   paid: "green",
 };
-/** Still waiting on the payer. */
-const OPEN: readonly ClaimStatus[] = ["submitted", "in_review", "query_raised", "approved"];
 
 const field =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -51,7 +50,7 @@ export function ClaimsBoard({
   const [filter, setFilter] = useState<ClaimStatus | "all">("all");
   const [editing, setEditing] = useState<Claim | null>(null);
 
-  const open = claims.filter((c) => OPEN.includes(c.status));
+  const open = claims.filter((c) => OPEN_CLAIMS.includes(c.status));
   const awaited = open.reduce((sum, c) => sum + (c.approvedAmount ?? c.amount), 0);
   const shown = filter === "all" ? claims : claims.filter((c) => c.status === filter);
   const count = (s: ClaimStatus) => claims.filter((c) => c.status === s).length;

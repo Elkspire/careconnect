@@ -30,6 +30,16 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} میں آپ کا ٹوکن: ${p.token}`,
     'ur-Latn': (p) => `${p.clinicName} mein aap ka token: ${p.token}`,
   },
+  day_closed: {
+    en: (p) => `Day closed at ${p.clinicName}: ${p.day}`,
+    ur: (p) => `${p.clinicName} میں دن بند: ${p.day}`,
+    'ur-Latn': (p) => `${p.clinicName} mein din band: ${p.day}`,
+  },
+  payment_receipt: {
+    en: (p) => `Your receipt from ${p.clinicName}: ${p.receipt}`,
+    ur: (p) => `${p.clinicName} کی رسید: ${p.receipt}`,
+    'ur-Latn': (p) => `${p.clinicName} ki receipt: ${p.receipt}`,
+  },
   appointment_no_show: {
     en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
     ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,
