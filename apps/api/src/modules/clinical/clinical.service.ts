@@ -38,6 +38,7 @@ import {
   EVENT_PRESCRIPTION_AWAITING_COSIGN,
   PrescriptionAwaitingCosignEvent,
 } from '../notifications/events';
+import { isDeepStrictEqual } from 'node:util';
 
 /** How much of a note the record's timeline shows; the rest is a click away. */
 const EXCERPT_LENGTH = 300;
@@ -216,7 +217,7 @@ export class ClinicalService {
       .onConflictDoNothing({ target: clinicalNotes.appointmentId })
       .returning();
     // Someone else started it a moment ago: theirs stands.
-    if (!row) throw await this.whyNotDraft(input.appointmentId);
+    if (!row) return this.alreadySaved(input.appointmentId, input);
     return row;
   }
 
@@ -289,7 +290,7 @@ export class ClinicalService {
       .set({ ...input, revision: sql`${clinicalNotes.revision} + 1` })
       .where(this.draftAt(appointmentId, revision))
       .returning();
-    if (!row) throw await this.whyNotDraft(appointmentId);
+    if (!row) return this.alreadySaved(appointmentId, input);
     return row;
   }
 
@@ -844,5 +845,24 @@ export class ClinicalService {
         ),
       )
       .orderBy(asc(clinicalNotes.updatedAt));
+  }
+
+  /** The same save sent again, its first reply lost: it's already in. */
+  private async alreadySaved(appointmentId: string, sent: object) {
+    const [note] = await this.db
+      .select()
+      .from(clinicalNotes)
+      .where(eq(clinicalNotes.appointmentId, appointmentId))
+      .limit(1);
+    const same =
+      note &&
+      !note.signedAt &&
+      Object.entries(sent).every(
+        ([key, value]) =>
+          value === undefined ||
+          isDeepStrictEqual(note[key as keyof typeof note], value),
+      );
+    if (same) return note;
+    throw await this.whyNotDraft(appointmentId);
   }
 }

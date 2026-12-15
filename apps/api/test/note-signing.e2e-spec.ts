@@ -162,6 +162,16 @@ describe('Signing notes, and note templates (e2e)', () => {
         );
     });
 
+    it('takes the same save sent twice, its first reply lost', async () => {
+      await start().expect(201);
+      await start().expect(201);
+      for (let i = 0; i < 2; i++) {
+        const saved = await save({ notes: 'Mine', revision: 1 }).expect(200);
+        expect((saved.body as Note).revision).toBe(2);
+      }
+      expect(await read()).toMatchObject({ notes: 'Mine', revision: 2 });
+    });
+
     it('keeps one of two saves made at the same moment', async () => {
       await start().expect(201);
       const both = await Promise.all([
@@ -267,6 +277,7 @@ describe('Signing notes, and note templates (e2e)', () => {
         { history: { symptoms: [], onset: null, timing: [] } },
         { signedAt: null },
         { signedBy: nurse.id },
+        { patientId: nurse.id },
       ]) {
         await expect(
           t.db.update(clinicalNotes).set(change).where(here),
