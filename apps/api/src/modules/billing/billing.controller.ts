@@ -8,6 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
@@ -18,15 +19,20 @@ import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard'
 import {
   AddInvoiceItemDto,
   BillableServiceDto,
+  BillingDetailsDto,
+  CloseDayDto,
+  DayCloseQueryDto,
   DiscountPresetDto,
   PayerCoverRulesDto,
   PaymentRequestDto,
+  ReopenDayDto,
   SettleInvoiceDto,
   UpdateClaimDto,
   UpdateInvoiceDto,
 } from './billing.dto';
 import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
+import { DayCloseService } from './day-close.service';
 
 /**
  * The front desk's Billing screen (billingPayments) and the owner's price
@@ -38,6 +44,7 @@ export class BillingController {
   constructor(
     private readonly billing: BillingService,
     private readonly claims: ClaimsService,
+    private readonly dayClose: DayCloseService,
   ) {}
 
   @Get(':clinicId/billing/settings')
@@ -101,6 +108,44 @@ export class BillingController {
     @Body() body: PayerCoverRulesDto,
   ) {
     return this.billing.saveCoverRules(clinicId, body);
+  }
+
+  /** The practice's NTN, and this branch's opening float. */
+  @Put(':clinicId/billing/details')
+  @RequireClinicRole('owner')
+  saveDetails(
+    @Param('clinicId') clinicId: string,
+    @Body() body: BillingDetailsDto,
+  ) {
+    return this.billing.saveDetails(clinicId, body);
+  }
+
+  /** A day's collections and cash drawer; today unless ?date= says. */
+  @Get(':clinicId/day-close')
+  @RequireStaffPermission('billingPayments')
+  day(@Param('clinicId') clinicId: string, @Query() query: DayCloseQueryDto) {
+    return this.dayClose.day(clinicId, query.date);
+  }
+
+  @Post(':clinicId/day-close')
+  @RequireStaffPermission('billingPayments')
+  closeDay(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: CloseDayDto,
+  ) {
+    return this.dayClose.close(clinicId, body, user.id);
+  }
+
+  @Post(':clinicId/day-close/reopen')
+  @RequireClinicRole('owner')
+  @HttpCode(200)
+  reopenDay(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Body() body: ReopenDayDto,
+  ) {
+    return this.dayClose.reopen(clinicId, body.date, user.id);
   }
 
   /** Who to collect from today, and what's been taken. */

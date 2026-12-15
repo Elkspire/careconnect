@@ -22,6 +22,7 @@ import {
   pgTable,
   primaryKey,
   smallint,
+  uniqueIndex,
   text,
   time,
   timestamp,
@@ -1813,4 +1814,65 @@ export const insuranceClaimEvents = pgTable(
       .defaultNow(),
   },
   (t) => [index('insurance_claim_events_claim_idx').on(t.claimId, t.createdAt)],
+);
+
+// ---- NTN and day close (0055) ----
+
+/** Not on organisations, which anyone can read: an NTN can be a CNIC. */
+export const practiceBillingDetails = pgTable('practice_billing_details', {
+  organisationId: uuid('organisation_id')
+    .primaryKey()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  ntn: text('ntn'),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** The change each branch's drawer starts the day with. */
+export const branchCashDrawers = pgTable('branch_cash_drawers', {
+  clinicId: uuid('branch_id')
+    .primaryKey()
+    .references(() => clinics.id, { onDelete: 'cascade' }),
+  openingFloat: integer('opening_float').notNull().default(0),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** A branch's day, closed; with reopenedAt, closed and then reopened. */
+export const dayCloses = pgTable(
+  'day_closes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    businessDate: date('business_date').notNull(),
+    openingFloat: integer('opening_float').notNull(),
+    cashPayments: integer('cash_payments').notNull(),
+    expectedCash: integer('expected_cash')
+      .notNull()
+      .generatedAlwaysAs(sql`opening_float + cash_payments`),
+    countedCash: integer('counted_cash').notNull(),
+    note: text('note'),
+    closedBy: uuid('closed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    closedAt: timestamp('closed_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    reopenedBy: uuid('reopened_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    reopenedAt: timestamp('reopened_at', { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex('day_closes_one_per_day')
+      .on(t.clinicId, t.businessDate)
+      .where(sql`reopened_at is null`),
+  ],
 );

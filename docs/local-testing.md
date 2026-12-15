@@ -176,16 +176,19 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - No-show (once the visit's time has come): the patient is asked to "book again", with a link to that doctor's open slots. The page says if it couldn't reach them: locally nothing goes out by SMS or WhatsApp, so it's in the patient's notifications only, with a Book again link (sign in as Bilal). Patients the clinic registered without an app account can't be messaged. Visits nobody marks still become no-shows, with the same message, when the no-show job runs
 - Book again on a no-show opens Phone booking with the patient and doctor picked
 - Phone booking: find the caller by phone, name or MRN, then doctor, type (if the doctor offers more than in-clinic), day and slot. Not on the list: New caller takes name, mobile and email, registers them and books in one go (the invite is in Mailpit)
-- Narrow icon rail: Queue, Appointments, Patients, Billing, Claims, Clinic
+- Narrow icon rail: Queue, Appointments, Patients, Billing, Claims, Day close, Clinic
 - Billing: move a patient to Billing on the queue board and they appear under To collect (so does anyone checked in to pay in advance). Their invoice opens with the consultation at the doctor's fee; the payer's cover comes off it (State Life, Jubilee, EFU and Adamjee pay 80% of the consultation, Sehat Card all of it and lab tests). Add services from the price list, pick a discount (it comes off after the cover), change the payer. Cash needs the amount handed over and shows the change. Card takes the approval code from the POS slip (optional) and prints it on the receipt. Paying at Billing ends the visit; paying in advance leaves them in the queue, and anything added later is collected at the end. The receipt prints on its own; Paid today reprints it
 - JazzCash / Easypaisa (sandbox): pick one, type the patient's mobile (e.g. 0300 1234567) and Send request. The invoice locks and shows Waiting for the patient with a countdown (5 minutes). Open the test phone: approve with any 4 or 5 digit MPIN and the desk shows the receipt by itself, with the wallet's reference; 0000 or Decline shows why it didn't go through, and the desk can take another method. Cancel request frees the invoice
 - Bill to the payer (a patient with a payer, at Billing only): the patient pays nothing; their share goes on the payer's claim, and the receipt says so
 - Claims (rail): the demo has five, one at each stage, with their history. Every visit with a payer that's billed adds one for the cover. Update moves a claim on: Approved and Paid need the amount (no more than claimed), Query raised and Rejected need a note
-- Imran Ali (billing) signs in with "I'm clinic staff" and lands on Billing, with Billing and Claims in the rail
+- Receipts are headed with the branch's name and address and the practice's NTN (the demo's is 1234567-8)
+- Day close (rail): collections by method, and the cash drawer: opening float (Rs 5,000 at Gulberg) plus today's cash payments is the expected cash. Type what was counted and it shows balanced, over or short; Close day asks for an optional note. After that no payment is taken today, by any method, until the owner (Ayesha Khan, from Front desk in the clinic sidebar) presses Reopen day. It won't close while a JazzCash / Easypaisa request is waiting. A past day that took payments and wasn't closed is listed at the top, and can be closed for 30 days. `pnpm dev:local --seed` opens today again
+- Imran Ali (billing) signs in with "I'm clinic staff" and lands on Billing, with Billing, Claims and Day close in the rail
 - Check a patient in here, then open the clinic's Today page: it shows there too
 - The junior doctor is refused at /desk/khan-skin-clinic-gulberg
 
 **Billing settings** (owner: Billing in the sidebar)
+- Receipts and cash drawer: the practice's NTN (1234567-8, or a 13-digit CNIC; empty prints none) and this branch's opening float
 - Services: the price list the desk adds from (name, category, price). Names are unique, any case. Changing a price doesn't touch bills already made
 - Discount presets: name and percent off
 - Payer cover: each payer's share of each category, 0 to 100%; empty is none. Applies to bills opened afterwards, or when a bill's payer is changed

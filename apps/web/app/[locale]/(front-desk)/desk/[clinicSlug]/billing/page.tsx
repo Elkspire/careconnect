@@ -57,13 +57,17 @@ export default async function FrontDeskBillingPage(props: PageProps<"/[locale]/d
   return (
     <>
       <PageHeader icon={Receipt} kicker={staffCtx.clinicName} title={t("heading")} />
+      {desk.dayClosed && (
+        <div className="mb-4">
+          <Alert tone="warning" title={t("dayClosed")} />
+        </div>
+      )}
       <BillingScreen
         desk={desk}
         selectedId={selected?.appointmentId ?? null}
         invoice={invoice}
         services={settings.services}
         discounts={settings.discounts}
-        clinicName={staffCtx.clinicName}
         basePath={`/desk/${clinicSlug}/billing`}
         actions={
           invoice

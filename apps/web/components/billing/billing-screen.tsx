@@ -31,7 +31,6 @@ export function BillingScreen({
   invoice,
   services,
   discounts,
-  clinicName,
   basePath,
   actions,
   loadInvoice,
@@ -42,7 +41,6 @@ export function BillingScreen({
   invoice: Invoice | null;
   services: BillableService[];
   discounts: DiscountPreset[];
-  clinicName: string;
   basePath: string;
   actions: InvoiceActions | null;
   loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
@@ -211,7 +209,6 @@ export function BillingScreen({
       <ReceiptDialog
         invoice={receipt?.invoice ?? null}
         paymentId={receipt?.paymentId ?? null}
-        clinicName={clinicName}
         onClose={() => setReceipt(null)}
       />
     </div>

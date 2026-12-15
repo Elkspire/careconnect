@@ -5,6 +5,7 @@ import { SERVICE_CATEGORY, type ServiceCategory } from "@careconnect/shared-type
 import { getBillingSettings, type BillableService } from "@/lib/api/billing";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { formatFee } from "@/lib/format-fee";
+import { BillingDetailsForm } from "@/components/billing/billing-details-form";
 import { CoverRulesForm } from "@/components/billing/cover-rules-form";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import {
   addDiscountAction,
   deleteDiscountAction,
   deleteServiceAction,
+  saveBillingDetailsAction,
   saveCoverRulesAction,
   saveServiceAction,
 } from "../../../billing-actions";
@@ -48,7 +50,7 @@ export default async function ClinicBillingPage(props: PageProps<"/[locale]/clin
     );
   }
   const clinicId = staffCtx.clinicId;
-  const { services, discounts, coverRules } = await getBillingSettings(clinicId);
+  const { services, discounts, coverRules, ntn, openingFloat } = await getBillingSettings(clinicId);
 
   const serviceFields = (s?: BillableService) => (
     <div className="flex flex-col gap-3">
@@ -85,6 +87,23 @@ export default async function ClinicBillingPage(props: PageProps<"/[locale]/clin
   return (
     <div className="flex max-w-4xl flex-col gap-6">
       <PageHeader icon={Receipt} kicker={staffCtx.clinicName} title={t("heading")} description={t("prompt")} />
+
+      <section aria-labelledby="details-heading" className="flex flex-col gap-3">
+        <div>
+          <h2 id="details-heading" className="text-base font-bold text-text">
+            {t("detailsHeading")}
+          </h2>
+          <p className="text-sm text-text-muted">{t("detailsHint")}</p>
+        </div>
+        <Card padding="md">
+          <BillingDetailsForm
+            ntn={ntn}
+            openingFloat={openingFloat}
+            clinicName={staffCtx.clinicName}
+            action={saveBillingDetailsAction.bind(null, locale, clinicSlug, clinicId)}
+          />
+        </Card>
+      </section>
 
       <section aria-labelledby="services-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-3">

@@ -1,5 +1,7 @@
 import type {
   BillableServiceInput,
+  BillingDetailsInput,
+  CloseDayInput,
   DiscountPresetInput,
   PayerCoverRulesInput,
   PaymentRequestInput,
@@ -53,6 +55,10 @@ export interface BillingSettings {
   services: BillableService[];
   discounts: DiscountPreset[];
   coverRules: CoverRule[];
+  /** The practice's, printed on receipts. */
+  ntn: string | null;
+  /** This branch's cash drawer at the start of the day. */
+  openingFloat: number;
 }
 
 interface VisitHeader {
@@ -82,6 +88,8 @@ export interface PaidTodayRow extends VisitHeader {
 }
 
 export interface BillingDesk {
+  /** Closed for the day: no more payments unless the owner reopens it. */
+  dayClosed: boolean;
   toCollect: ToCollectRow[];
   paidToday: PaidTodayRow[];
 }
@@ -130,6 +138,8 @@ export interface InvoiceClaim {
 }
 
 export interface Invoice extends VisitHeader {
+  /** The branch, as its receipts are headed. */
+  issuer: { name: string; address: string; ntn: string | null };
   id: string;
   number: number;
   payer: PatientPayer;
@@ -297,4 +307,58 @@ export async function listClaims(clinicId: string): Promise<Claim[]> {
 export async function updateClaim(clinicId: string, claimId: string, input: UpdateClaimInput): Promise<Claim> {
   const res = await authedFetch(`${base(clinicId)}/claims/${claimId}`, send("PUT", input));
   return parseJsonOrThrow(res, "Update the claim");
+}
+
+export interface DayCloseRecord {
+  /** YYYY-MM-DD in Pakistan. */
+  date: string;
+  openingFloat: number;
+  cashPayments: number;
+  expectedCash: number;
+  countedCash: number;
+  note: string | null;
+  closedAt: string;
+  closedByName: string | null;
+}
+
+export interface DayClose {
+  date: string;
+  isToday: boolean;
+  byMethod: Record<PaymentMethod, number>;
+  collected: number;
+  /** Put on payers' claims: owed, not collected. */
+  claimed: number;
+  openingFloat: number;
+  cashPayments: number;
+  expectedCash: number;
+  seen: number;
+  noShows: number;
+  stillToPay: number;
+  /** Wallet requests patients haven't answered: the day can't close yet. */
+  waitingRequests: number;
+  close: DayCloseRecord | null;
+  history: DayCloseRecord[];
+  /** Past days with payments that were never closed. */
+  notClosed: string[];
+}
+
+export async function saveBillingDetails(clinicId: string, input: BillingDetailsInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/billing/details`, send("PUT", input));
+  await parseJsonOrThrow(res, "Save the billing details");
+}
+
+/** Today, unless a date (YYYY-MM-DD) is given. */
+export async function getDayClose(clinicId: string, date?: string): Promise<DayClose> {
+  const res = await authedFetch(`${base(clinicId)}/day-close${date ? `?date=${encodeURIComponent(date)}` : ""}`);
+  return parseJsonOrThrow(res, "Load the day close");
+}
+
+export async function closeDay(clinicId: string, input: CloseDayInput): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/day-close`, send("POST", input));
+  await parseJsonOrThrow(res, "Close the day");
+}
+
+export async function reopenDay(clinicId: string, date: string): Promise<void> {
+  const res = await authedFetch(`${base(clinicId)}/day-close/reopen`, send("POST", { date }));
+  await parseJsonOrThrow(res, "Reopen the day");
 }

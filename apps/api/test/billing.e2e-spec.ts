@@ -5,9 +5,12 @@ import {
   authUsers,
   invoicePayments,
   paymentRequests,
+  practiceBillingDetails,
   billableServices,
   clinicStaff,
+  branchCashDrawers,
   clinics,
+  dayCloses,
   discountPresets,
 } from '../src/common/database/schema';
 import {
@@ -795,6 +798,284 @@ describe('Billing (e2e)', () => {
           .expect(403);
       });
     });
+  });
+
+  describe('receipts and the day close', () => {
+    interface Day {
+      date: string;
+      openingFloat: number;
+      cashPayments: number;
+      expectedCash: number;
+      collected: number;
+      byMethod: Record<string, number>;
+      close: {
+        countedCash: number;
+        expectedCash: number;
+        note: string | null;
+        closedByName: string | null;
+      } | null;
+      history: Array<{ date: string; countedCash: number }>;
+      notClosed: string[];
+    }
+    const today = () => toClinicDateString(new Date());
+    const day = async (query = '') =>
+      (await call('get', `/day-close${query}`).expect(200)).body as Day;
+    const details = (body: object, token = owner()) =>
+      call('put', '/billing/details', token).send(body);
+    const closeDay = (body: object) => call('post', '/day-close').send(body);
+    const clearCloses = () =>
+      t.db.delete(dayCloses).where(eq(dayCloses.clinicId, SEED.clinicId));
+    // The seeded receptionist, who closes the day, has no name of their own.
+    const nameDesk = (fullName: string | null) =>
+      t.db
+        .update(clinicStaff)
+        .set({ fullName })
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
+    const saved: {
+      deskName: string | null;
+      details?: typeof practiceBillingDetails.$inferSelect;
+      drawer?: typeof branchCashDrawers.$inferSelect;
+      closes: Array<typeof dayCloses.$inferSelect>;
+    } = { deskName: null, closes: [] };
+
+    beforeAll(async () => {
+      const [receptionist] = await t.db
+        .select({ fullName: clinicStaff.fullName })
+        .from(clinicStaff)
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
+      saved.deskName = receptionist!.fullName;
+      await nameDesk('Desk Closer');
+      [saved.details] = await t.db
+        .select()
+        .from(practiceBillingDetails)
+        .where(eq(practiceBillingDetails.organisationId, organisationId));
+      [saved.drawer] = await t.db
+        .select()
+        .from(branchCashDrawers)
+        .where(eq(branchCashDrawers.clinicId, SEED.clinicId));
+      saved.closes = await t.db
+        .select()
+        .from(dayCloses)
+        .where(eq(dayCloses.clinicId, SEED.clinicId));
+      await clearCloses();
+    });
+    afterEach(clearCloses);
+    afterAll(async () => {
+      await nameDesk(saved.deskName);
+      await details({
+        ntn: saved.details?.ntn ?? '',
+        openingFloat: saved.drawer?.openingFloat ?? 0,
+      }).expect(200);
+      if (saved.closes.length) {
+        await t.db
+          .insert(dayCloses)
+          .values(saved.closes.map(({ expectedCash: _, ...c }) => c));
+      }
+    });
+
+    it('prints the practice’s NTN and the branch’s address', async () => {
+      await details({ ntn: '12345678', openingFloat: 5000 }).expect(200);
+      const invoice = await open(await checkedIn());
+      expect(invoice).toMatchObject({
+        issuer: {
+          ntn: '1234567-8',
+          name: expect.any(String) as string,
+          address: expect.any(String) as string,
+        },
+      });
+      // A doctor who files as an individual: their CNIC.
+      const cnic = await details({
+        ntn: '35202 1234567 1',
+        openingFloat: 5000,
+      }).expect(200);
+      expect(cnic.body).toEqual({
+        ntn: '35202-1234567-1',
+        openingFloat: 5000,
+      });
+      await details({ ntn: '12345', openingFloat: 0 }).expect(400);
+      await details({ ntn: '', openingFloat: 5000 }).expect(200);
+      expect(await open(await checkedIn())).toMatchObject({
+        issuer: { ntn: null },
+      });
+      await details({ ntn: '', openingFloat: 0 }, desk()).expect(403);
+    });
+
+    it('expects the float and the day’s cash, not the other payments', async () => {
+      await details({ ntn: '', openingFloat: 5000 }).expect(200);
+      const before = await day();
+      expect(before.expectedCash).toBe(5000 + before.cashPayments);
+      for (const method of ['cash', 'card']) {
+        const invoice = await open(
+          await checkedIn({ collectPayment: 'advance' }),
+        );
+        await call('post', `/invoices/${invoice.id}/settle`)
+          .send({ amount: 1500, method })
+          .expect(200);
+        await releaseAppointments(t, [patient.id]);
+      }
+      const after = await day();
+      expect(after.cashPayments).toBe(before.cashPayments + 1500);
+      expect(after.expectedCash).toBe(before.expectedCash + 1500);
+      expect(after.byMethod.card).toBe(before.byMethod.card! + 1500);
+      expect(after.collected).toBe(before.collected + 3000);
+    });
+
+    it('closes the day against the count, and stops payments until it’s reopened', async () => {
+      const invoice = await open(await checkedIn());
+      const { expectedCash } = await day();
+      // Not what the desk was looking at.
+      await closeDay({
+        date: today(),
+        expectedCash: expectedCash + 1,
+        countedCash: expectedCash,
+      })
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'cash_changed' }),
+        );
+      const closed = await closeDay({
+        date: today(),
+        expectedCash,
+        countedCash: expectedCash - 500,
+        note: 'Change given twice',
+      }).expect(201);
+      expect((closed.body as Day).close).toMatchObject({
+        expectedCash,
+        countedCash: expectedCash - 500,
+        note: 'Change given twice',
+        closedByName: 'Desk Closer',
+      });
+      await closeDay({
+        date: today(),
+        expectedCash,
+        countedCash: expectedCash,
+      }).expect(409);
+
+      const pay = () =>
+        call('post', `/invoices/${invoice.id}/settle`).send({
+          amount: 1500,
+          method: 'cash',
+        });
+      await pay()
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'day_closed' }),
+        );
+      await call('post', `/invoices/${invoice.id}/payment-requests`)
+        .send({ method: 'jazzcash', mobile: '03001234567', amount: 1500 })
+        .expect(409);
+
+      // What was closed stays as it was, whatever the float is now.
+      await details({ ntn: '', openingFloat: 9000 }).expect(200);
+      expect((await day()).expectedCash).toBe(expectedCash);
+      await details({ ntn: '', openingFloat: 5000 }).expect(200);
+
+      const reopen = (token: string) =>
+        call('post', '/day-close/reopen', token).send({ date: today() });
+      await reopen(desk()).expect(403);
+      await reopen(owner()).expect(200);
+      await reopen(owner()).expect(409);
+      await pay().expect(200);
+      expect((await day()).expectedCash).toBe(expectedCash + 1500);
+      await closeDay({
+        date: today(),
+        expectedCash: expectedCash + 1500,
+        countedCash: expectedCash + 1500,
+      }).expect(201);
+      // The reopened close is kept.
+      expect(
+        await t.db
+          .select({ reopenedBy: dayCloses.reopenedBy })
+          .from(dayCloses)
+          .where(eq(dayCloses.clinicId, SEED.clinicId)),
+      ).toHaveLength(2);
+    });
+
+    it('waits for a wallet payment the patient hasn’t answered', async () => {
+      const invoice = await open(await checkedIn());
+      const request = await call(
+        'post',
+        `/invoices/${invoice.id}/payment-requests`,
+      )
+        .send({ method: 'easypaisa', mobile: '03001234567', amount: 1500 })
+        .expect(201);
+      const { expectedCash } = await day();
+      const count = { date: today(), expectedCash, countedCash: expectedCash };
+      await closeDay(count)
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'requests_waiting' }),
+        );
+      await call(
+        'post',
+        `/payment-requests/${(request.body as RequestState).id}/cancel`,
+      ).expect(200);
+      await closeDay(count).expect(201);
+    });
+
+    it('can’t take a payment and close without it at the same moment', async () => {
+      const invoice = await open(await checkedIn());
+      const { expectedCash } = await day();
+      const [paid, closed] = await Promise.all([
+        call('post', `/invoices/${invoice.id}/settle`).send({
+          amount: 1500,
+          method: 'cash',
+        }),
+        closeDay({ date: today(), expectedCash, countedCash: expectedCash }),
+      ]);
+      // Whichever was first, the other is refused.
+      expect([paid.status, closed.status]).toEqual(
+        paid.status === 200 ? [200, 409] : [409, 201],
+      );
+    });
+
+    it('closes a day that was forgotten, and lists it', async () => {
+      const twoDaysAgo = toClinicDateString(
+        new Date(Date.now() - 2 * 24 * 60 * 60 * 1000),
+      );
+      const invoice = await open(await checkedIn());
+      await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'cash' })
+        .expect(200);
+      await t.db
+        .update(invoicePayments)
+        .set({ receivedAt: clinicDateTime(twoDaysAgo, '23:30') })
+        .where(eq(invoicePayments.invoiceId, invoice.id));
+      expect((await day()).notClosed).toContain(twoDaysAgo);
+      const past = await day(`?date=${twoDaysAgo}`);
+      expect(past.cashPayments).toBeGreaterThanOrEqual(1500);
+      const closed = await closeDay({
+        date: twoDaysAgo,
+        expectedCash: past.expectedCash,
+        countedCash: past.expectedCash,
+      }).expect(201);
+      expect((closed.body as Day).notClosed).not.toContain(twoDaysAgo);
+      expect((closed.body as Day).history.map((c) => c.date)).toContain(
+        twoDaysAgo,
+      );
+      const tomorrow = toClinicDateString(
+        new Date(Date.now() + 24 * 60 * 60 * 1000),
+      );
+      await call('get', `/day-close?date=${tomorrow}`).expect(400);
+      await call('get', '/day-close?date=2026-02-30').expect(400);
+    });
+
+    it('is the branch’s own', () =>
+      t
+        .http()
+        .get(`${CLINIC}/day-close`)
+        .auth(otherClinic.owner.token, { type: 'bearer' })
+        .expect(403));
   });
 
   describe('billing staff', () => {

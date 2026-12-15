@@ -12,6 +12,7 @@ import type {
 } from '@careconnect/shared-types';
 import type {
   BillableServiceInput,
+  BillingDetailsInput,
   DiscountPresetInput,
   PayerCoverRulesInput,
   PaymentRequestInput,
@@ -23,6 +24,7 @@ import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
   billableServices,
+  branchCashDrawers,
   clinics,
   discountPresets,
   familyMembers,
@@ -34,6 +36,7 @@ import {
   patients,
   payerCoverRules,
   paymentRequests,
+  practiceBillingDetails,
   practiceVisitTypes,
   practitionerClinic,
   practitioners,
@@ -46,6 +49,7 @@ import {
 // Not from clinic.service: ClinicService depends on this service, and a
 // circular import leaves one of them undefined when Nest wires them up.
 import { formatVisitToken } from '../clinic/visit-token';
+import { assertDayOpen, isDayClosed, lockDrawer } from './cash-drawer';
 import {
   coverPercentFor,
   invoiceTotals,
@@ -160,29 +164,69 @@ export class BillingService {
   /** Everything the desk picks from, and the owner edits. */
   async settings(clinicId: string) {
     const organisationId = await this.organisationOf(clinicId);
-    const [services, discounts, coverRules] = await Promise.all([
-      this.db
-        .select({
-          id: billableServices.id,
-          name: billableServices.name,
-          category: billableServices.category,
-          price: billableServices.price,
-        })
-        .from(billableServices)
-        .where(eq(billableServices.organisationId, organisationId))
-        .orderBy(asc(billableServices.category), asc(billableServices.name)),
-      this.db
-        .select({
-          id: discountPresets.id,
-          name: discountPresets.name,
-          percent: discountPresets.percent,
-        })
-        .from(discountPresets)
-        .where(eq(discountPresets.organisationId, organisationId))
-        .orderBy(asc(discountPresets.percent), asc(discountPresets.name)),
-      this.coverRules(organisationId),
-    ]);
-    return { services, discounts, coverRules };
+    const [services, discounts, coverRules, [details], [drawer]] =
+      await Promise.all([
+        this.db
+          .select({
+            id: billableServices.id,
+            name: billableServices.name,
+            category: billableServices.category,
+            price: billableServices.price,
+          })
+          .from(billableServices)
+          .where(eq(billableServices.organisationId, organisationId))
+          .orderBy(asc(billableServices.category), asc(billableServices.name)),
+        this.db
+          .select({
+            id: discountPresets.id,
+            name: discountPresets.name,
+            percent: discountPresets.percent,
+          })
+          .from(discountPresets)
+          .where(eq(discountPresets.organisationId, organisationId))
+          .orderBy(asc(discountPresets.percent), asc(discountPresets.name)),
+        this.coverRules(organisationId),
+        this.db
+          .select({ ntn: practiceBillingDetails.ntn })
+          .from(practiceBillingDetails)
+          .where(eq(practiceBillingDetails.organisationId, organisationId))
+          .limit(1),
+        this.db
+          .select({ openingFloat: branchCashDrawers.openingFloat })
+          .from(branchCashDrawers)
+          .where(eq(branchCashDrawers.clinicId, clinicId))
+          .limit(1),
+      ]);
+    return {
+      services,
+      discounts,
+      coverRules,
+      ntn: details?.ntn ?? null,
+      openingFloat: drawer?.openingFloat ?? 0,
+    };
+  }
+
+  /** The NTN is the practice's; the drawer's float, this branch's. */
+  async saveDetails(clinicId: string, input: BillingDetailsInput) {
+    const organisationId = await this.organisationOf(clinicId);
+    const updatedAt = new Date();
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(practiceBillingDetails)
+        .values({ organisationId, ntn: input.ntn, updatedAt })
+        .onConflictDoUpdate({
+          target: practiceBillingDetails.organisationId,
+          set: { ntn: input.ntn, updatedAt },
+        });
+      await tx
+        .insert(branchCashDrawers)
+        .values({ clinicId, openingFloat: input.openingFloat, updatedAt })
+        .onConflictDoUpdate({
+          target: branchCashDrawers.clinicId,
+          set: { openingFloat: input.openingFloat, updatedAt },
+        });
+    });
+    return { ntn: input.ntn, openingFloat: input.openingFloat };
   }
 
   async addService(clinicId: string, input: BillableServiceInput) {
@@ -414,6 +458,12 @@ export class BillingService {
       .orderBy(desc(invoicePayments.receivedAt));
 
     return {
+      /** Closed for the day: no more payments unless the owner reopens it. */
+      dayClosed: await isDayClosed(
+        this.db,
+        clinicId,
+        toClinicDateString(new Date()),
+      ),
       toCollect,
       paidToday: paidToday.map(({ tokenPrefix, ...p }) => ({
         ...p,
@@ -613,9 +663,19 @@ export class BillingService {
         payer: invoices.payer,
         discountName: invoices.discountName,
         discountPercent: invoices.discountPercent,
+        // Who the receipt is from.
+        issuerName: clinics.name,
+        issuerAddress: clinics.address,
+        issuerCity: clinics.city,
+        issuerNtn: practiceBillingDetails.ntn,
         ...visitColumns,
       })
       .from(invoices)
+      .innerJoin(clinics, eq(clinics.id, invoices.clinicId))
+      .leftJoin(
+        practiceBillingDetails,
+        eq(practiceBillingDetails.organisationId, invoices.organisationId),
+      )
       .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
       .innerJoin(patients, eq(patients.id, appointments.patientId))
       .innerJoin(
@@ -697,7 +757,14 @@ export class BillingService {
         .limit(1),
     ]);
 
-    const { tokenPrefix, ...visit } = head;
+    const {
+      tokenPrefix,
+      issuerName,
+      issuerAddress,
+      issuerCity,
+      issuerNtn,
+      ...visit
+    } = head;
     const totals = invoiceTotals(
       items,
       head.discountPercent,
@@ -708,6 +775,14 @@ export class BillingService {
     const billedToPayer = claim ? Math.max(0, claim.amount - totals.cover) : 0;
     return {
       ...visit,
+      issuer: {
+        name: issuerName,
+        // Most addresses already end with the city.
+        address: issuerAddress.toLowerCase().includes(issuerCity.toLowerCase())
+          ? issuerAddress
+          : `${issuerAddress}, ${issuerCity}`,
+        ntn: issuerNtn,
+      },
       token: formatVisitToken(tokenPrefix, head.tokenNumber),
       // Lines and the payer can change until the patient leaves.
       open: head.status === 'checked_in',
@@ -1054,6 +1129,7 @@ export class BillingService {
 
       let paymentId: string | null = null;
       if (balance > 0 && !billToPayer) {
+        await assertDayOpen(tx, clinicId);
         paymentId = await this.takePayment(tx, invoice, {
           amount: balance,
           method: input.method as 'cash' | 'card',
@@ -1107,6 +1183,7 @@ export class BillingService {
           message: 'The invoice has changed; check the amount and try again',
         });
       }
+      await assertDayOpen(tx, clinicId);
       await tx.insert(paymentRequests).values({
         organisationId: invoice.organisationId,
         clinicId,
@@ -1255,6 +1332,9 @@ export class BillingService {
         await close('failed', { failureReason: 'The visit had finished' });
         return 'failed' as const;
       }
+      // The money has moved, so it's recorded whatever the day. (A day
+      // can't be closed while one of these is still waiting.)
+      await lockDrawer(tx, invoice.clinicId);
       const paymentId = await this.takePayment(tx, invoice, {
         amount: request.amount,
         method: request.method,
