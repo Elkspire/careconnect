@@ -6,19 +6,25 @@ import { useState } from "react";
 import { PAYMENT_METHOD } from "@careconnect/shared-types";
 import { Link } from "@/i18n/navigation";
 import type { FormResult } from "@/lib/form-result";
-import type { DayClose } from "@/lib/api/billing";
+import type { Claim, DayClose } from "@/lib/api/billing";
+import { billingNumber } from "@/lib/billing-number";
 import { formatFee } from "@/lib/format-fee";
 import { formatClinicDay, formatClinicTime } from "@/lib/format-time";
 import { Alert } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { KpiCard, KpiGrid } from "@/components/ui/kpi-card";
 import { Modal } from "@/components/ui/overlay";
 import { Table, TableScroll, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { CLAIM_TONE } from "./claims-board";
 
 const card = "flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-surface p-5";
 const row = "flex items-baseline justify-between gap-3 text-sm";
 const field =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
 const label = "mb-1.5 block text-xs font-semibold text-text-label";
+
+/** The newest few; the rest are on the Claims page. */
+const CLAIMS_SHOWN = 5;
 
 /** Noon in Pakistan, so the day prints as itself in any time zone. */
 const dayAt = (date: string) => `${date}T12:00:00+05:00`;
@@ -30,12 +36,17 @@ const dayAt = (date: string) => `${date}T12:00:00+05:00`;
  */
 export function DayCloseScreen({
   day,
+  openClaims,
   basePath,
+  claimsPath,
   close,
   reopen,
 }: {
   day: DayClose;
+  /** Claims still waiting on a payer, newest first. */
+  openClaims: Claim[];
   basePath: string;
+  claimsPath: string;
   close: (
     count: { date: string; expectedCash: number; countedCash: number },
     formData: FormData,
@@ -45,12 +56,15 @@ export function DayCloseScreen({
 }) {
   const t = useTranslations("billing.dayClose");
   const tMethod = useTranslations("billing.methods");
+  const tClaims = useTranslations("billing.claims");
+  const tPayer = useTranslations("clinic.patientCare.payers");
   const locale = useLocale();
   const rs = (n: number) => formatFee(n, locale);
   const [typed, setTyped] = useState("");
   const [confirming, setConfirming] = useState(false);
 
-  const digits = typed.replace(/\D/g, "");
+  // Whole rupees: anything after a decimal point is dropped.
+  const digits = typed.split(".")[0]!.replace(/\D/g, "");
   const counted = day.close ? day.close.countedCash : digits === "" ? null : Number(digits);
   const dayName = formatClinicDay(dayAt(day.date), locale);
   const forgotten = day.notClosed.filter((d) => d !== day.date);
@@ -245,6 +259,51 @@ export function DayCloseScreen({
             </div>
           </div>
         </Modal>
+      )}
+
+      {openClaims.length > 0 && (
+        <section aria-labelledby="open-claims" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="open-claims" className="text-base font-bold text-text">
+              {tClaims("open")} · {openClaims.length}
+            </h2>
+            <Link href={claimsPath} className="text-sm font-semibold text-primary-700 underline">
+              {t("allClaims")}
+            </Link>
+          </div>
+          <TableScroll>
+            <Table>
+              <Thead>
+                <tr>
+                  <Th>{tClaims("claim")}</Th>
+                  <Th>{tClaims("patient")}</Th>
+                  <Th>{tClaims("payer")}</Th>
+                  <Th>{tClaims("amount")}</Th>
+                  <Th>{tClaims("status")}</Th>
+                </tr>
+              </Thead>
+              <Tbody>
+                {openClaims.slice(0, CLAIMS_SHOWN).map((c) => (
+                  <Tr key={c.id}>
+                    <Td>
+                      <b dir="ltr" className="font-mono text-xs">
+                        {billingNumber("CLM", c.number)}
+                      </b>
+                    </Td>
+                    <Td>
+                      <span dir="auto">{c.patientFullName}</span>
+                    </Td>
+                    <Td>{tPayer(c.payer)}</Td>
+                    <Td>{rs(c.amount)}</Td>
+                    <Td>
+                      <Badge tone={CLAIM_TONE[c.status]}>{tClaims(`statuses.${c.status}`)}</Badge>
+                    </Td>
+                  </Tr>
+                ))}
+              </Tbody>
+            </Table>
+          </TableScroll>
+        </section>
       )}
 
       <section aria-labelledby="close-history" className="flex flex-col gap-3">

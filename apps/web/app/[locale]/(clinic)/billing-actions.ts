@@ -31,6 +31,7 @@ import {
   requestWalletPayment,
   saveBillingDetails,
   savePayerCoverRules,
+  sendReceipt,
   settleInvoice,
   updateBillableService,
   updateClaim,
@@ -57,6 +58,8 @@ const KNOWN_CODES = [
   "cash_changed",
   "requests_waiting",
   "day_not_closed",
+  "no_email",
+  "receipt_not_sent",
 ] as const;
 
 async function failure(err: unknown): Promise<FormResult> {
@@ -274,6 +277,17 @@ export async function loadInvoiceAction(clinicId: string, invoiceId: string): Pr
   } catch (err) {
     if (err instanceof ApiError && err.status === 404) return null;
     throw err;
+  }
+}
+
+/** The receipt's "Send by email". */
+export async function sendReceiptAction(clinicId: string, invoiceId: string, paymentId: string): Promise<FormResult> {
+  const t = await getTranslations("billing.receipt");
+  try {
+    const { sentTo } = await sendReceipt(clinicId, invoiceId, paymentId);
+    return { status: "success", message: t("sentTo", { email: sentTo }) };
+  } catch (err) {
+    return failure(err);
   }
 }
 

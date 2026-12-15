@@ -11,6 +11,7 @@ import type {
   Invoice,
   PaymentRequestState,
 } from "@/lib/api/billing";
+import type { FormResult } from "@/lib/form-result";
 import { formatFee } from "@/lib/format-fee";
 import type { SettleActionResult } from "@/app/[locale]/(clinic)/billing-actions";
 import { Badge } from "@/components/ui/badge";
@@ -35,6 +36,7 @@ export function BillingScreen({
   actions,
   loadInvoice,
   checkRequest,
+  sendReceipt,
 }: {
   desk: BillingDesk;
   selectedId: string | null;
@@ -45,6 +47,7 @@ export function BillingScreen({
   actions: InvoiceActions | null;
   loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
   checkRequest: (requestId: string) => Promise<PaymentRequestState | null>;
+  sendReceipt: (invoiceId: string, paymentId: string) => Promise<FormResult>;
 }) {
   const t = useTranslations("billing.desk");
   const tMethod = useTranslations("billing.methods");
@@ -209,6 +212,7 @@ export function BillingScreen({
       <ReceiptDialog
         invoice={receipt?.invoice ?? null}
         paymentId={receipt?.paymentId ?? null}
+        send={sendReceipt}
         onClose={() => setReceipt(null)}
       />
     </div>

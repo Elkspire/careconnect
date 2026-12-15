@@ -1768,7 +1768,9 @@
       "day_closed": "Din band ho chuka hai, is liye mazeed adaigi nahin li ja sakti. Maalik ise Day close mein dobara khol sakta hai.",
       "cash_changed": "Ginti ke dauran mutawaqqa naqd badal gaya. Dekh kar dobara ginein.",
       "requests_waiting": "Wallet ki ek adaigi mareez ke jawab ki muntazir hai. Pehle use mukammal hone dein ya mansookh karein.",
-      "day_not_closed": "Yeh din band nahin hai."
+      "day_not_closed": "Yeh din band nahin hai.",
+      "no_email": "Is mareez ka koi email darj nahin.",
+      "receipt_not_sent": "Receipt nahin bheji ja saki. Dobara koshish karein, ya print karein."
     },
     "desk": {
       "heading": "Billing",
@@ -1840,6 +1842,7 @@
       "consultation": "Consultation",
       "covered": "{payer} covers",
       "paidBefore": "Paid before",
+      "paidLater": "Paid later",
       "paidWith": "PAID ({method})",
       "nothingToPay": "NOTHING TO PAY",
       "change": "Change",
@@ -1849,7 +1852,10 @@
       "done": "Ho gaya",
       "reference": "Ref: {reference}",
       "claim": "Claim {number} to {payer}",
-      "ntn": "NTN {ntn}"
+      "ntn": "NTN {ntn}",
+      "send": "Email se bhejein",
+      "sent": "Email ho gayi",
+      "sentTo": "Receipt {email} par bhej di gayi."
     },
     "settings": {
       "heading": "Billing",
@@ -1978,13 +1984,14 @@
       "requestsWaiting": "Wallet ki {count} adaigi mareez ke jawab ki muntazir hai. Band karne se pehle mukammal ya mansookh karein.",
       "closeDay": "Din band karein",
       "confirmTitle": "{day} band karein?",
-      "confirmHint": "Band karne ke baad is din mazeed adaigi nahin li ja sakti. Sirf maalik ise dobara khol sakta hai.",
+      "confirmHint": "Band karne ke baad is din mazeed adaigi nahin li ja sakti. Sirf maalik ise dobara khol sakta hai. Maalik ko khulasa bheja jata hai.",
       "unpaidWarning": "{count} mareez ki adaigi baqi hai. Din band karne ke baad aaj adaigi nahin ho sakegi.",
       "note": "Maalik ke liye note (ikhtiyari)",
       "noteColumn": "Note",
       "notePlaceholder": "Maslan Rs 500 kam: token A-012 ko baqaya do baar diya gaya",
       "invalid": "Gina hua naqd dekhein.",
-      "closedNow": "Din band ho gaya.",
+      "closedNow": "Din band ho gaya. Maalik ko khulasa bhej diya gaya hai.",
+      "allClaims": "Tamam daawe",
       "history": "Pichhle 30 din",
       "noHistory": "Abhi koi din band nahin kiya gaya.",
       "day": "Din",

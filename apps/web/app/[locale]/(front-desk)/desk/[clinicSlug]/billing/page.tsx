@@ -16,6 +16,7 @@ import {
   paymentRequestStatusAction,
   removeInvoiceItemAction,
   requestWalletPaymentAction,
+  sendReceiptAction,
   settleInvoiceAction,
   updateInvoiceAction,
 } from "../../../../(clinic)/billing-actions";
@@ -83,6 +84,7 @@ export default async function FrontDeskBillingPage(props: PageProps<"/[locale]/d
         }
         loadInvoice={loadInvoiceAction.bind(null, clinicId)}
         checkRequest={paymentRequestStatusAction.bind(null, clinicId)}
+        sendReceipt={sendReceiptAction.bind(null, clinicId)}
       />
       <LiveQueue branchId={clinicId} />
     </>

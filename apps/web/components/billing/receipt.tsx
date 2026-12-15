@@ -1,11 +1,13 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { Mail, Printer } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { useState, useTransition } from "react";
 import { Modal } from "@/components/ui/overlay";
 import type { Invoice } from "@/lib/api/billing";
 import { billingNumber } from "@/lib/billing-number";
 import { formatFee } from "@/lib/format-fee";
+import type { FormResult } from "@/lib/form-result";
 import { formatClinicDay, formatClinicTime } from "@/lib/format-time";
 
 const URDU_THANK_YOU = "شکریہ";
@@ -30,6 +32,8 @@ export function ReceiptSlip({
   const locale = useLocale();
   const payment = invoice.payments.find((p) => p.id === paymentId) ?? null;
   const earlier = invoice.payments.filter((p) => p !== payment && p.receivedAt < (payment?.receivedAt ?? "~"));
+  // A reprint: what was paid after this receipt.
+  const later = payment ? invoice.payments.filter((p) => p !== payment && p.receivedAt > payment.receivedAt) : [];
   const when = payment?.receivedAt ?? new Date().toISOString();
   const rs = (n: number) => formatFee(n, locale);
   // Cover, plus the patient's share if the desk billed it to the payer.
@@ -104,6 +108,12 @@ export function ReceiptSlip({
           <span>{rs(payment.cashReceived - payment.amount)}</span>
         </div>
       )}
+      {later.length > 0 && (
+        <div className={row}>
+          <span>{t("paidLater")}</span>
+          <span>{rs(later.reduce((sum, p) => sum + p.amount, 0))}</span>
+        </div>
+      )}
       {invoice.totals.balance > 0 && (
         <div className={row}>
           <span>{t("stillDue")}</span>
@@ -129,14 +139,45 @@ export function ReceiptSlip({
   );
 }
 
-/** The receipt in a dialog, with Print. */
+/** Emails the receipt to the patient, once. */
+function SendReceipt({ send }: { send: () => Promise<FormResult> }) {
+  const t = useTranslations("billing.receipt");
+  const [sending, startSending] = useTransition();
+  const [result, setResult] = useState<FormResult | null>(null);
+  const sent = result?.status === "success";
+  return (
+    <>
+      {result && (
+        <p
+          role={sent ? "status" : "alert"}
+          className={`w-full text-end text-xs ${sent ? "text-success-fg" : "text-danger-fg"}`}
+        >
+          {result.message}
+        </p>
+      )}
+      <button
+        type="button"
+        disabled={sending || sent}
+        onClick={() => startSending(async () => setResult(await send()))}
+        className={`${BUTTON} border border-border-strong bg-surface text-text hover:bg-surface-muted disabled:opacity-50`}
+      >
+        <Mail aria-hidden className="size-4" />
+        {sent ? t("sent") : t("send")}
+      </button>
+    </>
+  );
+}
+
+/** The receipt in a dialog, with Print and Send by email. */
 export function ReceiptDialog({
   invoice,
   paymentId,
+  send,
   onClose,
 }: {
   invoice: Invoice | null;
   paymentId: string | null;
+  send: (invoiceId: string, paymentId: string) => Promise<FormResult>;
   onClose: () => void;
 }) {
   const t = useTranslations("billing.receipt");
@@ -148,6 +189,7 @@ export function ReceiptDialog({
       description={invoice ? [invoice.token, invoice.patientFullName].filter(Boolean).join(" · ") : undefined}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
+          {invoice && paymentId && <SendReceipt key={paymentId} send={() => send(invoice.id, paymentId)} />}
           <button
             type="button"
             onClick={() => window.print()}
