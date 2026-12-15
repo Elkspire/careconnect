@@ -825,13 +825,36 @@ describe('Billing (e2e)', () => {
     const closeDay = (body: object) => call('post', '/day-close').send(body);
     const clearCloses = () =>
       t.db.delete(dayCloses).where(eq(dayCloses.clinicId, SEED.clinicId));
+    // The seeded receptionist, who closes the day, has no name of their own.
+    const nameDesk = (fullName: string | null) =>
+      t.db
+        .update(clinicStaff)
+        .set({ fullName })
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
     const saved: {
+      deskName: string | null;
       details?: typeof practiceBillingDetails.$inferSelect;
       drawer?: typeof branchCashDrawers.$inferSelect;
       closes: Array<typeof dayCloses.$inferSelect>;
-    } = { closes: [] };
+    } = { deskName: null, closes: [] };
 
     beforeAll(async () => {
+      const [receptionist] = await t.db
+        .select({ fullName: clinicStaff.fullName })
+        .from(clinicStaff)
+        .where(
+          and(
+            eq(clinicStaff.clinicId, SEED.clinicId),
+            eq(clinicStaff.userId, SEED.receptionistId),
+          ),
+        );
+      saved.deskName = receptionist!.fullName;
+      await nameDesk('Desk Closer');
       [saved.details] = await t.db
         .select()
         .from(practiceBillingDetails)
@@ -848,6 +871,7 @@ describe('Billing (e2e)', () => {
     });
     afterEach(clearCloses);
     afterAll(async () => {
+      await nameDesk(saved.deskName);
       await details({
         ntn: saved.details?.ntn ?? '',
         openingFloat: saved.drawer?.openingFloat ?? 0,
@@ -929,8 +953,8 @@ describe('Billing (e2e)', () => {
         expectedCash,
         countedCash: expectedCash - 500,
         note: 'Change given twice',
+        closedByName: 'Desk Closer',
       });
-      expect((closed.body as Day).close!.closedByName).toBeTruthy();
       await closeDay({
         date: today(),
         expectedCash,
