@@ -38,8 +38,10 @@ import {
   DAY_MS,
   toClinicDateString,
 } from '../booking/availability';
+import { postToLedger } from '../ledger/ledger';
 import { BillingService } from './billing.service';
 import { dayClosed, isDayClosed, lockDrawer } from './cash-drawer';
+import { countedCashLines } from './ledger-postings';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 
@@ -74,6 +76,11 @@ export class DayCloseService {
       end: new Date(start.getTime() + DAY_MS),
       isToday: age === 0,
     };
+  }
+
+  /** When a close (or reopening) counts in the books: within its own day. */
+  private inDay(end: Date) {
+    return new Date(Math.min(Date.now(), end.getTime() - 1000));
   }
 
   private async openingFloat(db: Database | Tx, clinicId: string) {
@@ -286,15 +293,27 @@ export class DayCloseService {
         .where(eq(clinics.id, clinicId))
         .limit(1);
       if (!branch) throw new NotFoundException('Clinic not found');
-      await tx.insert(dayCloses).values({
+      const [close] = await tx
+        .insert(dayCloses)
+        .values({
+          organisationId: branch.organisationId,
+          clinicId,
+          businessDate: input.date,
+          openingFloat,
+          cashPayments: cash,
+          countedCash: input.countedCash,
+          note: input.note || null,
+          closedBy: callerId,
+        })
+        .returning({ id: dayCloses.id });
+      await postToLedger(tx, {
         organisationId: branch.organisationId,
         clinicId,
-        businessDate: input.date,
-        openingFloat,
-        cashPayments: cash,
-        countedCash: input.countedCash,
-        note: input.note || null,
-        closedBy: callerId,
+        kind: 'day_close',
+        sourceId: close!.id,
+        occurredAt: this.inDay(bounds.end),
+        createdBy: callerId,
+        lines: countedCashLines(input.countedCash - input.expectedCash),
       });
     });
     return this.day(clinicId, input.date);
@@ -302,24 +321,41 @@ export class DayCloseService {
 
   /** The owner's: payments can be taken again, and the day closed again. */
   async reopen(clinicId: string, date: string, callerId: string) {
-    this.bounds(date);
-    const [row] = await this.db
-      .update(dayCloses)
-      .set({ reopenedAt: new Date(), reopenedBy: callerId })
-      .where(
-        and(
-          eq(dayCloses.clinicId, clinicId),
-          eq(dayCloses.businessDate, date),
-          isNull(dayCloses.reopenedAt),
-        ),
-      )
-      .returning({ id: dayCloses.id });
-    if (!row) {
-      throw new ConflictException({
-        code: 'day_not_closed',
-        message: 'That day isn’t closed',
+    const { end } = this.bounds(date);
+    await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(dayCloses)
+        .set({ reopenedAt: new Date(), reopenedBy: callerId })
+        .where(
+          and(
+            eq(dayCloses.clinicId, clinicId),
+            eq(dayCloses.businessDate, date),
+            isNull(dayCloses.reopenedAt),
+          ),
+        )
+        .returning({
+          id: dayCloses.id,
+          organisationId: dayCloses.organisationId,
+          expectedCash: dayCloses.expectedCash,
+          countedCash: dayCloses.countedCash,
+        });
+      if (!row) {
+        throw new ConflictException({
+          code: 'day_not_closed',
+          message: 'That day isn’t closed',
+        });
+      }
+      // It will be counted again: the difference is taken back out.
+      await postToLedger(tx, {
+        organisationId: row.organisationId,
+        clinicId,
+        kind: 'day_reopen',
+        sourceId: row.id,
+        occurredAt: this.inDay(end),
+        createdBy: callerId,
+        lines: countedCashLines(row.expectedCash - row.countedCash),
       });
-    }
+    });
     return this.day(clinicId, date);
   }
 }

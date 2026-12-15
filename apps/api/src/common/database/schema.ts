@@ -1876,3 +1876,110 @@ export const dayCloses = pgTable(
       .where(sql`reopened_at is null`),
   ],
 );
+
+// ---- double-entry ledger (0056) ----
+
+/** The chart of accounts, as ledger_accounts has it. */
+export const LEDGER_ACCOUNTS = [
+  'cash',
+  'jazzcash',
+  'easypaisa',
+  'card',
+  'bank',
+  'patients',
+  'payers',
+  'service_income',
+  'discounts',
+  'claim_shortfall',
+  'cash_over_short',
+  'due_from_careconnect',
+  'commission',
+  'gateway_fees',
+  'gateway',
+  'owed_to_partners',
+  'commission_income',
+] as const;
+export type LedgerAccount = (typeof LEDGER_ACCOUNTS)[number];
+
+export const ledgerAccountTypeEnum = pgEnum('ledger_account_type', [
+  'asset',
+  'liability',
+  'income',
+  'expense',
+]);
+
+export const ledgerAccounts = pgTable('ledger_accounts', {
+  code: text('code').$type<LedgerAccount>().primaryKey(),
+  type: ledgerAccountTypeEnum('type').notNull(),
+  description: text('description').notNull(),
+});
+
+export const ledgerTransactionKindEnum = pgEnum('ledger_transaction_kind', [
+  'payment',
+  'visit',
+  'claim',
+  'day_close',
+  'day_reopen',
+  'online_payment',
+  'gateway_settlement',
+  'payout',
+]);
+export type LedgerTransactionKind =
+  (typeof ledgerTransactionKindEnum.enumValues)[number];
+
+/** Never edited or deleted (a trigger refuses). Write with postToLedger. */
+export const ledgerTransactions = pgTable(
+  'ledger_transactions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Whose books. */
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    clinicId: uuid('branch_id').references(() => clinics.id, {
+      onDelete: 'set null',
+    }),
+    kind: ledgerTransactionKindEnum('kind').notNull(),
+    sourceId: uuid('source_id').notNull(),
+    occurredAt: timestamp('occurred_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    unique().on(t.organisationId, t.kind, t.sourceId),
+    index('ledger_transactions_occurred_idx').on(
+      t.organisationId,
+      t.occurredAt,
+    ),
+  ],
+);
+
+/** Debits above zero, credits below; a transaction's add up to zero. */
+export const ledgerLines = pgTable(
+  'ledger_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => ledgerTransactions.id, { onDelete: 'cascade' }),
+    account: text('account')
+      .$type<LedgerAccount>()
+      .notNull()
+      .references(() => ledgerAccounts.code),
+    amount: integer('amount').notNull(),
+    payer: patientPayerEnum('payer'),
+    partnerId: uuid('partner_id').references(() => organisations.id),
+  },
+  (t) => [
+    index('ledger_lines_transaction_idx').on(t.transactionId),
+    index('ledger_lines_partner_idx')
+      .on(t.partnerId)
+      .where(sql`partner_id is not null`),
+  ],
+);
