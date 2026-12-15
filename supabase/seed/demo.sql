@@ -662,3 +662,23 @@ join public.invoices i on i.appointment_id = v.appointment_id
 join public.invoice_payments p on p.invoice_id = i.id
 cross join lateral (select (p.received_at at time zone 'Asia/Karachi')::date as day) d
 on conflict do nothing;
+
+-- ---- the ledger (0056): the visits, payments, claims and closes above ----
+-- What an earlier run posted about rows since re-created goes first. The
+-- books refuse that, so their guard is lifted for it.
+alter table public.ledger_transactions disable trigger ledger_transactions_keep;
+delete from public.ledger_transactions t
+where t.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
+  and (
+    t.source_id::text like 'eeeeeeee-%'
+    or not case t.kind
+      when 'payment' then exists (select 1 from public.invoice_payments p where p.id = t.source_id)
+      when 'visit' then exists (select 1 from public.invoices i where i.id = t.source_id)
+      when 'claim' then exists (select 1 from public.insurance_claim_events e where e.id = t.source_id)
+      when 'day_close' then exists (select 1 from public.day_closes d where d.id = t.source_id)
+      when 'day_reopen' then exists (select 1 from public.day_closes d where d.id = t.source_id)
+      else true
+    end
+  );
+alter table public.ledger_transactions enable trigger ledger_transactions_keep;
+select public.ledger_catch_up();

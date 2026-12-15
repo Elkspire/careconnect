@@ -49,6 +49,7 @@ import {
 // Not from clinic.service: ClinicService depends on this service, and a
 // circular import leaves one of them undefined when Nest wires them up.
 import { formatVisitToken } from '../clinic/visit-token';
+import { postToLedger } from '../ledger/ledger';
 import { assertDayOpen, isDayClosed, lockDrawer } from './cash-drawer';
 import {
   coverPercentFor,
@@ -57,6 +58,7 @@ import {
   type CoverRule,
   type InvoiceTotals,
 } from './invoice-totals';
+import { paymentLines, visitLines } from './ledger-postings';
 import {
   newProviderRef,
   PAYMENT_REQUEST_TTL_MS,
@@ -473,13 +475,15 @@ export class BillingService {
   }
 
   /**
-   * What a visit still owes: its invoice's balance, or if the desk hasn't
-   * opened one, the consultation at the payer's cover. 0 for a free visit.
+   * What a visit still owes: its invoice's sums, or if the desk hasn't
+   * opened one, the consultation at the payer's cover. All 0 for a free
+   * visit.
    */
-  async outstanding(appointmentId: string): Promise<number> {
+  private async owed(appointmentId: string) {
     const [visit] = await this.db
       .select({
         organisationId: clinics.organisationId,
+        status: appointments.status,
         fee: visitFee,
         payer: visitPayer,
         invoiceId: invoices.id,
@@ -502,13 +506,14 @@ export class BillingService {
       .leftJoin(invoices, eq(invoices.appointmentId, appointments.id))
       .where(eq(appointments.id, appointmentId))
       .limit(1);
-    if (!visit) return 0;
-    if (visit.invoiceId) {
-      return (await this.totalsOf([visit.invoiceId])).get(visit.invoiceId)!
-        .balance;
+    if (!visit) return null;
+    const { status, invoiceId } = visit;
+    if (invoiceId) {
+      const totals = (await this.totalsOf([invoiceId])).get(invoiceId)!;
+      return { status, invoiceId, totals };
     }
     const rules = await this.coverRules(visit.organisationId);
-    return invoiceTotals(
+    const totals = invoiceTotals(
       [
         {
           price: Math.round(Number(visit.fee ?? 0)),
@@ -521,7 +526,48 @@ export class BillingService {
       ],
       0,
       0,
-    ).balance;
+    );
+    return { status, invoiceId, totals };
+  }
+
+  /**
+   * Finishes a visit from the queue, where no money is taken: refused while
+   * the patient still owes any. What the payer owes is claimed and the
+   * income recorded, as it is when the visit is finished at Billing.
+   * `complete` makes the move, and returns nothing if it couldn't.
+   */
+  async finishUnpaid<T>(
+    clinicId: string,
+    appointmentId: string,
+    callerId: string,
+    complete: (tx: Tx) => Promise<T | undefined>,
+  ): Promise<T | undefined> {
+    const unpaid = () =>
+      new ConflictException({
+        code: 'unpaid',
+        message: 'Take the payment at Billing before finishing the visit',
+      });
+    const owed = await this.owed(appointmentId);
+    if (!owed || owed.status !== 'checked_in') return undefined;
+    if (owed.totals.balance > 0) throw unpaid();
+    let { invoiceId } = owed;
+    // Covered in full, so the desk never needed to open it; the claim does.
+    if (!invoiceId && owed.totals.subtotal > 0) {
+      invoiceId = (await this.openInvoice(clinicId, appointmentId, callerId))
+        .id;
+    }
+    return this.db.transaction(async (tx) => {
+      if (!invoiceId) return complete(tx);
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
+      // Something may have been added since.
+      const totals = (await this.totalsOf([invoiceId], tx)).get(invoiceId)!;
+      if (totals.balance > 0) throw unpaid();
+      const done = await complete(tx);
+      if (done) {
+        await this.recordVisit(tx, invoice, { billToPayer: 0, by: callerId });
+      }
+      return done;
+    });
   }
 
   /** Totals of several invoices, by id. */
@@ -1020,8 +1066,8 @@ export class BillingService {
   }
 
   /**
-   * Records a payment against a locked invoice and, if the doctor has
-   * finished, ends the visit. Returns the payment's id.
+   * Records a payment against a locked invoice, and in the ledger. Returns
+   * the payment's id.
    */
   private async takePayment(
     tx: Tx,
@@ -1041,16 +1087,28 @@ export class BillingService {
         invoiceId: invoice.id,
         ...payment,
       })
-      .returning({ id: invoicePayments.id });
+      .returning({
+        id: invoicePayments.id,
+        receivedAt: invoicePayments.receivedAt,
+      });
+    await postToLedger(tx, {
+      organisationId: invoice.organisationId,
+      clinicId: invoice.clinicId,
+      kind: 'payment',
+      sourceId: row!.id,
+      occurredAt: row!.receivedAt,
+      createdBy: payment.receivedBy,
+      lines: paymentLines(payment.method, payment.amount),
+    });
     return row!.id;
   }
 
   /**
-   * The visit is paid off and the doctor has finished: the payer's share
-   * (and, with billToPayer, what the patient would have paid) becomes a
-   * claim, and the patient leaves the queue.
+   * A visit finishing: the payer's share (and, with billToPayer, what the
+   * patient would have paid) becomes a claim, and the visit is earned in
+   * the ledger. Its invoice can't change after this.
    */
-  private async finishVisit(
+  private async recordVisit(
     tx: Tx,
     invoice: LockedInvoice,
     { billToPayer, by }: { billToPayer: number; by: string | null },
@@ -1076,6 +1134,26 @@ export class BillingService {
           .values({ claimId: claim.id, status: 'submitted', createdBy: by });
       }
     }
+    await postToLedger(tx, {
+      organisationId: invoice.organisationId,
+      clinicId: invoice.clinicId,
+      kind: 'visit',
+      sourceId: invoice.id,
+      createdBy: by,
+      lines: visitLines(totals, invoice.payer, billToPayer),
+    });
+  }
+
+  /**
+   * The visit is paid off and the doctor has finished: it's recorded, and
+   * the patient leaves the queue.
+   */
+  private async finishVisit(
+    tx: Tx,
+    invoice: LockedInvoice,
+    finish: { billToPayer: number; by: string | null },
+  ) {
+    await this.recordVisit(tx, invoice, finish);
     await tx
       .update(appointments)
       .set({ status: 'completed' })
