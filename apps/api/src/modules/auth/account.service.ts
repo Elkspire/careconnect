@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   Inject,
   Injectable,
   InternalServerErrorException,
@@ -6,12 +7,13 @@ import {
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { and, eq, gt, inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
   clinics,
   familyMembers,
+  invoices,
   patientRecords,
   patients,
   practitionerReviews,
@@ -38,6 +40,11 @@ export interface DeletionPreview {
   ownedClinics: Array<{ id: string; name: string }>;
   upcomingAtOwnedClinics: number;
   upcomingAsPatient: number;
+  /**
+   * Other people's practices with billed visits by this doctor. Their
+   * accounts need those visits, so the account can't be deleted.
+   */
+  billedAt: string[];
 }
 
 /**
@@ -55,6 +62,9 @@ export interface DeletionPreview {
  *  - Clinic owner: their practitioner profile and clinic(s) are removed
  *    (FK cascades) — patients with upcoming appointments there are
  *    notified *before* the cascade, while the clinic still exists to name.
+ *  - Doctor at someone else's practice: refused once that practice has
+ *    billed a visit of theirs (the cascade would take its invoices and
+ *    payments, and its day closes and ledger would no longer match).
  *
  * Requires migration 0026 (author columns ON DELETE SET NULL; patients no
  * longer cascade from auth.users).
@@ -78,6 +88,22 @@ export class AccountService {
       .from(clinics)
       .innerJoin(organisations, eq(organisations.id, clinics.organisationId))
       .where(eq(organisations.ownerPractitionerId, userId));
+  }
+
+  /** Practices this doctor doesn't own whose invoices are for their visits. */
+  private async billedAt(userId: string): Promise<string[]> {
+    const rows = await this.db
+      .selectDistinct({ name: organisations.name })
+      .from(invoices)
+      .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
+      .innerJoin(organisations, eq(organisations.id, invoices.organisationId))
+      .where(
+        and(
+          eq(appointments.practitionerId, userId),
+          sql`${organisations.ownerPractitionerId} is distinct from ${userId}`,
+        ),
+      );
+    return rows.map((r) => r.name);
   }
 
   async preview(userId: string): Promise<DeletionPreview> {
@@ -122,11 +148,22 @@ export class AccountService {
       ownedClinics,
       upcomingAtOwnedClinics,
       upcomingAsPatient,
+      billedAt: await this.billedAt(userId),
     };
   }
 
   async deleteAccount(userId: string): Promise<void> {
     const now = new Date();
+
+    // Before anything is removed: the doctor's profile takes their visits
+    // with it, and the visits take another practice's invoices and payments.
+    if ((await this.billedAt(userId)).length > 0) {
+      throw new ConflictException({
+        code: 'has_billed_visits',
+        message:
+          'Another practice has billed visits with this doctor; its accounts need them',
+      });
+    }
 
     // 1. Clinic owner: cancel upcoming appointments at their clinics and
     //    notify those patients now — emitAsync waits for the notification

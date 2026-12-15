@@ -47,6 +47,28 @@ export default async function DeleteAccountPage() {
   }
   consequences.push(t("login"));
 
+  // Deleting a doctor takes their visits too, and those practices' accounts need them.
+  if (preview.billedAt.length > 0) {
+    return (
+      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
+        <PageHeader icon={UserX} kicker="CareConnect" title={t("heading")} />
+        <Card padding="lg">
+          <Alert
+            tone="warning"
+            title={t("billedTitle")}
+            description={t("billedBody", { practices: preview.billedAt.join(", ") })}
+          />
+          <Link
+            href="/post-login"
+            className="tap-target mt-6 inline-flex items-center rounded-md px-3 py-2 text-sm font-medium text-text-muted no-underline transition hover:bg-surface-muted hover:text-text"
+          >
+            {t("cancel")}
+          </Link>
+        </Card>
+      </main>
+    );
+  }
+
   return (
     <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-10">
       <PageHeader icon={UserX} kicker="CareConnect" title={t("heading")} />

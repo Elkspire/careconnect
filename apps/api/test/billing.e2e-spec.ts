@@ -833,8 +833,17 @@ describe('Billing (e2e)', () => {
     const details = (body: object, token = owner()) =>
       call('put', '/billing/details', token).send(body);
     const closeDay = (body: object) => call('post', '/day-close').send(body);
+    // Closes can't be deleted (0057), so the guard is lifted for it.
     const clearCloses = () =>
-      t.db.delete(dayCloses).where(eq(dayCloses.clinicId, SEED.clinicId));
+      t.db.transaction(async (tx) => {
+        await tx.execute(
+          sql`alter table day_closes disable trigger day_closes_keep`,
+        );
+        await tx.delete(dayCloses).where(eq(dayCloses.clinicId, SEED.clinicId));
+        await tx.execute(
+          sql`alter table day_closes enable trigger day_closes_keep`,
+        );
+      });
     // The seeded receptionist, who closes the day, has no name of their own.
     const nameDesk = (fullName: string | null) =>
       t.db
@@ -1136,6 +1145,165 @@ describe('Billing (e2e)', () => {
       );
       await call('get', `/day-close?date=${tomorrow}`).expect(400);
       await call('get', '/day-close?date=2026-02-30').expect(400);
+    });
+
+    it('matches the invoices and the ledger to the rupee', async () => {
+      /** Today's figures from each: what was paid, the close, the books. */
+      const figures = async () => {
+        const { byMethod, collected } = await day();
+        const rows = await t.db
+          .select({
+            kind: ledgerTransactions.kind,
+            account: ledgerLines.account,
+            amount: sql<number>`sum(${ledgerLines.amount})`.mapWith(Number),
+          })
+          .from(ledgerLines)
+          .innerJoin(
+            ledgerTransactions,
+            eq(ledgerTransactions.id, ledgerLines.transactionId),
+          )
+          .where(
+            and(
+              eq(ledgerTransactions.clinicId, SEED.clinicId),
+              sql`(${ledgerTransactions.occurredAt} at time zone 'Asia/Karachi')::date = ${today()}::date`,
+            ),
+          )
+          .groupBy(ledgerTransactions.kind, ledgerLines.account);
+        const ledger = (kind: string, account: string) =>
+          rows.find((r) => r.kind === kind && r.account === account)?.amount ??
+          0;
+        return { byMethod, collected, ledger };
+      };
+      const before = await figures();
+
+      const odd = await addService('Odd rupees', 333, 'procedure');
+      const paid: Invoice[] = [];
+      for (const [method, payer] of [
+        ['cash', 'self_pay'],
+        ['card', 'state_life'],
+        ['claim', 'state_life'],
+      ] as const) {
+        const id = await checkedIn({ payer });
+        const { id: invoiceId } = await open(id);
+        const { totals } = (
+          await call('post', `/invoices/${invoiceId}/items`)
+            .send({ serviceId: odd })
+            .expect(201)
+        ).body as Invoice;
+        await toBilling(id);
+        await call('post', `/invoices/${invoiceId}/settle`)
+          .send({ amount: totals.balance, method })
+          .expect(200);
+        paid.push(await open(id));
+      }
+      const { expectedCash } = await day();
+      await closeDay({
+        date: today(),
+        expectedCash,
+        countedCash: expectedCash - 7,
+      }).expect(201);
+
+      const after = await figures();
+      const sum = (of: (i: Invoice) => number) =>
+        paid.reduce((total, i) => total + of(i), 0);
+      const grew = (kind: string, account: string) =>
+        after.ledger(kind, account) - before.ledger(kind, account);
+      for (const method of ['cash', 'card', 'jazzcash', 'easypaisa']) {
+        const taken = after.byMethod[method]! - before.byMethod[method]!;
+        expect(grew('payment', method)).toBe(taken);
+        expect(
+          sum((i) =>
+            i.payments
+              .filter((p) => p.method === method)
+              .reduce((total, p) => total + p.amount, 0),
+          ),
+        ).toBe(taken);
+      }
+      expect(after.collected - before.collected).toBe(
+        sum((i) => i.totals.paid),
+      );
+      expect(grew('visit', 'service_income')).toBe(
+        -sum((i) => i.totals.subtotal),
+      );
+      expect(grew('visit', 'payers')).toBe(sum((i) => i.claim?.amount ?? 0));
+      // Nobody owes anything: each was paid, or billed to the payer.
+      expect(grew('visit', 'patients') + grew('payment', 'patients')).toBe(0);
+      expect(grew('day_close', 'cash')).toBe(-7);
+    });
+
+    it('can’t be edited once closed, even in the database', async () => {
+      const id = await checkedIn({ collectPayment: 'advance' });
+      const invoice = await open(id);
+      await call('post', `/invoices/${invoice.id}/settle`)
+        .send({ amount: 1500, method: 'cash' })
+        .expect(200);
+      const { expectedCash } = await day();
+      await closeDay({
+        date: today(),
+        expectedCash,
+        countedCash: expectedCash,
+      }).expect(201);
+
+      const refused = { cause: { code: '23001' } };
+      const payment = eq(invoicePayments.invoiceId, invoice.id);
+      const close = eq(dayCloses.clinicId, SEED.clinicId);
+      await expect(
+        t.db.update(invoicePayments).set({ amount: 1 }).where(payment),
+      ).rejects.toMatchObject(refused);
+      await expect(
+        t.db.delete(invoicePayments).where(payment),
+      ).rejects.toMatchObject(refused);
+      await expect(
+        t.db.insert(invoicePayments).values({
+          organisationId,
+          invoiceId: invoice.id,
+          amount: 1,
+          method: 'cash',
+        }),
+      ).rejects.toMatchObject(refused);
+      // Nor by deleting what the payment hangs off.
+      await expect(
+        t.db.delete(appointments).where(eq(appointments.id, id)),
+      ).rejects.toMatchObject(refused);
+      await expect(
+        t.db.update(dayCloses).set({ countedCash: 1 }).where(close),
+      ).rejects.toMatchObject(refused);
+      await expect(t.db.delete(dayCloses).where(close)).rejects.toMatchObject(
+        refused,
+      );
+      expect((await day()).close).toMatchObject({ countedCash: expectedCash });
+    });
+
+    it('keeps a doctor whose visits another practice has billed', async () => {
+      const doctor = otherClinic.owner;
+      const noon = clinicDateTime(today(), '12:00');
+      const [visit] = await t.db
+        .insert(appointments)
+        .values({
+          patientId: patient.id,
+          practitionerId: doctor.id,
+          clinicId: SEED.clinicId,
+          scheduledStart: noon,
+          scheduledEnd: new Date(noon.getTime() + 15 * 60 * 1000),
+          status: 'completed',
+          bookedByUserId: patient.id,
+        })
+        .returning({ id: appointments.id });
+      await t.db.insert(invoices).values({
+        organisationId,
+        clinicId: SEED.clinicId,
+        appointmentId: visit!.id,
+      });
+      const account = (method: 'get' | 'delete', path: string) =>
+        t.http()[method](path).auth(doctor.token, { type: 'bearer' });
+      const preview = await account('get', '/me/deletion-preview').expect(200);
+      expect((preview.body as { billedAt: string[] }).billedAt).toHaveLength(1);
+      await account('delete', '/me')
+        .expect(409)
+        .expect(({ body }) =>
+          expect(body).toMatchObject({ code: 'has_billed_visits' }),
+        );
+      await t.db.delete(appointments).where(eq(appointments.id, visit!.id));
     });
 
     it('is the branch’s own', () =>

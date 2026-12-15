@@ -7,6 +7,8 @@ export interface DeletionPreview {
   ownedClinics: Array<{ id: string; name: string }>;
   upcomingAtOwnedClinics: number;
   upcomingAsPatient: number;
+  /** Other people's practices that have billed this doctor's visits: the account can't be deleted. */
+  billedAt: string[];
 }
 
 export async function getDeletionPreview(): Promise<DeletionPreview> {
