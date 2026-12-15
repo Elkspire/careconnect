@@ -72,6 +72,8 @@ export function NoteEditor({
   const mounted = useRef(true);
   /** Changed or signed by someone else: nothing more is saved from here. */
   const stopped = useRef(false);
+    /** Sent, but no reply: it may or may not have been saved. */
+const unsure = useRef<NoteContent | null>(null);
 
   /** Saves until there's nothing left to save. True if the server has everything. */
   const flush = useCallback((): Promise<boolean> => {
@@ -79,7 +81,7 @@ export function NoteEditor({
     inFlight.current ??= (async () => {
       try {
         while (!stopped.current && latest.current !== stored.current) {
-          const sending = latest.current;
+          const sending = unsure.current ?? latest.current;
           setSaving({ status: "saving" });
           let result: DraftResult;
           try {
@@ -88,6 +90,7 @@ export function NoteEditor({
             result = { status: "failed" }; // Offline, or the server is down.
           }
           if (result.status !== "saved") {
+            if (result.status === "failed") unsure.current = sending;
             setSaving({ status: result.status });
             if (result.status !== "failed") stopped.current = true;
             // Never once the page is gone: someone else may be signed in by then.
@@ -95,6 +98,7 @@ export function NoteEditor({
             return false;
           }
           const first = revision.current === null;
+          unsure.current = null;
           stored.current = sending;
           revision.current = result.revision;
           setSaving(result);
