@@ -9,6 +9,7 @@ import {
   listToday,
   listVitalAlerts,
 } from "@/lib/api/clinic";
+import { getAdvancesDue } from "@/lib/api/billing";
 import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
@@ -80,7 +81,7 @@ export default async function ClinicTodayPage(
   const canAttachRecords = can(staffCtx, "editRecords");
 
   const isOwner = staffCtx.role === "owner";
-  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors, alerts] =
+  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors, alerts, advancesDue] =
     await Promise.all([
       listToday(clinicId),
       listClinicWaitlist(clinicId),
@@ -93,6 +94,7 @@ export default async function ClinicTodayPage(
       // High-acuity alerts are for the clinical staff who take vitals.
       // Null: the API couldn't record the look, so it refused it.
       canRecordVitals ? unlessRefused(listVitalAlerts(clinicId)) : Promise.resolve([]),
+      can(staffCtx, "billingPayments") ? getAdvancesDue(clinicId) : Promise.resolve({}),
     ]);
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
@@ -267,6 +269,7 @@ export default async function ClinicTodayPage(
           moveAction={moveAction}
           vitalsAction={vitalsAction}
           billingPath={can(staffCtx, "billingPayments") ? `/desk/${clinicSlug}/billing` : undefined}
+          advancesDue={advancesDue}
         />
       )}
 

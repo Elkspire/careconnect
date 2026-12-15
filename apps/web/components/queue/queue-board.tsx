@@ -14,6 +14,7 @@ import {
 import { VISIT_STAGE, type VisitStage } from "@careconnect/shared-types";
 import { Link } from "@/i18n/navigation";
 import type { TodayAppointment } from "@/lib/api/clinic";
+import { formatFee } from "@/lib/format-fee";
 import { formatClinicTime } from "@/lib/format-time";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/overlay";
@@ -108,6 +109,7 @@ export function QueueBoard({
   moveAction,
   vitalsAction,
   billingPath,
+  advancesDue,
 }: {
   appointments: TodayAppointment[];
   /** When the server read the queue (ms), the wait timers' starting clock. */
@@ -121,6 +123,8 @@ export function QueueBoard({
    * billing is finished there, once paid; the API refuses it unpaid here.
    */
   billingPath?: string;
+  /** What patients paying in advance still owe, by appointment. */
+  advancesDue: Record<string, number>;
 }) {
   const t = useTranslations("clinic");
   const tVisit = useTranslations("visitTypes");
@@ -486,6 +490,14 @@ export function QueueBoard({
                           ) : (
                             <p className="mt-3 text-xs text-text-muted">{t("queue.paysAtDesk")}</p>
                           )}
+                          {stage !== "billing" && billingPath && advancesDue[appt.appointmentId] ? (
+                            <Link
+                              href={`${billingPath}?visit=${appt.appointmentId}`}
+                              className={`${secondaryButtonClasses} mt-1.5 w-full no-underline`}
+                            >
+                              {t("queue.takeAdvance", { amount: formatFee(advancesDue[appt.appointmentId]!, locale) })}
+                            </Link>
+                          ) : null}
                           <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3">
                             {canRecordVitals && stage !== "billing" && (
                               <Modal

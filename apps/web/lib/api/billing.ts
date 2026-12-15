@@ -261,6 +261,21 @@ export async function getBillingDesk(clinicId: string): Promise<BillingDesk> {
   return parseJsonOrThrow(res, "Load billing");
 }
 
+/**
+ * What each patient who chose to pay in advance still owes, by appointment.
+ * Empty if it can't be read: the queue works without it.
+ */
+export async function getAdvancesDue(clinicId: string): Promise<Record<string, number>> {
+  try {
+    const { toCollect } = await getBillingDesk(clinicId);
+    return Object.fromEntries(
+      toCollect.filter((v) => v.visitStage !== "billing").map((v) => [v.appointmentId, v.totals.balance]),
+    );
+  } catch {
+    return {};
+  }
+}
+
 /** The visit's invoice, opened on first look. */
 export async function openInvoice(clinicId: string, appointmentId: string): Promise<Invoice> {
   const res = await authedFetch(`${base(clinicId)}/appointments/${appointmentId}/invoice`, send("POST"));

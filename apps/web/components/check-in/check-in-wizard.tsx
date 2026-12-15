@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Mail, Printer, Search } from "lucide-react";
+import { Banknote, CheckCircle2, Mail, Printer, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import {
   createContext,
@@ -14,6 +14,7 @@ import {
 import { PATIENT_PAYER, TRIAGE_FLAG, type PatientPayer } from "@careconnect/shared-types";
 import type { CheckInWizardResult, EmailTokenResult } from "@/app/[locale]/(clinic)/actions";
 import type { TodayAppointment } from "@/lib/api/clinic";
+import { Link } from "@/i18n/navigation";
 import { formatFee } from "@/lib/format-fee";
 import { formatClinicTime } from "@/lib/format-time";
 import { ageInYears } from "@/lib/patient-display";
@@ -427,6 +428,12 @@ export function CheckInProvider({
               <p role="alert" className="rounded-md bg-warning-bg px-3 py-2 text-sm text-warning-fg">
                 {t("vitalsNotSaved")}
               </p>
+            )}
+            {slip.advance && (
+              <Link href={slip.advance.href} onClick={close} className={`${primaryButton} no-underline`}>
+                <Banknote aria-hidden className="size-4" />
+                {t("takeAdvance", { amount: formatFee(slip.advance.due, locale) })}
+              </Link>
             )}
             <div
               dir="ltr"
