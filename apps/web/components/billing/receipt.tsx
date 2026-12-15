@@ -20,11 +20,9 @@ const BUTTON =
 export function ReceiptSlip({
   invoice,
   paymentId,
-  clinicName,
 }: {
   invoice: Invoice;
   paymentId: string | null;
-  clinicName: string;
 }) {
   const t = useTranslations("billing.receipt");
   const tPayer = useTranslations("clinic.patientCare.payers");
@@ -44,7 +42,13 @@ export function ReceiptSlip({
       dir="ltr"
       className="print-slip mx-auto w-full max-w-72 rounded-md border border-dashed border-border-strong p-4 font-mono text-xs text-text"
     >
-      <b className="block text-center text-sm uppercase tracking-wide">{clinicName}</b>
+      <b dir="auto" className="block text-center text-sm uppercase tracking-wide">
+        {invoice.issuer.name}
+      </b>
+      <p dir="auto" className="text-center">
+        {invoice.issuer.address}
+      </p>
+      {invoice.issuer.ntn && <p className="text-center">{t("ntn", { ntn: invoice.issuer.ntn })}</p>}
       {rule}
       <p>
         {payment ? t("receiptNo", { number: billingNumber("RCP", payment.number) }) : null}
@@ -129,12 +133,10 @@ export function ReceiptSlip({
 export function ReceiptDialog({
   invoice,
   paymentId,
-  clinicName,
   onClose,
 }: {
   invoice: Invoice | null;
   paymentId: string | null;
-  clinicName: string;
   onClose: () => void;
 }) {
   const t = useTranslations("billing.receipt");
@@ -164,7 +166,7 @@ export function ReceiptDialog({
         </div>
       }
     >
-      {invoice && <ReceiptSlip invoice={invoice} paymentId={paymentId} clinicName={clinicName} />}
+      {invoice && <ReceiptSlip invoice={invoice} paymentId={paymentId} />}
     </Modal>
   );
 }

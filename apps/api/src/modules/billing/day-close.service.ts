@@ -1,0 +1,325 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PAYMENT_METHOD, type PaymentMethod } from '@careconnect/shared-types';
+import type { CloseDayInput } from '@careconnect/validation';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  sql,
+  sum,
+} from 'drizzle-orm';
+import { DRIZZLE, type Database } from '../../common/database/database.module';
+import {
+  appointments,
+  branchCashDrawers,
+  clinics,
+  clinicStaff,
+  dayCloses,
+  insuranceClaims,
+  invoicePayments,
+  invoices,
+  paymentRequests,
+  practitioners,
+} from '../../common/database/schema';
+import {
+  clinicDateTime,
+  DAY_MS,
+  toClinicDateString,
+} from '../booking/availability';
+import { BillingService } from './billing.service';
+import { dayClosed, isDayClosed, lockDrawer } from './cash-drawer';
+
+type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/** How far back a forgotten day can still be closed, and the history goes. */
+const DAYS_BACK = 30;
+
+/**
+ * The end of the day at the desk: what came in by each method, and the
+ * cash that should be in the drawer (the float and the day's cash
+ * payments) against what was counted.
+ */
+@Injectable()
+export class DayCloseService {
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly billing: BillingService,
+  ) {}
+
+  /** The day's bounds; refuses one to come, or too long ago to still count. */
+  private bounds(date: string) {
+    const start = clinicDateTime(date, '00:00');
+    const today = clinicDateTime(toClinicDateString(new Date()), '00:00');
+    const age = Math.round((today.getTime() - start.getTime()) / DAY_MS);
+    if (age < 0 || age > DAYS_BACK) {
+      throw new BadRequestException({
+        code: 'day_out_of_range',
+        message: `Pick today or one of the last ${DAYS_BACK} days`,
+      });
+    }
+    return {
+      start,
+      end: new Date(start.getTime() + DAY_MS),
+      isToday: age === 0,
+    };
+  }
+
+  private async openingFloat(db: Database | Tx, clinicId: string) {
+    const [drawer] = await db
+      .select({ openingFloat: branchCashDrawers.openingFloat })
+      .from(branchCashDrawers)
+      .where(eq(branchCashDrawers.clinicId, clinicId))
+      .limit(1);
+    return drawer?.openingFloat ?? 0;
+  }
+
+  private async collections(
+    db: Database | Tx,
+    clinicId: string,
+    { start, end }: { start: Date; end: Date },
+  ) {
+    const rows = await db
+      .select({
+        method: invoicePayments.method,
+        amount: sum(invoicePayments.amount).mapWith(Number),
+      })
+      .from(invoicePayments)
+      .innerJoin(invoices, eq(invoices.id, invoicePayments.invoiceId))
+      .where(
+        and(
+          eq(invoices.clinicId, clinicId),
+          gte(invoicePayments.receivedAt, start),
+          lt(invoicePayments.receivedAt, end),
+        ),
+      )
+      .groupBy(invoicePayments.method);
+    return Object.fromEntries(
+      PAYMENT_METHOD.map((m) => [
+        m,
+        rows.find((r) => r.method === m)?.amount ?? 0,
+      ]),
+    ) as Record<PaymentMethod, number>;
+  }
+
+  /** Requests a patient could still approve: their money isn't in yet. */
+  private async waitingRequests(db: Database | Tx, clinicId: string) {
+    const [row] = await db
+      .select({ n: count() })
+      .from(paymentRequests)
+      .where(
+        and(
+          eq(paymentRequests.clinicId, clinicId),
+          eq(paymentRequests.status, 'pending'),
+          gt(paymentRequests.expiresAt, new Date()),
+        ),
+      );
+    return row!.n;
+  }
+
+  /** Closes since `since`, newest first, without the reopened ones. */
+  private closesSince(clinicId: string, since: string) {
+    return this.db
+      .select({
+        date: dayCloses.businessDate,
+        openingFloat: dayCloses.openingFloat,
+        cashPayments: dayCloses.cashPayments,
+        expectedCash: dayCloses.expectedCash,
+        countedCash: dayCloses.countedCash,
+        note: dayCloses.note,
+        closedAt: dayCloses.closedAt,
+        closedByName: sql<
+          string | null
+        >`coalesce(${practitioners.fullName}, ${clinicStaff.fullName})`,
+      })
+      .from(dayCloses)
+      .leftJoin(practitioners, eq(practitioners.id, dayCloses.closedBy))
+      .leftJoin(
+        clinicStaff,
+        and(
+          eq(clinicStaff.userId, dayCloses.closedBy),
+          eq(clinicStaff.clinicId, dayCloses.clinicId),
+        ),
+      )
+      .where(
+        and(
+          eq(dayCloses.clinicId, clinicId),
+          gte(dayCloses.businessDate, since),
+          isNull(dayCloses.reopenedAt),
+        ),
+      )
+      .orderBy(desc(dayCloses.businessDate));
+  }
+
+  async day(clinicId: string, date = toClinicDateString(new Date())) {
+    const bounds = this.bounds(date);
+    const { start, end, isToday } = bounds;
+    const today = clinicDateTime(toClinicDateString(new Date()), '00:00');
+    const since = new Date(today.getTime() - DAYS_BACK * DAY_MS);
+    const paidOn = sql<string>`to_char(${invoicePayments.receivedAt} at time zone 'Asia/Karachi', 'YYYY-MM-DD')`;
+
+    const [
+      closes,
+      byMethod,
+      setFloat,
+      [visits],
+      [claims],
+      waitingRequests,
+      paidDays,
+      desk,
+    ] = await Promise.all([
+      this.closesSince(clinicId, toClinicDateString(since)),
+      this.collections(this.db, clinicId, bounds),
+      this.openingFloat(this.db, clinicId),
+      this.db
+        .select({
+          seen: sql<number>`count(*) filter (where ${appointments.status} = 'completed')`.mapWith(
+            Number,
+          ),
+          noShows:
+            sql<number>`count(*) filter (where ${appointments.status} = 'no_show')`.mapWith(
+              Number,
+            ),
+        })
+        .from(appointments)
+        .where(
+          and(
+            eq(appointments.clinicId, clinicId),
+            inArray(appointments.status, ['completed', 'no_show']),
+            gte(appointments.scheduledStart, start),
+            lt(appointments.scheduledStart, end),
+          ),
+        ),
+      this.db
+        .select({
+          amount:
+            sql<number>`coalesce(sum(${insuranceClaims.amount}), 0)`.mapWith(
+              Number,
+            ),
+        })
+        .from(insuranceClaims)
+        .where(
+          and(
+            eq(insuranceClaims.clinicId, clinicId),
+            gte(insuranceClaims.createdAt, start),
+            lt(insuranceClaims.createdAt, end),
+          ),
+        ),
+      isToday ? this.waitingRequests(this.db, clinicId) : 0,
+      this.db
+        .select({ date: paidOn })
+        .from(invoicePayments)
+        .innerJoin(invoices, eq(invoices.id, invoicePayments.invoiceId))
+        .where(
+          and(
+            eq(invoices.clinicId, clinicId),
+            gte(invoicePayments.receivedAt, since),
+            lt(invoicePayments.receivedAt, today),
+          ),
+        )
+        .groupBy(sql`1`)
+        .orderBy(sql`1 desc`),
+      isToday ? this.billing.desk(clinicId) : null,
+    ]);
+
+    const close = closes.find((c) => c.date === date) ?? null;
+    // Once closed, as it was then: the owner may have changed the float.
+    const openingFloat = close?.openingFloat ?? setFloat;
+    const cashPayments = close?.cashPayments ?? byMethod.cash;
+    return {
+      date,
+      isToday,
+      byMethod,
+      collected: PAYMENT_METHOD.reduce((total, m) => total + byMethod[m], 0),
+      /** Put on payers' claims: owed, not collected. */
+      claimed: claims!.amount,
+      openingFloat,
+      cashPayments,
+      expectedCash: openingFloat + cashPayments,
+      seen: visits!.seen,
+      noShows: visits!.noShows,
+      stillToPay: desk?.toCollect.length ?? 0,
+      waitingRequests,
+      close,
+      history: closes,
+      /** Past days that took payments and were never closed. */
+      notClosed: paidDays
+        .map((d) => d.date)
+        .filter((d) => !closes.some((c) => c.date === d)),
+    };
+  }
+
+  async close(clinicId: string, input: CloseDayInput, callerId: string) {
+    const bounds = this.bounds(input.date);
+    await this.db.transaction(async (tx) => {
+      await lockDrawer(tx, clinicId);
+      if (await isDayClosed(tx, clinicId, input.date)) throw dayClosed();
+      if (bounds.isToday && (await this.waitingRequests(tx, clinicId)) > 0) {
+        throw new ConflictException({
+          code: 'requests_waiting',
+          message:
+            'A wallet payment is waiting on a patient; let it finish or cancel it first',
+        });
+      }
+      const openingFloat = await this.openingFloat(tx, clinicId);
+      const { cash } = await this.collections(tx, clinicId, bounds);
+      if (openingFloat + cash !== input.expectedCash) {
+        throw new ConflictException({
+          code: 'cash_changed',
+          message: 'The expected cash has changed; check the count again',
+        });
+      }
+      const [branch] = await tx
+        .select({ organisationId: clinics.organisationId })
+        .from(clinics)
+        .where(eq(clinics.id, clinicId))
+        .limit(1);
+      if (!branch) throw new NotFoundException('Clinic not found');
+      await tx.insert(dayCloses).values({
+        organisationId: branch.organisationId,
+        clinicId,
+        businessDate: input.date,
+        openingFloat,
+        cashPayments: cash,
+        countedCash: input.countedCash,
+        note: input.note || null,
+        closedBy: callerId,
+      });
+    });
+    return this.day(clinicId, input.date);
+  }
+
+  /** The owner's: payments can be taken again, and the day closed again. */
+  async reopen(clinicId: string, date: string, callerId: string) {
+    this.bounds(date);
+    const [row] = await this.db
+      .update(dayCloses)
+      .set({ reopenedAt: new Date(), reopenedBy: callerId })
+      .where(
+        and(
+          eq(dayCloses.clinicId, clinicId),
+          eq(dayCloses.businessDate, date),
+          isNull(dayCloses.reopenedAt),
+        ),
+      )
+      .returning({ id: dayCloses.id });
+    if (!row) {
+      throw new ConflictException({
+        code: 'day_not_closed',
+        message: 'That day isn’t closed',
+      });
+    }
+    return this.day(clinicId, date);
+  }
+}

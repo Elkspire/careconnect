@@ -1622,7 +1622,8 @@
       "patients": "Mareez",
       "clinic": "Clinic",
       "billing": "Billing",
-      "claims": "Daawe"
+      "claims": "Daawe",
+      "dayClose": "Day close"
     }
   },
   "partner": {
@@ -1763,7 +1764,11 @@
       "wallets_not_set_up": "Is clinic ke liye JazzCash aur Easypaisa abhi set up nahin. Naqd ya card lein.",
       "gateway_unreachable": "Abhi wallet se rabta nahin ho saka. Dobara koshish karein, ya naqd ya card lein.",
       "request_finished": "Is darkhwast ka jawab pehle hi aa chuka hai.",
-      "over_claimed": "Ada kunanda daawe se zyada manzoor nahin kar sakta."
+      "over_claimed": "Ada kunanda daawe se zyada manzoor nahin kar sakta.",
+      "day_closed": "Din band ho chuka hai, is liye mazeed adaigi nahin li ja sakti. Maalik ise Day close mein dobara khol sakta hai.",
+      "cash_changed": "Ginti ke dauran mutawaqqa naqd badal gaya. Dekh kar dobara ginein.",
+      "requests_waiting": "Wallet ki ek adaigi mareez ke jawab ki muntazir hai. Pehle use mukammal hone dein ya mansookh karein.",
+      "day_not_closed": "Yeh din band nahin hai."
     },
     "desk": {
       "heading": "Billing",
@@ -1820,7 +1825,8 @@
       "cardReference": "Manzoori code (ikhtiyari)",
       "claimHint": "{amount} {payer} ke daawe mein shamil honge. Mareez abhi kuch ada nahin karega.",
       "billPayer": "{payer} ko bill karein · {amount}",
-      "billedToPayer": "Ada kunanda ko bill kar diya gaya."
+      "billedToPayer": "Ada kunanda ko bill kar diya gaya.",
+      "dayClosed": "Din band ho chuka hai: aaj mazeed adaigi nahin. Maalik ise Day close mein dobara khol sakta hai."
     },
     "receipt": {
       "title": "Adaigi wusool ho gayi",
@@ -1842,7 +1848,8 @@
       "print": "Print karein",
       "done": "Ho gaya",
       "reference": "Ref: {reference}",
-      "claim": "Claim {number} to {payer}"
+      "claim": "Claim {number} to {payer}",
+      "ntn": "NTN {ntn}"
     },
     "settings": {
       "heading": "Billing",
@@ -1887,7 +1894,16 @@
       "coverHint": "Tabdeeliyan ab se khulne wale billon par, aur jis bill ka ada kunanda badla jaye us par laagu hongi.",
       "coverSave": "Cover mehfooz karein",
       "coverInvalid": "Har khane mein 0 se 100 tak poora adad darj karein.",
-      "coverSaved": "Ada kunanda ka cover mehfooz ho gaya."
+      "coverSaved": "Ada kunanda ka cover mehfooz ho gaya.",
+      "detailsHeading": "Raseedein aur cash daraaz",
+      "detailsHint": "Aap ka NTN har branch ki har raseed par chhapta hai. Ibtidai naqd is branch ke day close ke liye hai.",
+      "ntn": "NTN",
+      "ntnHint": "7 hindse aur ek check hindsa, ya 13 hindson ka CNIC. Na chhapna ho to khaali chhorein.",
+      "openingFloat": "Ibtidai naqd (Rs)",
+      "openingFloatHint": "Har subah {branch} ki daraaz mein rakhi gayi rezgari.",
+      "ntnInvalid": "NTN darj karein jaise 1234567-8, ya 13 hindson ka CNIC.",
+      "floatInvalid": "Ibtidai naqd poore rupon mein darj karein.",
+      "detailsSaved": "Mehfooz ho gaya."
     },
     "claims": {
       "heading": "Insurance daawe",
@@ -1930,6 +1946,50 @@
         "rejected": "Mustarad",
         "paid": "Ada shuda"
       }
+    },
+    "dayClose": {
+      "heading": "Day close",
+      "noAccess": "Day close adaigi lene wale staff ke liye hai.",
+      "prompt": "Daraaz ginein aur din ki naqd adaigiyon se milayein.",
+      "showing": "{day} dikhaya ja raha hai",
+      "backToToday": "Aaj par wapas",
+      "closedBy": "{name} ne {day} {time} par band kiya.",
+      "reopen": "Din dobara kholein",
+      "reopenTitle": "{day} dobara kholein?",
+      "reopenHint": "Din phir se band karna hoga. Yeh close record mein rahega.",
+      "reopened": "Din dobara khul gaya.",
+      "notClosed": "In dinon mein adaigiyan huin magar din band nahin kiya gaya:",
+      "collected": "Wusool shuda",
+      "seen": "Dekhe gaye mareez",
+      "noShows": "Nahin aaye",
+      "stillToPay": "Adaigi baqi",
+      "byMethod": "Tareeqe ke lihaz se wusooli",
+      "total": "Kul",
+      "claimed": "Ada kunandagan ko mazeed bill kiya gaya: {amount} (abhi wusool nahin hua).",
+      "drawer": "Cash daraaz",
+      "openingFloat": "Ibtidai naqd",
+      "cashPayments": "Naqd adaigiyan",
+      "expected": "Mutawaqqa naqd",
+      "counted": "Gina hua naqd",
+      "countedHint": "Daraaz ka saara naqd ginein, ibtidai naqd samet.",
+      "balanced": "Daraaz barabar hai",
+      "over": "{amount} zyada",
+      "short": "{amount} kam",
+      "requestsWaiting": "Wallet ki {count} adaigi mareez ke jawab ki muntazir hai. Band karne se pehle mukammal ya mansookh karein.",
+      "closeDay": "Din band karein",
+      "confirmTitle": "{day} band karein?",
+      "confirmHint": "Band karne ke baad is din mazeed adaigi nahin li ja sakti. Sirf maalik ise dobara khol sakta hai.",
+      "unpaidWarning": "{count} mareez ki adaigi baqi hai. Din band karne ke baad aaj adaigi nahin ho sakegi.",
+      "note": "Maalik ke liye note (ikhtiyari)",
+      "noteColumn": "Note",
+      "notePlaceholder": "Maslan Rs 500 kam: token A-012 ko baqaya do baar diya gaya",
+      "invalid": "Gina hua naqd dekhein.",
+      "closedNow": "Din band ho gaya.",
+      "history": "Pichhle 30 din",
+      "noHistory": "Abhi koi din band nahin kiya gaya.",
+      "day": "Din",
+      "difference": "Farq",
+      "closedByColumn": "Band karne wala"
     }
   },
   "sandboxWallet": {

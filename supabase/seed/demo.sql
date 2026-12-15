@@ -634,3 +634,31 @@ from (values
 ) as v(appointment_id, status, note, after)
 join public.invoices i on i.appointment_id = v.appointment_id
 join public.insurance_claims c on c.invoice_id = i.id;
+
+-- ---- NTN and day close (0055) ----
+-- Only when the owner hasn't set them.
+insert into public.practice_billing_details (organisation_id, ntn)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '1234567-8')
+on conflict do nothing;
+insert into public.branch_cash_drawers (branch_id, opening_float)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 5000), ('cccccccc-0000-0000-0000-0000000000d5', 3000)
+on conflict do nothing;
+-- Today opens again if it was closed while testing. The two past days with
+-- payments in the last month are closed: one balanced, one Rs 500 short.
+delete from public.day_closes
+where id::text like 'eeeeeeee-0000-0000-0000-%'
+  or (branch_id in ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'cccccccc-0000-0000-0000-0000000000d5')
+    and business_date = (now() at time zone 'Asia/Karachi')::date);
+insert into public.day_closes (
+  id, organisation_id, branch_id, business_date, opening_float, cash_payments, counted_cash, note, closed_by, closed_at
+)
+select v.id, i.organisation_id, i.branch_id, d.day, 5000, v.cash, v.counted, v.note,
+  '99999999-9999-9999-9999-999999999999', (d.day + time '21:10') at time zone 'Asia/Karachi'
+from (values
+  ('eeeeeeee-0000-0000-0000-000000000301'::uuid, 'eeeeeeee-0000-0000-0000-000000000201'::uuid, 500, 5500, null),
+  ('eeeeeeee-0000-0000-0000-000000000302', 'eeeeeeee-0000-0000-0000-000000000202', 0, 4500, 'Rs 500 short: change given twice to token A-012')
+) as v(id, appointment_id, cash, counted, note)
+join public.invoices i on i.appointment_id = v.appointment_id
+join public.invoice_payments p on p.invoice_id = i.id
+cross join lateral (select (p.received_at at time zone 'Asia/Karachi')::date as day) d
+on conflict do nothing;

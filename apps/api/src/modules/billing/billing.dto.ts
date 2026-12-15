@@ -1,15 +1,20 @@
 import {
   addInvoiceItemSchema,
   billableServiceSchema,
+  billingDetailsSchema,
+  businessDateSchema,
+  closeDaySchema,
   discountPresetSchema,
   payerCoverRulesSchema,
   paymentRequestSchema,
+  reopenDaySchema,
   sandboxApproveSchema,
   settleInvoiceSchema,
   updateClaimSchema,
   updateInvoiceSchema,
 } from '@careconnect/validation';
 import { createZodDto } from 'nestjs-zod';
+import { z } from 'zod';
 
 export class BillableServiceDto extends createZodDto(billableServiceSchema) {}
 export class DiscountPresetDto extends createZodDto(discountPresetSchema) {}
@@ -20,3 +25,9 @@ export class SettleInvoiceDto extends createZodDto(settleInvoiceSchema) {}
 export class PaymentRequestDto extends createZodDto(paymentRequestSchema) {}
 export class SandboxApproveDto extends createZodDto(sandboxApproveSchema) {}
 export class UpdateClaimDto extends createZodDto(updateClaimSchema) {}
+export class BillingDetailsDto extends createZodDto(billingDetailsSchema) {}
+export class DayCloseQueryDto extends createZodDto(
+  z.object({ date: businessDateSchema.optional() }),
+) {}
+export class CloseDayDto extends createZodDto(closeDaySchema) {}
+export class ReopenDayDto extends createZodDto(reopenDaySchema) {}
