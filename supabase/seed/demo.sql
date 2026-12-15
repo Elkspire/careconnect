@@ -229,6 +229,11 @@ where u.id = '55555555-5555-5555-5555-555555555555'
   );
 
 -- ---- today's queue, re-created around the current time ----
+-- Some were paid on days that are closed, which can't be changed (0057):
+-- those guards are lifted until the closes are re-created below.
+alter table public.invoices disable trigger invoices_keep_closed;
+alter table public.invoice_payments disable trigger invoice_payments_keep_closed;
+alter table public.day_closes disable trigger day_closes_keep;
 delete from public.appointments where id::text like 'eeeeeeee-0000-0000-0000-%';
 
 -- A visit four months ago with vitals, so the data check's "vitals older
@@ -662,6 +667,10 @@ join public.invoices i on i.appointment_id = v.appointment_id
 join public.invoice_payments p on p.invoice_id = i.id
 cross join lateral (select (p.received_at at time zone 'Asia/Karachi')::date as day) d
 on conflict do nothing;
+
+alter table public.invoices enable trigger invoices_keep_closed;
+alter table public.invoice_payments enable trigger invoice_payments_keep_closed;
+alter table public.day_closes enable trigger day_closes_keep;
 
 -- ---- the ledger (0056): the visits, payments, claims and closes above ----
 -- What an earlier run posted about rows since re-created goes first. The

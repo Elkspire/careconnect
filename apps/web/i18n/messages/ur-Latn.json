@@ -1591,6 +1591,8 @@
     "login": "Aap ka login delete ho jaayega aur aap sign out ho jaayenge.",
     "confirmLabel": "Confirm karne ke liye <word>DELETE</word> likhein",
     "confirmMismatch": "Confirm karne ke liye bilkul DELETE likhein.",
+    "billedTitle": "Yeh account delete nahin ho sakta",
+    "billedBody": "{practices} ne aap ke visits ke bill banaye hain aur us ke hisaab ko in ki zaroorat hai. Aap clinic se keh sakte hain ke woh aap ki access khatam kar de.",
     "deleteFailed": "Aap ka account delete nahin ho saka. Dobara koshish karein.",
     "deleteButton": "Mera account mustaqil taur par delete karein",
     "cancel": "Cancel",

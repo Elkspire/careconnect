@@ -45,6 +45,28 @@ The lines are worked out in `apps/api/src/modules/billing/ledger-postings.ts`.
 - `cash` leaves out the opening float. Moving cash from the drawer to the
   bank isn't recorded in CareConnect, so it isn't here either.
 
+## Closed days
+
+Once a day is closed, its payments and the close itself can't be changed,
+in the database as well as the API (`0057_closed_days.sql`). The owner
+reopens the day, which keeps the first close, and it's closed again.
+
+This lists every payment the ledger doesn't match. It should return nothing:
+
+```sql
+select p.id, p.amount, p.method, l.amount as in_ledger
+from invoice_payments p
+left join ledger_transactions t on t.kind = 'payment' and t.source_id = p.id
+left join ledger_lines l on l.transaction_id = t.id and l.account = p.method::text
+where l.amount is distinct from p.amount
+union all
+select t.source_id, null, null, l.amount
+from ledger_transactions t
+join ledger_lines l on l.transaction_id = t.id and l.amount > 0
+where t.kind = 'payment'
+  and not exists (select 1 from invoice_payments p where p.id = t.source_id);
+```
+
 ## Online payments and payouts, later
 
 The accounts and kinds for these exist. An example: Rs 2,000 paid online,

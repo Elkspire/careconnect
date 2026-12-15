@@ -1591,6 +1591,8 @@
     "login": "Your login is deleted and you'll be signed out.",
     "confirmLabel": "Type <word>DELETE</word> to confirm",
     "confirmMismatch": "Please type DELETE exactly to confirm.",
+    "billedTitle": "This account can't be deleted",
+    "billedBody": "{practices} has billed visits with you, and its accounts need them. You can ask the practice to remove your access instead.",
     "deleteFailed": "Your account couldn't be deleted. Please try again.",
     "deleteButton": "Permanently delete my account",
     "cancel": "Cancel",
