@@ -30,7 +30,11 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { VitalMeasure, VitalTargets } from '@careconnect/validation';
+import type {
+  VisitHistory,
+  VitalMeasure,
+  VitalTargets,
+} from '@careconnect/validation';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -945,6 +949,18 @@ export const clinicalNotes = pgTable(
       .references(() => practitioners.id, { onDelete: 'cascade' }),
     notes: text('notes').notNull(),
     diagnosis: text('diagnosis'),
+    /** History of present illness, as picked (0059). */
+    history: jsonb('history')
+      .$type<VisitHistory>()
+      .notNull()
+      .default({ symptoms: [], onset: null, timing: [] }),
+    /** Goes up with each change to the note itself, not its prescription. */
+    revision: integer('revision').notNull().default(1),
+    /** Null while a draft. Once set, a trigger refuses changes to the note. */
+    signedAt: timestamp('signed_at', { withTimezone: true }),
+    signedBy: uuid('signed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
     createdBy: uuid('created_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -1847,6 +1863,30 @@ export const insuranceClaimEvents = pgTable(
   },
   (t) => [index('insurance_claim_events_claim_idx').on(t.claimId, t.createdAt)],
 );
+
+/** Ready-made visit notes, shared across the practice (0059). */
+export const noteTemplates = pgTable('note_templates', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  organisationId: uuid('organisation_id')
+    .notNull()
+    .references(() => organisations.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  notes: text('notes').notNull().default(''),
+  diagnosis: text('diagnosis'),
+  history: jsonb('history')
+    .$type<VisitHistory>()
+    .notNull()
+    .default({ symptoms: [], onset: null, timing: [] }),
+  createdBy: uuid('created_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---- NTN and day close (0055) ----
 

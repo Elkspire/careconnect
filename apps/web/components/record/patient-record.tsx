@@ -66,7 +66,7 @@ export async function PatientRecord({
   tab: RecordTab;
   notice: AuditNoticeKind | undefined;
 }) {
-  const t = await getTranslations();
+  const [t, tn] = await Promise.all([getTranslations(), getTranslations("visitNote")]);
   const clinicId = staffCtx.clinicId;
   const canViewClinical = can(staffCtx, "viewRecords");
   const canEditClinical = can(staffCtx, "editRecords");
@@ -117,6 +117,7 @@ export async function PatientRecord({
   const ranges = rangesFor(timeline?.targets ?? {}, adult);
   const items = timelineItems({
     t,
+    tn,
     locale,
     clinicSlug,
     visits: detail.appointments,

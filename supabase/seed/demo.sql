@@ -288,8 +288,8 @@ insert into public.appointments (
    '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
    date_trunc('hour', now()) - interval '45 days', date_trunc('hour', now()) - interval '45 days' + interval '20 minutes',
    'completed', 'Itching on both elbows', '11111111-1111-1111-1111-111111111111');
-insert into public.clinical_notes (appointment_id, patient_id, practitioner_id, created_by, prescribed_by, diagnosis, notes, created_at)
-select a.id, a.patient_id, a.practitioner_id, a.practitioner_id, a.practitioner_id, v.diagnosis, v.notes, a.scheduled_start + interval '15 minutes'
+insert into public.clinical_notes (appointment_id, patient_id, practitioner_id, created_by, prescribed_by, diagnosis, notes, created_at, signed_at, signed_by)
+select a.id, a.patient_id, a.practitioner_id, a.practitioner_id, a.practitioner_id, v.diagnosis, v.notes, a.scheduled_start + interval '15 minutes', a.scheduled_start + interval '20 minutes', a.practitioner_id
 from (values
   ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Hypertension', 'BP above target on two readings. Advised less salt and a 30 minute walk daily. Review in six weeks.'),
   ('eeeeeeee-0000-0000-0000-000000000104', 'Plaque psoriasis', 'Scaly plaques on both elbows, no joint pain. Emollient twice daily, steroid ointment for two weeks.')
@@ -639,6 +639,16 @@ from (values
 ) as v(appointment_id, status, note, after)
 join public.invoices i on i.appointment_id = v.appointment_id
 join public.insurance_claims c on c.invoice_id = i.id;
+
+-- ---- note templates (0059) ----
+insert into public.note_templates (organisation_id, name, notes, diagnosis, history, created_by) values
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Eczema follow-up',
+   E'Skin: dry, scaly patches. No weeping or signs of infection.\nAdvised emollient twice daily and lukewarm baths. Review in four weeks.',
+   'Atopic eczema', '{"symptoms": ["rash", "itching"], "onset": "gradual", "timing": ["intermittent"]}', '11111111-1111-1111-1111-111111111111'),
+  ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Blood pressure review',
+   E'Chest clear. Heart sounds normal. No ankle swelling.\nAdvised less salt and 30 minutes of walking a day.',
+   'Hypertension', '{"symptoms": ["headache"], "onset": "gradual", "timing": ["morning"]}', '11111111-1111-1111-1111-111111111111')
+on conflict do nothing;
 
 -- ---- NTN and day close (0055) ----
 -- Only when the owner hasn't set them.

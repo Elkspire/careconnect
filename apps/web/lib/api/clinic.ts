@@ -19,6 +19,7 @@ import type {
   UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
   UpdateQuietHoursInput,
+  VisitHistory,
   WeeklyTimings,
 } from "@careconnect/validation";
 import type {
@@ -594,6 +595,9 @@ export interface PatientTimeline {
     diagnosis: string | null;
     /** The start of the note. */
     excerpt: string;
+    history: VisitHistory;
+    /** False while it's a draft. */
+    signed: boolean;
     authorName: string | null;
   }>;
   prescriptions: Array<{

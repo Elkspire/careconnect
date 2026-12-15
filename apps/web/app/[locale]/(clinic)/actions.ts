@@ -8,6 +8,7 @@ import {
   checkInAppointmentSchema,
   MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
+  noteTemplateSchema,
   addMedicationSchema,
   normalizePhone,
   recordVitalsSchema,
@@ -34,7 +35,7 @@ import {
   type BloodGroup,
   type StaffPermissionKey,
 } from "@careconnect/shared-types";
-import { type AuditNoticeKind, changeResult, orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
+import { type AuditNoticeKind, changeResult, orSavedUnrecorded, savedEitherWay, unlessRefused } from "@/lib/api/audit";
 import type { FormResult } from "@/lib/form-result";
 import { getAdvancesDue } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/authedFetch";
@@ -76,7 +77,10 @@ import {
 import {
   cosignPrescription,
   createClinicalNote,
+  deleteNoteTemplate,
+  saveNoteTemplate,
   savePrescription,
+  signClinicalNote,
   updateClinicalNote,
 } from "@/lib/api/clinical";
 import { reportReview } from "@/lib/api/reviews";
@@ -84,6 +88,9 @@ import { deleteVerificationDocument, uploadVerificationDocument } from "@/lib/ap
 import { sittingVisitTypes } from "@/lib/schedule-sittings";
 import { PRACTITIONER_PROFILE_TAG } from "@/lib/api/directory";
 import { recordPath } from "@/lib/record-path";
+import { formatClinicTime } from "@/lib/format-time";
+import type { DraftResult } from "@/components/notes/note-editor";
+import type { NoteContent } from "@/components/notes/note-templates";
 
 /** One item per non-empty line — how the medical summary form's textareas encode a string list. */
 function linesToList(raw: FormDataEntryValue | null): string[] {
@@ -696,27 +703,108 @@ export async function saveVitalTargetsAction(
   return result;
 }
 
-export async function saveClinicalNoteAction(
+/**
+ * A draft note saving itself (components/notes/note-editor). The page isn't
+ * reloaded: the person is still typing on it.
+ */
+export async function saveNoteDraftAction(
+  locale: string,
+  clinicId: string,
+  appointmentId: string,
+  content: NoteContent,
+  /** The revision this changes; null to start the note. */
+  revision: number | null,
+): Promise<DraftResult> {
+  try {
+    const { result, recorded } = await savedEitherWay<{ revision: number }>(
+      revision === null
+        ? createClinicalNote(clinicId, { appointmentId, ...content })
+        : updateClinicalNote(clinicId, appointmentId, { ...content, revision }),
+      (body) => ({ revision: Number(body.revision) }),
+    );
+    return {
+      status: "saved",
+      revision: result.revision,
+      time: formatClinicTime(new Date().toISOString(), locale),
+      recorded,
+    };
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "note_signed") return { status: "signed" };
+    if (err instanceof ApiError && err.code === "note_changed") return { status: "changed" };
+    // Anything else is tried again; being sent to sign in or unlock goes through.
+    if (err instanceof ApiError) return { status: "failed" };
+    throw err;
+  }
+}
+
+/** The note can't be changed after this, and the patient can see it. */
+export async function signNoteAction(
   locale: string,
   clinicSlug: string,
   clinicId: string,
   appointmentId: string,
-  hasExisting: boolean,
-  formData: FormData,
-): Promise<void> {
-  const notes = String(formData.get("notes") ?? "");
-  const diagnosis = formData.get("diagnosis") ? String(formData.get("diagnosis")) : undefined;
+  revision: number,
+): Promise<FormResult> {
+  const t = await getTranslations("visitNote");
+  try {
+    const result = await changeResult(signClinicalNote(clinicId, appointmentId, revision), t("sign.done"));
+    revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
+    return result;
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "note_signed") {
+      return { status: "error", message: t("stopped.signed") };
+    }
+    if (err instanceof ApiError && err.code === "note_changed") {
+      return { status: "error", message: t("errors.changed") };
+    }
+    throw err;
+  }
+}
 
-  const saved = await orSavedUnrecorded(
-    hasExisting
-      ? updateClinicalNote(clinicId, appointmentId, { notes, diagnosis })
-      : createClinicalNote(clinicId, { appointmentId, notes, diagnosis }),
-  );
-  await finish(
-    locale,
-    `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
-    saved ? undefined : "saved",
-  );
+/** Adds a note template for the whole practice, or changes one. */
+export async function saveNoteTemplateAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  appointmentId: string,
+  templateId: string | undefined,
+  name: string,
+  content: NoteContent,
+): Promise<FormResult> {
+  const t = await getTranslations("visitNote.templates");
+  const parsed = noteTemplateSchema.safeParse({ name, ...content });
+  if (!parsed.success) {
+    return { status: "error", message: t(parsed.error.issues[0]?.path[0] === "name" ? "nameNeeded" : "empty") };
+  }
+  try {
+    await saveNoteTemplate(clinicId, templateId, parsed.data);
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "duplicate_name") {
+      return { status: "error", message: t("duplicate") };
+    }
+    if (err instanceof ApiError && err.status === 404) return { status: "error", message: t("gone") };
+    throw err;
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
+  return { status: "success", message: t("saved") };
+}
+
+export async function deleteNoteTemplateAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  appointmentId: string,
+  templateId: string,
+): Promise<FormResult> {
+  const t = await getTranslations("visitNote.templates");
+  try {
+    await deleteNoteTemplate(clinicId, templateId);
+  } catch (err) {
+    // Deleted by someone else meanwhile: gone is what was asked for.
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
+  return { status: "success", message: t("deleted") };
 }
 
 const PRESCRIPTION_ROWS = 8;

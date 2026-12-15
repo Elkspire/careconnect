@@ -263,6 +263,11 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/clinical-notes`]: EDIT,
   [`GET ${NOTE}`]: VIEW,
   [`PATCH ${NOTE}`]: EDIT,
+  [`POST ${NOTE}/sign`]: EDIT,
+  [`GET ${C}/note-templates`]: EDIT,
+  [`POST ${C}/note-templates`]: EDIT,
+  [`PUT ${C}/note-templates/:templateId`]: EDIT,
+  [`DELETE ${C}/note-templates/:templateId`]: EDIT,
   [`GET ${NOTE}/allergies`]: VIEW,
   [`GET ${NOTE}/prescription`]: VIEW,
   [`POST ${NOTE}/prescription`]: 'writePrescriptions',
@@ -317,6 +322,7 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`POST ${C}/clinical-notes`]: 'create clinical_note',
   [`GET ${NOTE}`]: 'view clinical_note',
   [`PATCH ${NOTE}`]: 'update clinical_note',
+  [`POST ${NOTE}/sign`]: 'update clinical_note_signature',
   [`GET ${NOTE}/allergies`]: 'view clinical_note',
   [`GET ${NOTE}/prescription`]: 'view clinical_note',
   [`POST ${NOTE}/prescription`]: 'update prescription',
@@ -352,12 +358,16 @@ describe('Audited routes', () => {
     }
   });
 
-  it('return nothing unrecorded, except allergy warnings on a saved prescription', () => {
+  it('return nothing unrecorded, except a saved draft’s revision and allergy warnings on a saved prescription', () => {
     expect(
       routes
         .filter((r) => r.audit?.alwaysReturn)
         .map((r) => [r.name, r.audit!.alwaysReturn]),
-    ).toEqual([[`POST ${NOTE}/prescription`, ['allergyWarnings']]]);
+    ).toEqual([
+      [`POST ${C}/clinical-notes`, ['revision']],
+      [`PATCH ${NOTE}`, ['revision']],
+      [`POST ${NOTE}/prescription`, ['allergyWarnings']],
+    ]);
   });
 
   it('include every clinic route that needs a clinical permission', () => {
@@ -375,8 +385,16 @@ describe('Audited routes', () => {
             !r.audit,
         ),
       ),
-      // Pickers: names and dates of visits, the practice's doctors; nothing medical.
-    ).toEqual([`GET ${C}/appointments/recent`, `GET ${C}/primary-doctors`]);
+      // Pickers (names and dates of visits, the practice's doctors) and note
+      // templates: nothing about a patient's health.
+    ).toEqual([
+      `DELETE ${C}/note-templates/:templateId`,
+      `GET ${C}/appointments/recent`,
+      `GET ${C}/note-templates`,
+      `GET ${C}/primary-doctors`,
+      `POST ${C}/note-templates`,
+      `PUT ${C}/note-templates/:templateId`,
+    ]);
   });
 });
 

@@ -303,9 +303,6 @@
     "noJuniorDoctors": "Mareez supurd karne se pehle oopar kisi active junior doctor ko invite karein.",
     "noAssignments": "Abhi tak koi mareez supurd nahin kiya gaya.",
     "notesHeading": "Clinical notes",
-    "notesLabel": "Notes",
-    "diagnosisLabel": "Tashkhees",
-    "saveNote": "Note save karein",
     "prescriptionHeading": "Nuskha",
     "drugNameLabel": "Dawa",
     "dosageLabel": "Miqdaar",
@@ -606,6 +603,7 @@
         "medical_summary": "tibbi khulasa",
         "vitals": "vitals",
         "clinical_note": "clinical note",
+        "clinical_note_signature": "clinical note, sign hua",
         "prescription": "nuskha",
         "prescription_cosign": "nuskha",
         "patient_care": "ilaaj ki tafseelat",
@@ -2049,6 +2047,100 @@
       "expired": "Is darkhwast ka waqt khatam ho gaya.",
       "cancelled": "Clinic ne yeh darkhwast mansookh kar di.",
       "failed": "Yeh adaigi nahin ho saki."
+    }
+  },
+  "visitNote": {
+    "historyHeading": "Maujooda beemari ki tafseel",
+    "symptoms": "Alamaat",
+    "onset": "Aaghaz",
+    "timing": "Waqt",
+    "listSeparator": ", ",
+    "symptom": {
+      "headache": "Sar dard",
+      "dizziness": "Chakkar aana",
+      "blurred_vision": "Dhundla nazar aana",
+      "chest_pain": "Seene mein dard",
+      "breathlessness": "Saans phoolna",
+      "tingling_feet": "Pairon mein sansanahat",
+      "fever": "Bukhar",
+      "cough": "Khansi",
+      "sore_throat": "Gale mein dard",
+      "abdominal_pain": "Pait mein dard",
+      "vomiting": "Ulti",
+      "diarrhoea": "Dast",
+      "fatigue": "Thakawat",
+      "joint_pain": "Joron ka dard",
+      "back_pain": "Kamar dard",
+      "rash": "Jild par daane",
+      "itching": "Kharish"
+    },
+    "onsetOption": {
+      "gradual": "Aahista aahista shuru hui",
+      "sudden": "Achanak shuru hui"
+    },
+    "timingOption": {
+      "morning": "Subah",
+      "evening": "Shaam",
+      "constant": "Musalsal",
+      "intermittent": "Waqfe waqfe se"
+    },
+    "examination": "Jismani muaina",
+    "examinationPlaceholder": "Muaine ke nataij aur raye likhein…",
+    "diagnosis": "Tashkhees",
+    "draft": "Draft",
+    "nothingYet": "Is visit ka koi note nahin likha gaya.",
+    "signedBy": "{name} ne {date} ko sign kiya. Ab is mein tabdeeli nahin ho sakti.",
+    "signedAt": "{date} ko save hua, jab notes sign nahin hote the. Ab is mein tabdeeli nahin ho sakti.",
+    "patientDraft": "Doctor ne abhi is visit ka note mukammal nahin kiya.",
+    "status": {
+      "idle": "Khud ba khud save hota hai · sirf care team ko nazar aata hai",
+      "saving": "Save ho raha hai…",
+      "saved": "{time} par khud save hua · sirf care team ko nazar aata hai",
+      "failed": "Save nahin hua. Dobara koshish ho rahi hai…",
+      "notSaved": "Save nahin hua",
+      "unrecorded": "Aap ka note save ho gaya, lekin yeh tabdeeli audit trail mein shamil nahin ho saki."
+    },
+    "stopped": {
+      "changed": "Kisi aur ne yeh note tabdeel kar diya hai",
+      "signed": "Yeh note sign ho chuka hai",
+      "body": "Aap ki taza tabdeeliyan save nahin huin. Jo zaroori ho neeche se copy kar lein, phir maujooda note dekhne ke liye page reload karein.",
+      "reload": "Reload karein"
+    },
+    "sign": {
+      "button": "Sign kar ke save karein",
+      "title": "Yeh note sign karein?",
+      "body": "Sign hone ke baad note mein tabdeeli nahin ho sakti, aur mareez isay dekh sakta hai. Nuskhe par is ka asar nahin parta.",
+      "confirm": "Note sign karein",
+      "done": "Note sign ho gaya.",
+      "doctorsOnly": "Note doctor sign karta hai."
+    },
+    "errors": {
+      "empty": "Is note mein abhi sign karne ke liye kuch nahin hai.",
+      "notSaved": "Note save nahin ho saka, is liye sign nahin hua. Dobara koshish karein.",
+      "changed": "Kisi aur ne yeh note tabdeel kar diya hai. Isay band karein aur sign se pehle page reload karein."
+    },
+    "templates": {
+      "open": "Templates",
+      "heading": "Note templates",
+      "prompt": "Practice mein note likhne wale tamam staff ke liye. Template aap ke note mein izafa karta hai, kuch mitata nahin.",
+      "none": "Abhi koi template nahin.",
+      "use": "Istemal karein",
+      "edit": "Tabdeel karein",
+      "delete": "Delete karein",
+      "keep": "Rehne dein",
+      "confirmDelete": "Poori practice ke liye delete karein?",
+      "saveThis": "Is note ko template ke taur par save karein",
+      "newHeading": "Naya template",
+      "editHeading": "Template mein tabdeeli",
+      "privacy": "Kisi khaas mareez ki maloomat shamil na karein.",
+      "name": "Template ka naam",
+      "save": "Template save karein",
+      "saved": "Template save ho gaya.",
+      "deleted": "Template delete ho gaya.",
+      "empty": "Pehle kuch text, tashkhees ya koi alamat shamil karein.",
+      "nameNeeded": "Template ka naam likhein.",
+      "duplicate": "Practice mein is naam ka template pehle se maujood hai.",
+      "gone": "Yeh template delete ho chuka hai."
     }
   }
 }

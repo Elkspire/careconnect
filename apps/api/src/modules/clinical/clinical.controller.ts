@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -18,6 +19,7 @@ import { AuditLogInterceptor } from '../../common/interceptors/audit-log.interce
 import {
   CreateClinicalNoteDto,
   SavePrescriptionDto,
+  SignClinicalNoteDto,
   UpdateClinicalNoteDto,
 } from './clinical.dto';
 import { ClinicalService } from './clinical.service';
@@ -38,7 +40,7 @@ export class ClinicalController {
 
   @Post()
   @RequireStaffPermission('editRecords')
-  @Audit('create', 'clinical_note')
+  @Audit('create', 'clinical_note', undefined, ['revision'])
   createNote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -68,9 +70,10 @@ export class ClinicalController {
     return this.clinicalService.getNote(user.id, clinicId, appointmentId);
   }
 
+  /** Drafts save themselves as they're typed: one audit entry per person every 10 minutes. */
   @Patch(':appointmentId')
   @RequireStaffPermission('editRecords')
-  @Audit('update', 'clinical_note')
+  @Audit('update', 'clinical_note', undefined, ['revision'], 10)
   updateNote(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
@@ -78,6 +81,25 @@ export class ClinicalController {
     @Body() body: UpdateClinicalNoteDto,
   ) {
     return this.clinicalService.updateNote(
+      user.id,
+      clinicId,
+      appointmentId,
+      body,
+    );
+  }
+
+  /** Doctors only (the service checks): the note can't change after this, and the patient sees it. */
+  @Post(':appointmentId/sign')
+  @HttpCode(200)
+  @RequireStaffPermission('editRecords')
+  @Audit('update', 'clinical_note_signature')
+  signNote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId') appointmentId: string,
+    @Body() body: SignClinicalNoteDto,
+  ) {
+    return this.clinicalService.signNote(
       user.id,
       clinicId,
       appointmentId,
