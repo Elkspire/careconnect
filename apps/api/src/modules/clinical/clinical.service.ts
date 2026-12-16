@@ -35,6 +35,7 @@ import {
   patients,
   practitioners,
   prescriptionItems,
+  visitSummaries,
 } from '../../common/database/schema';
 import { staffNameAt } from '../../common/database/staff-name';
 import { MedicalSummaryService } from '../medical-summary/medical-summary.service';
@@ -60,6 +61,16 @@ const noteChanged = () =>
     code: 'note_changed',
     message: 'Someone else has changed this note; reload to see it',
   });
+
+/** The drugs whose name contains a recorded allergy, or the other way round. */
+export const allergyMatches = (drugNames: string[], allergies: string[]) =>
+  drugNames.filter((drugName) =>
+    allergies.some((allergy) => {
+      const drug = drugName.toLowerCase().trim();
+      const a = allergy.toLowerCase().trim();
+      return drug.includes(a) || a.includes(drug);
+    }),
+  );
 
 /** The codes with the list's own titles, whatever the browser sent. */
 export function withIcd10Titles<T extends { diagnosisCodes?: DiagnosisCode[] }>(
@@ -99,7 +110,7 @@ export function withIcd10Titles<T extends { diagnosisCodes?: DiagnosisCode[] }>(
  * (junior doctors, or a doctor the owner took it from) waits for the
  * owner. Until the owner co-signs, the patient doesn't see it — not in
  * their history, not in a share, not through RLS (0030) — while staff
- * see it marked as waiting.
+ * see it marked as waiting (CosignQueueService).
  *
  * Signing: a note is a draft, saved as it's typed, until a doctor signs
  * it. From then on it can't change (a trigger refuses too, 0059), and only
@@ -149,7 +160,7 @@ export class ClinicalService {
    * doctor sees the patients assigned to them, not the whole practice").
    * Mirrors ClinicService's assignment check.
    */
-  private async isBranchClinicianFor(
+  async isBranchClinicianFor(
     callerId: string,
     clinicId: string,
     patientId: string,
@@ -278,6 +289,9 @@ export class ClinicalService {
       prescribedByName: row.note.prescribedBy
         ? await this.staffName(clinicId, row.note.prescribedBy)
         : null,
+      prescriptionReturnedByName: row.note.prescriptionReturnedBy
+        ? await this.staffName(clinicId, row.note.prescriptionReturnedBy)
+        : null,
       signedByName: row.note.signedBy
         ? await this.staffName(clinicId, row.note.signedBy)
         : null,
@@ -341,6 +355,22 @@ export class ClinicalService {
     return note.signedAt ? noteSigned() : noteChanged();
   }
 
+  /** The owner, a doctor or a junior doctor at this branch; not a nurse. */
+  async isDoctorAt(callerId: string, clinicId: string): Promise<boolean> {
+    const [staffRow] = await this.db
+      .select({ role: clinicStaff.role })
+      .from(clinicStaff)
+      .where(
+        and(
+          eq(clinicStaff.clinicId, clinicId),
+          eq(clinicStaff.userId, callerId),
+          eq(clinicStaff.status, 'active'),
+        ),
+      )
+      .limit(1);
+    return !!staffRow && PRACTITIONER_STAFF_ROLES.includes(staffRow.role);
+  }
+
   /**
    * Signs the note as it stands at this revision: exactly what the doctor
    * was looking at. Nurses write notes too, but a doctor signs them.
@@ -356,18 +386,7 @@ export class ClinicalService {
       clinicId,
       appointmentId,
     );
-    const [staffRow] = await this.db
-      .select({ role: clinicStaff.role })
-      .from(clinicStaff)
-      .where(
-        and(
-          eq(clinicStaff.clinicId, clinicId),
-          eq(clinicStaff.userId, callerId),
-          eq(clinicStaff.status, 'active'),
-        ),
-      )
-      .limit(1);
-    if (!staffRow || !PRACTITIONER_STAFF_ROLES.includes(staffRow.role)) {
+    if (!(await this.isDoctorAt(callerId, clinicId))) {
       throw new ForbiddenException('Only a doctor can sign a note');
     }
     if (note.signedAt) throw noteSigned();
@@ -437,9 +456,15 @@ export class ClinicalService {
         practitionerFullName: practitioners.fullName,
         clinicName: clinics.name,
         scheduledStart: appointments.scheduledStart,
+        /** The doctor sent a summary of it: the patient has a page for it. */
+        hasSummary: sql<boolean>`${visitSummaries.id} is not null`,
       })
       .from(clinicalNotes)
       .innerJoin(appointments, eq(appointments.id, clinicalNotes.appointmentId))
+      .leftJoin(
+        visitSummaries,
+        eq(visitSummaries.appointmentId, clinicalNotes.appointmentId),
+      )
       .innerJoin(
         practitioners,
         eq(practitioners.id, clinicalNotes.practitionerId),
@@ -674,7 +699,7 @@ export class ClinicalService {
   }
 
   /** Shared by everything that acts on one note: find the note + the same owner/junior-doctor check as everywhere else in this file. */
-  private async getAuthorizedNote(
+  async getAuthorizedNote(
     callerId: string,
     clinicId: string,
     appointmentId: string,
@@ -707,7 +732,7 @@ export class ClinicalService {
     return row;
   }
 
-  private getPrescriptionItems(clinicalNoteId: string) {
+  getPrescriptionItems(clinicalNoteId: string) {
     return this.db
       .select({
         id: prescriptionItems.id,
@@ -819,16 +844,10 @@ export class ClinicalService {
         });
       }
     }
-    const allergies = summary?.allergies ?? [];
-    const allergyWarnings = input.items
-      .filter((item) =>
-        allergies.some((allergy) => {
-          const drug = item.drugName.toLowerCase().trim();
-          const a = allergy.toLowerCase().trim();
-          return drug.includes(a) || a.includes(drug);
-        }),
-      )
-      .map((item) => item.drugName);
+    const allergyWarnings = allergyMatches(
+      input.items.map((i) => i.drugName),
+      summary?.allergies ?? [],
+    );
 
     await this.db.transaction(async (tx) => {
       await tx
@@ -851,6 +870,9 @@ export class ClinicalService {
           prescriptionAwaitingCosign: awaitingCosign,
           prescriptionCosignedBy: null,
           prescriptionCosignedAt: null,
+          prescriptionReturnedAt: null,
+          prescriptionReturnedBy: null,
+          prescriptionReturnReason: null,
           updatedAt: new Date(),
         })
         .where(eq(clinicalNotes.id, note.id));
@@ -863,46 +885,6 @@ export class ClinicalService {
     }
     const items = await this.getPrescriptionItems(note.id);
     return { items, allergyWarnings, awaitingCosign };
-  }
-
-  /**
-   * The owner approves a prescription that was waiting for them; from now
-   * on the patient sees it. The owner can also change it first: saving it
-   * themself sends it out without a co-sign.
-   */
-  async cosignPrescription(
-    callerId: string,
-    clinicId: string,
-    appointmentId: string,
-  ) {
-    const { note } = await this.getAuthorizedNote(
-      callerId,
-      clinicId,
-      appointmentId,
-    );
-    const [row] = await this.db
-      .update(clinicalNotes)
-      .set({
-        prescriptionAwaitingCosign: false,
-        prescriptionCosignedBy: callerId,
-        prescriptionCosignedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(clinicalNotes.id, note.id),
-          eq(clinicalNotes.prescriptionAwaitingCosign, true),
-        ),
-      )
-      .returning({
-        appointmentId: clinicalNotes.appointmentId,
-        prescriptionCosignedAt: clinicalNotes.prescriptionCosignedAt,
-      });
-    if (!row) {
-      throw new ConflictException(
-        'This prescription is not waiting for a co-sign',
-      );
-    }
-    return row;
   }
 
   /** The owner's queue: prescriptions at this branch waiting for their co-sign, oldest first. */
@@ -937,6 +919,8 @@ export class ClinicalService {
         and(
           eq(appointments.clinicId, clinicId),
           eq(clinicalNotes.prescriptionAwaitingCosign, true),
+          // Sent back: it's the prescriber's move.
+          isNull(clinicalNotes.prescriptionReturnedAt),
         ),
       )
       .orderBy(asc(clinicalNotes.updatedAt));

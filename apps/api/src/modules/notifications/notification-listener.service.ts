@@ -38,7 +38,9 @@ import {
   EVENT_DAY_CLOSED,
   type NoShowMessage,
   PatientCheckedInEvent,
+  EVENT_PRESCRIPTION_RETURNED,
   PrescriptionAwaitingCosignEvent,
+  PrescriptionReturnedEvent,
   StaffInvitedEvent,
   WaitlistOfferedEvent,
 } from './events';
@@ -465,6 +467,42 @@ export class NotificationListenerService {
         }),
       ),
     );
+  }
+
+  /** The prescriber learns it came back; why is on the co-sign page, not in the message. */
+  @OnEvent(EVENT_PRESCRIPTION_RETURNED)
+  async onPrescriptionReturned(
+    event: PrescriptionReturnedEvent,
+  ): Promise<void> {
+    const [visit] = await this.db
+      .select({
+        clinicName: clinics.name,
+        patientName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+      })
+      .from(appointments)
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .where(eq(appointments.id, event.appointmentId))
+      .limit(1);
+    if (!visit) return;
+    const [prescriber] = await this.db
+      .select({ languages: practitioners.languages })
+      .from(practitioners)
+      .where(eq(practitioners.id, event.prescribedBy))
+      .limit(1);
+    await this.dispatcher.dispatch({
+      eventType: EVENT_PRESCRIPTION_RETURNED,
+      templateKey: 'prescription_returned',
+      recipient: { userId: event.prescribedBy },
+      payload: { ...visit },
+      locale: toNotificationLocale(prescriber?.languages?.[0]),
+      relatedAppointmentId: event.appointmentId,
+      clinicId: event.clinicId,
+    });
   }
 
   /**

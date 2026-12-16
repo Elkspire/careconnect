@@ -5,6 +5,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
+  acknowledgeAlertSchema,
+  returnPrescriptionSchema,
+  saveAlertRuleSchema,
+  sendVisitSummarySchema,
+  VITAL_BOUNDS,
   checkInAppointmentSchema,
   MAX_SCHEDULE_BREAKS,
   nationalIdSchema,
@@ -16,6 +21,8 @@ import {
   vitalTargetsSchema,
   WEEKDAY_KEYS,
   type DiagnosisCode,
+  type SaveAlertRuleInput,
+  type SendVisitSummaryInput,
   type PrescriptionItemInput,
   type SavePrescriptionInput,
   type ScheduleBreak,
@@ -44,6 +51,9 @@ import { getAdvancesDue } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/authedFetch";
 import {
   acknowledgeVitalAlert,
+  deleteAlertRule,
+  saveAlertDefaults,
+  saveAlertRule,
   assignPatient,
   attachRecord,
   checkIn,
@@ -79,6 +89,8 @@ import {
 } from "@/lib/api/clinic";
 import {
   cosignPrescription,
+  returnPrescription,
+  sendVisitSummary,
   createClinicalNote,
   deleteNoteTemplate,
   saveNoteTemplate,
@@ -588,14 +600,69 @@ export async function acknowledgeVitalAlertAction(
   clinicSlug: string,
   clinicId: string,
   alertId: string,
+  formData: FormData,
 ): Promise<void> {
+  const { note } = acknowledgeAlertSchema.parse({ note: String(formData.get("note") ?? "") });
   try {
     // Saved but not recorded in the audit log: acknowledged all the same.
-    await orSavedUnrecorded(acknowledgeVitalAlert(clinicId, alertId));
+    await orSavedUnrecorded(acknowledgeVitalAlert(clinicId, alertId, note));
   } catch (err) {
+    // Someone else got to it first.
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
   revalidateQueue(locale, clinicSlug);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/alerts`);
+}
+
+/** Adds one of the practice's alert rules, or changes the one with this id. */
+export async function saveAlertRuleAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  ruleId: string | undefined,
+  input: SaveAlertRuleInput,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.alertRules");
+  const parsed = saveAlertRuleSchema.safeParse(input);
+  if (!parsed.success) {
+    const { rule } = input;
+    if (rule.kind !== "reading") return { status: "error", message: t("invalid") };
+    const { min, max } = VITAL_BOUNDS[rule.measure];
+    return { status: "error", message: t("invalidThreshold", { min, max }) };
+  }
+  try {
+    return await changeResult(saveAlertRule(clinicId, ruleId, parsed.data), t("saved"));
+  } catch (err) {
+    if (err instanceof ApiError && err.code === "too_many_rules") return { status: "error", message: t("tooMany") };
+    if (err instanceof ApiError && err.status === 404) return { status: "error", message: t("gone") };
+    throw err;
+  } finally {
+    revalidatePath(`/${locale}/clinic/${clinicSlug}/alerts`, "layout");
+  }
+}
+
+export async function deleteAlertRuleAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  ruleId: string,
+): Promise<void> {
+  try {
+    await orSavedUnrecorded(deleteAlertRule(clinicId, ruleId));
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/alerts`, "layout");
+}
+
+export async function saveAlertDefaultsAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  outsideRange: boolean,
+): Promise<void> {
+  await orSavedUnrecorded(saveAlertDefaults(clinicId, outsideRange));
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/alerts`, "layout");
 }
 
 /** Adds a medicine to the patient's list (the record's Medications tab). */
@@ -851,19 +918,82 @@ export async function saveClinicalPrescriptionAction(
   }
 }
 
-/** The owner's co-sign: the prescription goes out to the patient. */
-export async function cosignPrescriptionAction(
+/**
+ * The owner's decision on the lines they were shown: co-sign, and the
+ * prescription goes out to the patient; or send it back with a reason.
+ * Returns only if there's something to say; `page` is where they decided.
+ */
+export async function decidePrescriptionAction(
   locale: string,
   clinicSlug: string,
   clinicId: string,
   appointmentId: string,
-): Promise<void> {
-  const { recorded } = await cosignPrescription(clinicId, appointmentId);
-  await finish(
-    locale,
+  itemIds: string[],
+  page: string,
+  decision: { cosign: true } | { returnReason: string },
+): Promise<FormResult | void> {
+  const t = await getTranslations("clinic.cosign");
+  const paths = [
+    `/clinic/${clinicSlug}/co-sign`,
+    `/clinic/${clinicSlug}/today`,
     `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
-    recorded ? undefined : "saved",
-  );
+  ];
+  const reload = () => paths.forEach((path) => revalidatePath(`/${locale}${path}`));
+  let recorded: object | null;
+  try {
+    if ("cosign" in decision) {
+      recorded = await orSavedUnrecorded(cosignPrescription(clinicId, appointmentId, itemIds));
+    } else {
+      const parsed = returnPrescriptionSchema.safeParse({ itemIds, reason: decision.returnReason });
+      if (!parsed.success) return { status: "error", message: t("reasonRequired") };
+      recorded = await orSavedUnrecorded(returnPrescription(clinicId, appointmentId, parsed.data));
+    }
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      reload();
+      return {
+        status: "error",
+        message: t(err.code === "prescription_changed" ? "errors.changed" : "errors.notWaiting"),
+      };
+    }
+    throw err;
+  }
+  reload();
+  if (!recorded) await finish(locale, page, "saved");
+}
+
+/** Sends the visit's summary to the patient, and says how each channel went. */
+export async function sendVisitSummaryAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  appointmentId: string,
+  input: SendVisitSummaryInput,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.summary");
+  const parsed = sendVisitSummarySchema.safeParse(input);
+  if (!parsed.success) {
+    return { status: "error", message: t(input.channels.length === 0 ? "errors.noChannel" : "errors.invalid") };
+  }
+  const path = `/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
+  try {
+    const result = await orSavedUnrecorded(sendVisitSummary(clinicId, appointmentId, parsed.data));
+    revalidatePath(path);
+    if (!result) {
+      const tAudit = await getTranslations("audit");
+      return { status: "warning", message: tAudit("saved.body") };
+    }
+    const statuses = Object.values(result.deliveries).map((d) => d.status);
+    if (statuses.every((s) => s === "sent")) return { status: "success", message: t("sent") };
+    return { status: statuses.includes("sent") ? "warning" : "error", message: t(statuses.includes("sent") ? "partlySent" : "notSent") };
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 409 || err.status === 400)) {
+      revalidatePath(path);
+      const known = { note_not_signed: "errors.notSigned", awaiting_cosign: "errors.awaitingCosign", no_phone: "errors.noPhone", no_account: "errors.noAccount" } as const;
+      return { status: "error", message: t(known[err.code as keyof typeof known] ?? "errors.invalid") };
+    }
+    throw err;
+  }
 }
 
 /** The Security page's switches, all saved together. */

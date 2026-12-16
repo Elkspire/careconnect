@@ -42,6 +42,7 @@ import {
   max,
   ne,
   or,
+  type AnyColumn,
   type SQL,
   sql,
 } from 'drizzle-orm';
@@ -99,11 +100,19 @@ import {
   subjectFromKey,
 } from './patient-merge.service';
 import { isAdultOn, outOfRange, sameReadings } from './vital-alerts';
+import { ruleHits, sameHits } from './alert-rules';
+import { AlertRulesService } from './alert-rules.service';
 import type { Subject } from './patient-care.service';
 import { VaultService, type UploadedFile } from '../vault/vault.service';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
 import { maskEmail } from '../../common/util/mask';
 import { toNotificationLocale } from '../notifications/templates';
+
+/** Enough earlier checks for any rule: 3 in a row, or a month of weights. */
+const EARLIER_CHECKS = 60;
+const MAX_ALERTS = 200;
+/** How long acknowledged alerts stay on the Alerts page. */
+const ACKNOWLEDGED_FOR_DAYS = 30;
 
 /** A visit with any quick-triage flag: it goes to the front of its doctor's queue. */
 const isUrgent = sql<boolean>`cardinality(${appointments.triageFlags}) > 0`;
@@ -134,6 +143,7 @@ export class ClinicService {
     private readonly clinicalService: ClinicalService,
     private readonly medicationsService: MedicationsService,
     private readonly billing: BillingService,
+    private readonly alertRules: AlertRulesService,
   ) {}
 
   /** Hides the middle of patients' phone numbers for this caller when the clinic masks them (see SecuritySettingsService.masksFor). */
@@ -279,7 +289,10 @@ export class ClinicService {
   private async assignedOnly(
     clinicId: string,
     callerId: string,
-    subject: typeof appointments | typeof waitlistEntries,
+    subject: {
+      patientId: AnyColumn | SQL;
+      familyMemberId: AnyColumn | SQL;
+    },
   ): Promise<SQL | undefined> {
     if (!(await this.isActiveJuniorDoctor(clinicId, callerId))) {
       return undefined;
@@ -2822,11 +2835,17 @@ export class ClinicService {
     // What the readings are judged by: the targets on the record the visit
     // shows on (its own, or the one it was merged into), else the usual ranges.
     const organisationId = await this.patientMerges.organisationOf(clinicId);
-    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    const { shownAs, mergedHere } =
+      await this.patientMerges.resolver(organisationId);
     const record = subjectFromKey(shownAs(careKey(appointment)));
-    const [targets, dob] = await Promise.all([
+    const people = [
+      record,
+      ...(mergedHere.get(careKey(record)) ?? []).map((m) => m.merged),
+    ];
+    const [targets, dob, alerting] = await Promise.all([
       this.patientCare.targetsOf(clinicId, record),
       this.dobOf(record),
+      this.alertRules.forVitals(organisationId),
     ]);
     const adult = isAdultOn(dob, toClinicDateString(new Date()));
 
@@ -2853,16 +2872,50 @@ export class ClinicService {
         );
 
       // Judged on the whole saved check, not only what this save changed.
-      const readings = outOfRange(row!, targets, adult);
+      const readings = alerting.outsideRange
+        ? outOfRange(row!, targets, adult)
+        : [];
+      // Their checks before this one at any branch, for the rules that look back.
+      const earlier =
+        alerting.rules.length === 0
+          ? []
+          : await tx
+              .select({ check: vitals })
+              .from(vitals)
+              .innerJoin(
+                appointments,
+                eq(appointments.id, vitals.appointmentId),
+              )
+              .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+              .where(
+                and(
+                  eq(clinics.organisationId, organisationId),
+                  or(...people.map((s) => this.isSubject(s))),
+                  ne(vitals.appointmentId, appointmentId),
+                  lt(vitals.createdAt, row!.createdAt),
+                ),
+              )
+              .orderBy(desc(vitals.createdAt))
+              .limit(EARLIER_CHECKS);
+      const dated = (check: typeof vitals.$inferSelect) => ({
+        ...check,
+        day: toClinicDateString(check.createdAt),
+      });
+      const hits = ruleHits(
+        alerting.rules,
+        dated(row!),
+        earlier.map(({ check }) => dated(check)),
+        adult,
+      );
       const [open] = await tx
         .select({
           readings: vitalAlerts.readings,
-          acknowledgedAt: vitalAlerts.acknowledgedAt,
+          ruleHits: vitalAlerts.ruleHits,
         })
         .from(vitalAlerts)
         .where(eq(vitalAlerts.appointmentId, appointmentId))
         .limit(1);
-      if (readings.length === 0) {
+      if (readings.length === 0 && hits.length === 0) {
         // Corrected (a typo, say): an alert nobody has acted on goes.
         await tx
           .delete(vitalAlerts)
@@ -2874,8 +2927,14 @@ export class ClinicService {
           );
         return row;
       }
-      if (open && sameReadings(open.readings, readings)) return row;
-      // New, or out of range in a new way: open (again) for the doctor.
+      if (
+        open &&
+        sameReadings(open.readings, readings) &&
+        sameHits(open.ruleHits, hits)
+      ) {
+        return row;
+      }
+      // New, or alerting in a new way: open (again) for the doctor.
       await tx
         .insert(vitalAlerts)
         .values({
@@ -2884,14 +2943,17 @@ export class ClinicService {
           appointmentId,
           ...record,
           readings,
+          ruleHits: hits,
         })
         .onConflictDoUpdate({
           target: vitalAlerts.appointmentId,
           set: {
             readings,
+            ruleHits: hits,
             raisedAt: new Date(),
             acknowledgedAt: null,
             acknowledgedBy: null,
+            acknowledgeNote: null,
           },
         });
       // High acuity at the practice, as if a clinician had set it. Never
@@ -2933,13 +2995,51 @@ export class ClinicService {
     return row?.dob ?? null;
   }
 
+  /** Open alerts at this branch, newest first. A junior doctor sees only their assigned patients'. */
+  listVitalAlerts(clinicId: string, callerId: string) {
+    return this.alertsAt(
+      clinicId,
+      callerId,
+      isNull(vitalAlerts.acknowledgedAt),
+      desc(vitalAlerts.raisedAt),
+    );
+  }
+
+  /** What was acknowledged lately: who, when, and what they did about it. */
+  listAcknowledgedAlerts(clinicId: string, callerId: string) {
+    return this.alertsAt(
+      clinicId,
+      callerId,
+      gte(
+        vitalAlerts.acknowledgedAt,
+        new Date(Date.now() - ACKNOWLEDGED_FOR_DAYS * DAY_MS),
+      ),
+      desc(vitalAlerts.acknowledgedAt),
+    );
+  }
+
   /**
-   * Open high-acuity alerts at this branch, newest first (the Today page).
-   * A junior doctor sees only their assigned patients'.
+   * Only alerts about patients assigned to the caller, if they're a junior
+   * doctor. Assignments are to the person a visit was for, which after a
+   * merge isn't the record the alert is on.
    */
-  async listVitalAlerts(clinicId: string, callerId: string) {
-    const assigned = await this.assignedOnly(clinicId, callerId, appointments);
-    const rows = await this.db
+  private assignedAlerts(clinicId: string, callerId: string) {
+    const visit = (column: AnyColumn) =>
+      sql`(select ${column} from ${appointments} where ${appointments.id} = ${vitalAlerts.appointmentId})`;
+    return this.assignedOnly(clinicId, callerId, {
+      patientId: sql`coalesce(${visit(appointments.patientId)}, ${vitalAlerts.patientId})`,
+      familyMemberId: sql`case when ${vitalAlerts.appointmentId} is null then ${vitalAlerts.familyMemberId} else ${visit(appointments.familyMemberId)} end`,
+    });
+  }
+
+  private async alertsAt(
+    clinicId: string,
+    callerId: string,
+    which: SQL,
+    order: SQL,
+  ) {
+    const assigned = await this.assignedAlerts(clinicId, callerId);
+    return this.db
       .select({
         id: vitalAlerts.id,
         patientId: vitalAlerts.patientId,
@@ -2953,12 +3053,16 @@ export class ClinicService {
           string | null
         >`case when ${vitalAlerts.familyMemberId} is null then ${patients.gender} else ${familyMembers.gender} end`,
         readings: vitalAlerts.readings,
+        ruleHits: vitalAlerts.ruleHits,
         raisedAt: vitalAlerts.raisedAt,
+        acknowledgedAt: vitalAlerts.acknowledgedAt,
+        acknowledgedByName: staffNameAt(clinicId, vitalAlerts.acknowledgedBy),
+        acknowledgeNote: vitalAlerts.acknowledgeNote,
         doctorName: practitioners.fullName,
         recordedByName: staffNameAt(clinicId, vitals.recordedBy),
       })
       .from(vitalAlerts)
-      .innerJoin(appointments, eq(appointments.id, vitalAlerts.appointmentId))
+      .leftJoin(appointments, eq(appointments.id, vitalAlerts.appointmentId))
       .innerJoin(patients, eq(patients.id, vitalAlerts.patientId))
       .leftJoin(familyMembers, eq(familyMembers.id, vitalAlerts.familyMemberId))
       .leftJoin(
@@ -2966,15 +3070,9 @@ export class ClinicService {
         eq(practitioners.id, appointments.practitionerId),
       )
       .leftJoin(vitals, eq(vitals.appointmentId, vitalAlerts.appointmentId))
-      .where(
-        and(
-          eq(vitalAlerts.branchId, clinicId),
-          isNull(vitalAlerts.acknowledgedAt),
-          assigned,
-        ),
-      )
-      .orderBy(desc(vitalAlerts.raisedAt));
-    return rows;
+      .where(and(eq(vitalAlerts.branchId, clinicId), which, assigned))
+      .orderBy(order)
+      .limit(MAX_ALERTS);
   }
 
   /** A clinician has seen the alert and acted on it: it leaves the Today page. */
@@ -2982,36 +3080,31 @@ export class ClinicService {
     clinicId: string,
     callerId: string,
     alertId: string,
+    note: string | undefined,
   ) {
-    const [alert] = await this.db
-      .select({
-        patientId: vitalAlerts.patientId,
-        familyMemberId: vitalAlerts.familyMemberId,
-      })
-      .from(vitalAlerts)
-      .where(
-        and(eq(vitalAlerts.id, alertId), eq(vitalAlerts.branchId, clinicId)),
-      )
-      .limit(1);
-    const notFound = () => new NotFoundException('Alert not found');
-    if (!alert) throw notFound();
-    await this.assertJuniorDoctorAssigned(
-      clinicId,
-      callerId,
-      alert.patientId,
-      alert.familyMemberId,
-      notFound,
-    );
     const [row] = await this.db
       .update(vitalAlerts)
-      .set({ acknowledgedAt: new Date(), acknowledgedBy: callerId })
+      .set({
+        acknowledgedAt: new Date(),
+        acknowledgedBy: callerId,
+        acknowledgeNote: note || null,
+      })
       .where(
-        and(eq(vitalAlerts.id, alertId), isNull(vitalAlerts.acknowledgedAt)),
+        and(
+          eq(vitalAlerts.id, alertId),
+          eq(vitalAlerts.branchId, clinicId),
+          isNull(vitalAlerts.acknowledgedAt),
+          await this.assignedAlerts(clinicId, callerId),
+        ),
       )
-      .returning({ id: vitalAlerts.id });
-    // Acknowledged by someone else meanwhile.
-    if (!row) throw notFound();
-    return { id: row.id, ...alert };
+      .returning({
+        id: vitalAlerts.id,
+        patientId: vitalAlerts.patientId,
+        familyMemberId: vitalAlerts.familyMemberId,
+      });
+    // Not theirs, or acknowledged by someone else meanwhile.
+    if (!row) throw new NotFoundException('Alert not found');
+    return row;
   }
 
   /**

@@ -1,5 +1,6 @@
 import { FolderHeart, Share2, Upload } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { Link } from "@/i18n/navigation";
 import { listVaultRecords, type VaultRecord } from "@/lib/api/vault";
 import { listFamilyMembers, type FamilyMember } from "@/lib/api/patients";
 import { painText } from "@/lib/pain";
@@ -181,6 +182,14 @@ function HistorySection({
                 ? ` · ${entry.familyMemberFullName}`
                 : ""}
             </p>
+            {entry.hasSummary && (
+              <Link
+                href={`/patient/visits/${entry.appointmentId}`}
+                className="inline-block py-2 text-sm font-semibold text-primary-700 underline hover:text-primary-800"
+              >
+                {t("openSummary")}
+              </Link>
+            )}
             {entry.notes === null && <p className="text-sm text-text-muted">{tn("patientDraft")}</p>}
             {codesText(entry.diagnosisCodes) && <p className="whitespace-pre-wrap">{codesText(entry.diagnosisCodes)}</p>}
             {historyText(tn, entry.history) && <p>{historyText(tn, entry.history)}</p>}

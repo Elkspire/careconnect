@@ -10,8 +10,32 @@ import { EmptyState } from "@/components/ui/empty-state";
 /**
  * A "book again" message ends in those words and the link, spelled out for
  * SMS. Here the words themselves are the link, in the message's own language.
+ * A visit summary's link is on its own line, and gets words of its own.
  */
-function NotificationMessage({ message, bookAgain }: { message: string; bookAgain: string }) {
+function NotificationMessage({
+  message,
+  bookAgain,
+  openSummary,
+}: {
+  message: string;
+  bookAgain: string;
+  openSummary: string;
+}) {
+  const summary =
+    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/visits\/[0-9a-f-]+)$/.exec(message);
+  if (summary) {
+    return (
+      <p className="mt-1 text-sm text-text-muted">
+        {summary[1]}{" "}
+        <Link
+          href={summary[2]!}
+          className="inline-block py-2 font-semibold text-primary-700 underline hover:text-primary-800"
+        >
+          {openSummary}
+        </Link>
+      </p>
+    );
+  }
   const match =
     /^([^]*?)(Book again|دوبارہ بک کریں|dobara book karein)?[:\s]*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/book\/[^/\s]+\/[^/\s]+)$/.exec(
       message,
@@ -61,7 +85,13 @@ export default async function PatientNotificationsPage(
                     {formatClinicTime(n.createdAt, locale)}
                   </span>
                 </div>
-                {n.message && <NotificationMessage message={n.message} bookAgain={t("bookAgain")} />}
+                {n.message && (
+                  <NotificationMessage
+                    message={n.message}
+                    bookAgain={t("bookAgain")}
+                    openSummary={t("openSummary")}
+                  />
+                )}
               </div>
             ))}
           </div>

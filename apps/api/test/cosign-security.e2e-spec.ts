@@ -113,6 +113,19 @@ describe('Co-sign and security settings (e2e)', () => {
   const note = `${CLINIC}/clinical-notes`;
   const prescribe = (who: string) =>
     call('post', who, `${note}/${appointmentId}/prescription`, { items: RX });
+  /** Co-signs what's there now, as the page does. */
+  const cosign = async (who: string) => {
+    const items = (
+      await call(
+        'get',
+        'doctor',
+        `${note}/${appointmentId}/prescription`,
+      ).expect(200)
+    ).body as Array<{ id: string }>;
+    return call('post', who, `${note}/${appointmentId}/prescription/cosign`, {
+      itemIds: items.map((i) => i.id),
+    });
+  };
   const history = async () =>
     (await call('get', 'patient', '/patients/me/clinical-history').expect(200))
       .body as Array<{
@@ -166,11 +179,7 @@ describe('Co-sign and security settings (e2e)', () => {
         prescribedByName: 'Dr Junior Cosign',
       });
 
-      await call(
-        'post',
-        'doctor',
-        `${note}/${appointmentId}/prescription/cosign`,
-      ).expect(201);
+      expect((await cosign('doctor')).status).toBe(201);
       expect(await visit()).toMatchObject({
         prescriptionAwaitingCosign: false,
         prescriptionItems: [
@@ -178,11 +187,7 @@ describe('Co-sign and security settings (e2e)', () => {
         ],
       });
       // Nothing left to co-sign.
-      await call(
-        'post',
-        'doctor',
-        `${note}/${appointmentId}/prescription/cosign`,
-      ).expect(409);
+      expect((await cosign('doctor')).status).toBe(409);
     });
 
     it('tells the owner in the app', async () => {
@@ -228,11 +233,7 @@ describe('Co-sign and security settings (e2e)', () => {
 
     it('a change after the co-sign needs a new one', async () => {
       await prescribe('juniorDoctor').expect(201);
-      await call(
-        'post',
-        'doctor',
-        `${note}/${appointmentId}/prescription/cosign`,
-      ).expect(201);
+      expect((await cosign('doctor')).status).toBe(201);
       await prescribe('juniorDoctor').expect(201);
       expect(await visit()).toMatchObject({
         prescriptionAwaitingCosign: true,
@@ -243,11 +244,7 @@ describe('Co-sign and security settings (e2e)', () => {
     it('only the owner co-signs or sees the queue', async () => {
       await prescribe('juniorDoctor').expect(201);
       for (const who of ['staffDoctor', 'juniorDoctor', 'nurse']) {
-        await call(
-          'post',
-          who,
-          `${note}/${appointmentId}/prescription/cosign`,
-        ).expect(403);
+        expect((await cosign(who)).status).toBe(403);
         await call('get', who, `${note}/awaiting-cosign`).expect(403);
       }
     });

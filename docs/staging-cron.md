@@ -2,15 +2,16 @@
 
 Vercel Hobby only runs crons once a day, so `apps/api/vercel.json` keeps just
 the two daily jobs (24h reminders at 13:00 UTC, no-show sweep at 16:00 UTC).
-Everything that has to run every 5 minutes is called by `pg_cron` in the
-**staging** Supabase project instead. The routes it calls are listed in
+Everything else is called by `pg_cron` in the **staging** Supabase project
+instead. The routes it calls are listed in
 `apps/api/src/modules/cron/external-crons.ts`; keep the two in step.
 
-| Job | Route | Why every 5 minutes |
+| Job | Route | What it does |
 | --- | --- | --- |
 | `no-shows-5m` | `/internal/cron/no-shows` | A visit left `booked` past its end becomes a no-show within 5 minutes, day or night. |
 | `reminders-2h-5m` | `/internal/cron/reminders-2h` | The 2h reminder lands 2h–1h55m before the visit. It ignores quiet hours. |
 | `notifications-5m` | `/internal/cron/notifications` | Sends notifications held for a clinic's quiet hours once they end. |
+| `missed-doses-daily` | `/internal/cron/missed-doses` | Once a day at 8 AM in Pakistan: raises an alert for medicines not checked off for as many days as the practice's rule says. Practices without that rule are skipped. |
 
 Every route answers 401 without `Authorization: Bearer $CRON_SECRET`.
 
@@ -54,6 +55,15 @@ Run in the staging project's SQL editor. Never put the secret in this file.
          (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
        timeout_milliseconds := 30000);
    $$);
+
+   -- Added with alert rules (migration 0062). 03:00 UTC is 8 AM in Pakistan.
+   select cron.schedule('missed-doses-daily', '0 3 * * *', $$
+     select net.http_get(
+       url := 'https://careconnect-api-delta.vercel.app/internal/cron/missed-doses',
+       headers := jsonb_build_object('Authorization', 'Bearer ' ||
+         (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+       timeout_milliseconds := 60000);
+   $$);
    ```
 
    The 30-second timeout covers a cold Vercel function; pg_net's default of
@@ -66,7 +76,7 @@ Run in the staging project's SQL editor. Never put the secret in this file.
 select jobname, status, start_time from cron.job_run_details d
   join cron.job j using (jobid) order by start_time desc limit 10;
 
--- What did the API answer? Expect 200: {"noShows":…}, {"reminders":…}, {"sent":…}
+-- What did the API answer? Expect 200: {"noShows":…}, {"reminders":…}, {"sent":…}, {"alerts":…}
 select status_code, left(content, 120), created from net._http_response
   order by created desc limit 10;
 ```

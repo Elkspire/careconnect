@@ -9,6 +9,9 @@ import {
   moveVisitStageSchema,
   notifyDelaySchema,
   setDoctorStatusSchema,
+  acknowledgeAlertSchema,
+  alertDefaultsSchema,
+  saveAlertRuleSchema,
   recordVitalsSchema,
   vitalTargetsSchema,
   addPatientSchema,
@@ -69,3 +72,6 @@ export class UpdateQuietHoursDto extends createZodDto(updateQuietHoursSchema) {}
 export class CreateScheduleBlockDto extends createZodDto(
   createScheduleBlockSchema,
 ) {}
+export class SaveAlertRuleDto extends createZodDto(saveAlertRuleSchema) {}
+export class AlertDefaultsDto extends createZodDto(alertDefaultsSchema) {}
+export class AcknowledgeAlertDto extends createZodDto(acknowledgeAlertSchema) {}

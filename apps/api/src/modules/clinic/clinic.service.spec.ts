@@ -10,6 +10,7 @@ import type { BillingService } from '../billing/billing.service';
 import type { MedicalSummaryService } from '../medical-summary/medical-summary.service';
 import type { VaultService } from '../vault/vault.service';
 import { appointments } from '../../common/database/schema';
+import type { AlertRulesService } from './alert-rules.service';
 import { ClinicService } from './clinic.service';
 import type { SecuritySettingsService } from './security-settings.service';
 import type { PatientCareService } from './patient-care.service';
@@ -47,6 +48,7 @@ function setup(
     {} as ClinicalService,
     {} as MedicationsService,
     {} as BillingService,
+    {} as AlertRulesService,
   );
   return { service, queries };
 }
@@ -88,6 +90,7 @@ describe('ClinicService', () => {
       {} as ClinicalService,
       {} as MedicationsService,
       {} as BillingService,
+      {} as AlertRulesService,
     );
     let done = false;
     const request = service

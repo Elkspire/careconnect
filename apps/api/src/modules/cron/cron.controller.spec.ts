@@ -7,6 +7,7 @@ import type { App } from 'supertest/types';
 import { DRIZZLE } from '../../common/database/database.module';
 import { ClinicRoleGuard } from '../../common/guards/clinic-role.guard';
 import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
+import { AlertRulesService } from '../clinic/alert-rules.service';
 import { NoShowService } from '../booking/no-show.service';
 import { ReminderService } from '../notifications/reminder.service';
 import { CronController } from './cron.controller';
@@ -19,6 +20,7 @@ const ROUTES = [
   '/internal/cron/no-shows',
   '/internal/cron/reminders-2h',
   '/internal/cron/notifications',
+  '/internal/cron/missed-doses',
 ];
 
 describe('CronController', () => {
@@ -26,6 +28,7 @@ describe('CronController', () => {
   const sendReminders = jest.fn(() => Promise.resolve(3));
   const markNoShows = jest.fn(() => Promise.resolve(2));
   const flushDue = jest.fn(() => Promise.resolve(5));
+  const raiseMissedDoses = jest.fn(() => Promise.resolve(6));
   let secret: string | undefined;
   let app: INestApplication<App>;
 
@@ -44,6 +47,7 @@ describe('CronController', () => {
         { provide: APP_GUARD, useClass: SupabaseAuthGuard },
         { provide: APP_GUARD, useClass: ClinicRoleGuard },
         { provide: NotificationQueueService, useValue: { flushDue } },
+        { provide: AlertRulesService, useValue: { raiseMissedDoses } },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -70,6 +74,7 @@ describe('CronController', () => {
     expect(markNoShows).not.toHaveBeenCalled();
     expect(sendTwoHourReminders).not.toHaveBeenCalled();
     expect(flushDue).not.toHaveBeenCalled();
+    expect(raiseMissedDoses).not.toHaveBeenCalled();
   };
 
   describe.each(ROUTES)('%s', (path) => {
@@ -141,6 +146,16 @@ describe('CronController', () => {
     expect(sendReminders).not.toHaveBeenCalled();
     expect(sendTwoHourReminders).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
+  });
+
+  it('runs only the missed-dose check', async () => {
+    await call(ROUTES[4]!, `Bearer ${SECRET}`)
+      .expect(200)
+      .expect({ alerts: 6 });
+    expect(raiseMissedDoses).toHaveBeenCalledTimes(1);
+    expect(sendReminders).not.toHaveBeenCalled();
+    expect(markNoShows).not.toHaveBeenCalled();
+    expect(flushDue).not.toHaveBeenCalled();
   });
 
   it('reports a failed run as an error', async () => {

@@ -14,6 +14,12 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "prescribed", tone: "purple" };
     case "update:prescription_cosign":
       return { key: "cosigned", tone: "purple" };
+    case "update:prescription_return":
+      return { key: "sentBack", tone: "orange" };
+    case "update:visit_summary":
+      return { key: "sentToPatient", tone: "purple" };
+    case "update:vital_alert":
+      return { key: "acknowledged", tone: "teal" };
     case "create:clinical_note":
       return { key: "wroteNote", tone: "teal" };
     case "create:patient_record":

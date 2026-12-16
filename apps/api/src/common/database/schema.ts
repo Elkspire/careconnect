@@ -9,6 +9,7 @@
  * and diff the result against this file before trusting it further.
  */
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   date,
@@ -31,8 +32,10 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type {
+  AlertRuleHit,
   DiagnosisCode,
   PainPoint,
+  SummaryChannel,
   VisitHistory,
   VitalMeasure,
   VitalTargets,
@@ -644,6 +647,8 @@ export const organisationSettings = pgTable('organisation_settings', {
     .default(true),
   /** Staff need an authenticator code on devices they haven't verified in 30 days. */
   requireSecondStep: boolean('require_second_step').notNull().default(false),
+  /** Alert on vitals outside the patient's targets or the usual ranges (0062). */
+  alertOutsideRange: boolean('alert_outside_range').notNull().default(true),
   updatedBy: uuid('updated_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),
@@ -988,6 +993,15 @@ export const clinicalNotes = pgTable(
     prescriptionCosignedAt: timestamp('prescription_cosigned_at', {
       withTimezone: true,
     }),
+    /** Sent back by the owner with a reason (0062); still awaiting a co-sign. */
+    prescriptionReturnedAt: timestamp('prescription_returned_at', {
+      withTimezone: true,
+    }),
+    prescriptionReturnedBy: uuid('prescription_returned_by').references(
+      () => authUsers.id,
+      { onDelete: 'set null' },
+    ),
+    prescriptionReturnReason: text('prescription_return_reason'),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1157,8 +1171,10 @@ export interface OutOfRangeReading {
 
 /**
  * A high-acuity alert (0052): a visit's vitals out of the patient's
- * targets or the usual ranges, open on the Today page until a clinician
- * acknowledges it. On the record the visit shows on (merges followed).
+ * targets or the usual ranges, or one of the practice's own rules met
+ * (0062). Open on the Today page until a clinician acknowledges it. On the
+ * record the visit shows on (merges followed). About either a visit or a
+ * medicine whose doses aren't being checked off.
  */
 export const vitalAlerts = pgTable('vital_alerts', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -1169,15 +1185,22 @@ export const vitalAlerts = pgTable('vital_alerts', {
     .notNull()
     .references(() => clinics.id, { onDelete: 'cascade' }),
   appointmentId: uuid('appointment_id')
-    .notNull()
     .unique()
     .references(() => appointments.id, { onDelete: 'cascade' }),
+  medicationId: uuid('medication_id').references(
+    (): AnyPgColumn => medications.id,
+    { onDelete: 'cascade' },
+  ),
+  /** The first due day with nothing checked off. */
+  missedSince: date('missed_since'),
   patientId: uuid('patient_id')
     .notNull()
     .references(() => patients.id, { onDelete: 'cascade' }),
   familyMemberId: uuid('family_member_id').references(() => familyMembers.id, {
     onDelete: 'cascade',
   }),
+  /** The practice's rules that were met, as they stood then. */
+  ruleHits: jsonb('rule_hits').$type<AlertRuleHit[]>().notNull().default([]),
   readings: jsonb('readings').$type<OutOfRangeReading[]>().notNull(),
   raisedAt: timestamp('raised_at', { withTimezone: true })
     .notNull()
@@ -1186,6 +1209,65 @@ export const vitalAlerts = pgTable('vital_alerts', {
   acknowledgedBy: uuid('acknowledged_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),
+  acknowledgeNote: text('acknowledge_note'),
+});
+
+/** A practice's own alert rule (0062); see alertRuleSchema for what each kind uses. */
+export const alertRules = pgTable(
+  'alert_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    kind: text('kind')
+      .$type<'reading' | 'weight_gain' | 'missed_doses'>()
+      .notNull(),
+    measure: text('measure').$type<VitalMeasure>(),
+    direction: text('direction').$type<'above' | 'below'>(),
+    checks: smallint('checks'),
+    adultsOnly: boolean('adults_only'),
+    threshold: numeric('threshold', { precision: 6, scale: 2 }),
+    days: smallint('days'),
+    enabled: boolean('enabled').notNull().default(true),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('alert_rules_organisation_idx').on(t.organisationId)],
+);
+
+/** How one channel's last message about a visit summary went. */
+export interface SummaryDelivery {
+  status: 'sent' | 'failed';
+  error?: string;
+  at: string;
+}
+
+/** What the patient was sent after a visit (0062): the rest is read from the note. */
+export const visitSummaries = pgTable('visit_summaries', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appointmentId: uuid('appointment_id')
+    .notNull()
+    .unique()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  advice: text('advice'),
+  followUpOn: date('follow_up_on'),
+  token: text('token').notNull().unique(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  failedAttempts: smallint('failed_attempts').notNull().default(0),
+  deliveries: jsonb('deliveries')
+    .$type<Partial<Record<SummaryChannel, SummaryDelivery>>>()
+    .notNull()
+    .default({}),
+  sentBy: uuid('sent_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  sentAt: timestamp('sent_at', { withTimezone: true }).notNull().defaultNow(),
+  openedAt: timestamp('opened_at', { withTimezone: true }),
 });
 
 // Same values as packages/shared-types MEDICATION_FREQUENCY / MEDICATION_TIMING (0050).
@@ -1704,9 +1786,10 @@ export const notificationLog = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     eventType: text('event_type').notNull(),
     channel: notificationChannelEnum('channel').notNull(),
-    recipientUserId: uuid('recipient_user_id')
-      .notNull()
-      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    /** Null for a patient the clinic registered who has no sign-in (0062). */
+    recipientUserId: uuid('recipient_user_id').references(() => authUsers.id, {
+      onDelete: 'cascade',
+    }),
     relatedAppointmentId: uuid('related_appointment_id').references(
       () => appointments.id,
       {

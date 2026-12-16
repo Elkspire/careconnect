@@ -1,6 +1,7 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
 import { Public } from '../../common/decorators/public.decorator';
 import { CronSecretGuard } from '../../common/guards/cron-secret.guard';
+import { AlertRulesService } from '../clinic/alert-rules.service';
 import { NoShowService } from '../booking/no-show.service';
 import { ReminderService } from '../notifications/reminder.service';
 import { NotificationQueueService } from '../notifications/notification-queue.service';
@@ -18,6 +19,7 @@ export class CronController {
     private readonly reminderService: ReminderService,
     private readonly noShowService: NoShowService,
     private readonly notificationQueue: NotificationQueueService,
+    private readonly alertRules: AlertRulesService,
   ) {}
 
   @Get('reminders')
@@ -38,5 +40,10 @@ export class CronController {
   @Get('notifications')
   async notifications(): Promise<{ sent: number }> {
     return { sent: await this.notificationQueue.flushDue() };
+  }
+
+  @Get('missed-doses')
+  async missedDoses(): Promise<{ alerts: number }> {
+    return { alerts: await this.alertRules.raiseMissedDoses() };
   }
 }

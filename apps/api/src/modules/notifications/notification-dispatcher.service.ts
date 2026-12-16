@@ -1,6 +1,10 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
-import { clinics, notificationLog } from '../../common/database/schema';
+import {
+  authUsers,
+  clinics,
+  notificationLog,
+} from '../../common/database/schema';
 import { EmailAdapter } from './channels/email.adapter';
 import { ExpoPushAdapter } from './channels/expo-push.adapter';
 import { InAppAdapter } from './channels/in-app.adapter';
@@ -18,7 +22,7 @@ import {
   toNotificationLocale,
 } from './templates';
 import { quietUntil } from '../booking/availability';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 export interface DispatchParams {
   eventType: string;
@@ -32,6 +36,19 @@ export interface DispatchParams {
   /** Only these channels (e.g. the token slip: email only). Left out: all of them. */
   channels?: ChannelAdapter['channel'][];
 }
+
+export interface DispatchResult {
+  channel: ChannelAdapter['channel'];
+  status: 'sent' | 'failed' | 'queued';
+  /** Why it failed: 'not_configured', 'no_phone', the provider's answer. */
+  error?: string;
+}
+
+/** Patients a clinic registered may have no sign-in: their messages are logged without one. */
+const accountOrNone = (userId: string) =>
+  sql<
+    string | null
+  >`(select ${authUsers.id} from ${authUsers} where ${authUsers.id} = ${userId})`;
 
 export type QueuedNotification = typeof notificationLog.$inferSelect;
 
@@ -71,9 +88,7 @@ export class NotificationDispatcher {
    * Resolves once every channel has finished, whether or not it worked,
    * with each channel's outcome ('queued' when held for quiet hours).
    */
-  async dispatch(
-    params: DispatchParams,
-  ): Promise<Array<{ channel: string; status: string }>> {
+  async dispatch(params: DispatchParams): Promise<DispatchResult[]> {
     const message = renderTemplate(
       params.templateKey,
       params.locale,
@@ -90,7 +105,7 @@ export class NotificationDispatcher {
         adapters.map((adapter) => ({
           eventType: params.eventType,
           channel: adapter.channel,
-          recipientUserId: params.recipient.userId,
+          recipientUserId: accountOrNone(params.recipient.userId),
           relatedAppointmentId: params.relatedAppointmentId,
           status: 'queued' as const,
           message,
@@ -101,7 +116,10 @@ export class NotificationDispatcher {
           recipient: params.recipient,
         })),
       );
-      return adapters.map((a) => ({ channel: a.channel, status: 'queued' }));
+      return adapters.map((a) => ({
+        channel: a.channel,
+        status: 'queued' as const,
+      }));
     }
 
     // allSettled, not all: the first channel to throw would end the wait
@@ -117,13 +135,13 @@ export class NotificationDispatcher {
         await this.db.insert(notificationLog).values({
           eventType: params.eventType,
           channel: adapter.channel,
-          recipientUserId: params.recipient.userId,
+          recipientUserId: accountOrNone(params.recipient.userId),
           relatedAppointmentId: params.relatedAppointmentId,
           status: result.status,
           providerMessageId: result.providerMessageId,
           message,
         });
-        return result.status;
+        return result;
       }),
     );
     results.forEach((result, i) => {
@@ -135,10 +153,12 @@ export class NotificationDispatcher {
         );
       }
     });
-    return results.map((r, i) => ({
-      channel: adapters[i]!.channel,
-      status: r.status === 'fulfilled' ? r.value : 'failed',
-    }));
+    return results.map((r, i) => {
+      const { channel } = adapters[i]!;
+      if (r.status === 'rejected') return { channel, status: 'failed' };
+      const { status, error } = r.value;
+      return { channel, status, ...(error && { error }) };
+    });
   }
 
   private async quietHoursEnd(params: DispatchParams): Promise<Date | null> {

@@ -371,7 +371,9 @@
       "quietHours": "Quiet hours",
       "audit": "Audit trail",
       "appointments": "Schedule",
-      "billing": "Billing"
+      "billing": "Billing",
+      "alerts": "Alerts",
+      "cosign": "Co-sign"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -525,7 +527,36 @@
       "queueHeading": "{count, plural, one {# prescription} other {# prescriptions}} waiting for your co-sign",
       "queuePrompt": "Patients don't get these until you co-sign them.",
       "queueMeta": "By {name} · visit on {date}",
-      "review": "Review"
+      "review": "Review",
+      "pageHeading": "Co-sign queue",
+      "pagePromptOwner": "Prescriptions written by junior doctors. Patients get them once you co-sign.",
+      "pagePrompt": "Your prescriptions waiting for the clinic owner, and any sent back to you.",
+      "empty": "Nothing is waiting",
+      "emptyOwner": "Prescriptions that need your co-sign show here as soon as they're written.",
+      "emptyOwn": "Prescriptions you write show here until the owner co-signs them.",
+      "waitingHeading": "{count, plural, one {# prescription} other {# prescriptions}} waiting for a co-sign",
+      "sentBackHeading": "{count, plural, one {# prescription} other {# prescriptions}} sent back to change",
+      "writtenBy": "Written by {name}, {time}",
+      "visitOn": "visit on {date}",
+      "diagnosis": "Diagnosis",
+      "allergies": "Allergies",
+      "noAllergies": "none recorded",
+      "allergyMatch": "The patient has a recorded allergy to this",
+      "openVisit": "Open visit",
+      "changeIt": "Change prescription",
+      "cosignLabel": "Co-sign and send to {name}",
+      "thisPatient": "this patient",
+      "sendBack": "Send back",
+      "sendBackTitle": "Send back the prescription for {name}",
+      "sendBackBody": "Whoever wrote it is told, and sees your reason. The patient doesn't get it.",
+      "reasonLabel": "What should change?",
+      "reasonPlaceholder": "For example: allergic to penicillin, choose another antibiotic",
+      "reasonRequired": "Write what should change.",
+      "returnedBy": "Sent back by {name}, {time}",
+      "errors": {
+        "changed": "This prescription was changed while you were looking at it. Read it again before you decide.",
+        "notWaiting": "This prescription is no longer waiting for a co-sign."
+      }
     },
     "audit": {
       "heading": "Audit trail",
@@ -584,7 +615,10 @@
         "signedOutPin": "Signed out",
         "patientAssigned": "Patient assigned",
         "patientUnassigned": "Patient unassigned",
-        "failedSignIn": "Failed sign-in"
+        "failedSignIn": "Failed sign-in",
+        "sentBack": "Sent back",
+        "sentToPatient": "Sent to patient",
+        "acknowledged": "Acknowledged"
       },
       "records": {
         "session": "Email and password",
@@ -612,7 +646,13 @@
         "patient_timeline": "record timeline",
         "medications": "medication list",
         "medication": "medication",
-        "vital_targets": "vital targets"
+        "vital_targets": "vital targets",
+        "prescription_return": "prescription",
+        "cosign_queue": "co-sign queue",
+        "visit_summary": "visit summary",
+        "vital_alert": "alert",
+        "vital_alerts": "alerts",
+        "alert_rule": "alert rule"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1303,7 +1343,7 @@
     "spo2Label": "Oxygen, SpO2 (%)",
     "alerts": {
       "heading": "High-acuity alerts",
-      "subtitle": "Vitals outside the patient’s targets or the usual ranges. Each stays here until a clinician acknowledges it.",
+      "subtitle": "Vitals outside the patient's targets or the usual ranges, or one of the clinic's alert rules met. Each stays here until a clinician acknowledges it.",
       "open": "{count} open",
       "reading": "{measure} {value} · {flag}",
       "source": "Clinic vitals · {time}",
@@ -1311,7 +1351,20 @@
       "doctor": "Doctor: {name}",
       "openRecord": "Open record",
       "acknowledge": "Acknowledge",
-      "acknowledgeLabel": "Acknowledge the alert for {name}"
+      "acknowledgeLabel": "Acknowledge the alert for {name}",
+      "none": "No open alerts",
+      "editRules": "Alert rules",
+      "sourceMedicine": "Patient's check-ins · {time}",
+      "rule": {
+        "above": "{measure} {value} · above {threshold}{checks, plural, one {} other {, # checks in a row}}",
+        "below": "{measure} {value} · below {threshold}{checks, plural, one {} other {, # checks in a row}}",
+        "weightGain": "Weight {value} · {gain} within {days, plural, one {# day} other {# days}}",
+        "missedDoses": "{drug} not checked off for {days, plural, one {# day} other {# days}}, since {date}"
+      },
+      "noteLabel": "What was done? (optional)",
+      "notePlaceholder": "For example: checked again by hand, told the doctor",
+      "acknowledgedHeading": "Acknowledged in the last 30 days",
+      "acknowledgedBy": "Acknowledged by {name}, {time}"
     },
     "vitals": {
       "trends": "Trends",
@@ -1359,12 +1412,101 @@
         "low": "Low",
         "normal": "Normal"
       }
+    },
+    "summary": {
+      "heading": "Visit summary for the patient",
+      "prompt": "The diagnosis and medicines come from this visit. Add your advice and when to come back.",
+      "advice": "Advice",
+      "advicePlaceholder": "For example: less salt, walk 30 minutes a day, come back sooner if the headache returns",
+      "followUp": "Come back on",
+      "sendBy": "Send by",
+      "channel": {
+        "app": "CareConnect app",
+        "sms": "SMS",
+        "whatsapp": "WhatsApp"
+      },
+      "noAccount": "This patient has no CareConnect account",
+      "noPhone": "No mobile number on file",
+      "linkHint": "SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message.",
+      "linkHintYear": "SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message. It asks for the patient's year of birth.",
+      "send": "Send summary",
+      "sendAgain": "Send again",
+      "sentBy": "Sent by {name}, {time}",
+      "opened": "opened {time}",
+      "notOpened": "not opened yet",
+      "delivered": "sent",
+      "failed": "could not be sent",
+      "notConfigured": "not set up for this clinic yet",
+      "sent": "Summary sent to the patient.",
+      "partlySent": "Summary sent, but not by every channel. See above.",
+      "notSent": "The summary could not be sent. See above.",
+      "errors": {
+        "noChannel": "Pick at least one way to send it.",
+        "invalid": "Check the advice and the date, then try again.",
+        "notSigned": "Sign the note first.",
+        "awaitingCosign": "You can send the summary once the prescription is co-signed.",
+        "noPhone": "There is no mobile number on file for this patient.",
+        "noAccount": "This patient has no CareConnect account."
+      }
+    },
+    "alertRules": {
+      "back": "Back to alerts",
+      "heading": "Alert rules",
+      "prompt": "What raises a high-acuity alert, at every branch of your practice.",
+      "builtInHeading": "Built in",
+      "outsideRange": "Vitals outside the patient's targets or the usual ranges",
+      "outsideRangeHint": "If you switch this off, only your own rules below raise alerts.",
+      "ownHeading": "Your rules",
+      "add": "Add a rule",
+      "edit": "Edit",
+      "editTitle": "Edit rule",
+      "delete": "Delete",
+      "deleteTitle": "Delete this rule?",
+      "deleteBody": "Alerts it has already raised stay until someone acknowledges them.",
+      "save": "Save rule",
+      "saved": "Rule saved",
+      "empty": "No rules of your own yet.",
+      "footer": "Vitals are checked against the rules when they're saved. Changing a rule doesn't raise alerts for older readings.",
+      "kindLabel": "Alert on",
+      "kind": {
+        "reading": "A reading past a limit",
+        "weight_gain": "Fast weight gain",
+        "missed_doses": "Medicine not checked off"
+      },
+      "measureLabel": "Reading",
+      "directionLabel": "When it is",
+      "direction": {
+        "above": "Above",
+        "below": "Below"
+      },
+      "thresholdLabel": "Limit ({unit})",
+      "checksLabel": "How many times",
+      "checksHint": "Counts the patient's checks in a row that measured it.",
+      "checks": "{count, plural, one {On a single check} other {On # checks in a row}}",
+      "adultsOnly": "Adults only",
+      "adultsOnlyHint": "Leaves out anyone under 18 or with no date of birth on file.",
+      "anyAge": "Any age",
+      "gainLabel": "Gain (kg)",
+      "withinLabel": "Within (days)",
+      "missedLabel": "Days in a row with no dose checked off",
+      "missedHint": "Only for patients who check off doses in the app. A missing check-off doesn't prove a missed dose. Checked each morning.",
+      "says": {
+        "above": "{measure} above {threshold}",
+        "below": "{measure} below {threshold}",
+        "weightGain": "Weight up by {gain} or more within {days, plural, one {# day} other {# days}}",
+        "missedDoses": "No dose of a medicine checked off for {days} due days in a row"
+      },
+      "invalid": "Check the numbers and try again.",
+      "invalidThreshold": "The limit must be between {min} and {max}.",
+      "tooMany": "You've reached the most rules a practice can have. Delete one first.",
+      "gone": "Someone has deleted this rule."
     }
   },
   "notifications": {
     "heading": "Notifications",
     "empty": "No notifications yet.",
-    "bookAgain": "Book again"
+    "bookAgain": "Book again",
+    "openSummary": "Open your visit summary"
   },
   "vault": {
     "heading": "My records",
@@ -1465,7 +1607,8 @@
     "shareCreated": "Share link created.",
     "summarySaved": "Medical summary saved.",
     "uploaded": "Record uploaded.",
-    "prescriptionAwaitingCosign": "Prescription written. You'll see it here once the clinic approves it."
+    "prescriptionAwaitingCosign": "Prescription written. You'll see it here once the clinic approves it.",
+    "openSummary": "Open the visit summary"
   },
   "sharedRecord": {
     "heading": "Shared medical record",
@@ -2286,5 +2429,25 @@
         "gabapentinoid": "gabapentinoids"
       }
     }
+  },
+  "visitSummary": {
+    "heading": "Your visit summary",
+    "diagnosis": "Diagnosis",
+    "medicines": "Medicines",
+    "noMedicines": "No medicines were prescribed.",
+    "medicinesPending": "Your prescription is being checked by the clinic. It will show here once it's ready.",
+    "advice": "Your doctor's advice",
+    "followUp": "Come back on",
+    "book": "Book this visit",
+    "questions": "Questions? Call the clinic:",
+    "yearLabel": "What year was the patient born?",
+    "yearHint": "Four digits, for example 1985",
+    "yearWhy": "We ask so that nobody else can open it if this message went to the wrong phone.",
+    "show": "Show summary",
+    "wrongYear": "That year doesn't match. {count, plural, one {# try} other {# tries}} left.",
+    "lockedHeading": "This link is locked",
+    "lockedBody": "The wrong year was entered too many times. Ask {clinic} to send the summary again.",
+    "invalidHeading": "This link doesn't work any more",
+    "invalidBody": "It may have expired, or the clinic may have sent you a newer one. Use the latest message, or ask the clinic to send it again."
   }
 }

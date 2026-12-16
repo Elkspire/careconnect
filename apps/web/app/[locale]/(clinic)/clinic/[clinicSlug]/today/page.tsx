@@ -223,7 +223,7 @@ export default async function ClinicTodayPage(
           {awaitingCosign.map((item) => (
             <Link
               key={item.appointmentId}
-              href={`/clinic/${clinicSlug}/clinical-notes/${item.appointmentId}`}
+              href={`/clinic/${clinicSlug}/co-sign`}
               className="flex items-center gap-3 border-t border-border py-2.5 text-text no-underline transition hover:text-primary-700"
             >
               <span className="min-w-0 flex-1">

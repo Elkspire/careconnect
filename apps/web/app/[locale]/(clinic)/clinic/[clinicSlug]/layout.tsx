@@ -1,12 +1,14 @@
 import {
   BarChart3,
   Bell,
+  BellRing,
   CalendarDays,
   CalendarRange,
   Clock,
   LockKeyhole,
   ScrollText,
   MonitorCheck,
+  PenLine,
   ShieldCheck,
   Star,
   UserCog,
@@ -65,6 +67,14 @@ export default async function ClinicLayout(
       : []),
     ...(has("viewRecords") || has("manageSchedule")
       ? [{ href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> }]
+      : []),
+    // High-acuity alerts are for the clinical staff who take vitals.
+    ...(has("editRecords")
+      ? [{ href: `${base}/alerts`, label: t("nav.alerts"), icon: <BellRing aria-hidden className={icon} /> }]
+      : []),
+    // The owner co-signs; whoever needs it sees what's waiting or came back.
+    ...(!role || role === "owner" || (has("writePrescriptions") && !has("signWithoutCosign"))
+      ? [{ href: `${base}/co-sign`, label: t("nav.cosign"), icon: <PenLine aria-hidden className={icon} /> }]
       : []),
     ...(!role || role === "owner"
       ? [

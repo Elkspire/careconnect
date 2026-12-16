@@ -20,7 +20,9 @@ export type TemplateKey =
   | 'prescription_awaiting_cosign'
   | 'visit_token'
   | 'day_closed'
-  | 'payment_receipt';
+  | 'payment_receipt'
+  | 'prescription_returned'
+  | 'visit_summary';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -241,6 +243,23 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName}: ادائیگی وصول ہو گئی۔\nرسید: ${p.receipt}\nمریض: ${p.patientName}\nادا شدہ: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS.ur[p.method ?? ''] ?? p.method})\nتاریخ: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nشکریہ۔`,
     'ur-Latn': (p) =>
       `${p.clinicName}: adaigi wusool ho gayi.\nReceipt: ${p.receipt}\nMareez: ${p.patientName}\nAda shuda: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS['ur-Latn'][p.method ?? ''] ?? p.method})\nTareekh: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nShukriya.`,
+  },
+  prescription_returned: {
+    en: (p) =>
+      `Your prescription for ${p.patientName} at ${p.clinicName} was sent back with a note. Open the co-sign page to read it and change the prescription.`,
+    ur: (p) =>
+      `${p.clinicName} میں ${p.patientName} کے لیے آپ کا نسخہ ایک نوٹ کے ساتھ واپس بھیجا گیا ہے۔ نوٹ پڑھنے اور نسخہ بدلنے کے لیے توثیق کا صفحہ کھولیں۔`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} mein ${p.patientName} ke liye aap ka nuskha ek note ke saath wapas bheja gaya hai. Note parhne aur nuskha badalne ke liye tauseeq ka page kholein.`,
+  },
+  // No diagnosis or medicines in it: a phone's lock screen is not private.
+  visit_summary: {
+    en: (p) =>
+      `${p.clinicName}: the summary of your visit to ${p.practitionerName} on ${p.when} is ready.${p.summaryUrl ? `\n${p.summaryUrl}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName}: ${p.when} کو ${p.practitionerName} کے ساتھ آپ کے معائنے کا خلاصہ تیار ہے۔${p.summaryUrl ? `\n${p.summaryUrl}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName}: ${p.when} ko ${p.practitionerName} ke saath aap ke muaine ka khulasa tayyar hai.${p.summaryUrl ? `\n${p.summaryUrl}` : ''}`,
   },
 };
 

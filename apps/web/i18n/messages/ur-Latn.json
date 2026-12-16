@@ -371,7 +371,9 @@
       "quietHours": "Khamosh auqaat",
       "audit": "Audit trail",
       "appointments": "Schedule",
-      "billing": "Billing"
+      "billing": "Billing",
+      "alerts": "Alerts",
+      "cosign": "Tauseeq"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -525,7 +527,36 @@
       "queueHeading": "{count, plural, one {# nuskha} other {# nuskhe}} aap ki tauseeq ke muntazir",
       "queuePrompt": "Aap ki tauseeq ke baghair yeh mareezon tak nahin pohanchte.",
       "queueMeta": "{name} · {date} ka visit",
-      "review": "Dekhein"
+      "review": "Dekhein",
+      "pageHeading": "Tauseeq ki qataar",
+      "pagePromptOwner": "Junior doctoron ke likhe hue nuskhe. Aap ki tauseeq ke baad mareezon ko milte hain.",
+      "pagePrompt": "Aap ke nuskhe jo clinic ke maalik ke muntazir hain, aur jo aap ko wapas bheje gaye.",
+      "empty": "Kuch muntazir nahin",
+      "emptyOwner": "Jin nuskhon par aap ki tauseeq chahiye woh likhte hi yahan nazar aayenge.",
+      "emptyOwn": "Aap ke likhe hue nuskhe maalik ki tauseeq tak yahan nazar aayenge.",
+      "waitingHeading": "{count, plural, one {# nuskha} other {# nuskhe}} tauseeq ke muntazir",
+      "sentBackHeading": "{count, plural, one {# nuskha} other {# nuskhe}} tabdeeli ke liye wapas",
+      "writtenBy": "{name} ne likha, {time}",
+      "visitOn": "{date} ka visit",
+      "diagnosis": "Tashkhees",
+      "allergies": "Allergy",
+      "noAllergies": "koi darj nahin",
+      "allergyMatch": "Mareez ko is se allergy darj hai",
+      "openVisit": "Visit kholein",
+      "changeIt": "Nuskha badlein",
+      "cosignLabel": "Tauseeq karein aur {name} ko bhejein",
+      "thisPatient": "is mareez",
+      "sendBack": "Wapas bhejein",
+      "sendBackTitle": "{name} ka nuskha wapas bhejein",
+      "sendBackBody": "Likhne wale ko ittila milegi aur aap ki wajah nazar aayegi. Mareez ko yeh nahin milega.",
+      "reasonLabel": "Kya badalna chahiye?",
+      "reasonPlaceholder": "Maslan: penicillin se allergy hai, koi aur antibiotic dein",
+      "reasonRequired": "Likhein ke kya badalna chahiye.",
+      "returnedBy": "{name} ne wapas bheja, {time}",
+      "errors": {
+        "changed": "Aap ke dekhne ke dauran yeh nuskha badal gaya. Faisle se pehle ise dobara parhein.",
+        "notWaiting": "Yeh nuskha ab tauseeq ka muntazir nahin."
+      }
     },
     "audit": {
       "heading": "Audit trail",
@@ -584,7 +615,10 @@
         "signedOutPin": "Sign out",
         "failedSignIn": "Sign-in nakam",
         "patientAssigned": "Mareez tafweez",
-        "patientUnassigned": "Tafweez khatam"
+        "patientUnassigned": "Tafweez khatam",
+        "sentBack": "Wapas bheja",
+        "sentToPatient": "Mareez ko bheja",
+        "acknowledged": "Tasleem kiya"
       },
       "records": {
         "session": "Email aur password",
@@ -612,7 +646,13 @@
         "patient_timeline": "record ki timeline",
         "medications": "adwiyaat ki fehrist",
         "medication": "dawa",
-        "vital_targets": "vitals ke hadaf"
+        "vital_targets": "vitals ke hadaf",
+        "prescription_return": "nuskha",
+        "cosign_queue": "tauseeq ki qataar",
+        "visit_summary": "muaine ka khulasa",
+        "vital_alert": "alert",
+        "vital_alerts": "alerts",
+        "alert_rule": "alert ka usool"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1303,7 +1343,7 @@
     "spo2Label": "Oxygen, SpO2 (%)",
     "alerts": {
       "heading": "Zyada shiddat ke alerts",
-      "subtitle": "Mareez ke hadaf ya aam hadd se bahar vitals. Har alert yahan rehta hai jab tak koi mualij use tasleem na kare.",
+      "subtitle": "Mareez ke hadaf ya aam hadd se bahar vitals, ya clinic ka koi alert usool poora hona. Har alert yahan rehta hai jab tak koi mualij use tasleem na kare.",
       "open": "{count} khulay",
       "reading": "{measure} {value} · {flag}",
       "source": "Clinic vitals · {time}",
@@ -1311,7 +1351,20 @@
       "doctor": "Doctor: {name}",
       "openRecord": "Record kholein",
       "acknowledge": "Tasleem karein",
-      "acknowledgeLabel": "{name} ka alert tasleem karein"
+      "acknowledgeLabel": "{name} ka alert tasleem karein",
+      "none": "Koi khula alert nahin",
+      "editRules": "Alert ke usool",
+      "sourceMedicine": "Mareez ke check-in · {time}",
+      "rule": {
+        "above": "{measure} {value} · {threshold} se zyada{checks, plural, one {} other {, lagataar # baar}}",
+        "below": "{measure} {value} · {threshold} se kam{checks, plural, one {} other {, lagataar # baar}}",
+        "weightGain": "Wazan {value} · {days} din mein {gain}",
+        "missedDoses": "{drug} par {date} se {days} din nishan nahin lagaya gaya"
+      },
+      "noteLabel": "Kya kiya gaya? (ikhtiyari)",
+      "notePlaceholder": "Maslan: haath se dobara check kiya, doctor ko bataya",
+      "acknowledgedHeading": "Pichle 30 dinon mein tasleem shuda",
+      "acknowledgedBy": "{name} ne tasleem kiya, {time}"
     },
     "vitals": {
       "trends": "Rujhaan",
@@ -1359,12 +1412,101 @@
         "low": "Kam",
         "normal": "Normal"
       }
+    },
+    "summary": {
+      "heading": "Mareez ke liye muaine ka khulasa",
+      "prompt": "Tashkhees aur dawaiyan isi visit se aati hain. Apna mashwara aur dobara aane ki tareekh likhein.",
+      "advice": "Mashwara",
+      "advicePlaceholder": "Maslan: namak kam karein, roz 30 minute chalein, sar dard dobara ho to jaldi aayein",
+      "followUp": "Dobara aane ki tareekh",
+      "sendBy": "Kaise bhejein",
+      "channel": {
+        "app": "CareConnect app",
+        "sms": "SMS",
+        "whatsapp": "WhatsApp"
+      },
+      "noAccount": "Is mareez ka CareConnect account nahin",
+      "noPhone": "Koi mobile number darj nahin",
+      "linkHint": "SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti.",
+      "linkHintYear": "SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti. Link mareez ki paidaish ka saal poochta hai.",
+      "send": "Khulasa bhejein",
+      "sendAgain": "Dobara bhejein",
+      "sentBy": "{name} ne bheja, {time}",
+      "opened": "{time} par khola gaya",
+      "notOpened": "abhi nahin khola gaya",
+      "delivered": "bhej diya",
+      "failed": "nahin bheja ja saka",
+      "notConfigured": "is clinic ke liye abhi faal nahin",
+      "sent": "Khulasa mareez ko bhej diya gaya.",
+      "partlySent": "Khulasa bhej diya gaya, magar har zariye se nahin. Oopar dekhein.",
+      "notSent": "Khulasa nahin bheja ja saka. Oopar dekhein.",
+      "errors": {
+        "noChannel": "Bhejne ka kam az kam ek zariya chunein.",
+        "invalid": "Mashwara aur tareekh dekh kar dobara koshish karein.",
+        "notSigned": "Pehle note par sign karein.",
+        "awaitingCosign": "Nuskhe ki tauseeq ke baad aap khulasa bhej sakte hain.",
+        "noPhone": "Is mareez ka koi mobile number darj nahin.",
+        "noAccount": "Is mareez ka CareConnect account nahin."
+      }
+    },
+    "alertRules": {
+      "back": "Alerts par wapas",
+      "heading": "Alert ke usool",
+      "prompt": "Aap ki practice ki har branch mein zyada shiddat ka alert kin baaton par aaye.",
+      "builtInHeading": "Pehle se maujood",
+      "outsideRange": "Mareez ke hadaf ya aam hadd se bahar vitals",
+      "outsideRangeHint": "Ise band karein to sirf neeche diye gaye aap ke usoolon par alert aayenge.",
+      "ownHeading": "Aap ke usool",
+      "add": "Usool shamil karein",
+      "edit": "Badlein",
+      "editTitle": "Usool badlein",
+      "delete": "Hazf karein",
+      "deleteTitle": "Yeh usool hazf karein?",
+      "deleteBody": "Is se pehle aaye hue alert tasleem kiye jaane tak rahenge.",
+      "save": "Usool mehfooz karein",
+      "saved": "Usool mehfooz ho gaya",
+      "empty": "Abhi aap ka koi usool nahin.",
+      "footer": "Vitals mehfooz hote waqt usoolon par parkhe jaate hain. Usool badalne se purani readings par alert nahin aata.",
+      "kindLabel": "Kis baat par alert",
+      "kind": {
+        "reading": "Reading hadd se bahar",
+        "weight_gain": "Wazan tezi se barhna",
+        "missed_doses": "Dawa par nishan na lagana"
+      },
+      "measureLabel": "Reading",
+      "directionLabel": "Jab ho",
+      "direction": {
+        "above": "Zyada",
+        "below": "Kam"
+      },
+      "thresholdLabel": "Hadd ({unit})",
+      "checksLabel": "Kitni baar",
+      "checksHint": "Mareez ki lagataar woh jaanchein gini jaati hain jin mein yeh naapa gaya.",
+      "checks": "{count, plural, one {Ek hi jaanch par} other {Lagataar # jaanchon par}}",
+      "adultsOnly": "Sirf baaligh",
+      "adultsOnlyHint": "18 saal se kam umar, ya jin ki tareekh-e-paidaish darj nahin, shamil nahin.",
+      "anyAge": "Har umar",
+      "gainLabel": "Izafa (kg)",
+      "withinLabel": "Kitne din mein",
+      "missedLabel": "Lagataar kitne din koi khuraak nishan zad na ho",
+      "missedHint": "Sirf un mareezon ke liye jo app mein khuraak par nishan lagate hain. Nishan na hone ka matlab lazman dawa chhootna nahin. Har subah dekha jata hai.",
+      "says": {
+        "above": "{measure} {threshold} se zyada",
+        "below": "{measure} {threshold} se kam",
+        "weightGain": "{days} din mein wazan {gain} ya zyada barhe",
+        "missedDoses": "Dawa ke lagataar {days} muqarrara din koi khuraak nishan zad na ho"
+      },
+      "invalid": "Numbers dekh kar dobara koshish karein.",
+      "invalidThreshold": "Hadd {min} aur {max} ke darmiyan honi chahiye.",
+      "tooMany": "Ek practice ke usoolon ki zyada se zyada tadaad poori ho gayi. Pehle ek hazf karein.",
+      "gone": "Kisi ne yeh usool hazf kar diya hai."
     }
   },
   "notifications": {
     "heading": "Notifications",
     "empty": "Abhi tak koi notification nahin.",
-    "bookAgain": "Dobara book karein"
+    "bookAgain": "Dobara book karein",
+    "openSummary": "Apne muaine ka khulasa kholein"
   },
   "vault": {
     "heading": "Mere records",
@@ -1465,7 +1607,8 @@
     "shareCreated": "Share link ban gaya.",
     "summarySaved": "Tibbi khulasa mehfooz ho gaya.",
     "uploaded": "Record upload ho gaya.",
-    "prescriptionAwaitingCosign": "Nuskha likha ja chuka hai. Clinic ki manzoori ke baad yeh yahan nazar aayega."
+    "prescriptionAwaitingCosign": "Nuskha likha ja chuka hai. Clinic ki manzoori ke baad yeh yahan nazar aayega.",
+    "openSummary": "Muaine ka khulasa kholein"
   },
   "sharedRecord": {
     "heading": "Share kiya gaya medical record",
@@ -2286,5 +2429,25 @@
         "gabapentinoid": "gabapentinoids"
       }
     }
+  },
+  "visitSummary": {
+    "heading": "Aap ke muaine ka khulasa",
+    "diagnosis": "Tashkhees",
+    "medicines": "Dawaiyan",
+    "noMedicines": "Koi dawa tajweez nahin ki gayi.",
+    "medicinesPending": "Clinic aap ka nuskha dekh raha hai. Tayyar hone par yahan nazar aayega.",
+    "advice": "Doctor ka mashwara",
+    "followUp": "Dobara aane ki tareekh",
+    "book": "Yeh visit book karein",
+    "questions": "Koi sawal? Clinic ko phone karein:",
+    "yearLabel": "Mareez kis saal paida hua?",
+    "yearHint": "Chaar hindse, maslan 1985",
+    "yearWhy": "Yeh is liye poochte hain ke agar paigham ghalat phone par chala gaya ho to koi aur ise na khol sake.",
+    "show": "Khulasa dikhayein",
+    "wrongYear": "Yeh saal durust nahin. {count} koshishein baqi hain.",
+    "lockedHeading": "Yeh link band hai",
+    "lockedBody": "Bohat baar ghalat saal likha gaya. {clinic} se kahein ke khulasa dobara bheje.",
+    "invalidHeading": "Yeh link ab kaam nahin karta",
+    "invalidBody": "Shayad is ki muddat khatam ho gayi hai ya clinic ne naya link bheja hai. Taza tareen paigham dekhein, ya clinic se dobara bhejne ka kahein."
   }
 }
