@@ -395,3 +395,60 @@ export const SYMPTOM_ONSET = ["gradual", "sudden"] as const;
 export type SymptomOnset = (typeof SYMPTOM_ONSET)[number];
 export const SYMPTOM_TIMING = ["morning", "evening", "constant", "intermittent"] as const;
 export type SymptomTiming = (typeof SYMPTOM_TIMING)[number];
+
+/** Where it hurts on a visit note's pain map (0061). Right and left are the patient's own. */
+export const PAIN_SITE = [
+  "head",
+  "face",
+  "chest",
+  "upper_abdomen",
+  "lower_abdomen",
+  "right_shoulder",
+  "left_shoulder",
+  "right_upper_arm",
+  "left_upper_arm",
+  "right_elbow",
+  "left_elbow",
+  "right_forearm",
+  "left_forearm",
+  "right_hand",
+  "left_hand",
+  "right_hip",
+  "left_hip",
+  "right_thigh",
+  "left_thigh",
+  "right_knee",
+  "left_knee",
+  "right_shin",
+  "left_shin",
+  "right_foot",
+  "left_foot",
+  "back_of_head",
+  "neck",
+  "upper_back",
+  "lower_back",
+  "right_shoulder_blade",
+  "left_shoulder_blade",
+  "right_buttock",
+  "left_buttock",
+  "right_back_of_thigh",
+  "left_back_of_thigh",
+  "right_calf",
+  "left_calf",
+  "right_heel",
+  "left_heel",
+] as const;
+export type PainSite = (typeof PAIN_SITE)[number];
+export const PAIN_TYPE = [
+  "aching",
+  "sharp",
+  "burning",
+  "throbbing",
+  "cramping",
+  "stiffness",
+  "swelling",
+  "numbness",
+  "tingling",
+  "limited_movement",
+] as const;
+export type PainType = (typeof PAIN_TYPE)[number];

@@ -31,20 +31,22 @@ import { AddMedicationModal } from "./add-medication-modal";
 import { RecordHeader, type RecordPerson } from "./record-header";
 import { RecordMedications } from "./record-medications";
 import { RecordOverview } from "./record-overview";
+import { RecordPain } from "./record-pain";
 import { RecordTimeline } from "./record-timeline";
 import { RecordVitals } from "./record-vitals";
 import { timelineItems } from "./timeline-items";
 import { VitalTargetsModal } from "./vital-targets-modal";
 import { LiveRefresh } from "@/components/live-queue";
 
-export const RECORD_TABS = ["overview", "timeline", "vitals", "medications"] as const;
+export const RECORD_TABS = ["overview", "timeline", "vitals", "medications", "pain"] as const;
 export type RecordTab = (typeof RECORD_TABS)[number];
 
 type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
 
 /**
  * A patient's or family member's record at the clinic: the header, then
- * Overview, Timeline (?tab=timeline), Vitals (?tab=vitals) or Medications (?tab=medications). Notes, readings, prescriptions,
+ * Overview, Timeline (?tab=timeline), Vitals (?tab=vitals), Medications
+ * (?tab=medications) or Pain map (?tab=pain). Notes, readings, prescriptions,
  * records and the medical summary come with viewRecords (a receptionist
  * only once the owner switches it on); without it, just who they are and
  * their visits.
@@ -66,7 +68,11 @@ export async function PatientRecord({
   tab: RecordTab;
   notice: AuditNoticeKind | undefined;
 }) {
-  const [t, tn] = await Promise.all([getTranslations(), getTranslations("visitNote")]);
+  const [t, tn, tp] = await Promise.all([
+    getTranslations(),
+    getTranslations("visitNote"),
+    getTranslations("visitNote.pain"),
+  ]);
   const clinicId = staffCtx.clinicId;
   const canViewClinical = can(staffCtx, "viewRecords");
   const canEditClinical = can(staffCtx, "editRecords");
@@ -118,6 +124,7 @@ export async function PatientRecord({
   const items = timelineItems({
     t,
     tn,
+    tp,
     locale,
     clinicSlug,
     visits: detail.appointments,
@@ -199,6 +206,7 @@ export async function PatientRecord({
             ...(clinical
               ? [{ key: "medications", label: t("clinic.record.tabs.medications"), href: `${path}?tab=medications` }]
               : []),
+            ...(timeline ? [{ key: "pain", label: t("clinic.record.tabs.pain"), href: `${path}?tab=pain` }] : []),
           ]}
         />
         {tab === "vitals" && timeline ? (
@@ -218,6 +226,8 @@ export async function PatientRecord({
               )
             }
           />
+        ) : tab === "pain" && timeline ? (
+          <RecordPain locale={locale} clinicSlug={clinicSlug} notes={timeline.notes} />
         ) : tab === "medications" && medications ? (
           <RecordMedications
             locale={locale}
@@ -228,6 +238,9 @@ export async function PatientRecord({
                 <AddMedicationModal
                   today={clinicTodayIso()}
                   subjectName={person.fullName}
+                  current={medications
+                    .filter((m) => !m.stoppedAt && (!m.endDate || m.endDate >= clinicTodayIso()))
+                    .map((m) => ({ name: m.drugName, source: "record", since: m.startDate }))}
                   action={addMedicationAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId)}
                 />
               )

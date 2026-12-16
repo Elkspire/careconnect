@@ -6,6 +6,7 @@ import {
   getAppointmentAllergies,
   getClinicalNote,
   getPrescription,
+  listCurrentMedicines,
   listNoteTemplates,
 } from "@/lib/api/clinical";
 import { getVitals } from "@/lib/api/clinic";
@@ -17,22 +18,20 @@ import { Alert } from "@/components/ui/alert";
 import { ListRow } from "@/components/ui/list-row";
 import { NoteEditor } from "@/components/notes/note-editor";
 import { NoteView } from "@/components/notes/note-view";
+import { PrescriptionEditor } from "@/components/notes/prescription-editor";
 import {
   cosignPrescriptionAction,
   deleteNoteTemplateAction,
   saveClinicalPrescriptionAction,
   saveNoteDraftAction,
   saveNoteTemplateAction,
+  searchIcd10Action,
   signNoteAction,
 } from "../../../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
-
-const PRESCRIPTION_ROWS = 8;
-const inputClasses =
-  "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
 
 export default async function ClinicalNotePage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/clinical-notes/[appointmentId]">,
@@ -84,6 +83,7 @@ export default async function ClinicalNotePage(
       getPrescription(clinicId, appointmentId),
       getVitals(clinicId, appointmentId),
       canEditNote ? listNoteTemplates(clinicId) : [],
+      listCurrentMedicines(clinicId, appointmentId),
     ]),
   );
   if (!clinical) {
@@ -97,14 +97,7 @@ export default async function ClinicalNotePage(
       </div>
     );
   }
-  const [note, allergies, prescriptionItems, vitals, templates] = clinical;
-  const prescriptionAction = saveClinicalPrescriptionAction.bind(
-    null,
-    locale,
-    clinicSlug,
-    clinicId,
-    appointmentId,
-  );
+  const [note, allergies, prescriptionItems, vitals, templates, currentMedicines] = clinical;
   const cosignAction = cosignPrescriptionAction.bind(
     null,
     locale,
@@ -113,7 +106,6 @@ export default async function ClinicalNotePage(
     appointmentId,
   );
   const awaitingCosign = note?.prescriptionAwaitingCosign ?? false;
-  const rows = Array.from({ length: PRESCRIPTION_ROWS }, (_, i) => prescriptionItems[i] ?? null);
 
   return (
     <div className="max-w-5xl">
@@ -176,11 +168,14 @@ export default async function ClinicalNotePage(
           initial={{
             notes: note?.notes ?? "",
             diagnosis: note?.diagnosis ?? "",
+            diagnosisCodes: note?.diagnosisCodes ?? [],
+            painPoints: note?.painPoints ?? [],
             history: note?.history ?? { symptoms: [], onset: null, timing: [] },
           }}
           initialRevision={note?.revision ?? null}
           canSign={PRACTITIONER_STAFF_ROLES.includes(staffCtx.role)}
           templates={templates}
+          searchCodes={searchIcd10Action.bind(null, clinicId)}
           saveAction={saveNoteDraftAction.bind(null, locale, clinicId, appointmentId)}
           signAction={signNoteAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
           saveTemplateAction={saveNoteTemplateAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
@@ -220,69 +215,15 @@ export default async function ClinicalNotePage(
               )}
             </div>
           )}
-          <form action={prescriptionAction} className="flex flex-col gap-3">
-            <fieldset disabled={!canPrescribe} className="contents">
-            {rows.map((item, i) => (
-              <div key={i} className="flex flex-wrap gap-2 sm:flex-nowrap">
-                <input
-                  type="text"
-                  name={`drugName${i + 1}`}
-                  defaultValue={item?.drugName ?? ""}
-                  placeholder={t("drugNameLabel")}
-                  className={`${inputClasses} flex-[1_1_160px]`}
-                />
-                <input
-                  type="text"
-                  name={`dosage${i + 1}`}
-                  defaultValue={item?.dosage ?? ""}
-                  placeholder={t("dosageLabel")}
-                  className={`${inputClasses} flex-[1_1_90px]`}
-                />
-                <input
-                  type="text"
-                  name={`frequency${i + 1}`}
-                  defaultValue={item?.frequency ?? ""}
-                  placeholder={t("frequencyLabel")}
-                  className={`${inputClasses} flex-[1_1_90px]`}
-                />
-                <input
-                  type="text"
-                  name={`duration${i + 1}`}
-                  defaultValue={item?.duration ?? ""}
-                  placeholder={t("durationLabel")}
-                  className={`${inputClasses} flex-[1_1_90px]`}
-                />
-                <input
-                  type="text"
-                  name={`instructions${i + 1}`}
-                  defaultValue={item?.instructions ?? ""}
-                  placeholder={t("instructionsLabel")}
-                  className={`${inputClasses} flex-[1_1_140px]`}
-                />
-              </div>
-            ))}
-
-            <label className="flex items-start gap-2 border-t border-border pt-3">
-              <input type="checkbox" required className="mt-0.5 size-4 accent-primary-600" />
-              <span className="text-sm text-text">
-                {allergies.length > 0
-                  ? t("reviewedAllergiesLabel")
-                  : t("reviewedNoAllergiesLabel")}
-              </span>
-            </label>
-
-            </fieldset>
-            {needsCosign && (
-              <p className="text-xs text-text-muted">{t("cosign.needsCosignHint")}</p>
-            )}
-            {canPrescribe && (
-            <SubmitButton
-              className="tap-target self-start rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
-            >
-              {t("savePrescription")}
-            </SubmitButton>
-            )}
-          </form>
+          <PrescriptionEditor
+            initial={prescriptionItems}
+            current={currentMedicines}
+            canPrescribe={canPrescribe}
+            needsCosign={needsCosign}
+            reviewedLabel={t(allergies.length > 0 ? "reviewedAllergiesLabel" : "reviewedNoAllergiesLabel")}
+            path={`/clinic/${clinicSlug}/clinical-notes/${appointmentId}`}
+            saveAction={saveClinicalPrescriptionAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
+          />
         </Card>
       )}
     </div>

@@ -1,7 +1,11 @@
 import type {
   CreateClinicalNoteInput,
+  CurrentMedicine,
+  DiagnosisCode,
   NoteTemplateInput,
+  PainPoint,
   PrescriptionItemInput,
+  SavePrescriptionInput,
   UpdateClinicalNoteInput,
   VisitHistory,
 } from "@careconnect/validation";
@@ -15,6 +19,9 @@ export interface ClinicalNote {
   practitionerId: string;
   notes: string;
   diagnosis: string | null;
+  /** ICD-10. */
+  diagnosisCodes: DiagnosisCode[];
+  painPoints: PainPoint[];
   /** History of present illness, as picked. */
   history: VisitHistory;
   /** Goes up with each change; a change names the one it's changing. */
@@ -84,6 +91,7 @@ export interface NoteTemplate {
   name: string;
   notes: string;
   diagnosis: string | null;
+  diagnosisCodes: DiagnosisCode[];
   history: VisitHistory;
   /** Theirs, or they own the practice. */
   canEdit: boolean;
@@ -117,13 +125,17 @@ export interface PrescriptionItem {
   frequency: string | null;
   duration: string | null;
   instructions: string | null;
+  /** The directions in Urdu, as the prescriber approved them. */
+  directionsUr: string | null;
 }
 
 export interface MyClinicalHistoryEntry {
   appointmentId: string;
-  /** Null, like the diagnosis and history, until the doctor signs the note. */
+  /** Null, like the rest of the note, until the doctor signs it. */
   notes: string | null;
   diagnosis: string | null;
+  diagnosisCodes: DiagnosisCode[] | null;
+  painPoints: PainPoint[] | null;
   history: VisitHistory | null;
   createdAt: string;
   subjectType: string;
@@ -169,10 +181,12 @@ export async function savePrescription(
   clinicId: string,
   appointmentId: string,
   items: PrescriptionItemInput[],
+  /** The repeated medicines the prescriber has seen; the API refuses any others. */
+  repeatsSeen: SavePrescriptionInput["repeatsSeen"],
 ): Promise<{ allergyWarnings: string[]; recorded: boolean }> {
   const res = await authedFetch(
     `/clinics/${clinicId}/clinical-notes/${appointmentId}/prescription`,
-    { method: "POST", body: JSON.stringify({ items }) },
+    { method: "POST", body: JSON.stringify({ items, repeatsSeen }) },
   );
   const { result, recorded } = await savedEitherWay(
     parseJsonOrThrow<{ allergyWarnings: string[] }>(res, "Save prescription"),
@@ -210,4 +224,20 @@ export interface AwaitingCosign {
 export async function listAwaitingCosign(clinicId: string): Promise<AwaitingCosign[]> {
   const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/awaiting-cosign`);
   return parseJsonOrThrow(res, "List prescriptions awaiting co-sign");
+}
+
+/** ICD-10 codes matching a name or code; everyday diagnoses for an empty search. */
+export async function searchIcd10(clinicId: string, q: string): Promise<DiagnosisCode[]> {
+  return parseJsonOrThrow(
+    await authedFetch(`/clinics/${clinicId}/icd10?q=${encodeURIComponent(q)}`),
+    "Search diagnosis codes",
+  );
+}
+
+/** What the patient is already taking, to check a new prescription against. */
+export async function listCurrentMedicines(clinicId: string, appointmentId: string): Promise<CurrentMedicine[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/${appointmentId}/current-medicines`);
+  // Like the prescription, there's nothing to ask about before there's a note.
+  if (res.status === 404) return [];
+  return parseJsonOrThrow(res, "List current medicines");
 }

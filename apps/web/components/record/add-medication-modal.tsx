@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_DOSES_PER_DAY } from "@careconnect/validation";
+import { MAX_DOSES_PER_DAY, repeatedMedicines, type CurrentMedicine } from "@careconnect/validation";
 import { MEDICATION_FREQUENCY, MEDICATION_TIMING, type MedicationFrequency } from "@careconnect/shared-types";
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import type { FormResult } from "@/lib/form-result";
 import { weekdays } from "@/lib/medicines";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/overlay";
+import { RepeatedMedicineNote, RepeatsSeen } from "@/components/notes/repeated-medicine";
 
 const inputClasses =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -18,22 +19,28 @@ const pill =
 /**
  * "Add medication": name and dose, how often (every day, on some days, or
  * as needed) and how many doses a day, when to take it, and its dates. The
- * patient checks each dose off on CareConnect; "as needed" has none.
+ * patient checks each dose off on CareConnect; "as needed" has none. One
+ * already on the list is pointed out, and has to be ticked before adding.
  */
 export function AddMedicationModal({
   action,
   today,
   subjectName,
+  current,
 }: {
   action: (formData: FormData) => Promise<FormResult>;
   /** The clinic-local date, for the start date. */
   today: string;
   subjectName: string;
+  /** The medicines on the list now. */
+  current: CurrentMedicine[];
 }) {
   const t = useTranslations("clinic.medications");
   const tm = useTranslations("medicines");
   const locale = useLocale();
   const [frequency, setFrequency] = useState<MedicationFrequency>("daily");
+  const [drugName, setDrugName] = useState("");
+  const repeats = repeatedMedicines([drugName], current);
   return (
     <Modal
       trigger={
@@ -45,13 +52,31 @@ export function AddMedicationModal({
       triggerVariant="primary"
       title={t("add")}
       description={subjectName}
-      formAction={action}
+      formAction={async (formData) => {
+        const result = await action(formData);
+        // The next one starts blank.
+        if (result.status !== "error") setDrugName("");
+        return result;
+      }}
       submitLabel={t("save")}
     >
       <div className="flex flex-col gap-4">
         <FormField label={t("fields.drugName")} hint={t("fields.drugNameHint")}>
-          <input type="text" name="drugName" required maxLength={120} autoComplete="off" className={inputClasses} />
+          <input
+            type="text"
+            name="drugName"
+            required
+            maxLength={120}
+            autoComplete="off"
+            value={drugName}
+            onChange={(e) => setDrugName(e.target.value)}
+            className={inputClasses}
+          />
         </FormField>
+        {repeats.map((repeat) => (
+          <RepeatedMedicineNote key={repeat.index} repeat={repeat} />
+        ))}
+        <RepeatsSeen repeats={repeats} />
         <div className="grid gap-4 sm:grid-cols-2">
           <FormField label={t("fields.dose")}>
             <input type="text" name="dose" maxLength={60} placeholder={t("fields.dosePlaceholder")} className={inputClasses} />

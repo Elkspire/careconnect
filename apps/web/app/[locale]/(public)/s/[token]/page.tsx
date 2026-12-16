@@ -1,7 +1,8 @@
 import { FileText, ShieldCheck } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getSharedBundle } from "@/lib/api/shares";
-import { historyText } from "@/lib/visit-history";
+import { painText } from "@/lib/pain";
+import { codesText, diagnosisTitle, historyText } from "@/lib/visit-history";
 import { formatClinicDate, formatClinicTime } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -15,10 +16,11 @@ export default async function SharedRecordPage(
   props: PageProps<"/[locale]/s/[token]">,
 ) {
   const { locale, token } = await props.params;
-  const [t, tVault, tn, bundle] = await Promise.all([
+  const [t, tVault, tn, tp, bundle] = await Promise.all([
     getTranslations("sharedRecord"),
     getTranslations("vault"),
     getTranslations("visitNote"),
+    getTranslations("visitNote.pain"),
     getSharedBundle(token),
   ]);
 
@@ -101,27 +103,40 @@ export default async function SharedRecordPage(
                   title={
                     <>
                       {entry.practitionerFullName}
-                      {entry.diagnosis ? ` — ${entry.diagnosis}` : ""}
+                      {diagnosisTitle(entry) && ` — ${diagnosisTitle(entry)}`}
                     </>
                   }
                 >
                   <p>{entry.clinicName}</p>
                   {entry.notes === null && <p className="text-sm text-text-muted">{tn("patientDraft")}</p>}
+                  {codesText(entry.diagnosisCodes) && <p className="whitespace-pre-wrap">{codesText(entry.diagnosisCodes)}</p>}
                   {historyText(tn, entry.history) && <p>{historyText(tn, entry.history)}</p>}
+                  {entry.painPoints && entry.painPoints.length > 0 && (
+                    <p>
+                      {tn("pain.heading")}: {painText(tp, entry.painPoints, tn("listSeparator"))}
+                    </p>
+                  )}
                   {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
                   {entry.prescriptionItems.length > 0 && (
                     <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-surface-muted p-3">
                       {entry.prescriptionItems.map((item, i) => (
-                        <div key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                          <span>
-                            <b className="font-semibold text-text">{item.drugName}</b>
-                            {item.instructions && (
-                              <span className="ms-1.5 text-text-muted">{item.instructions}</span>
-                            )}
-                          </span>
-                          <span className="shrink-0 text-xs text-text-muted">
-                            {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ")}
-                          </span>
+                        <div key={i}>
+                          <div className="flex items-baseline justify-between gap-3 text-sm">
+                            <span>
+                              <b className="font-semibold text-text">{item.drugName}</b>
+                              {item.instructions && (
+                                <span className="ms-1.5 text-text-muted">{item.instructions}</span>
+                              )}
+                            </span>
+                            <span className="shrink-0 text-xs text-text-muted">
+                              {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ")}
+                            </span>
+                          </div>
+                          {item.directionsUr && (
+                            <p dir="rtl" lang="ur" className="font-urdu text-sm leading-loose text-text">
+                              {item.directionsUr}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>

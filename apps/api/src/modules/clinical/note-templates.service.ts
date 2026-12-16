@@ -13,6 +13,7 @@ import {
   clinicStaff,
   noteTemplates,
 } from '../../common/database/schema';
+import { withIcd10Titles } from './clinical.service';
 
 /** Another template in the practice has this name, in any case. */
 function duplicateName(err: unknown): never {
@@ -71,6 +72,7 @@ export class NoteTemplatesService {
       name: r.name,
       notes: r.notes,
       diagnosis: r.diagnosis,
+      diagnosisCodes: r.diagnosisCodes,
       history: r.history,
       canEdit: isOwner || r.createdBy === callerId,
     }));
@@ -81,7 +83,7 @@ export class NoteTemplatesService {
     const [row] = await this.db
       .insert(noteTemplates)
       .values({
-        ...input,
+        ...withIcd10Titles(input),
         diagnosis: input.diagnosis || null,
         organisationId,
         createdBy: callerId,
@@ -101,7 +103,7 @@ export class NoteTemplatesService {
     const [row] = await this.db
       .update(noteTemplates)
       .set({
-        ...input,
+        ...withIcd10Titles(input),
         diagnosis: input.diagnosis || null,
         updatedAt: new Date(),
       })

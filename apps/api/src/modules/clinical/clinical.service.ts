@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Inject,
@@ -8,7 +9,10 @@ import {
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   type CreateClinicalNoteInput,
+  type CurrentMedicine,
+  type DiagnosisCode,
   isEmptyNote,
+  repeatedMedicines,
   type SavePrescriptionInput,
   type SignClinicalNoteInput,
   type UpdateClinicalNoteInput,
@@ -39,6 +43,8 @@ import {
   PrescriptionAwaitingCosignEvent,
 } from '../notifications/events';
 import { isDeepStrictEqual } from 'node:util';
+import { CurrentMedicinesService } from './current-medicines.service';
+import { icd10Title } from './icd10';
 
 /** How much of a note the record's timeline shows; the rest is a click away. */
 const EXCERPT_LENGTH = 300;
@@ -54,6 +60,23 @@ const noteChanged = () =>
     code: 'note_changed',
     message: 'Someone else has changed this note; reload to see it',
   });
+
+/** The codes with the list's own titles, whatever the browser sent. */
+export function withIcd10Titles<T extends { diagnosisCodes?: DiagnosisCode[] }>(
+  input: T,
+): T {
+  if (!input.diagnosisCodes) return input;
+  return {
+    ...input,
+    diagnosisCodes: input.diagnosisCodes.map(({ code }) => {
+      const title = icd10Title(code);
+      if (!title) {
+        throw new BadRequestException(`There is no ICD-10 code ${code}`);
+      }
+      return { code, title };
+    }),
+  };
+}
 
 /**
  * Physically isolated: this is the only module that ever touches
@@ -89,6 +112,7 @@ export class ClinicalService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly medicalSummaryService: MedicalSummaryService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly currentMedicines: CurrentMedicinesService,
   ) {}
 
   /** Whether this staff member's prescriptions go out without the owner's co-sign. */
@@ -168,8 +192,9 @@ export class ClinicalService {
   async createNote(
     callerId: string,
     clinicId: string,
-    input: CreateClinicalNoteInput,
+    body: CreateClinicalNoteInput,
   ) {
+    const input = withIcd10Titles(body);
     const [appointment] = await this.db
       .select({
         practitionerId: appointments.practitionerId,
@@ -211,7 +236,9 @@ export class ClinicalService {
         practitionerId: appointment.practitionerId,
         notes: input.notes,
         diagnosis: input.diagnosis,
+        diagnosisCodes: input.diagnosisCodes,
         history: input.history,
+        painPoints: input.painPoints,
         createdBy: callerId,
       })
       .onConflictDoNothing({ target: clinicalNotes.appointmentId })
@@ -282,8 +309,9 @@ export class ClinicalService {
     callerId: string,
     clinicId: string,
     appointmentId: string,
-    { revision, ...input }: UpdateClinicalNoteInput,
+    { revision, ...body }: UpdateClinicalNoteInput,
   ) {
+    const input = withIcd10Titles(body);
     await this.getAuthorizedNote(callerId, clinicId, appointmentId);
     const [row] = await this.db
       .update(clinicalNotes)
@@ -400,7 +428,9 @@ export class ClinicalService {
         signedAt: clinicalNotes.signedAt,
         notes: clinicalNotes.notes,
         diagnosis: clinicalNotes.diagnosis,
+        diagnosisCodes: clinicalNotes.diagnosisCodes,
         history: clinicalNotes.history,
+        painPoints: clinicalNotes.painPoints,
         createdAt: clinicalNotes.createdAt,
         subjectType: appointments.subjectType,
         familyMemberFullName: familyMembers.fullName,
@@ -440,6 +470,7 @@ export class ClinicalService {
               frequency: prescriptionItems.frequency,
               duration: prescriptionItems.duration,
               instructions: prescriptionItems.instructions,
+              directionsUr: prescriptionItems.directionsUr,
             })
             .from(prescriptionItems)
             .where(inArray(prescriptionItems.clinicalNoteId, issuedNoteIds))
@@ -454,7 +485,13 @@ export class ClinicalService {
     return visits
       .map(({ noteId, signedAt, ...visit }) => ({
         ...visit,
-        ...(!signedAt && { notes: null, diagnosis: null, history: null }),
+        ...(!signedAt && {
+          notes: null,
+          diagnosis: null,
+          diagnosisCodes: null,
+          history: null,
+          painPoints: null,
+        }),
         prescriptionItems: itemsByNoteId.get(noteId) ?? [],
       }))
       .filter(
@@ -514,7 +551,10 @@ export class ClinicalService {
         appointmentId: clinicalNotes.appointmentId,
         notes: clinicalNotes.notes,
         diagnosis: clinicalNotes.diagnosis,
+        diagnosisCodes: clinicalNotes.diagnosisCodes,
         history: clinicalNotes.history,
+        painPoints: clinicalNotes.painPoints,
+        visitAt: appointments.scheduledStart,
         signedAt: clinicalNotes.signedAt,
         createdAt: clinicalNotes.createdAt,
         authorName: staffNameAt(clinicId, clinicalNotes.createdBy),
@@ -553,7 +593,10 @@ export class ClinicalService {
       notes: rows.map((r) => ({
         appointmentId: r.appointmentId,
         at: r.createdAt,
+        visitAt: r.visitAt,
         diagnosis: r.diagnosis,
+        diagnosisCodes: r.diagnosisCodes,
+        painPoints: r.painPoints,
         excerpt:
           r.notes.length > EXCERPT_LENGTH
             ? `${r.notes.slice(0, EXCERPT_LENGTH).trimEnd()}…`
@@ -673,6 +716,7 @@ export class ClinicalService {
         frequency: prescriptionItems.frequency,
         duration: prescriptionItems.duration,
         instructions: prescriptionItems.instructions,
+        directionsUr: prescriptionItems.directionsUr,
       })
       .from(prescriptionItems)
       .where(eq(prescriptionItems.clinicalNoteId, clinicalNoteId))
@@ -692,8 +736,36 @@ export class ClinicalService {
     return this.getPrescriptionItems(note.id);
   }
 
+  /** What the patient is already taking, for the prescription form to check each line against. */
+  async listCurrentMedicines(
+    callerId: string,
+    clinicId: string,
+    appointmentId: string,
+  ): Promise<CurrentMedicine[]> {
+    const { note, subjectType, familyMemberId } = await this.getAuthorizedNote(
+      callerId,
+      clinicId,
+      appointmentId,
+    );
+    const summary = await this.medicalSummaryService.get(
+      note.patientId,
+      subjectType,
+      familyMemberId ?? undefined,
+    );
+    return this.currentMedicines.listFor(
+      clinicId,
+      { patientId: note.patientId, familyMemberId },
+      appointmentId,
+      summary?.activeMedications ?? [],
+    );
+  }
+
   /**
-   * Replaces the whole prescription for a visit. Flags drug names that
+   * Replaces the whole prescription for a visit. Refused if a line repeats
+   * another, or a medicine the patient is already on, until the prescriber
+   * says they've seen that (repeatedMedicines in @careconnect/validation).
+   *
+   * Flags drug names that
    * match the patient's (or family member's, matching the appointment's
    * own subject) recorded allergy list from medical_summaries — a plain
    * case-insensitive keyword match, *not* a real drug-interaction/
@@ -724,6 +796,29 @@ export class ClinicalService {
       subjectType,
       familyMemberId ?? undefined,
     );
+    if (input.items.length > 0) {
+      const seen = input.repeatsSeen ?? [];
+      const repeats = repeatedMedicines(
+        input.items.map((i) => i.drugName),
+        await this.currentMedicines.listFor(
+          clinicId,
+          { patientId: note.patientId, familyMemberId },
+          appointmentId,
+          summary?.activeMedications ?? [],
+        ),
+      ).filter(
+        (r) =>
+          !seen.some(
+            (s) => s.drugName === r.drugName && s.other === r.other.name,
+          ),
+      );
+      if (repeats.length > 0) {
+        throw new ConflictException({
+          code: 'repeated_medicine',
+          message: 'The patient is already on one of these medicines',
+        });
+      }
+    }
     const allergies = summary?.allergies ?? [];
     const allergyWarnings = input.items
       .filter((item) =>

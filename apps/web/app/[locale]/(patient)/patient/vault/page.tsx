@@ -2,7 +2,8 @@ import { FolderHeart, Share2, Upload } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { listVaultRecords, type VaultRecord } from "@/lib/api/vault";
 import { listFamilyMembers, type FamilyMember } from "@/lib/api/patients";
-import { historyText } from "@/lib/visit-history";
+import { painText } from "@/lib/pain";
+import { codesText, diagnosisTitle, historyText } from "@/lib/visit-history";
 import { listMyClinicalHistory, type MyClinicalHistoryEntry } from "@/lib/api/clinical";
 import {
   getFamilyMemberMedicalSummary,
@@ -148,10 +149,12 @@ function HistorySection({
   entries,
   t,
   tn,
+  tp,
   locale,
 }: {
   entries: MyClinicalHistoryEntry[];
   tn: Awaited<ReturnType<typeof getTranslations<"visitNote">>>;
+  tp: Awaited<ReturnType<typeof getTranslations<"visitNote.pain">>>;
   t: Awaited<ReturnType<typeof getTranslations<"vault">>>;
   locale: string;
 }) {
@@ -168,7 +171,7 @@ function HistorySection({
             title={
               <>
                 {entry.practitionerFullName}
-                {entry.diagnosis ? ` — ${entry.diagnosis}` : ""}
+                {diagnosisTitle(entry) && ` — ${diagnosisTitle(entry)}`}
               </>
             }
           >
@@ -179,7 +182,13 @@ function HistorySection({
                 : ""}
             </p>
             {entry.notes === null && <p className="text-sm text-text-muted">{tn("patientDraft")}</p>}
+            {codesText(entry.diagnosisCodes) && <p className="whitespace-pre-wrap">{codesText(entry.diagnosisCodes)}</p>}
             {historyText(tn, entry.history) && <p>{historyText(tn, entry.history)}</p>}
+            {entry.painPoints && entry.painPoints.length > 0 && (
+              <p>
+                {tn("pain.heading")}: {painText(tp, entry.painPoints, tn("listSeparator"))}
+              </p>
+            )}
             {entry.notes && <p className="whitespace-pre-wrap">{entry.notes}</p>}
             {entry.prescriptionAwaitingCosign && (
               <p className="mt-2 text-sm text-text-muted">{t("prescriptionAwaitingCosign")}</p>
@@ -187,16 +196,23 @@ function HistorySection({
             {entry.prescriptionItems.length > 0 && (
               <div className="mt-2 flex flex-col gap-1.5 rounded-md border border-border bg-surface-muted p-3">
                 {entry.prescriptionItems.map((item, i) => (
-                  <div key={i} className="flex items-baseline justify-between gap-3 text-sm">
-                    <span>
-                      <b className="font-semibold text-text">{item.drugName}</b>
-                      {item.instructions && (
-                        <span className="ms-1.5 text-text-muted">{item.instructions}</span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-xs text-text-muted">
-                      {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ")}
-                    </span>
+                  <div key={i}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <span>
+                        <b className="font-semibold text-text">{item.drugName}</b>
+                        {item.instructions && (
+                          <span className="ms-1.5 text-text-muted">{item.instructions}</span>
+                        )}
+                      </span>
+                      <span className="shrink-0 text-xs text-text-muted">
+                        {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ")}
+                      </span>
+                    </div>
+                    {item.directionsUr && (
+                      <p dir="rtl" lang="ur" className="font-urdu text-sm leading-loose text-text">
+                        {item.directionsUr}
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -381,9 +397,10 @@ function ShareSection({
 export default async function VaultPage(props: PageProps<"/[locale]/patient/vault">) {
   const { locale } = await props.params;
   const notice = auditNoticeFrom((await props.searchParams).audit);
-  const [t, tn, records, familyMembers, myMedicalSummary, history, shares] = await Promise.all([
+  const [t, tn, tp, records, familyMembers, myMedicalSummary, history, shares] = await Promise.all([
     getTranslations("vault"),
     getTranslations("visitNote"),
+    getTranslations("visitNote.pain"),
     listVaultRecords(),
     listFamilyMembers(),
     getMyMedicalSummary(),
@@ -524,7 +541,7 @@ export default async function VaultPage(props: PageProps<"/[locale]/patient/vaul
         </div>
       </Card>
 
-      {history.length > 0 && <HistorySection entries={history} t={t} tn={tn} locale={locale} />}
+      {history.length > 0 && <HistorySection entries={history} t={t} tn={tn} tp={tp} locale={locale} />}
 
       <ShareSection
         shares={shares}
