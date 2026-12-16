@@ -1,6 +1,6 @@
 "use client";
 
-import { isEmptyNote, type VisitHistory } from "@careconnect/validation";
+import { icd10Display, isEmptyNote, type DiagnosisCode, type PainPoint, type VisitHistory } from "@careconnect/validation";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Alert } from "@/components/ui/alert";
@@ -10,6 +10,7 @@ import type { NoteTemplate } from "@/lib/api/clinical";
 import type { FormResult } from "@/lib/form-result";
 import { historyText } from "@/lib/visit-history";
 import { HistoryChips } from "./history-chips";
+import { Icd10Picker, type SearchCodes } from "./icd10-picker";
 
 const inputClasses =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
@@ -20,11 +21,15 @@ const buttonClasses =
 export interface NoteContent {
   notes: string;
   diagnosis: string;
+  diagnosisCodes: DiagnosisCode[];
   history: VisitHistory;
+  painPoints: PainPoint[];
 }
+/** Where it hurts is about one patient, so it's no part of a template. */
+export type TemplateContent = Omit<NoteContent, "painPoints">;
 
 /** A template being written: a new one from this visit's note, or one already saved. */
-interface Draft extends NoteContent {
+interface Draft extends TemplateContent {
   id?: string;
   name: string;
 }
@@ -37,13 +42,15 @@ export function NoteTemplates({
   templates,
   current,
   onUse,
+  searchCodes,
   saveAction,
   deleteAction,
 }: {
   templates: NoteTemplate[];
   current: NoteContent;
-  onUse: (template: NoteContent) => void;
-  saveAction: (id: string | undefined, name: string, content: NoteContent) => Promise<FormResult>;
+  onUse: (template: TemplateContent) => void;
+  searchCodes: SearchCodes;
+  saveAction: (id: string | undefined, name: string, content: TemplateContent) => Promise<FormResult>;
   deleteAction: (id: string) => Promise<FormResult>;
 }) {
   const t = useTranslations("visitNote");
@@ -86,7 +93,14 @@ export function NoteTemplates({
                 <div className="min-w-0">
                   <p className="font-semibold text-text">{template.name}</p>
                   <p className="line-clamp-2 text-sm text-text-muted">
-                    {[template.diagnosis, template.notes, historyText(t, template.history)].filter(Boolean).join(" · ")}
+                    {[
+                      template.diagnosis,
+                      template.diagnosisCodes.map((c) => icd10Display(c.code)).join(", "),
+                      template.notes,
+                      historyText(t, template.history),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                   {template.canEdit && (
                     <div className="flex flex-wrap items-center gap-4">
@@ -121,7 +135,12 @@ export function NoteTemplates({
                   type="button"
                   className={buttonClasses}
                   onClick={() => {
-                    onUse({ notes: template.notes, diagnosis: template.diagnosis ?? "", history: template.history });
+                    onUse({
+                      notes: template.notes,
+                      diagnosis: template.diagnosis ?? "",
+                      diagnosisCodes: template.diagnosisCodes,
+                      history: template.history,
+                    });
                     close();
                   }}
                 >
@@ -131,7 +150,10 @@ export function NoteTemplates({
             ))}
           </ul>
         )}
-        <button type="button" className={`${buttonClasses} mt-4`} onClick={() => setDraft({ ...current, name: "" })}>
+        <button type="button" className={`${buttonClasses} mt-4`} onClick={() => {
+            const { notes, diagnosis, diagnosisCodes, history } = current;
+            setDraft({ notes, diagnosis, diagnosisCodes, history, name: "" });
+          }}>
           {t("templates.saveThis")}
         </button>
       </Modal>
@@ -147,8 +169,8 @@ export function NoteTemplates({
         formAction={async () => {
           if (!draft) return;
           if (isEmptyNote(draft)) return { status: "error", message: t("templates.empty") };
-          const { id, name, notes, diagnosis, history } = draft;
-          return saveAction(id, name, { notes, diagnosis, history });
+          const { id, name, notes, diagnosis, diagnosisCodes, history } = draft;
+          return saveAction(id, name, { notes, diagnosis, diagnosisCodes, history });
         }}
       >
         {draft && (
@@ -182,6 +204,11 @@ export function NoteTemplates({
                 className={inputClasses}
               />
             </FormField>
+            <Icd10Picker
+              value={draft.diagnosisCodes}
+              onChange={(diagnosisCodes) => setDraft({ ...draft, diagnosisCodes })}
+              search={searchCodes}
+            />
           </div>
         )}
       </Modal>

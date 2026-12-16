@@ -288,20 +288,24 @@ insert into public.appointments (
    '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
    date_trunc('hour', now()) - interval '45 days', date_trunc('hour', now()) - interval '45 days' + interval '20 minutes',
    'completed', 'Itching on both elbows', '11111111-1111-1111-1111-111111111111');
-insert into public.clinical_notes (appointment_id, patient_id, practitioner_id, created_by, prescribed_by, diagnosis, notes, created_at, signed_at, signed_by)
-select a.id, a.patient_id, a.practitioner_id, a.practitioner_id, a.practitioner_id, v.diagnosis, v.notes, a.scheduled_start + interval '15 minutes', a.scheduled_start + interval '20 minutes', a.practitioner_id
+insert into public.clinical_notes (appointment_id, patient_id, practitioner_id, created_by, prescribed_by, diagnosis, notes, diagnosis_codes, pain_points, created_at, signed_at, signed_by)
+select a.id, a.patient_id, a.practitioner_id, a.practitioner_id, a.practitioner_id, v.diagnosis, v.notes, v.codes::jsonb, v.pain::jsonb, a.scheduled_start + interval '15 minutes', a.scheduled_start + interval '20 minutes', a.practitioner_id
 from (values
-  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Hypertension', 'BP above target on two readings. Advised less salt and a 30 minute walk daily. Review in six weeks.'),
-  ('eeeeeeee-0000-0000-0000-000000000104', 'Plaque psoriasis', 'Scaly plaques on both elbows, no joint pain. Emollient twice daily, steroid ointment for two weeks.')
-) as v(id, diagnosis, notes)
+  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Hypertension', 'BP above target on two readings. Advised less salt and a 30 minute walk daily. Review in six weeks.',
+   '[{"code": "I10", "title": "Essential (primary) hypertension"}]',
+   '[{"site": "head", "score": 3, "types": ["throbbing"], "note": "Worse on waking"}, {"site": "right_knee", "score": 8, "types": ["aching", "swelling"], "note": "Worse on stairs"}]'),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Plaque psoriasis', 'Scaly plaques on both elbows, no joint pain. Emollient twice daily, steroid ointment for two weeks.',
+   '[{"code": "L400", "title": "Psoriasis vulgaris"}]',
+   '[{"site": "right_knee", "score": 6, "types": ["aching"], "note": "Better with rest"}, {"site": "left_elbow", "score": 2, "types": ["burning"], "note": ""}]')
+) as v(id, diagnosis, notes, codes, pain)
 join public.appointments a on a.id = v.id;
-insert into public.prescription_items (clinical_note_id, drug_name, dosage, frequency, duration, sort_order, created_at)
-select n.id, v.drug, v.dosage, v.frequency, v.duration, v.sort_order, n.created_at + interval '2 minutes'
+insert into public.prescription_items (clinical_note_id, drug_name, dosage, frequency, duration, directions_ur, sort_order, created_at)
+select n.id, v.drug, v.dosage, v.frequency, v.duration, v.directions_ur, v.sort_order, n.created_at + interval '2 minutes'
 from (values
-  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Amlodipine', '5 mg', 'Once daily', '90 days', 0),
-  ('eeeeeeee-0000-0000-0000-000000000104', 'Betamethasone ointment', '0.05%', 'Twice daily', '14 days', 0),
-  ('eeeeeeee-0000-0000-0000-000000000104', 'Cetirizine', '10 mg', 'At night', '10 days', 1)
-) as v(id, drug, dosage, frequency, duration, sort_order)
+  ('eeeeeeee-0000-0000-0000-000000000103'::uuid, 'Amlodipine', '5 mg', 'Once daily', '90 days', 'دن میں ایک بار، 90 دن تک', 0),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Betamethasone ointment', '0.05%', 'Twice daily', '14 days', 'دن میں دو بار متاثرہ جگہ پر لگائیں، 14 دن تک', 0),
+  ('eeeeeeee-0000-0000-0000-000000000104', 'Cetirizine', '10 mg', 'At night', '10 days', 'رات کو، 10 دن تک', 1)
+) as v(id, drug, dosage, frequency, duration, directions_ur, sort_order)
 join public.clinical_notes n on n.appointment_id = v.id;
 -- Only when nobody has filled it in, so changes made while testing stay.
 insert into public.medical_summaries (patient_id, subject_type, blood_group, allergies, chronic_conditions, active_medications)
@@ -641,13 +645,13 @@ join public.invoices i on i.appointment_id = v.appointment_id
 join public.insurance_claims c on c.invoice_id = i.id;
 
 -- ---- note templates (0059) ----
-insert into public.note_templates (organisation_id, name, notes, diagnosis, history, created_by) values
+insert into public.note_templates (organisation_id, name, notes, diagnosis, diagnosis_codes, history, created_by) values
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Eczema follow-up',
    E'Skin: dry, scaly patches. No weeping or signs of infection.\nAdvised emollient twice daily and lukewarm baths. Review in four weeks.',
-   'Atopic eczema', '{"symptoms": ["rash", "itching"], "onset": "gradual", "timing": ["intermittent"]}', '11111111-1111-1111-1111-111111111111'),
+   'Atopic eczema', '[{"code": "L209", "title": "Atopic dermatitis, unspecified"}]', '{"symptoms": ["rash", "itching"], "onset": "gradual", "timing": ["intermittent"]}', '11111111-1111-1111-1111-111111111111'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Blood pressure review',
    E'Chest clear. Heart sounds normal. No ankle swelling.\nAdvised less salt and 30 minutes of walking a day.',
-   'Hypertension', '{"symptoms": ["headache"], "onset": "gradual", "timing": ["morning"]}', '11111111-1111-1111-1111-111111111111')
+   'Hypertension', '[{"code": "I10", "title": "Essential (primary) hypertension"}]', '{"symptoms": ["headache"], "onset": "gradual", "timing": ["morning"]}', '11111111-1111-1111-1111-111111111111')
 on conflict do nothing;
 
 -- ---- NTN and day close (0055) ----

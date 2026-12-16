@@ -31,6 +31,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
 import type {
+  DiagnosisCode,
+  PainPoint,
   VisitHistory,
   VitalMeasure,
   VitalTargets,
@@ -949,6 +951,13 @@ export const clinicalNotes = pgTable(
       .references(() => practitioners.id, { onDelete: 'cascade' }),
     notes: text('notes').notNull(),
     diagnosis: text('diagnosis'),
+    /** ICD-10, with each title as it was when picked (0061). */
+    diagnosisCodes: jsonb('diagnosis_codes')
+      .$type<DiagnosisCode[]>()
+      .notNull()
+      .default([]),
+    /** The pain map (0061). */
+    painPoints: jsonb('pain_points').$type<PainPoint[]>().notNull().default([]),
     /** History of present illness, as picked (0059). */
     history: jsonb('history')
       .$type<VisitHistory>()
@@ -1013,6 +1022,8 @@ export const prescriptionItems = pgTable(
     frequency: text('frequency'),
     duration: text('duration'),
     instructions: text('instructions'),
+    /** Directions in Urdu, as the prescriber approved them (0061). */
+    directionsUr: text('directions_ur'),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
@@ -1873,6 +1884,10 @@ export const noteTemplates = pgTable('note_templates', {
   name: text('name').notNull(),
   notes: text('notes').notNull().default(''),
   diagnosis: text('diagnosis'),
+  diagnosisCodes: jsonb('diagnosis_codes')
+    .$type<DiagnosisCode[]>()
+    .notNull()
+    .default([]),
   history: jsonb('history')
     .$type<VisitHistory>()
     .notNull()

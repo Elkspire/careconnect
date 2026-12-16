@@ -6,6 +6,8 @@ export * from "./booking";
 export * from "./clinic";
 export * from "./vault";
 export * from "./clinical";
+export * from "./drugs";
+export * from "./directions";
 export * from "./notifications";
 export * from "./reviews";
 export * from "./medical-summary";

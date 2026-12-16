@@ -1,6 +1,6 @@
 "use client";
 
-import { isEmptyNote } from "@careconnect/validation";
+import { isEmptyNote, MAX_DIAGNOSIS_CODES } from "@careconnect/validation";
 import { CircleAlert, CloudCheck, LoaderCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +12,9 @@ import { useRouter } from "@/i18n/navigation";
 import type { NoteTemplate } from "@/lib/api/clinical";
 import type { FormResult } from "@/lib/form-result";
 import { HistoryChips } from "./history-chips";
-import { NoteTemplates, type NoteContent } from "./note-templates";
+import { Icd10Picker, type SearchCodes } from "./icd10-picker";
+import { NoteTemplates, type NoteContent, type TemplateContent } from "./note-templates";
+import { PainMap } from "./pain-map";
 
 /** How long after the last change a draft saves itself, and how soon a failed save is tried again. */
 const SAVE_AFTER_MS = 1200;
@@ -33,8 +35,8 @@ type Saving =
   | { status: "saved"; time: string; recorded: boolean };
 
 /**
- * A visit's note while it's a draft: history chips, findings and diagnosis,
- * saved shortly after each change. Saves go one at a time, each naming the
+ * A visit's note while it's a draft: history chips, findings, diagnosis and
+ * pain map, saved shortly after each change. Saves go one at a time, each naming the
  * revision it changes, so two people can't overwrite each other.
  */
 export function NoteEditor({
@@ -42,6 +44,7 @@ export function NoteEditor({
   initialRevision,
   canSign,
   templates,
+  searchCodes,
   saveAction,
   signAction,
   saveTemplateAction,
@@ -52,9 +55,10 @@ export function NoteEditor({
   initialRevision: number | null;
   canSign: boolean;
   templates: NoteTemplate[];
+  searchCodes: SearchCodes;
   saveAction: (content: NoteContent, revision: number | null) => Promise<DraftResult>;
   signAction: (revision: number) => Promise<FormResult>;
-  saveTemplateAction: (id: string | undefined, name: string, content: NoteContent) => Promise<FormResult>;
+  saveTemplateAction: (id: string | undefined, name: string, content: TemplateContent) => Promise<FormResult>;
   deleteTemplateAction: (id: string) => Promise<FormResult>;
 }) {
   const t = useTranslations("visitNote");
@@ -150,10 +154,15 @@ const unsure = useRef<NoteContent | null>(null);
   }, [router]);
 
   /** Added to what's there: text below it, chips beside it, the diagnosis only if there isn't one. */
-  const applyTemplate = (template: NoteContent) =>
+  const applyTemplate = (template: TemplateContent) =>
     change({
+      ...content,
       notes: [content.notes.trimEnd(), template.notes].filter(Boolean).join("\n\n").slice(0, NOTES_MAX),
       diagnosis: content.diagnosis.trim() ? content.diagnosis : template.diagnosis,
+      diagnosisCodes: [
+        ...content.diagnosisCodes,
+        ...template.diagnosisCodes.filter((c) => !content.diagnosisCodes.some((own) => own.code === c.code)),
+      ].slice(0, MAX_DIAGNOSIS_CODES),
       history: {
         symptoms: [...new Set([...content.history.symptoms, ...template.history.symptoms])],
         onset: content.history.onset ?? template.history.onset,
@@ -200,6 +209,7 @@ const unsure = useRef<NoteContent | null>(null);
               templates={templates}
               current={content}
               onUse={applyTemplate}
+              searchCodes={searchCodes}
               saveAction={saveTemplateAction}
               deleteAction={deleteTemplateAction}
             />
@@ -223,6 +233,11 @@ const unsure = useRef<NoteContent | null>(null);
                 className={inputClasses}
               />
             </FormField>
+            <Icd10Picker
+              value={content.diagnosisCodes}
+              onChange={(diagnosisCodes) => change({ ...content, diagnosisCodes })}
+              search={searchCodes}
+            />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <SaveStatus saving={saving} />
               {canSign ? (
@@ -241,6 +256,11 @@ const unsure = useRef<NoteContent | null>(null);
               )}
             </div>
           </div>
+        </Card>
+
+        <Card padding="lg" className="lg:col-span-2">
+          <h2 className="mb-4 text-base font-bold text-text">{t("pain.heading")}</h2>
+          <PainMap value={content.painPoints} onChange={(painPoints) => change({ ...content, painPoints })} />
         </Card>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import { SYMPTOM_ONSET, SYMPTOM_TIMING, VISIT_SYMPTOM } from "@careconnect/shared-types";
+import { PAIN_SITE, PAIN_TYPE, SYMPTOM_ONSET, SYMPTOM_TIMING, VISIT_SYMPTOM } from "@careconnect/shared-types";
 import { z } from "zod";
 
 /** "History of present illness" chips: any number of symptoms and timings, one onset. */
@@ -9,14 +9,55 @@ export const visitHistorySchema = z.object({
 });
 export type VisitHistory = z.infer<typeof visitHistorySchema>;
 
+/** An ICD-10 code ("E119", without its dot) and its title as it was when picked. */
+export const diagnosisCodeSchema = z.object({
+  code: z.string().regex(/^[A-Z]\d[0-9A-Z]{1,2}$/),
+  title: z.string().min(1).max(300),
+});
+export type DiagnosisCode = z.infer<typeof diagnosisCodeSchema>;
+export const MAX_DIAGNOSIS_CODES = 12;
+const diagnosisCodesSchema = z
+  .array(diagnosisCodeSchema)
+  .max(MAX_DIAGNOSIS_CODES)
+  .refine((codes) => new Set(codes.map((c) => c.code)).size === codes.length, {
+    message: "The same code twice",
+  });
+/** "E119" as people write it: "E11.9". */
+export const icd10Display = (code: string) => (code.length > 3 ? `${code.slice(0, 3)}.${code.slice(3)}` : code);
+
+/** One place on the pain map. A score of 0 is worth keeping: it no longer hurts. */
+export const painPointSchema = z.object({
+  site: z.enum(PAIN_SITE),
+  score: z.number().int().min(0).max(10),
+  types: z.array(z.enum(PAIN_TYPE)).max(PAIN_TYPE.length),
+  note: z.string().max(200),
+});
+export type PainPoint = z.infer<typeof painPointSchema>;
+const painPointsSchema = z
+  .array(painPointSchema)
+  .max(PAIN_SITE.length)
+  .refine((points) => new Set(points.map((p) => p.site)).size === points.length, {
+    message: "The same place twice",
+  });
+
 /** Nothing written or picked: not worth keeping as a template, or signing. */
 export function isEmptyNote(note: {
   notes: string;
   diagnosis?: string | null;
+  diagnosisCodes?: DiagnosisCode[];
   history: VisitHistory;
+  painPoints?: PainPoint[];
 }): boolean {
   const { symptoms, onset, timing } = note.history;
-  return !note.notes.trim() && !note.diagnosis?.trim() && symptoms.length === 0 && !onset && timing.length === 0;
+  return (
+    !note.notes.trim() &&
+    !note.diagnosis?.trim() &&
+    !note.diagnosisCodes?.length &&
+    !note.painPoints?.length &&
+    symptoms.length === 0 &&
+    !onset &&
+    timing.length === 0
+  );
 }
 
 /**
@@ -31,7 +72,9 @@ export const createClinicalNoteSchema = z.object({
   appointmentId: z.string().uuid(),
   notes: z.string().max(NOTE_LIMIT),
   diagnosis: z.string().max(DIAGNOSIS_LIMIT).optional(),
+  diagnosisCodes: diagnosisCodesSchema.optional(),
   history: visitHistorySchema.optional(),
+  painPoints: painPointsSchema.optional(),
 });
 export type CreateClinicalNoteInput = z.infer<typeof createClinicalNoteSchema>;
 
@@ -51,6 +94,7 @@ export const noteTemplateSchema = z
     name: z.string().trim().min(1).max(60),
     notes: z.string().max(NOTE_LIMIT),
     diagnosis: z.string().trim().max(DIAGNOSIS_LIMIT).optional(),
+    diagnosisCodes: diagnosisCodesSchema.optional(),
     history: visitHistorySchema,
   })
   .refine((t) => !isEmptyNote(t), { message: "A template needs some content", path: ["notes"] });
@@ -68,6 +112,8 @@ export const prescriptionItemSchema = z.object({
   frequency: z.string().max(100).optional(),
   duration: z.string().max(100).optional(),
   instructions: z.string().max(300).optional(),
+  /** The directions in Urdu, as the prescriber saw them (urduDirections, or their own words). */
+  directionsUr: z.string().max(300).optional(),
 });
 export type PrescriptionItemInput = z.infer<typeof prescriptionItemSchema>;
 
@@ -79,8 +125,14 @@ export type PrescriptionItemInput = z.infer<typeof prescriptionItemSchema>;
  * drug-interaction/cross-reactivity check, just a plain string match, so
  * the web form's human-review confirmation (not this schema) is the real
  * safety gate.
+ *
+ * A medicine the patient is already on, or one listed twice, is different:
+ * the save is refused (code repeated_medicine) until the prescriber says
+ * they've seen it. `repeatsSeen` names each one that was on their screen, so
+ * one added to the patient's list since is still refused.
  */
 export const savePrescriptionSchema = z.object({
   items: z.array(prescriptionItemSchema).max(20),
+  repeatsSeen: z.array(z.object({ drugName: z.string().max(200), other: z.string().max(500) })).max(20).optional(),
 });
 export type SavePrescriptionInput = z.infer<typeof savePrescriptionSchema>;

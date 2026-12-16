@@ -15,6 +15,9 @@ import {
   VITAL_MEASURES,
   vitalTargetsSchema,
   WEEKDAY_KEYS,
+  type DiagnosisCode,
+  type PrescriptionItemInput,
+  type SavePrescriptionInput,
   type ScheduleBreak,
   type VisitTypeFee,
   type WeekdayKey,
@@ -80,6 +83,7 @@ import {
   deleteNoteTemplate,
   saveNoteTemplate,
   savePrescription,
+  searchIcd10,
   signClinicalNote,
   updateClinicalNote,
 } from "@/lib/api/clinical";
@@ -90,7 +94,8 @@ import { PRACTITIONER_PROFILE_TAG } from "@/lib/api/directory";
 import { recordPath } from "@/lib/record-path";
 import { formatClinicTime } from "@/lib/format-time";
 import type { DraftResult } from "@/components/notes/note-editor";
-import type { NoteContent } from "@/components/notes/note-templates";
+import type { NoteContent, TemplateContent } from "@/components/notes/note-templates";
+import type { PrescriptionResult } from "@/components/notes/prescription-editor";
 
 /** One item per non-empty line — how the medical summary form's textareas encode a string list. */
 function linesToList(raw: FormDataEntryValue | null): string[] {
@@ -769,7 +774,7 @@ export async function saveNoteTemplateAction(
   appointmentId: string,
   templateId: string | undefined,
   name: string,
-  content: NoteContent,
+  content: TemplateContent,
 ): Promise<FormResult> {
   const t = await getTranslations("visitNote.templates");
   const parsed = noteTemplateSchema.safeParse({ name, ...content });
@@ -807,35 +812,43 @@ export async function deleteNoteTemplateAction(
   return { status: "success", message: t("deleted") };
 }
 
-const PRESCRIPTION_ROWS = 8;
+/** Codes for the note's diagnosis picker; null if the search failed. */
+export async function searchIcd10Action(clinicId: string, q: string): Promise<DiagnosisCode[] | null> {
+  try {
+    return await searchIcd10(clinicId, q);
+  } catch (err) {
+    if (err instanceof ApiError) return null;
+    throw err;
+  }
+}
 
+/** Replaces a visit's prescription (components/notes/prescription-editor). */
 export async function saveClinicalPrescriptionAction(
   locale: string,
   clinicSlug: string,
   clinicId: string,
   appointmentId: string,
-  formData: FormData,
-): Promise<void> {
-  const items = [];
-  for (let i = 1; i <= PRESCRIPTION_ROWS; i++) {
-    const drugName = String(formData.get(`drugName${i}`) ?? "").trim();
-    if (!drugName) continue;
-    items.push({
-      drugName,
-      dosage: String(formData.get(`dosage${i}`) ?? "").trim() || undefined,
-      frequency: String(formData.get(`frequency${i}`) ?? "").trim() || undefined,
-      duration: String(formData.get(`duration${i}`) ?? "").trim() || undefined,
-      instructions: String(formData.get(`instructions${i}`) ?? "").trim() || undefined,
-    });
+  items: PrescriptionItemInput[],
+  repeatsSeen: SavePrescriptionInput["repeatsSeen"],
+): Promise<PrescriptionResult> {
+  const t = await getTranslations("prescription");
+  const path = `/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
+  try {
+    const { allergyWarnings, recorded } = await savePrescription(clinicId, appointmentId, items, repeatsSeen);
+    revalidatePath(path);
+    const query = new URLSearchParams();
+    if (!recorded) query.set("audit", "saved");
+    if (allergyWarnings.length > 0) query.set("warned", allergyWarnings.join(","));
+    return { status: "saved", query: query.toString() };
+  } catch (err) {
+    // Something the form didn't know of, e.g. added to their list since: it comes with the reload.
+    if (err instanceof ApiError && err.code === "repeated_medicine") {
+      revalidatePath(path);
+      return { status: "error", message: t("repeat.refused") };
+    }
+    if (err instanceof ApiError) return { status: "error", message: t("failed") };
+    throw err;
   }
-
-  const basePath = `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
-  const { allergyWarnings, recorded } = await savePrescription(clinicId, appointmentId, items);
-  const query = new URLSearchParams();
-  if (!recorded) query.set("audit", "saved");
-  if (allergyWarnings.length > 0) query.set("warned", allergyWarnings.join(","));
-  revalidatePath(`/${locale}${basePath}`);
-  redirect(query.size > 0 ? `${basePath}?${query}` : basePath);
 }
 
 /** The owner's co-sign: the prescription goes out to the patient. */

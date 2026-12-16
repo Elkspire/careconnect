@@ -284,7 +284,7 @@ describe('Signing notes, and note templates (e2e)', () => {
         ).rejects.toMatchObject({ cause: { code: '23001' } });
       }
       await call('post', `${NOTES}/${appointmentId}/prescription`)
-        .send({ items: [{ drugName: 'Paracetamol' }] })
+        .send({ items: [{ drugName: 'Cetirizine' }] })
         .expect(201);
       // As when the doctor's account is deleted.
       await t.db.update(clinicalNotes).set({ signedBy: null }).where(here);

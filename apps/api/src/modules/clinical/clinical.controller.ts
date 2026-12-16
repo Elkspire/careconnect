@@ -137,6 +137,22 @@ export class ClinicalController {
     );
   }
 
+  /** What the patient is already taking, so a repeat shows while it's being typed. */
+  @Get(':appointmentId/current-medicines')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'clinical_note')
+  listCurrentMedicines(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId') appointmentId: string,
+  ) {
+    return this.clinicalService.listCurrentMedicines(
+      user.id,
+      clinicId,
+      appointmentId,
+    );
+  }
+
   @Post(':appointmentId/prescription')
   @RequireStaffPermission('writePrescriptions')
   @Audit('update', 'prescription', undefined, ['allergyWarnings'])

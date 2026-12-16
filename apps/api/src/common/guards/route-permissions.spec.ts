@@ -270,6 +270,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`DELETE ${C}/note-templates/:templateId`]: EDIT,
   [`GET ${NOTE}/allergies`]: VIEW,
   [`GET ${NOTE}/prescription`]: VIEW,
+  [`GET ${NOTE}/current-medicines`]: VIEW,
+  [`GET ${C}/icd10`]: EDIT,
   [`POST ${NOTE}/prescription`]: 'writePrescriptions',
   // Co-signing junior doctors' prescriptions is the owner's.
   [`GET ${C}/clinical-notes/awaiting-cosign`]: OWNER_ONLY,
@@ -325,6 +327,7 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`POST ${NOTE}/sign`]: 'update clinical_note_signature',
   [`GET ${NOTE}/allergies`]: 'view clinical_note',
   [`GET ${NOTE}/prescription`]: 'view clinical_note',
+  [`GET ${NOTE}/current-medicines`]: 'view clinical_note',
   [`POST ${NOTE}/prescription`]: 'update prescription',
   [`POST ${NOTE}/prescription/cosign`]: 'update prescription_cosign',
 
@@ -390,6 +393,7 @@ describe('Audited routes', () => {
     ).toEqual([
       `DELETE ${C}/note-templates/:templateId`,
       `GET ${C}/appointments/recent`,
+      `GET ${C}/icd10`,
       `GET ${C}/note-templates`,
       `GET ${C}/primary-doctors`,
       `POST ${C}/note-templates`,

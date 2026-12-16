@@ -1,7 +1,8 @@
 import type { getTranslations } from "next-intl/server";
 import type { ClinicAppointmentSummary, PatientTimeline } from "@/lib/api/clinic";
 import { formatClinicDay, formatClinicTime } from "@/lib/format-time";
-import { historyText } from "@/lib/visit-history";
+import { painText } from "@/lib/pain";
+import { codesText, diagnosisTitle, historyText } from "@/lib/visit-history";
 import { bloodPressure, readingFlag, type Ranges } from "@/lib/readings";
 import type { BadgeTone } from "@/components/ui/badge";
 import { statusTone } from "@/components/ui/status-badge";
@@ -39,6 +40,7 @@ const isolated = (text: string) => `\u2068${text}\u2069`;
 export function timelineItems({
   t,
   tn,
+  tp,
   locale,
   clinicSlug,
   visits,
@@ -49,6 +51,8 @@ export function timelineItems({
   t: Awaited<ReturnType<typeof getTranslations<never>>>;
   /** "visitNote": the note's history chips. */
   tn: Awaited<ReturnType<typeof getTranslations<"visitNote">>>;
+  /** "visitNote.pain". */
+  tp: Awaited<ReturnType<typeof getTranslations<"visitNote.pain">>>;
   locale: string;
   clinicSlug: string;
   visits: ClinicAppointmentSummary[];
@@ -89,8 +93,13 @@ export function timelineItems({
       key: `note-${n.appointmentId}`,
       kind: "note" as const,
       ...when(n.at),
-      title: n.diagnosis || t("clinic.record.noDiagnosis"),
-      lines: [historyText(tn, n.history), n.excerpt].filter(Boolean),
+      title: diagnosisTitle(n) || t("clinic.record.noDiagnosis"),
+      lines: [
+        ...codesText(n.diagnosisCodes).split("\n"),
+        historyText(tn, n.history),
+        painText(tp, n.painPoints, tn("listSeparator")),
+        n.excerpt,
+      ].filter(Boolean),
       badge: n.signed ? undefined : { label: tn("draft"), tone: "orange" as const },
       by: by("writtenBy", n.authorName),
       href: { to: notePage(n.appointmentId), label: t("clinic.record.openNote") },
