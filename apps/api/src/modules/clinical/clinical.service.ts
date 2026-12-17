@@ -12,7 +12,7 @@ import {
   type CurrentMedicine,
   type DiagnosisCode,
   isEmptyNote,
-  zAllergies,
+  matchAllergies,
   repeatedMedicines,
   type SavePrescriptionInput,
   type SignClinicalNoteInput,
