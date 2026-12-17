@@ -19,6 +19,9 @@ import type {
   UpdateSecuritySettingsInput,
   UpsertPractitionerClinicInput,
   UpdateQuietHoursInput,
+  AlertRuleHit,
+  AlertRuleInput,
+  SaveAlertRuleInput,
   DiagnosisCode,
   PainPoint,
   VisitHistory,
@@ -773,7 +776,7 @@ export async function getVitals(clinicId: string, appointmentId: string): Promis
   return parseJsonOrThrow(res, "Get vitals");
 }
 
-/** A high-acuity alert: a visit's vitals out of the patient's targets or the usual ranges. */
+/** An open or acknowledged alert: vitals out of range, or one of the practice's rules met. */
 export interface VitalAlert {
   id: string;
   /** The record it shows on (merges followed). */
@@ -784,10 +787,15 @@ export interface VitalAlert {
   dob: string | null;
   gender: string | null;
   readings: Array<{ measure: VitalMeasure; value: number; flag: "high" | "low" }>;
+  /** The practice's rules that were met, as they stood then. */
+  ruleHits: AlertRuleHit[];
   raisedAt: string;
-  /** The visit's doctor. */
+  /** The visit's doctor; null if it's about a medicine. */
   doctorName: string | null;
   recordedByName: string | null;
+  acknowledgedAt: string | null;
+  acknowledgedByName: string | null;
+  acknowledgeNote: string | null;
 }
 
 /** Open alerts at this branch, newest first: the Today page. */
@@ -796,9 +804,60 @@ export async function listVitalAlerts(clinicId: string): Promise<VitalAlert[]> {
   return parseJsonOrThrow(res, "List vital alerts");
 }
 
-export async function acknowledgeVitalAlert(clinicId: string, alertId: string): Promise<{ id: string }> {
-  const res = await authedFetch(`/clinics/${clinicId}/vital-alerts/${alertId}/acknowledge`, { method: "POST" });
+/** Those acknowledged in the last 30 days, latest first. */
+export async function listAcknowledgedAlerts(clinicId: string): Promise<VitalAlert[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/vital-alerts/acknowledged`);
+  return parseJsonOrThrow(res, "List acknowledged alerts");
+}
+
+export async function acknowledgeVitalAlert(
+  clinicId: string,
+  alertId: string,
+  note: string | undefined,
+): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/vital-alerts/${alertId}/acknowledge`, {
+    method: "POST",
+    body: JSON.stringify({ note }),
+  });
   return parseJsonOrThrow(res, "Acknowledge vital alert");
+}
+
+export interface AlertRule {
+  id: string;
+  enabled: boolean;
+  rule: AlertRuleInput;
+}
+
+/** What raises an alert at this practice (owner only). */
+export async function listAlertRules(clinicId: string): Promise<{ outsideRange: boolean; rules: AlertRule[] }> {
+  return parseJsonOrThrow(await authedFetch(`/clinics/${clinicId}/alert-rules`), "List alert rules");
+}
+
+/** Adds a rule, or changes the one with this id. */
+export async function saveAlertRule(
+  clinicId: string,
+  ruleId: string | undefined,
+  input: SaveAlertRuleInput,
+): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/alert-rules${ruleId ? `/${ruleId}` : ""}`, {
+    method: ruleId ? "PUT" : "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Save alert rule");
+}
+
+export async function deleteAlertRule(clinicId: string, ruleId: string): Promise<{ id: string }> {
+  const res = await authedFetch(`/clinics/${clinicId}/alert-rules/${ruleId}`, { method: "DELETE" });
+  return parseJsonOrThrow(res, "Delete alert rule");
+}
+
+/** The built-in alert for readings outside targets or the usual ranges. */
+export async function saveAlertDefaults(clinicId: string, outsideRange: boolean): Promise<object> {
+  const res = await authedFetch(`/clinics/${clinicId}/alert-rules/defaults`, {
+    method: "PUT",
+    body: JSON.stringify({ outsideRange }),
+  });
+  return parseJsonOrThrow(res, "Save alert settings");
 }
 
 export async function getClinicAnalytics(clinicId: string): Promise<ClinicAnalytics> {

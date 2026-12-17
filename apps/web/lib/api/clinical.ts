@@ -5,7 +5,11 @@ import type {
   NoteTemplateInput,
   PainPoint,
   PrescriptionItemInput,
+  RepeatedMedicine,
+  ReturnPrescriptionInput,
   SavePrescriptionInput,
+  SendVisitSummaryInput,
+  SummaryChannel,
   UpdateClinicalNoteInput,
   VisitHistory,
 } from "@careconnect/validation";
@@ -36,6 +40,10 @@ export interface ClinicalNote {
   /** Saved without "Sign without co-sign": the patient can't see it until the owner co-signs. */
   prescriptionAwaitingCosign: boolean;
   prescriptionCosignedAt: string | null;
+  /** Sent back by the owner; still waiting. */
+  prescriptionReturnedAt: string | null;
+  prescriptionReturnedByName?: string | null;
+  prescriptionReturnReason: string | null;
 }
 
 export async function getClinicalNote(
@@ -129,6 +137,11 @@ export interface PrescriptionItem {
   directionsUr: string | null;
 }
 
+/** A saved line. Its id changes whenever the prescription is saved. */
+export interface PrescriptionLine extends PrescriptionItem {
+  id: string;
+}
+
 export interface MyClinicalHistoryEntry {
   appointmentId: string;
   /** Null, like the rest of the note, until the doctor signs it. */
@@ -146,6 +159,8 @@ export interface MyClinicalHistoryEntry {
   /** Written, but waiting for the clinic owner's co-sign; the items come once it has gone out. */
   prescriptionAwaitingCosign: boolean;
   prescriptionItems: PrescriptionItem[];
+  /** The doctor sent a summary: /patient/visits/:appointmentId. */
+  hasSummary: boolean;
 }
 
 /** A patient's own doctor-authored visit history, across every clinic they've visited. */
@@ -166,7 +181,7 @@ export async function getAppointmentAllergies(
 export async function getPrescription(
   clinicId: string,
   appointmentId: string,
-): Promise<PrescriptionItem[]> {
+): Promise<PrescriptionLine[]> {
   const res = await authedFetch(
     `/clinics/${clinicId}/clinical-notes/${appointmentId}/prescription`,
   );
@@ -196,20 +211,104 @@ export async function savePrescription(
   return { allergyWarnings: result.allergyWarnings, recorded };
 }
 
-/** The owner approves a prescription that was waiting for them; the patient gets it now. */
+/**
+ * The owner approves a prescription that was waiting for them; the patient
+ * gets it now. `itemIds` are the lines they read: refused if those changed.
+ */
 export async function cosignPrescription(
   clinicId: string,
   appointmentId: string,
-): Promise<{ recorded: boolean }> {
+  itemIds: string[],
+): Promise<object> {
   const res = await authedFetch(
     `/clinics/${clinicId}/clinical-notes/${appointmentId}/prescription/cosign`,
-    { method: "POST" },
+    { method: "POST", body: JSON.stringify({ itemIds }) },
   );
-  const { recorded } = await savedEitherWay(
-    parseJsonOrThrow<unknown>(res, "Co-sign prescription"),
-    () => ({}),
+  return parseJsonOrThrow(res, "Co-sign prescription");
+}
+
+/** Back to whoever wrote it, with a reason. */
+export async function returnPrescription(
+  clinicId: string,
+  appointmentId: string,
+  input: ReturnPrescriptionInput,
+): Promise<object> {
+  const res = await authedFetch(
+    `/clinics/${clinicId}/clinical-notes/${appointmentId}/prescription/return`,
+    { method: "POST", body: JSON.stringify(input) },
   );
-  return { recorded };
+  return parseJsonOrThrow(res, "Send prescription back");
+}
+
+/** A prescription waiting for the owner, with what they need to decide. */
+export interface QueuedPrescription {
+  appointmentId: string;
+  patientId: string;
+  familyMemberId: string | null;
+  scheduledStart: string;
+  patientFullName: string;
+  mrn: string;
+  dob: string | null;
+  gender: string | null;
+  diagnosis: string | null;
+  diagnosisCodes: DiagnosisCode[];
+  prescribedByName: string | null;
+  writtenAt: string;
+  returnedAt: string | null;
+  returnedByName: string | null;
+  returnReason: string | null;
+  items: PrescriptionLine[];
+  allergies: string[];
+  /** The drugs that match a recorded allergy. */
+  allergyWarnings: string[];
+  repeats: RepeatedMedicine[];
+}
+
+/** Everyone's for the owner (`canDecide`), their own for anyone else. Oldest first. */
+export async function listCosignQueue(
+  clinicId: string,
+): Promise<{ canDecide: boolean; prescriptions: QueuedPrescription[] }> {
+  return parseJsonOrThrow(await authedFetch(`/clinics/${clinicId}/clinical-notes/cosign-queue`), "List co-sign queue");
+}
+
+/** Where a visit's summary can go, and how the last one went. */
+export interface SentVisitSummary {
+  hasAccount: boolean;
+  /** With the middle hidden: enough to check it's the right one. */
+  phone: string | null;
+  asksBirthYear: boolean;
+  sent: {
+    advice: string | null;
+    followUpOn: string | null;
+    deliveries: Partial<Record<SummaryChannel, SummaryDelivery>>;
+    sentAt: string;
+    sentByName: string | null;
+    openedAt: string | null;
+  } | null;
+}
+export interface SummaryDelivery {
+  status: "sent" | "failed";
+  error?: string;
+  at: string;
+}
+
+export async function getSentVisitSummary(clinicId: string, appointmentId: string): Promise<SentVisitSummary> {
+  return parseJsonOrThrow(
+    await authedFetch(`/clinics/${clinicId}/clinical-notes/${appointmentId}/summary`),
+    "Get visit summary",
+  );
+}
+
+export async function sendVisitSummary(
+  clinicId: string,
+  appointmentId: string,
+  input: SendVisitSummaryInput,
+): Promise<{ deliveries: Partial<Record<SummaryChannel, SummaryDelivery>> }> {
+  const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/${appointmentId}/summary`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Send visit summary");
 }
 
 export interface AwaitingCosign {

@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { VitalAlert } from "@/lib/api/clinic";
-import { formatClinicDateTime } from "@/lib/format-time";
+import { formatClinicDateTime, formatClinicDay } from "@/lib/format-time";
 import { ageInYears } from "@/lib/patient-display";
 import { MEASURE_UNIT } from "@/lib/readings";
 import { recordPath } from "@/lib/record-path";
@@ -10,13 +10,58 @@ import { acknowledgeVitalAlertAction } from "@/app/[locale]/(clinic)/actions";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { InitialsAvatar } from "@/components/ui/avatar";
-import { SubmitButton } from "@/components/ui/submit-button";
+import { FormField } from "@/components/ui/form-field";
+import { Modal } from "@/components/ui/overlay";
+
+const ltr = (value: string) => `⁦${value}⁩`;
+
+/** What an alert is about, a line each: readings out of range, then the practice's rules that were met. */
+export async function AlertLines({ alert, locale }: { alert: VitalAlert; locale: string }) {
+  const [t, tVitals] = await Promise.all([getTranslations("clinic.alerts"), getTranslations("clinic.vitals")]);
+  const lines = [
+    ...alert.readings.map((r) =>
+      t("reading", {
+        measure: tVitals(`measures.${r.measure}`),
+        // Isolated left to right, or Urdu reverses "89 %".
+        value: ltr(`${r.value} ${MEASURE_UNIT[r.measure]}`),
+        flag: tVitals(`flags.${r.flag}`),
+      }),
+    ),
+    ...alert.ruleHits.map((hit) => {
+      switch (hit.kind) {
+        case "reading":
+          return t(`rule.${hit.direction}`, {
+            measure: tVitals(`measures.${hit.measure}`),
+            value: ltr(`${hit.value} ${MEASURE_UNIT[hit.measure]}`),
+            threshold: ltr(String(hit.threshold)),
+            checks: hit.checks,
+          });
+        case "weight_gain":
+          return t("rule.weightGain", { gain: ltr(`+${hit.gain} kg`), value: ltr(`${hit.value} kg`), days: hit.days });
+        case "missed_doses":
+          return t("rule.missedDoses", {
+            drug: hit.drugName,
+            days: hit.days,
+            date: formatClinicDay(hit.since, locale),
+          });
+      }
+    }),
+  ];
+  return (
+    <ul className="text-sm font-semibold text-danger-fg">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
 
 /**
- * The Today page's "High-acuity alerts": visits whose vitals were out of
- * the patient's targets or the usual ranges, until a clinician
- * acknowledges them. Raised by the API when vitals are saved, and live
- * like the queue (0052). Renders nothing when there are none.
+ * "High-acuity alerts", on the Today and Alerts pages: vitals out of the
+ * patient's targets or the usual ranges, or one of the practice's rules
+ * met, until a clinician acknowledges them. Raised by the API when vitals
+ * are saved (missed doses: each morning), and live like the queue (0052,
+ * 0062). Renders nothing when there are none.
  */
 export async function VitalAlerts({
   locale,
@@ -30,9 +75,8 @@ export async function VitalAlerts({
   alerts: VitalAlert[];
 }) {
   if (alerts.length === 0) return null;
-  const [t, tVitals, tCare] = await Promise.all([
+  const [t, tCare] = await Promise.all([
     getTranslations("clinic.alerts"),
-    getTranslations("clinic.vitals"),
     getTranslations("clinic.patientCare"),
   ]);
 
@@ -59,6 +103,7 @@ export async function VitalAlerts({
             alert.mrn,
           ].filter(Boolean);
           const subject = { patientId: alert.patientId, familyMemberId: alert.familyMemberId };
+          const aboutMedicine = alert.ruleHits.some((hit) => hit.kind === "missed_doses");
           return (
             <li
               key={alert.id}
@@ -71,21 +116,10 @@ export async function VitalAlerts({
                   <bdi>{alert.fullName}</bdi>{" "}
                   <span className="text-xs font-normal text-text-muted">{facts.join(" · ")}</span>
                 </p>
-                <ul className="text-sm font-semibold text-danger-fg">
-                  {alert.readings.map((r) => (
-                    <li key={r.measure}>
-                      {t("reading", {
-                        measure: tVitals(`measures.${r.measure}`),
-                        // Isolated left to right, or Urdu reverses "89 %".
-                        value: `⁦${r.value} ${MEASURE_UNIT[r.measure]}⁩`,
-                        flag: tVitals(`flags.${r.flag}`),
-                      })}
-                    </li>
-                  ))}
-                </ul>
+                <AlertLines alert={alert} locale={locale} />
                 <p className="text-xs text-text-muted rtl:leading-loose">
                   {[
-                    t("source", { time: formatClinicDateTime(alert.raisedAt, locale) }),
+                    t(aboutMedicine ? "sourceMedicine" : "source", { time: formatClinicDateTime(alert.raisedAt, locale) }),
                     alert.recordedByName && t("recordedBy", { name: alert.recordedByName }),
                     alert.doctorName && t("doctor", { name: alert.doctorName }),
                   ]
@@ -95,19 +129,34 @@ export async function VitalAlerts({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href={`${recordPath(clinicSlug, subject)}?tab=vitals`}
+                  href={`${recordPath(clinicSlug, subject)}?tab=${aboutMedicine ? "medications" : "vitals"}`}
                   className="tap-target inline-flex items-center rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-text transition hover:bg-surface-muted"
                 >
                   {t("openRecord")}
                 </Link>
-                <form action={acknowledgeVitalAlertAction.bind(null, locale, clinicSlug, clinicId, alert.id)}>
-                  <SubmitButton
-                    aria-label={t("acknowledgeLabel", { name: alert.fullName })}
-                    className="tap-target inline-flex items-center rounded-md bg-primary-700 px-3 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
-                  >
-                    {t("acknowledge")}
-                  </SubmitButton>
-                </form>
+                <Modal
+                  triggerVariant="primary"
+                  trigger={
+                    <>
+                      {t("acknowledge")} <span className="sr-only">{alert.fullName}</span>
+                    </>
+                  }
+                  title={t("acknowledgeLabel", { name: alert.fullName })}
+                  description={<AlertLines alert={alert} locale={locale} />}
+                  formAction={acknowledgeVitalAlertAction.bind(null, locale, clinicSlug, clinicId, alert.id)}
+                  submitLabel={t("acknowledge")}
+                >
+                  <FormField label={t("noteLabel")}>
+                    <textarea
+                      name="note"
+                      rows={3}
+                      maxLength={500}
+                      dir="auto"
+                      placeholder={t("notePlaceholder")}
+                      className="w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
+                    />
+                  </FormField>
+                </Modal>
               </div>
             </li>
           );

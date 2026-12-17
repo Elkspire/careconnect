@@ -706,3 +706,49 @@ where t.organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
   );
 alter table public.ledger_transactions enable trigger ledger_transactions_keep;
 select public.ledger_catch_up();
+
+-- ---- co-sign queue and alert rules (0062) ----
+-- Yesterday Dr. Usman saw Imran Qureshi, who is allergic to amoxicillin, and
+-- prescribed it: waiting for the owner, who should send it back.
+insert into public.medical_summaries (patient_id, subject_type, blood_group, allergies, chronic_conditions, active_medications)
+select 'dddddddd-0000-0000-0000-000000000001', 'self', 'O+', '{Amoxicillin}', '{}', '{}'
+where not exists (
+  select 1 from public.medical_summaries
+  where patient_id = 'dddddddd-0000-0000-0000-000000000001' and subject_type = 'self'
+);
+insert into public.appointments (
+  id, patient_id, subject_type, practitioner_id, branch_id,
+  scheduled_start, scheduled_end, status, reason, booked_by_user_id
+) values
+  ('eeeeeeee-0000-0000-0000-000000000120', 'dddddddd-0000-0000-0000-000000000001', 'self',
+   '11111111-1111-1111-1111-111111111111', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+   date_trunc('hour', now()) - interval '1 day', date_trunc('hour', now()) - interval '1 day' + interval '20 minutes',
+   'completed', 'Sore throat and fever', '11111111-1111-1111-1111-111111111111')
+on conflict do nothing;
+insert into public.clinical_notes (
+  appointment_id, patient_id, practitioner_id, created_by, prescribed_by, prescription_awaiting_cosign,
+  diagnosis, notes, diagnosis_codes, created_at
+)
+select a.id, a.patient_id, a.practitioner_id, '55555555-5555-5555-5555-555555555555', '55555555-5555-5555-5555-555555555555', true,
+  'Acute tonsillitis', 'Fever for two days, tonsils red with pus. No difficulty breathing.',
+  '[{"code": "J039", "title": "Acute tonsillitis, unspecified"}]', a.scheduled_start + interval '15 minutes'
+from public.appointments a where a.id = 'eeeeeeee-0000-0000-0000-000000000120';
+insert into public.prescription_items (clinical_note_id, drug_name, dosage, frequency, duration, directions_ur, sort_order)
+select n.id, v.drug, v.dosage, v.frequency, v.duration, v.directions_ur, v.sort_order
+from public.clinical_notes n
+cross join (values
+  ('Amoxicillin', '500 mg', 'Three times a day', '7 days', 'دن میں تین بار، 7 دن تک', 0),
+  ('Paracetamol', '500 mg', 'When needed', '3 days', 'ضرورت پڑنے پر، 3 دن تک', 1)
+) as v(drug, dosage, frequency, duration, directions_ur, sort_order)
+where n.appointment_id = 'eeeeeeee-0000-0000-0000-000000000120';
+
+-- Alert rules, only when the owner hasn't set any.
+insert into public.alert_rules (organisation_id, kind, measure, direction, checks, adults_only, threshold, days)
+select 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.kind, v.measure, v.direction, v.checks, v.adults_only, v.threshold, v.days
+from (values
+  ('reading', 'systolic', 'above', 2, true, 160, null::int),
+  ('reading', 'spo2', 'below', 1, false, 92, null),
+  ('weight_gain', null, null, null::int, null::boolean, 2, 7),
+  ('missed_doses', null, null, null, null, null, 3)
+) as v(kind, measure, direction, checks, adults_only, threshold, days)
+where not exists (select 1 from public.alert_rules where organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');

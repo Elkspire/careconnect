@@ -6,6 +6,7 @@ import {
   getAppointmentAllergies,
   getClinicalNote,
   getPrescription,
+  getSentVisitSummary,
   listCurrentMedicines,
   listNoteTemplates,
 } from "@/lib/api/clinical";
@@ -18,17 +19,20 @@ import { Alert } from "@/components/ui/alert";
 import { ListRow } from "@/components/ui/list-row";
 import { NoteEditor } from "@/components/notes/note-editor";
 import { NoteView } from "@/components/notes/note-view";
+import { CosignDecision } from "@/components/notes/cosign-decision";
+import { VisitSummaryCard } from "@/components/notes/visit-summary-card";
+import { clinicTodayIso, formatClinicDateTime } from "@/lib/format-time";
 import { PrescriptionEditor } from "@/components/notes/prescription-editor";
 import {
-  cosignPrescriptionAction,
+  decidePrescriptionAction,
   deleteNoteTemplateAction,
   saveClinicalPrescriptionAction,
   saveNoteDraftAction,
   saveNoteTemplateAction,
+  sendVisitSummaryAction,
   searchIcd10Action,
   signNoteAction,
 } from "../../../../actions";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { AuditNotice } from "@/components/audit-notice";
 import { auditNoticeFrom, unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
@@ -98,13 +102,10 @@ export default async function ClinicalNotePage(
     );
   }
   const [note, allergies, prescriptionItems, vitals, templates, currentMedicines] = clinical;
-  const cosignAction = cosignPrescriptionAction.bind(
-    null,
-    locale,
-    clinicSlug,
-    clinicId,
-    appointmentId,
-  );
+  const path = `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
+  const isDoctor = PRACTITIONER_STAFF_ROLES.includes(staffCtx.role);
+  // Null: there's no signed note to summarise, or the look was refused.
+  const summary = note?.signedAt ? await unlessRefused(getSentVisitSummary(clinicId, appointmentId)) : null;
   const awaitingCosign = note?.prescriptionAwaitingCosign ?? false;
 
   return (
@@ -173,7 +174,7 @@ export default async function ClinicalNotePage(
             history: note?.history ?? { symptoms: [], onset: null, timing: [] },
           }}
           initialRevision={note?.revision ?? null}
-          canSign={PRACTITIONER_STAFF_ROLES.includes(staffCtx.role)}
+          canSign={isDoctor}
           templates={templates}
           searchCodes={searchIcd10Action.bind(null, clinicId)}
           saveAction={saveNoteDraftAction.bind(null, locale, clinicId, appointmentId)}
@@ -205,13 +206,33 @@ export default async function ClinicalNotePage(
                     : t("cosign.awaitingBody")
                 }
               />
+              {note.prescriptionReturnedAt && (
+                <Alert
+                  tone="danger"
+                  title={t("cosign.returnedBy", {
+                    name: note.prescriptionReturnedByName ?? "—",
+                    time: formatClinicDateTime(note.prescriptionReturnedAt, locale),
+                  })}
+                  description={<bdi className="whitespace-pre-wrap">{note.prescriptionReturnReason}</bdi>}
+                />
+              )}
               {isOwner && (
-                <form action={cosignAction} className="flex flex-wrap items-center gap-3">
-                  <SubmitButton className="tap-target rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800">
-                    {t("cosign.cosignButton")}
-                  </SubmitButton>
+                <div className="flex flex-col gap-2">
+                  <CosignDecision
+                    key={prescriptionItems.map((i) => i.id).join()}
+                    patientName={t("cosign.thisPatient")}
+                    decide={decidePrescriptionAction.bind(
+                      null,
+                      locale,
+                      clinicSlug,
+                      clinicId,
+                      appointmentId,
+                      prescriptionItems.map((i) => i.id),
+                      path,
+                    )}
+                  />
                   <span className="text-xs text-text-muted">{t("cosign.ownerEditHint")}</span>
-                </form>
+                </div>
               )}
             </div>
           )}
@@ -221,10 +242,20 @@ export default async function ClinicalNotePage(
             canPrescribe={canPrescribe}
             needsCosign={needsCosign}
             reviewedLabel={t(allergies.length > 0 ? "reviewedAllergiesLabel" : "reviewedNoAllergiesLabel")}
-            path={`/clinic/${clinicSlug}/clinical-notes/${appointmentId}`}
+            path={path}
             saveAction={saveClinicalPrescriptionAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
           />
         </Card>
+      )}
+
+      {summary && (isDoctor || summary.sent) && (
+        <VisitSummaryCard
+          summary={summary}
+          canSend={isDoctor && canEditNote}
+          awaitingCosign={awaitingCosign}
+          today={clinicTodayIso()}
+          sendAction={sendVisitSummaryAction.bind(null, locale, clinicSlug, clinicId, appointmentId)}
+        />
       )}
     </div>
   );

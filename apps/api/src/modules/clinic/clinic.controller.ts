@@ -39,6 +39,7 @@ import {
   CreateScheduleBlockDto,
   InviteStaffDto,
   RecordVitalsDto,
+  AcknowledgeAlertDto,
   VitalTargetsDto,
   UpsertMedicalSummaryDto,
   AddPatientDto,
@@ -1198,8 +1199,8 @@ export class ClinicController {
   }
 
   /**
-   * Open high-acuity alerts at this branch: vitals out of range, for the
-   * Today page. Clinical staff only, like recording them.
+   * Open high-acuity alerts at this branch: vitals out of range, or one of
+   * the practice's rules met. Clinical staff only, like recording them.
    */
   @Get(':clinicId/vital-alerts')
   @RequireStaffPermission('editRecords')
@@ -1211,6 +1212,17 @@ export class ClinicController {
     return this.clinicService.listVitalAlerts(clinicId, user.id);
   }
 
+  /** Those acknowledged in the last 30 days. */
+  @Get(':clinicId/vital-alerts/acknowledged')
+  @RequireStaffPermission('editRecords')
+  @Audit('view', 'vital_alerts')
+  listAcknowledgedAlerts(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+  ) {
+    return this.clinicService.listAcknowledgedAlerts(clinicId, user.id);
+  }
+
   @Post(':clinicId/vital-alerts/:alertId/acknowledge')
   @RequireStaffPermission('editRecords')
   @Audit('update', 'vital_alert')
@@ -1218,8 +1230,14 @@ export class ClinicController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
     @Param('alertId', ParseUUIDPipe) alertId: string,
+    @Body() body: AcknowledgeAlertDto,
   ) {
-    return this.clinicService.acknowledgeVitalAlert(clinicId, user.id, alertId);
+    return this.clinicService.acknowledgeVitalAlert(
+      clinicId,
+      user.id,
+      alertId,
+      body.note,
+    );
   }
 
   @Get(':clinicId/appointments/:appointmentId/vitals')

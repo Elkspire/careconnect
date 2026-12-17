@@ -143,3 +143,14 @@ export class DayClosedEvent {
     },
   ) {}
 }
+
+export const EVENT_PRESCRIPTION_RETURNED = 'prescription.returned';
+
+/** The owner sent a prescription back instead of co-signing it: the prescriber is told. */
+export class PrescriptionReturnedEvent {
+  constructor(
+    public readonly clinicId: string,
+    public readonly appointmentId: string,
+    public readonly prescribedBy: string,
+  ) {}
+}

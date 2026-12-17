@@ -140,8 +140,21 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 
 **Co-sign** (junior doctor, then owner)
 - As the junior doctor, open Ayesha Siddiqui's visit from Today, save a note, then a prescription: it says it's waiting for the owner's co-sign
-- As the owner, Today shows "1 prescription waiting for your co-sign"; Review → "Co-sign and send to patient"
+- As the owner, Today links to **Co-sign** in the sidebar. Imran Qureshi's amoxicillin (written by the junior doctor) is marked: he's allergic to it. (Only names are compared, so a penicillin allergy wouldn't mark it)
+- **Send back** needs a reason. The junior doctor is notified, sees the reason on their own Co-sign page and on the visit, and changes the prescription; it then waits for the owner again
+- If the junior doctor changes a prescription while the owner has it open, co-signing is refused until the owner reads the new one
 - The owner gets an in-app notification when it's written
+
+**Visit summary** (a doctor, on a visit whose note is signed)
+- Under the prescription, add advice and a follow-up date and pick the app, SMS or WhatsApp. It waits while the prescription needs a co-sign
+- Without Twilio and WhatsApp credentials, SMS and WhatsApp say "not set up for this clinic yet"; the app still gets it
+- As the patient, Notifications and the health vault link to the summary
+- The link in the SMS (`/v/…`) needs no sign-in, asks for the year of birth and locks after 5 wrong years. Locally, read the link from `notification_log`
+
+**Alerts** (owner, doctor or nurse: Alerts in the sidebar)
+- As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it
+- Record SpO2 89 for a patient: the alert shows on Today and Alerts. Acknowledge it with a note; it moves to "Acknowledged in the last 30 days" with who and when
+- "Medicine not checked off" is checked once a day by `GET /internal/cron/missed-doses` (see docs/staging-cron.md)
 
 **Security** (owner, Security in the sidebar)
 - Mask numbers: the receptionist sees patients' numbers as 92300••••321; the owner and doctors see them in full

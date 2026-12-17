@@ -4,6 +4,8 @@ import { MedicalSummaryModule } from '../medical-summary/medical-summary.module'
 import { MedicationsModule } from '../medications/medications.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { VaultModule } from '../vault/vault.module';
+import { AlertRulesController } from './alert-rules.controller';
+import { AlertRulesModule } from './alert-rules.module';
 import { ClinicController } from './clinic.controller';
 import { ClinicService } from './clinic.service';
 import { SecuritySettingsService } from './security-settings.service';
@@ -19,6 +21,7 @@ import { BillingModule } from '../billing/billing.module';
 
 @Module({
   imports: [
+    AlertRulesModule,
     VaultModule,
     MedicalSummaryModule,
     NotificationsModule,
@@ -26,7 +29,7 @@ import { BillingModule } from '../billing/billing.module';
     MedicationsModule,
     BillingModule,
   ],
-  controllers: [ClinicController, WaitingRoomController],
+  controllers: [AlertRulesController, ClinicController, WaitingRoomController],
   providers: [
     ClinicService,
     SecuritySettingsService,

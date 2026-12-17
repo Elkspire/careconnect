@@ -126,6 +126,8 @@ const PUBLIC_ROUTES = [
   'GET /waiting-room/:key',
   'POST /payments/sandbox/:ref/approve',
   'POST /payments/sandbox/:ref/decline',
+  // The link in a visit summary's SMS, with the patient's year of birth.
+  'POST /visit-summaries/open',
 ];
 
 const OWNER_ONLY = 'owner only';
@@ -154,6 +156,11 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/schedule-blocks`]: SCHEDULE,
   [`DELETE ${C}/schedule-blocks/:blockId`]: SCHEDULE,
   [`GET ${C}/analytics`]: OWNER_ONLY,
+  [`GET ${C}/alert-rules`]: OWNER_ONLY,
+  [`POST ${C}/alert-rules`]: OWNER_ONLY,
+  [`PUT ${C}/alert-rules/defaults`]: OWNER_ONLY,
+  [`PUT ${C}/alert-rules/:ruleId`]: OWNER_ONLY,
+  [`DELETE ${C}/alert-rules/:ruleId`]: OWNER_ONLY,
   [`GET ${C}/security-settings`]: OWNER_ONLY,
   [`PUT ${C}/security-settings`]: OWNER_ONLY,
   [`GET ${C}/audit-log`]: OWNER_ONLY,
@@ -256,6 +263,7 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${VITALS}`]: VIEW,
   [`PUT ${VITALS}`]: EDIT,
   [`GET ${C}/vital-alerts`]: EDIT,
+  [`GET ${C}/vital-alerts/acknowledged`]: EDIT,
   [`POST ${C}/vital-alerts/:alertId/acknowledge`]: EDIT,
   [`GET ${C}/appointments/recent`]: EDIT,
   [`POST ${C}/records`]: EDIT,
@@ -276,6 +284,10 @@ const CLINIC_ROUTES: Record<string, string> = {
   // Co-signing junior doctors' prescriptions is the owner's.
   [`GET ${C}/clinical-notes/awaiting-cosign`]: OWNER_ONLY,
   [`POST ${NOTE}/prescription/cosign`]: OWNER_ONLY,
+  [`POST ${NOTE}/prescription/return`]: OWNER_ONLY,
+  [`GET ${C}/clinical-notes/cosign-queue`]: 'writePrescriptions',
+  [`GET ${NOTE}/summary`]: VIEW,
+  [`POST ${NOTE}/summary`]: EDIT,
 
   [`GET ${C}/quiet-hours`]: OWNER_ONLY,
   [`PUT ${C}/quiet-hours`]: OWNER_ONLY,
@@ -313,6 +325,11 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${VITALS}`]: 'view vitals',
   [`PUT ${VITALS}`]: 'update vitals',
   [`GET ${C}/vital-alerts`]: 'view vital_alerts',
+  [`GET ${C}/vital-alerts/acknowledged`]: 'view vital_alerts',
+  [`POST ${C}/alert-rules`]: 'create alert_rule',
+  [`PUT ${C}/alert-rules/defaults`]: 'update alert_rule',
+  [`PUT ${C}/alert-rules/:ruleId`]: 'update alert_rule',
+  [`DELETE ${C}/alert-rules/:ruleId`]: 'delete alert_rule',
   [`POST ${C}/vital-alerts/:alertId/acknowledge`]: 'update vital_alert',
   [`GET ${PATIENT}/vitals/latest`]: 'view vitals',
   [`GET ${FAMILY}/vitals/latest`]: 'view vitals',
@@ -330,6 +347,10 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${NOTE}/current-medicines`]: 'view clinical_note',
   [`POST ${NOTE}/prescription`]: 'update prescription',
   [`POST ${NOTE}/prescription/cosign`]: 'update prescription_cosign',
+  [`POST ${NOTE}/prescription/return`]: 'update prescription_return',
+  [`GET ${C}/clinical-notes/cosign-queue`]: 'view cosign_queue',
+  [`GET ${NOTE}/summary`]: 'view visit_summary',
+  [`POST ${NOTE}/summary`]: 'update visit_summary',
 
   'POST /vault/records': 'create patient_record',
   'GET /vault/records/:id/signed-url': 'view patient_record',
@@ -412,6 +433,7 @@ describe('Route permissions', () => {
   it('every /internal route, and nothing else, needs the cron secret', () => {
     const cron = names(routes.filter((r) => r.isCron));
     expect(cron).toEqual([
+      'GET /internal/cron/missed-doses',
       'GET /internal/cron/no-shows',
       'GET /internal/cron/notifications',
       'GET /internal/cron/reminders',
