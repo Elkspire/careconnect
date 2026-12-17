@@ -38,7 +38,7 @@ const INGREDIENTS: Array<[name: string, kind: DrugClass | null, aliases?: string
   ["paracetamol", null, "acetaminophen, panadol, calpol, disprol, febrol, provas"],
   ["aspirin", null, "acetylsalicylic acid, ascard, loprin, disprin"],
   ["ibuprofen", "nsaid", "brufen"],
-  ["diclofenac", "nsaid", "voltral, voltaren, dicloran"],
+  ["diclofenac", "nsaid", "voltral, voltaren, dicloran, caflam"],
   ["naproxen", "nsaid", "synflex"],
   ["mefenamic acid", "nsaid", "ponstan"],
   ["celecoxib", "nsaid", "celebrex, celbexx"],
@@ -170,6 +170,10 @@ const INGREDIENTS: Array<[name: string, kind: DrugClass | null, aliases?: string
   ["carbamazepine", null, "tegral, tegretol"],
   ["valproate", null, "valproic acid, sodium valproate, divalproex, epival"],
   ["levetiracetam", null, "keppra"],
+  ["nimesulide", "nsaid", "nims"],
+  ["vitamin b1", null, "thiamine"],
+  ["vitamin b6", null, "pyridoxine"],
+  ["vitamin b12", null, "cyanocobalamin, mecobalamin, methylcobalamin"],
 ];
 
 /** Brands and short names with more than one ingredient. */
@@ -189,6 +193,7 @@ const COMBINATIONS: Record<string, string[]> = {
   exforge: ["amlodipine", "valsartan"],
   "co diovan": ["valsartan", "hydrochlorothiazide"],
   seretide: ["salmeterol", "fluticasone"],
+  arinac: ["ibuprofen", "pseudoephedrine"],
 };
 
 /** Lowercase words with single spaces: "Tonoflex-P 500mg" is "tonoflex p 500 mg". */
