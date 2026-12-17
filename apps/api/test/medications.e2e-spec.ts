@@ -3,9 +3,11 @@ import {
   appointments,
   auditLog,
   clinics,
+  clinicStaff,
   familyMembers,
   medicationDoses,
   medications,
+  patientAssignments,
   practicePatientMerges,
   practicePatients,
 } from '../src/common/database/schema';
@@ -13,7 +15,9 @@ import { toClinicDateString } from '../src/modules/booking/availability';
 import {
   createClinicWithOwner,
   createPatient,
+  createPractitioner,
   createTestApp,
+  createUser,
   freeVisitWindow,
   SEED,
   type TestApp,
@@ -35,6 +39,8 @@ interface Medication {
   stoppedAt: string | null;
   stoppedByName: string | null;
   stopReason: string | null;
+  awaitingConfirmation: boolean;
+  confirmedByName: string | null;
   adherence: { status: string; percent?: number; taken?: number; due?: number };
 }
 interface TodayDose {
@@ -281,6 +287,114 @@ describe('Medications and adherence (e2e)', () => {
     await staff('post', `${other.id}/medications/${asNeeded}/stop`)
       .send({})
       .expect(404);
+  });
+
+  describe('added by a nurse or junior doctor', () => {
+    let nurse: TestUser;
+    let junior: TestUser;
+    const add = async (token: string, drugName: string) =>
+      (
+        await staff('post', `${patient.id}/medications`, token)
+          .send({
+            drugName,
+            frequency: 'daily',
+            timesPerDay: 1,
+            startDate: day(10),
+          })
+          .expect(201)
+      ).body as { id: string; awaitingConfirmation: boolean };
+    const decide = (id: string, what: 'confirm' | 'stop', token?: string) =>
+      staff('post', `${patient.id}/medications/${id}/${what}`, token).send({});
+    const waiting = async () =>
+      (
+        (
+          await t
+            .http()
+            .get(`${C}/medications/awaiting-confirmation`)
+            .auth(tokens.doctor(), { type: 'bearer' })
+            .expect(200)
+        ).body as Array<{ id: string }>
+      ).map((m) => m.id);
+
+    beforeAll(async () => {
+      nurse = await createUser();
+      junior = await createPractitioner(t, 'Dr Junior Medicines');
+      await t.db.insert(clinicStaff).values([
+        {
+          clinicId: SEED.clinicId,
+          userId: nurse.id,
+          role: 'nurse',
+          status: 'active',
+        },
+        {
+          clinicId: SEED.clinicId,
+          userId: junior.id,
+          role: 'junior_doctor',
+          status: 'active',
+        },
+      ]);
+      await t.db.insert(patientAssignments).values({
+        clinicId: SEED.clinicId,
+        juniorDoctorUserId: junior.id,
+        patientId: patient.id,
+      });
+    });
+    afterAll(async () => {
+      await t.db
+        .delete(patientAssignments)
+        .where(eq(patientAssignments.juniorDoctorUserId, junior.id));
+      await t.db
+        .delete(clinicStaff)
+        .where(inArray(clinicStaff.userId, [nurse.id, junior.id]));
+    });
+
+    it('waits for a doctor before the patient has it', async () => {
+      for (const who of [nurse, junior]) {
+        const { id, awaitingConfirmation } = await add(
+          who.token,
+          'Losartan 50 mg',
+        );
+        expect(awaitingConfirmation).toBe(true);
+        expect(await waiting()).toContain(id);
+        expect((await mine(patient).today()).map((m) => m.id)).not.toContain(
+          id,
+        );
+        await mine(patient).take(id, 1).expect(404);
+
+        // Not theirs to confirm, nor through someone else's record.
+        await decide(id, 'confirm', who.token).expect(403);
+        await staff('post', `${other.id}/medications/${id}/confirm`)
+          .send({})
+          .expect(404);
+
+        await decide(id, 'confirm').expect(201);
+        await decide(id, 'confirm').expect(404);
+        expect(await waiting()).not.toContain(id);
+        expect((await list()).find((m) => m.id === id)).toMatchObject({
+          awaitingConfirmation: false,
+          confirmedByName: expect.stringContaining('Ayesha') as string,
+          // Nothing was missed while the patient couldn't see it.
+          adherence: { status: 'too_soon' },
+        });
+        await mine(patient).take(id, 1).expect(204);
+      }
+    });
+
+    it('never reaches the patient when a doctor removes it', async () => {
+      const { id } = await add(nurse.token, 'Atenolol 50 mg');
+      await decide(id, 'stop').expect(201);
+      expect(await waiting()).not.toContain(id);
+      await decide(id, 'confirm').expect(404);
+      expect((await mine(patient).today()).map((m) => m.id)).not.toContain(id);
+    });
+
+    it("a doctor's own needs no one else", async () => {
+      const { awaitingConfirmation } = await add(
+        tokens.doctor(),
+        'Bisoprolol 5 mg',
+      );
+      expect(awaitingConfirmation).toBe(false);
+    });
   });
 
   it('is for clinical staff at a clinic that has seen them, and audited', async () => {

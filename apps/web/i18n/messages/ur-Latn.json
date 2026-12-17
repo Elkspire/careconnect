@@ -313,7 +313,7 @@
     "reviewedAllergiesLabel": "Main ne yeh nuskha oopar di gayi allergies ke muqable mein check kar liya hai.",
     "reviewedNoAllergiesLabel": "Main ne nuskha likhne se pehle is mareez ka allergy record check kar liya hai.",
     "allergyWarningTitle": "Mumkina allergy",
-    "allergyWarningBody": "{drugs} is mareez ki allergy list ki kisi cheez se mil sakti hai — yeh sirf alfaaz ka milaan hai, clinical interaction check nahin, is liye apni samajh se faisla karein.",
+    "allergyWarningBody": "{drugs} is mareez ki darj shuda allergy ki wajah se shayad mehfooz na ho. Yeh sirf aam naam aur brand dekhta hai, is liye apni samajh se faisla karein.",
     "accessDenied": "Aap ko is page tak rasaai nahin.",
     "analyticsHeading": "Analytics",
     "windowLabel": "Pichle 30 din",
@@ -541,7 +541,7 @@
       "diagnosis": "Tashkhees",
       "allergies": "Allergy",
       "noAllergies": "koi darj nahin",
-      "allergyMatch": "Mareez ko is se allergy darj hai",
+      "allergyMatch": "Mareez ki darj shuda allergy ki wajah se shayad mehfooz na ho",
       "openVisit": "Visit kholein",
       "changeIt": "Nuskha badlein",
       "cosignLabel": "Tauseeq karein aur {name} ko bhejein",
@@ -1337,7 +1337,22 @@
         "endBeforeStart": "Khatam ki tareekh shuru se pehle nahin ho sakti.",
         "invalid": "Dawa ki tafseelat dekhein.",
         "alreadyStopped": "Yeh dawa pehle hi band ho chuki hai."
-      }
+      },
+      "addedWaiting": "Dawa shamil ho gayi. Doctor ki tasdeeq ke baad mareez ko nazar aaye gi.",
+      "needsConfirmation": "Mareez ko nazar aane se pehle doctor is ki tasdeeq kare ga.",
+      "awaiting": "Doctor ki tasdeeq baqi hai",
+      "awaitingHint": "Mareez ko abhi nazar nahin aati",
+      "confirm": "Tasdeeq karein",
+      "confirmLabel": "{name} ki tasdeeq karein",
+      "confirmedBy": "{name} ne tasdeeq ki",
+      "remove": "Hatayein",
+      "removeTitle": "{name} hatayein",
+      "removeHint": "Yeh mareez ko kabhi nazar nahin aayi. Yahan pichhli adwiyaat mein chali jaye gi.",
+      "removedBy": "Tasdeeq nahin hui, {name} ne hatayi",
+      "neverConfirmed": "Tasdeeq nahin hui",
+      "queueHeading": "{count, plural, one {# dawa} other {# adwiyaat}} doctor ki tasdeeq ki muntazir",
+      "queuePrompt": "Nurses ya junior doctoron ne shamil keen. Doctor ki tasdeeq tak mareezon ko nazar nahin aateen.",
+      "queueMeta": "{name} ne shamil ki · {date}"
     },
     "glucoseLabel": "Sugar (mg/dL)",
     "spo2Label": "Oxygen, SpO2 (%)",
@@ -1422,13 +1437,14 @@
       "sendBy": "Kaise bhejein",
       "channel": {
         "app": "CareConnect app",
+        "email": "Email",
         "sms": "SMS",
         "whatsapp": "WhatsApp"
       },
       "noAccount": "Is mareez ka CareConnect account nahin",
       "noPhone": "Koi mobile number darj nahin",
-      "linkHint": "SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti.",
-      "linkHintYear": "SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti. Link mareez ki paidaish ka saal poochta hai.",
+      "linkHint": "Email, SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti.",
+      "linkHintYear": "Email, SMS aur WhatsApp mein 30 din kaam karne wala link jata hai. Paigham mein koi tibbi baat nahin hoti. Link mareez ki paidaish ka saal poochta hai.",
       "send": "Khulasa bhejein",
       "sendAgain": "Dobara bhejein",
       "sentBy": "{name} ne bheja, {time}",
@@ -1446,8 +1462,10 @@
         "notSigned": "Pehle note par sign karein.",
         "awaitingCosign": "Nuskhe ki tauseeq ke baad aap khulasa bhej sakte hain.",
         "noPhone": "Is mareez ka koi mobile number darj nahin.",
-        "noAccount": "Is mareez ka CareConnect account nahin."
-      }
+        "noAccount": "Is mareez ka CareConnect account nahin.",
+        "noEmail": "Is mareez ki koi email darj nahin."
+      },
+      "noEmail": "Koi email darj nahin"
     },
     "alertRules": {
       "back": "Alerts par wapas",
@@ -2428,6 +2446,11 @@
         "anticoagulant": "khoon patla karne wali adwiyaat",
         "gabapentinoid": "gabapentinoids"
       }
+    },
+    "allergy": {
+      "same": "Darj shuda allergy: {allergy}.",
+      "family": "Yeh usi qism ki dawa hai jis se allergy darj hai: {allergy}.",
+      "related": "Yeh darj shuda allergy se milti julti dawa hai: {allergy}. Kuch logon ko dono se allergy hoti hai."
     }
   },
   "visitSummary": {
@@ -2442,7 +2465,7 @@
     "questions": "Koi sawal? Clinic ko phone karein:",
     "yearLabel": "Mareez kis saal paida hua?",
     "yearHint": "Chaar hindse, maslan 1985",
-    "yearWhy": "Yeh is liye poochte hain ke agar paigham ghalat phone par chala gaya ho to koi aur ise na khol sake.",
+    "yearWhy": "Yeh is liye poochte hain ke agar paigham ghalat shakhs ko chala gaya ho to koi aur ise na khol sake.",
     "show": "Khulasa dikhayein",
     "wrongYear": "Yeh saal durust nahin. {count} koshishein baqi hain.",
     "lockedHeading": "Yeh link band hai",

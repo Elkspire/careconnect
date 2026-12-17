@@ -1,6 +1,6 @@
 "use client";
 
-import { MAX_DOSES_PER_DAY, repeatedMedicines, type CurrentMedicine } from "@careconnect/validation";
+import { matchAllergies, MAX_DOSES_PER_DAY, repeatedMedicines, type CurrentMedicine } from "@careconnect/validation";
 import { MEDICATION_FREQUENCY, MEDICATION_TIMING, type MedicationFrequency } from "@careconnect/shared-types";
 import { Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import type { FormResult } from "@/lib/form-result";
 import { weekdays } from "@/lib/medicines";
 import { FormField } from "@/components/ui/form-field";
 import { Modal } from "@/components/ui/overlay";
+import { AllergyNote } from "@/components/notes/allergy-note";
 import { RepeatedMedicineNote, RepeatsSeen } from "@/components/notes/repeated-medicine";
 
 const inputClasses =
@@ -27,6 +28,8 @@ export function AddMedicationModal({
   today,
   subjectName,
   current,
+  allergies,
+  needsConfirmation,
 }: {
   action: (formData: FormData) => Promise<FormResult>;
   /** The clinic-local date, for the start date. */
@@ -34,6 +37,9 @@ export function AddMedicationModal({
   subjectName: string;
   /** The medicines on the list now. */
   current: CurrentMedicine[];
+  allergies: string[];
+  /** Theirs waits for a doctor before the patient sees it. */
+  needsConfirmation: boolean;
 }) {
   const t = useTranslations("clinic.medications");
   const tm = useTranslations("medicines");
@@ -61,6 +67,7 @@ export function AddMedicationModal({
       submitLabel={t("save")}
     >
       <div className="flex flex-col gap-4">
+        {needsConfirmation && <p className="text-sm text-text-muted rtl:leading-loose">{t("needsConfirmation")}</p>}
         <FormField label={t("fields.drugName")} hint={t("fields.drugNameHint")}>
           <input
             type="text"
@@ -73,6 +80,9 @@ export function AddMedicationModal({
             className={inputClasses}
           />
         </FormField>
+        {matchAllergies([drugName], allergies).map((match) => (
+          <AllergyNote key={match.index} match={match} />
+        ))}
         {repeats.map((repeat) => (
           <RepeatedMedicineNote key={repeat.index} repeat={repeat} />
         ))}

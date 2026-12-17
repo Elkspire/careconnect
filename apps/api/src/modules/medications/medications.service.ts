@@ -5,6 +5,7 @@ import type {
 } from '@careconnect/validation';
 import {
   and,
+  asc,
   desc,
   eq,
   gte,
@@ -60,6 +61,18 @@ const staffName = (userId: AnyColumn) =>
     (select ${clinicStaff.fullName} from ${clinicStaff} where ${clinicStaff.userId} = ${userId} and ${clinicStaff.clinicId} = ${medications.branchId} limit 1)
   )`;
 
+/**
+ * The day a medicine's doses count from: its start, or the day a doctor
+ * confirmed it if later. Before that the patient couldn't see it.
+ */
+export const countedFrom = (m: {
+  startDate: string;
+  confirmedAt: Date | null;
+}) => {
+  const confirmedOn = m.confirmedAt ? toClinicDateString(m.confirmedAt) : '';
+  return confirmedOn > m.startDate ? confirmedOn : m.startDate;
+};
+
 const today = () => toClinicDateString(new Date());
 
 /**
@@ -110,6 +123,9 @@ export class MedicationsService {
         stoppedAt: medications.stoppedAt,
         stoppedByName: staffName(medications.stoppedBy),
         stopReason: medications.stopReason,
+        awaitingConfirmation: medications.awaitingConfirmation,
+        confirmedByName: staffName(medications.confirmedBy),
+        confirmedAt: medications.confirmedAt,
       })
       .from(medications)
       .where(
@@ -126,12 +142,14 @@ export class MedicationsService {
     }));
   }
 
+  /** `awaitingConfirmation`: a doctor has to confirm it before the patient sees it. */
   async add(
     organisationId: string,
     branchId: string,
     subject: MedicationSubject,
     userId: string,
     input: AddMedicationInput,
+    awaitingConfirmation: boolean,
   ) {
     const [row] = await this.db
       .insert(medications)
@@ -148,9 +166,70 @@ export class MedicationsService {
         startDate: input.startDate,
         endDate: input.endDate ?? null,
         addedBy: userId,
+        awaitingConfirmation,
       })
-      .returning({ id: medications.id });
+      .returning({
+        id: medications.id,
+        awaitingConfirmation: medications.awaitingConfirmation,
+      });
     return row!;
+  }
+
+  /** A doctor agrees with it: from now on the patient sees it. */
+  async confirm(
+    organisationId: string,
+    subjects: MedicationSubject[],
+    medicationId: string,
+    userId: string,
+  ) {
+    const [row] = await this.db
+      .update(medications)
+      .set({
+        awaitingConfirmation: false,
+        confirmedBy: userId,
+        confirmedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(medications.id, medicationId),
+          eq(medications.organisationId, organisationId),
+          or(...subjects.map(isSubject)),
+          eq(medications.awaitingConfirmation, true),
+          isNull(medications.stoppedAt),
+        ),
+      )
+      .returning({ id: medications.id });
+    if (!row) throw new NotFoundException('No medication to confirm');
+    return row;
+  }
+
+  /**
+   * Whose medicines at this branch wait for a doctor, oldest first. Not
+   * which medicines: those are on the record, where looking is audited.
+   */
+  async listAwaitingConfirmation(branchId: string) {
+    return this.db
+      .select({
+        id: medications.id,
+        patientId: medications.patientId,
+        familyMemberId: medications.familyMemberId,
+        patientFullName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+        addedByName: staffName(medications.addedBy),
+        createdAt: medications.createdAt,
+      })
+      .from(medications)
+      .innerJoin(patients, eq(patients.id, medications.patientId))
+      .leftJoin(familyMembers, eq(familyMembers.id, medications.familyMemberId))
+      .where(
+        and(
+          eq(medications.branchId, branchId),
+          eq(medications.awaitingConfirmation, true),
+          isNull(medications.stoppedAt),
+          // A course that has ended has nothing left to confirm.
+          or(isNull(medications.endDate), gte(medications.endDate, today())),
+        ),
+      )
+      .orderBy(asc(medications.createdAt));
   }
 
   async stop(
@@ -204,6 +283,7 @@ export class MedicationsService {
         startDate: medications.startDate,
         endDate: medications.endDate,
         stoppedAt: medications.stoppedAt,
+        confirmedAt: medications.confirmedAt,
       })
       .from(medications)
       .leftJoin(practicePatientMerges, mergedIntoAccount(patientId))
@@ -220,6 +300,7 @@ export class MedicationsService {
             isNotNull(practicePatientMerges.id),
           ),
           isNull(medications.stoppedAt),
+          eq(medications.awaitingConfirmation, false),
           sql`${medications.startDate} <= ${day}`,
           or(
             isNull(medications.endDate),
@@ -237,7 +318,13 @@ export class MedicationsService {
       ),
     ]);
     return rows.map(
-      ({ patientId: _p, stoppedAt: _s, shownForMemberId, ...m }) => {
+      ({
+        patientId: _p,
+        stoppedAt: _s,
+        confirmedAt: _c,
+        shownForMemberId,
+        ...m
+      }) => {
         const due = dosesDueOn({ ...m, stoppedOn: null }, day);
         return {
           ...m,
@@ -319,6 +406,7 @@ export class MedicationsService {
       .where(
         and(
           eq(medications.id, medicationId),
+          eq(medications.awaitingConfirmation, false),
           or(
             eq(medications.patientId, patientId),
             isNotNull(practicePatientMerges.id),
@@ -345,6 +433,7 @@ export class MedicationsService {
       startDate: string;
       endDate: string | null;
       stoppedAt: Date | null;
+      confirmedAt: Date | null;
     }>,
   ) {
     const result = new Map<
@@ -405,7 +494,7 @@ export class MedicationsService {
       const last = lasts.find((l) => l.medicationId === r.id)?.last;
       result.set(r.id, {
         adherence: adherenceOf(
-          { ...r, stoppedOn },
+          { ...r, startDate: countedFrom(r), stoppedOn },
           recent.filter((d) => d.medicationId === r.id),
           firstBy.get(keyOf(r)) ?? null,
           day,

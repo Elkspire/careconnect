@@ -40,6 +40,11 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} کی رسید: ${p.receipt}`,
     'ur-Latn': (p) => `${p.clinicName} ki receipt: ${p.receipt}`,
   },
+  visit_summary: {
+    en: (p) => `Your visit summary from ${p.clinicName}`,
+    ur: (p) => `${p.clinicName} سے آپ کے معائنے کا خلاصہ`,
+    'ur-Latn': (p) => `${p.clinicName} se aap ke muaine ka khulasa`,
+  },
   appointment_no_show: {
     en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
     ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,
@@ -116,7 +121,7 @@ export class EmailAdapter implements ChannelAdapter {
     // pushes the spam score up (see the iCloud junk-folder issue).
     // A message with its own link (it asks them to sign in if need be) gets no other.
     const text =
-      webOrigin && !payload.bookUrl
+      webOrigin && !payload.bookUrl && !payload.summaryUrl
         ? `${body}\n\n${SIGN_IN_LINE[locale]} ${webOrigin}/${locale}/login`
         : body;
 

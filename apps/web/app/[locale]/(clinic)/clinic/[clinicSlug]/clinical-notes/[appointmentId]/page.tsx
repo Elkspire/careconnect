@@ -239,6 +239,7 @@ export default async function ClinicalNotePage(
           <PrescriptionEditor
             initial={prescriptionItems}
             current={currentMedicines}
+            allergies={allergies}
             canPrescribe={canPrescribe}
             needsCosign={needsCosign}
             reviewedLabel={t(allergies.length > 0 ? "reviewedAllergiesLabel" : "reviewedNoAllergiesLabel")}

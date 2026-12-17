@@ -111,8 +111,9 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Diagnosis codes, on a visit's note: press the ICD-10 box for everyday diagnoses, or search by name, code or everyday word (asthma, J45, BP, heart attack). British spellings work. Pick as many as apply, up to 12. The list is ICD-10-CM 2026 at up to four characters
 - Pain map, on a visit's note: press a place on the front or back view, then a score from 0 to 10; add what it feels like and a remark. It saves and locks with the note. The record's Pain map tab shows each place's latest score and the ones before: Zubaida Khan's right knee went from 8 to 6
 - Repeated medicines, on a prescription: type Norvasc for Zubaida Khan and it says Amlodipine is already on her list (same ingredient). Brufen on one line and Voltral on the next says both are NSAIDs. Saving needs a tick that it's been seen; the API refuses without it. It looks at this prescription, the practice's medications list, prescriptions from other visits that haven't run out (30 days if they don't say how long), and the patient's medical summary. Add medication on the record checks the medications list
+- Allergies, on a prescription: type Augmentin for Zubaida Khan (allergic to penicillin) and it says it's in the same family; Velosef, a cephalosporin, gets a softer note. Saving warns again but isn't refused. It knows common names and brands only
 - Urdu directions, on a prescription: 1 tablet, 1+0+1, 5 days, after meals fills in the Urdu below the line. It can be changed by hand; changing the line writes it again. A dose or frequency it can't read (1-2 tablets, 1x3) gives no Urdu and says why. The patient sees it under the medicine in their vault. All four need migration 0061
-- Medications (try Zubaida Khan): what she's on, with adherence from her check-ins over the last 30 days (green 85% and up, orange from 70%, red below), and past medications with who stopped them and why. "Add medication" (every day, on specific days, or as needed; up to four doses a day) and "Stop" are for clinical staff. Adherence counts only from the day the patient first checked a dose off, so someone who never uses the app shows "No check-ins yet", not 0%
+- Medications (try Zubaida Khan): what she's on, with adherence from her check-ins over the last 30 days (green 85% and up, orange from 70%, red below), and past medications with who stopped them and why. "Add medication" (every day, on specific days, or as needed; up to four doses a day) and "Stop" are for clinical staff. One added by a nurse or junior doctor says "Waiting for a doctor" and the patient doesn't see it; the owner or a doctor finds it on Today and presses Confirm or Remove on this tab. Needs migration 0063. Adherence counts only from the day the patient first checked a dose off, so someone who never uses the app shows "No check-ins yet", not 0%
 - As the receptionist: the header without allergies or conditions, and only visits on the timeline
 - Status works itself out: New until the first visit, then Current; Discharged until they visit again
 - As the patient (bilal.ahmed@example.com): Home shows your MRN, mobile and CNIC; Family lets you add a child's B-Form
@@ -140,16 +141,16 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 
 **Co-sign** (junior doctor, then owner)
 - As the junior doctor, open Ayesha Siddiqui's visit from Today, save a note, then a prescription: it says it's waiting for the owner's co-sign
-- As the owner, Today links to **Co-sign** in the sidebar. Imran Qureshi's amoxicillin (written by the junior doctor) is marked: he's allergic to it. (Only names are compared, so a penicillin allergy wouldn't mark it)
+- As the owner, Today links to **Co-sign** in the sidebar. Imran Qureshi's amoxicillin (written by the junior doctor) is marked: he's allergic to it. A penicillin allergy marks it too
 - **Send back** needs a reason. The junior doctor is notified, sees the reason on their own Co-sign page and on the visit, and changes the prescription; it then waits for the owner again
 - If the junior doctor changes a prescription while the owner has it open, co-signing is refused until the owner reads the new one
 - The owner gets an in-app notification when it's written
 
 **Visit summary** (a doctor, on a visit whose note is signed)
-- Under the prescription, add advice and a follow-up date and pick the app, SMS or WhatsApp. It waits while the prescription needs a co-sign
+- Under the prescription, add advice and a follow-up date and pick the app, email, SMS or WhatsApp (app and email are ticked). It waits while the prescription needs a co-sign
 - Without Twilio and WhatsApp credentials, SMS and WhatsApp say "not set up for this clinic yet"; the app still gets it
 - As the patient, Notifications and the health vault link to the summary
-- The link in the SMS (`/v/…`) needs no sign-in, asks for the year of birth and locks after 5 wrong years. Locally, read the link from `notification_log`
+- The link in the email or SMS (`/v/…`) needs no sign-in, asks for the year of birth and locks after 5 wrong years. Locally, read the link from `notification_log`
 
 **Alerts** (owner, doctor or nurse: Alerts in the sidebar)
 - As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it

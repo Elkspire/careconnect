@@ -1,4 +1,4 @@
-import { CheckCircle2, Clock3, ListChecks, PenLine, Upload, UserCheck, Users } from "lucide-react";
+import { CheckCircle2, Clock3, ListChecks, PenLine, Pill, Upload, UserCheck, Users } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
@@ -6,6 +6,7 @@ import {
   listAppointmentsForAttach,
   listClinicWaitlist,
   listDoctorStatus,
+  listMedicationsToConfirm,
   listToday,
   listVitalAlerts,
 } from "@/lib/api/clinic";
@@ -13,6 +14,7 @@ import { getAdvancesDue } from "@/lib/api/billing";
 import { listAwaitingCosign } from "@/lib/api/clinical";
 import { Link } from "@/i18n/navigation";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
+import { recordPath } from "@/lib/record-path";
 import { formatClinicDate } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { KpiCard, KpiGrid } from "@/components/ui/kpi-card";
@@ -81,7 +83,7 @@ export default async function ClinicTodayPage(
   const canAttachRecords = can(staffCtx, "editRecords");
 
   const isOwner = staffCtx.role === "owner";
-  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors, alerts, advancesDue] =
+  const [appointments, waitlist, attachableAppointments, practitionerConfig, awaitingCosign, doctors, alerts, advancesDue, toConfirm] =
     await Promise.all([
       listToday(clinicId),
       listClinicWaitlist(clinicId),
@@ -95,6 +97,8 @@ export default async function ClinicTodayPage(
       // Null: the API couldn't record the look, so it refused it.
       canRecordVitals ? unlessRefused(listVitalAlerts(clinicId)) : Promise.resolve([]),
       can(staffCtx, "billingPayments") ? getAdvancesDue(clinicId) : Promise.resolve({}),
+      // Medicines nurses and junior doctors added wait for a doctor.
+      can(staffCtx, "signWithoutCosign") ? listMedicationsToConfirm(clinicId) : Promise.resolve([]),
     ]);
   // A doctor who just registered lands here first, with no slots and no
   // directory listing until they save working hours — say so up front.
@@ -232,6 +236,35 @@ export default async function ClinicTodayPage(
                   {t("cosign.queueMeta", {
                     name: item.prescribedByName ?? "—",
                     date: formatClinicDate(item.scheduledStart, locale),
+                  })}
+                </small>
+              </span>
+              <span className="text-sm font-semibold text-primary-700">{t("cosign.review")}</span>
+            </Link>
+          ))}
+        </Card>
+      )}
+
+      {toConfirm.length > 0 && (
+        <Card className="mb-5">
+          <div className="mb-1 flex items-center gap-2">
+            <Pill aria-hidden className="size-4 text-warning-fg" />
+            <b className="font-semibold text-text">{t("medications.queueHeading", { count: toConfirm.length })}</b>
+          </div>
+          <p className="mb-2 text-xs text-text-muted">{t("medications.queuePrompt")}</p>
+          {toConfirm.map((item) => (
+            <Link
+              key={item.id}
+              data-medication-to-confirm={item.patientFullName}
+              href={`${recordPath(clinicSlug, item)}?tab=medications`}
+              className="flex items-center gap-3 border-t border-border py-2.5 text-text no-underline transition hover:text-primary-700"
+            >
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-sm font-semibold">{item.patientFullName}</b>
+                <small className="block truncate text-xs text-text-muted">
+                  {t("medications.queueMeta", {
+                    name: item.addedByName ?? "—",
+                    date: formatClinicDate(item.createdAt, locale),
                   })}
                 </small>
               </span>

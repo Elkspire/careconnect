@@ -27,7 +27,7 @@ import {
   visitSummaries,
 } from '../../common/database/schema';
 import { staffNameAt } from '../../common/database/staff-name';
-import { maskPhone } from '../../common/util/mask';
+import { maskEmail, maskPhone } from '../../common/util/mask';
 import { DAY_MS, toClinicDateString } from '../booking/availability';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
 import { toNotificationLocale } from '../notifications/templates';
@@ -44,9 +44,9 @@ export const MAX_ATTEMPTS = 5;
  * signed note, so a prescription changed later is what the patient sees.
  *
  * The messages themselves say nothing medical. The app's leads to the
- * patient's own visit page; the SMS and WhatsApp ones carry a link that
- * works without signing in, and asks for the patient's year of birth (if
- * the practice has it) in case the number was wrong.
+ * patient's own visit page; the email, SMS and WhatsApp ones carry a link
+ * that works without signing in, and asks for the patient's year of birth
+ * (if the practice has it) in case the address or number was wrong.
  */
 @Injectable()
 export class VisitSummariesService {
@@ -83,6 +83,7 @@ export class VisitSummariesService {
     return {
       patientId: visit.patientId,
       hasAccount: visit.hasAccount,
+      email: visit.email ? maskEmail(visit.email) : null,
       phone: maskPhone(visit.phone),
       asksBirthYear: visit.dob !== null,
       sent: sent ?? null,
@@ -126,16 +127,23 @@ export class VisitSummariesService {
         message: 'This patient has no CareConnect account',
       });
     }
-    const byText = channels.some((c) => c !== 'app');
-    if (byText && !visit.phone) {
+    if (channels.includes('email') && !visit.email) {
+      throw new ConflictException({
+        code: 'no_email',
+        message: 'There is no email on file for this patient',
+      });
+    }
+    const byPhone = channels.some((c) => c === 'sms' || c === 'whatsapp');
+    if (byPhone && !visit.phone) {
       throw new ConflictException({
         code: 'no_phone',
         message: 'There is no mobile number on file for this patient',
       });
     }
 
-    // Saved first, so the link works the moment it arrives. A new link for
-    // each text: whoever got the last one by mistake can't open this one.
+    const byLink = channels.some((c) => c !== 'app');
+    // Saved first, so the link works the moment it arrives. A new link each
+    // time: whoever got the last one by mistake can't open this one.
     const link = {
       token: randomBytes(18).toString('base64url'),
       expiresAt: new Date(Date.now() + LINK_DAYS * DAY_MS),
@@ -153,7 +161,7 @@ export class VisitSummariesService {
       .values({ appointmentId, ...values, ...link })
       .onConflictDoUpdate({
         target: visitSummaries.appointmentId,
-        set: { ...values, ...(byText && link) },
+        set: { ...values, ...(byLink && link) },
       });
 
     const deliveries: Partial<Record<SummaryChannel, SummaryDelivery>> = {};
@@ -185,7 +193,7 @@ export class VisitSummariesService {
   ): Promise<SummaryDelivery> {
     const at = new Date().toISOString();
     const origin = this.config.get<string>('WEB_ORIGIN');
-    // A text without its link is no use to anyone.
+    // A message without its link is no use to anyone.
     if (channel !== 'app' && !origin) {
       return { status: 'failed', error: 'not_configured', at };
     }
@@ -196,6 +204,7 @@ export class VisitSummariesService {
       recipient: {
         userId: visit.patientId,
         ...(visit.phone && { phone: visit.phone }),
+        ...(visit.email && { email: visit.email }),
       },
       payload: {
         clinicName: visit.clinicName,
@@ -248,7 +257,7 @@ export class VisitSummariesService {
     return this.content(appointmentId);
   }
 
-  /** The link in a text message: no sign-in. */
+  /** The link in an email or text message: no sign-in. */
   async open({ token, birthYear }: OpenVisitSummaryInput) {
     const [row] = await this.db
       .select({
@@ -319,6 +328,9 @@ export class VisitSummariesService {
         dob: sql<
           string | null
         >`case when ${appointments.familyMemberId} is null then ${patients.dob} else ${familyMembers.dob} end`,
+        email: sql<
+          string | null
+        >`coalesce(${patients.email}, ${authUsers.email})`,
         phone: patients.phone,
         locale: patients.preferredLanguage,
         hasAccount: sql<boolean>`${authUsers.id} is not null`,

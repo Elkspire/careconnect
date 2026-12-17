@@ -75,6 +75,12 @@ const INGREDIENTS: Array<[name: string, kind: DrugClass | null, aliases?: string
   ["amoxicillin", null, "amoxycillin, amoxil"],
   ["clavulanic acid", null, "clavulanate"],
   ["ampicillin", null],
+  ["cloxacillin", null],
+  ["flucloxacillin", null],
+  ["piperacillin", null, "tazocin, tanzo"],
+  ["phenoxymethylpenicillin", null, "penicillin v"],
+  ["benzylpenicillin", null, "penicillin g"],
+  ["benzathine benzylpenicillin", null, "benzathine penicillin, penidure"],
   ["cefradine", "cephalosporin", "cephradine, velosef"],
   ["cefalexin", "cephalosporin", "cephalexin, keflex, ceporex"],
   ["cefixime", "cephalosporin", "cefspan"],
@@ -197,7 +203,7 @@ const COMBINATIONS: Record<string, string[]> = {
 };
 
 /** Lowercase words with single spaces: "Tonoflex-P 500mg" is "tonoflex p 500 mg". */
-const words = (name: string) =>
+export const medicineWords = (name: string) =>
   name
     .toLowerCase()
     .replace(/(\d)([a-z])/g, "$1 $2")
@@ -205,11 +211,11 @@ const words = (name: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 
-const KIND_OF = new Map(INGREDIENTS.map(([name, kind]) => [name, kind]));
+export const KIND_OF = new Map(INGREDIENTS.map(([name, kind]) => [name, kind]));
 /** Every known name and its ingredients, longest first so "galvus met" is found before "galvus". */
 const KNOWN: Array<[string, string[]]> = [
   ...INGREDIENTS.flatMap(([name, , aliases]) =>
-    [name, ...(aliases?.split(", ") ?? [])].map((n): [string, string[]] => [words(n), [name]]),
+    [name, ...(aliases?.split(", ") ?? [])].map((n): [string, string[]] => [medicineWords(n), [name]]),
   ),
   ...Object.entries(COMBINATIONS),
 ].sort(([a], [b]) => b.length - a.length);
@@ -220,7 +226,7 @@ const NOT_A_NAME =
 
 /** What's in a medicine, or its own name if it isn't a known one. */
 export function ingredientsOf(drugName: string): string[] {
-  let left = ` ${words(drugName)} `;
+  let left = ` ${medicineWords(drugName)} `;
   const found = new Set<string>();
   for (const [name, ingredients] of KNOWN) {
     if (!left.includes(` ${name} `)) continue;

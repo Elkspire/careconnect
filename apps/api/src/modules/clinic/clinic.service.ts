@@ -1278,7 +1278,38 @@ export class ClinicService {
       { patientId, familyMemberId: familyMemberId ?? null },
       callerId,
       input,
+      // As with a prescription: a nurse's or junior doctor's waits.
+      !(await this.clinicalService.signsWithoutCosign(callerId, clinicId)),
     );
+  }
+
+  async confirmMedication(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId: string | undefined,
+    medicationId: string,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    const subjects = await this.withMergedRecords(clinicId, {
+      patientId,
+      familyMemberId: familyMemberId ?? null,
+    });
+    return this.medicationsService.confirm(
+      await this.patientMerges.organisationOf(clinicId),
+      subjects,
+      medicationId,
+      callerId,
+    );
+  }
+
+  listMedicationsToConfirm(clinicId: string) {
+    return this.medicationsService.listAwaitingConfirmation(clinicId);
   }
 
   async stopMedication(

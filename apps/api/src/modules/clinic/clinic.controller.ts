@@ -793,6 +793,53 @@ export class ClinicController {
     );
   }
 
+  /** Whose medicines wait for a doctor, for the Today page: no medicine names. */
+  @Get(':clinicId/medications/awaiting-confirmation')
+  @RequireStaffPermission('signWithoutCosign')
+  listMedicationsToConfirm(@Param('clinicId') clinicId: string) {
+    return this.clinicService.listMedicationsToConfirm(clinicId);
+  }
+
+  /** A doctor confirms what a nurse or junior doctor added; then the patient sees it. */
+  @Post(':clinicId/patients/:patientId/medications/:medicationId/confirm')
+  @RequireStaffPermission('signWithoutCosign')
+  @Audit('update', 'medication')
+  confirmMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+  ) {
+    return this.clinicService.confirmMedication(
+      clinicId,
+      user.id,
+      patientId,
+      undefined,
+      medicationId,
+    );
+  }
+
+  @Post(
+    ':clinicId/patients/:patientId/family/:familyMemberId/medications/:medicationId/confirm',
+  )
+  @RequireStaffPermission('signWithoutCosign')
+  @Audit('update', 'medication')
+  confirmFamilyMemberMedication(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('patientId') patientId: string,
+    @Param('familyMemberId') familyMemberId: string,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+  ) {
+    return this.clinicService.confirmMedication(
+      clinicId,
+      user.id,
+      patientId,
+      familyMemberId,
+      medicationId,
+    );
+  }
+
   @Post(':clinicId/patients/:patientId/medications/:medicationId/stop')
   @RequireStaffPermission('editRecords')
   @Audit('update', 'medication')

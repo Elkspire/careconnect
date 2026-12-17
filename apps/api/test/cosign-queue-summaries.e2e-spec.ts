@@ -38,6 +38,7 @@ interface Queued {
 }
 interface Summary {
   hasAccount: boolean;
+  email: string | null;
   phone: string | null;
   sent: {
     advice: string | null;
@@ -462,6 +463,47 @@ describe('Co-sign queue and visit summaries (e2e)', () => {
       });
       const res = await send({ channels: ['app'] }).expect(409);
       expect(res.body).toMatchObject({ code: 'awaiting_cosign' });
+    });
+
+    it('emails a patient with no mobile number, and needs an address', async () => {
+      const register = async (email: string | null) => {
+        const [row] = await t.db
+          .insert(patients)
+          .values({ id: randomUUID(), fullName: 'Desk Email', email })
+          .returning();
+        extraPatients.push(row!.id);
+        const theirs = await addVisit(row!.id);
+        await t.db.insert(clinicalNotes).values({
+          appointmentId: theirs,
+          patientId: row!.id,
+          practitionerId: SEED.doctorId,
+          notes: 'Seen',
+          signedAt: new Date(),
+        });
+        return `${NOTES}/${theirs}/summary`;
+      };
+      const path = await register(`summary.${Date.now()}@example.com`);
+      const shown = await call('get', path, tokens.doctor()).expect(200);
+      expect(shown.body).toMatchObject({
+        email: 'su***@example.com',
+        phone: null,
+      });
+      const res = await send(
+        { channels: ['email'] },
+        tokens.doctor(),
+        path,
+      ).expect(200);
+      // Sent or not, depending on whether this machine has SMTP: never refused.
+      expect(res.body).toMatchObject({
+        deliveries: { email: { at: expect.any(String) as string } },
+      });
+
+      const none = await send(
+        { channels: ['email'] },
+        tokens.doctor(),
+        await register(null),
+      ).expect(409);
+      expect(none.body).toMatchObject({ code: 'no_email' });
     });
 
     it('texts a patient the clinic registered, who has no sign-in', async () => {

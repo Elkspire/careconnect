@@ -18,10 +18,10 @@ const RESULT_TONE = { success: "success", warning: "warning", error: "danger" } 
 /**
  * After the note is signed: the doctor adds advice and a follow-up date,
  * picks how it goes, and sees how each channel went. The messages only link
- * to the summary, so nothing medical is in an SMS.
+ * to the summary, so nothing medical is in an email or SMS.
  */
 export function VisitSummaryCard({
-  summary: { hasAccount, phone, asksBirthYear, sent },
+  summary: { hasAccount, email, phone, asksBirthYear, sent },
   canSend,
   awaitingCosign,
   today,
@@ -40,6 +40,7 @@ export function VisitSummaryCard({
   const [result, setResult] = useState<FormResult | null>(null);
   const unavailable: Record<SummaryChannel, string | null> = {
     app: hasAccount ? null : t("noAccount"),
+    email: email ? null : t("noEmail"),
     sms: phone ? null : t("noPhone"),
     whatsapp: phone ? null : t("noPhone"),
   };
@@ -136,17 +137,19 @@ export function VisitSummaryCard({
                       type="checkbox"
                       name={channel}
                       disabled={!!unavailable[channel]}
-                      defaultChecked={!unavailable[channel]}
+                      // SMS and WhatsApp need a paid provider: only when picked.
+                      defaultChecked={!unavailable[channel] && (channel === "app" || channel === "email")}
                       className="size-4 accent-primary-600"
                     />
                     {t(`channel.${channel}`)}
                     <span className="text-xs text-text-muted">
-                      {unavailable[channel] ?? (channel !== "app" && <bdi dir="ltr">{phone}</bdi>)}
+                      {unavailable[channel] ??
+                        (channel !== "app" && <bdi dir="ltr">{channel === "email" ? email : phone}</bdi>)}
                     </span>
                   </label>
                 ))}
               </div>
-              {phone && (
+              {(email || phone) && (
                 <p className="mt-1 text-xs text-text-muted">{t(asksBirthYear ? "linkHintYear" : "linkHint")}</p>
               )}
             </fieldset>

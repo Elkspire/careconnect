@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  matchAllergies,
   repeatedMedicines,
   urduDirections,
   type CurrentMedicine,
@@ -15,6 +16,7 @@ import { Alert } from "@/components/ui/alert";
 import { FormField } from "@/components/ui/form-field";
 import { useRouter } from "@/i18n/navigation";
 import type { PrescriptionItem } from "@/lib/api/clinical";
+import { AllergyNote } from "./allergy-note";
 import { RepeatedMedicineNote, RepeatsSeen } from "./repeated-medicine";
 
 const MAX_LINES = 20;
@@ -57,11 +59,13 @@ export type PrescriptionResult =
 
 /**
  * A visit's prescription. As a line is written, its directions appear in
- * Urdu for the patient, and a medicine they're already on is pointed out.
+ * Urdu for the patient, and a medicine they're already on, or may be
+ * allergic to, is pointed out.
  */
 export function PrescriptionEditor({
   initial,
   current,
+  allergies,
   canPrescribe,
   needsCosign,
   reviewedLabel,
@@ -71,6 +75,8 @@ export function PrescriptionEditor({
   initial: PrescriptionItem[];
   /** What the patient is already taking. */
   current: CurrentMedicine[];
+  /** The patient's recorded allergies. */
+  allergies: string[];
   canPrescribe: boolean;
   needsCosign: boolean;
   /** The allergy check the prescriber ticks. */
@@ -93,6 +99,7 @@ export function PrescriptionEditor({
     Array.from({ length: count }, (_, key) => lineFrom(key, initial[key])),
   );
   const repeats = useMemo(() => repeatedMedicines(lines.map((l) => l.drugName), current), [lines, current]);
+  const allergyMatches = useMemo(() => matchAllergies(lines.map((l) => l.drugName), allergies), [lines, allergies]);
 
   const edit = (key: number, change: (line: Line) => Line) => {
     setResult(null);
@@ -164,6 +171,7 @@ export function PrescriptionEditor({
         {canPrescribe && <p className="text-xs text-text-muted">{t("hint")}</p>}
         {lines.map((line, i) => {
           const repeat = repeats.find((r) => r.index === i);
+          const allergy = allergyMatches.find((m) => m.index === i);
           return (
             <div
               key={line.key}
@@ -204,6 +212,7 @@ export function PrescriptionEditor({
                   </button>
                 )}
               </div>
+              {allergy && <AllergyNote match={allergy} />}
               {repeat && <RepeatedMedicineNote repeat={repeat} />}
               {line.drugName.trim() && (
                 <>

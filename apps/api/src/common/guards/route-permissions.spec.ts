@@ -257,6 +257,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${FAMILY}/medications`]: VIEW,
   [`POST ${PATIENT}/medications`]: EDIT,
   [`POST ${FAMILY}/medications`]: EDIT,
+  [`GET ${C}/medications/awaiting-confirmation`]: 'signWithoutCosign',
+  [`POST ${PATIENT}/medications/:medicationId/confirm`]: 'signWithoutCosign',
+  [`POST ${FAMILY}/medications/:medicationId/confirm`]: 'signWithoutCosign',
   [`POST ${PATIENT}/medications/:medicationId/stop`]: EDIT,
   [`POST ${FAMILY}/medications/:medicationId/stop`]: EDIT,
 
@@ -320,6 +323,8 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${FAMILY}/medications`]: 'view medications',
   [`POST ${PATIENT}/medications`]: 'create medication',
   [`POST ${FAMILY}/medications`]: 'create medication',
+  [`POST ${PATIENT}/medications/:medicationId/confirm`]: 'update medication',
+  [`POST ${FAMILY}/medications/:medicationId/confirm`]: 'update medication',
   [`POST ${PATIENT}/medications/:medicationId/stop`]: 'update medication',
   [`POST ${FAMILY}/medications/:medicationId/stop`]: 'update medication',
   [`GET ${VITALS}`]: 'view vitals',

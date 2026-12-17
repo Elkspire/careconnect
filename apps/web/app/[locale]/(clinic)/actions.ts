@@ -49,6 +49,8 @@ import { type AuditNoticeKind, changeResult, orSavedUnrecorded, savedEitherWay, 
 import type { FormResult } from "@/lib/form-result";
 import { getAdvancesDue } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/authedFetch";
+import { resolveClinicStaffBySlug } from "@/lib/api/me";
+import { can } from "@/lib/staff-access";
 import {
   acknowledgeVitalAlert,
   deleteAlertRule,
@@ -68,6 +70,7 @@ import {
   recordVitals,
   saveVitalTargets,
   addMedication,
+  confirmMedication,
   stopMedication,
   resetSecondStep,
   revokeStaff,
@@ -704,12 +707,33 @@ export async function addMedicationAction(
               : "invalid";
     return { status: "error", message: t(`errors.${problem}`) };
   }
+  // Who added it decides: a nurse's or junior doctor's waits for a doctor.
+  const staff = await resolveClinicStaffBySlug(clinicSlug);
   const result = await changeResult(
     addMedication(clinicId, patientId, familyMemberId, parsed.data),
-    t("added"),
+    t(staff && can(staff, "signWithoutCosign") ? "added" : "addedWaiting"),
   );
   revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
   return result;
+}
+
+/** A doctor confirms a medicine a nurse or junior doctor added; the patient sees it from now on. */
+export async function confirmMedicationAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  medicationId: string,
+): Promise<void> {
+  try {
+    await orSavedUnrecorded(confirmMedication(clinicId, patientId, familyMemberId, medicationId));
+  } catch (err) {
+    // Confirmed or removed by someone else meanwhile: the reload shows it.
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
 }
 
 export async function stopMedicationAction(
@@ -989,7 +1013,7 @@ export async function sendVisitSummaryAction(
   } catch (err) {
     if (err instanceof ApiError && (err.status === 409 || err.status === 400)) {
       revalidatePath(path);
-      const known = { note_not_signed: "errors.notSigned", awaiting_cosign: "errors.awaitingCosign", no_phone: "errors.noPhone", no_account: "errors.noAccount" } as const;
+      const known = { note_not_signed: "errors.notSigned", awaiting_cosign: "errors.awaitingCosign", no_email: "errors.noEmail", no_phone: "errors.noPhone", no_account: "errors.noAccount" } as const;
       return { status: "error", message: t(known[err.code as keyof typeof known] ?? "errors.invalid") };
     }
     throw err;

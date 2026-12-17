@@ -1,11 +1,14 @@
 import { Pill } from "lucide-react";
 import { getTranslations } from "next-intl/server";
+import { matchAllergies } from "@careconnect/validation";
 import type { ReactNode } from "react";
 import type { Medication } from "@/lib/api/clinic";
 import type { FormResult } from "@/lib/form-result";
 import { formatClinicDay } from "@/lib/format-time";
 import { adherenceBadge, scheduleText } from "@/lib/medicines";
 import { Badge } from "@/components/ui/badge";
+import { AllergyNote } from "@/components/notes/allergy-note";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Modal } from "@/components/ui/overlay";
 import { FormField } from "@/components/ui/form-field";
@@ -17,13 +20,16 @@ const inputClasses =
 /**
  * The record's Medications tab: what the patient is on, with each one's
  * adherence from their check-ins over the last 30 days, then medicines
- * stopped or finished. Clinical staff add and stop them.
+ * stopped or finished. Clinical staff add and stop them; one added by a
+ * nurse or junior doctor waits here until a doctor confirms it.
  */
 export async function RecordMedications({
   locale,
   medications,
   today,
+  allergies,
   add,
+  confirm,
   stop,
 }: {
   locale: string;
@@ -31,8 +37,12 @@ export async function RecordMedications({
   medications: Medication[];
   /** The clinic-local date: a course that ended before it is past. */
   today: string;
+  /** Recorded for the patient: a medicine waiting is checked against them. */
+  allergies: string[];
   /** "Add medication", for staff who may. */
   add: ReactNode;
+  /** Confirms one that's waiting; undefined for staff who may not. */
+  confirm?: (medicationId: string) => () => Promise<void>;
   /** Stops one; undefined for staff who may not. */
   stop?: (medicationId: string) => (formData: FormData) => Promise<FormResult>;
 }) {
@@ -90,6 +100,12 @@ export async function RecordMedications({
                     <Tr key={m.id}>
                       <Td>
                         <div data-medication={m.drugName}>{name(m)}</div>
+                        {m.awaitingConfirmation &&
+                          matchAllergies([m.drugName], allergies).map((match) => (
+                            <div key={match.index} className="mt-1.5">
+                              <AllergyNote match={match} />
+                            </div>
+                          ))}
                       </Td>
                       <Td>
                         <span className="text-sm">{scheduleText(tm, locale, m)}</span>
@@ -101,32 +117,58 @@ export async function RecordMedications({
                       </Td>
                       <Td>
                         <span className="text-sm">{m.addedByName ?? "—"}</span>
+                        {m.confirmedAt && (
+                          <span className="block text-xs text-text-muted">
+                            {t("confirmedBy", { name: m.confirmedByName ?? "—" })}
+                          </span>
+                        )}
                       </Td>
                       <Td>
-                        <span data-adherence={m.adherence.status} className="inline-flex flex-col items-start gap-0.5">
-                          <Badge tone={badge.tone}>{badge.label}</Badge>
-                          {m.adherence.status === "measured" && (
-                            <span className="text-xs text-text-muted">
-                              {t("doses", { taken: m.adherence.taken, due: m.adherence.due })}
-                            </span>
-                          )}
-                        </span>
+                        {m.awaitingConfirmation ? (
+                          <span data-awaiting-confirmation className="inline-flex flex-col items-start gap-0.5">
+                            <Badge tone="orange">{t("awaiting")}</Badge>
+                            <span className="text-xs text-text-muted">{t("awaitingHint")}</span>
+                          </span>
+                        ) : (
+                          <span data-adherence={m.adherence.status} className="inline-flex flex-col items-start gap-0.5">
+                            <Badge tone={badge.tone}>{badge.label}</Badge>
+                            {m.adherence.status === "measured" && (
+                              <span className="text-xs text-text-muted">
+                                {t("doses", { taken: m.adherence.taken, due: m.adherence.due })}
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </Td>
                       {stop && (
                         <Td>
-                          <Modal
-                            trigger={t("stop")}
-                            triggerVariant="danger"
-                            title={t("stopTitle", { name: m.drugName })}
-                            formAction={stop(m.id)}
-                            submitLabel={t("stopConfirm")}
-                            submitTone="danger"
-                          >
-                            <p className="mb-4 text-sm text-text-muted">{t("stopHint")}</p>
-                            <FormField label={t("stopReason")}>
-                              <input type="text" name="reason" maxLength={200} className={inputClasses} />
-                            </FormField>
-                          </Modal>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {m.awaitingConfirmation && confirm && (
+                              <form action={confirm(m.id)}>
+                                <SubmitButton
+                                  aria-label={t("confirmLabel", { name: m.drugName })}
+                                  className="tap-target inline-flex items-center rounded-md bg-primary-700 px-3 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
+                                >
+                                  {t("confirm")}
+                                </SubmitButton>
+                              </form>
+                            )}
+                            <Modal
+                              trigger={t(m.awaitingConfirmation ? "remove" : "stop")}
+                              triggerVariant="danger"
+                              title={t(m.awaitingConfirmation ? "removeTitle" : "stopTitle", { name: m.drugName })}
+                              formAction={stop(m.id)}
+                              submitLabel={t(m.awaitingConfirmation ? "remove" : "stopConfirm")}
+                              submitTone="danger"
+                            >
+                              <p className="mb-4 text-sm text-text-muted">
+                                {t(m.awaitingConfirmation ? "removeHint" : "stopHint")}
+                              </p>
+                              <FormField label={t("stopReason")}>
+                                <input type="text" name="reason" maxLength={200} className={inputClasses} />
+                              </FormField>
+                            </Modal>
+                          </div>
                         </Td>
                       )}
                     </Tr>
@@ -168,8 +210,8 @@ export async function RecordMedications({
                     <Td>
                       <span className="text-sm">
                         {m.stoppedAt
-                          ? t("stoppedBy", { name: m.stoppedByName ?? "—" })
-                          : t("ended")}
+                          ? t(m.awaitingConfirmation ? "removedBy" : "stoppedBy", { name: m.stoppedByName ?? "—" })
+                          : t(m.awaitingConfirmation ? "neverConfirmed" : "ended")}
                         {m.stopReason && (
                           <span dir="auto" className="block text-xs text-text-muted rtl:text-right">
                             {m.stopReason}
