@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** The clinic dashboard's widgets, in the order a new user sees them. */
-export const DASHBOARD_WIDGET = ["kpis", "alerts", "requests", "queue", "risk"] as const;
+export const DASHBOARD_WIDGET = ["kpis", "alerts", "requests", "queue", "tasks", "risk"] as const;
 export type DashboardWidget = (typeof DASHBOARD_WIDGET)[number];
 
 export interface DashboardWidgetSetting {

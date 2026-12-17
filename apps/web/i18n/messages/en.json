@@ -374,7 +374,8 @@
       "appointments": "Schedule",
       "billing": "Billing",
       "alerts": "Alerts",
-      "cosign": "Co-sign"
+      "cosign": "Co-sign",
+      "tasks": "Tasks"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -619,7 +620,8 @@
         "failedSignIn": "Failed sign-in",
         "sentBack": "Sent back",
         "sentToPatient": "Sent to patient",
-        "acknowledged": "Acknowledged"
+        "acknowledged": "Acknowledged",
+        "taskDone": "Ticked off or reopened"
       },
       "records": {
         "session": "Email and password",
@@ -653,7 +655,10 @@
         "visit_summary": "visit summary",
         "vital_alert": "alert",
         "vital_alerts": "alerts",
-        "alert_rule": "alert rule"
+        "alert_rule": "alert rule",
+        "tasks": "tasks",
+        "task": "task",
+        "task_done": "task"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1548,7 +1553,8 @@
         "alerts": "High-acuity alerts",
         "requests": "Booking requests",
         "queue": "Today's queue",
-        "risk": "Patient risk mix"
+        "risk": "Patient risk mix",
+        "tasks": "My tasks"
       },
       "kpi": {
         "today": "Today's appointments",
@@ -1574,6 +1580,79 @@
       "riskNone": "Not set",
       "riskPatients": "{count, plural, one {patient} other {patients}}",
       "riskEmpty": "No active patients yet"
+    },
+    "tasks": {
+      "heading": "Tasks",
+      "subtitle": "Yours, and those you gave to others at this branch",
+      "mineHeading": "My tasks",
+      "new": "New task",
+      "add": "Add task",
+      "added": "Task added",
+      "edit": "Edit",
+      "editTitle": "Edit task",
+      "save": "Save",
+      "saved": "Task saved",
+      "delete": "Delete",
+      "deleteTitle": "Delete this task?",
+      "deletePrompt": "It goes for whoever has it too. To keep a note that it was done, tick it off instead.",
+      "markDone": "Done: {title}",
+      "openAll": "{count, plural, =0 {All tasks} other {All tasks (# open)}}",
+      "openCount": "{count} open",
+      "progress": "{done} of {total} for today done",
+      "me": "Me",
+      "forMe": "For me",
+      "aboutPatient": "About <b>{name}</b>",
+      "from": "From {name}",
+      "for": "For {name}",
+      "due": "Due {date}",
+      "dueToday": "Due today",
+      "dueTomorrow": "Due tomorrow",
+      "overdueSince": "Overdue, was due {date}",
+      "doneOn": "Done {date} by {name}",
+      "scope": {
+        "mine": "Mine",
+        "given": "Given by me",
+        "all": "Everyone"
+      },
+      "sections": {
+        "overdue": "Overdue ({count})",
+        "today": "Today ({count})",
+        "upcoming": "Upcoming ({count})",
+        "done": "Done in the last 30 days ({count})"
+      },
+      "priority": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "fields": {
+        "title": "What needs doing",
+        "titlePlaceholder": "e.g. Review the HbA1c result",
+        "assignee": "Assign to",
+        "chooseAssignee": "Choose someone",
+        "dueOn": "Due date",
+        "priority": "Priority",
+        "patient": "Patient (optional)",
+        "details": "Details (optional)"
+      },
+      "issues": {
+        "left": "They're no longer on this team. Give it to someone else.",
+        "cannot_see_patient": "This junior doctor isn't assigned the patient any more, so they can't see it."
+      },
+      "empty": {
+        "mine": "You have no tasks",
+        "given": "You haven't given anyone a task",
+        "all": "Nobody has a task",
+        "patient": "No tasks for this patient"
+      },
+      "emptyHint": "Add one for yourself or a colleague.",
+      "errors": {
+        "incomplete": "Say what needs doing, who does it and by when.",
+        "gone": "This task or patient isn't available any more. Close this and reload the page.",
+        "assignee_gone": "That person no longer works at this branch. Choose someone else.",
+        "assignee_not_assigned": "That junior doctor isn't assigned this patient. Assign the patient on the Staff page first, or choose someone else.",
+        "due_in_past": "Choose today or a later day."
+      }
     }
   },
   "notifications": {
@@ -1844,7 +1923,8 @@
       "clinic": "Clinic",
       "billing": "Billing",
       "claims": "Claims",
-      "dayClose": "Day close"
+      "dayClose": "Day close",
+      "tasks": "Tasks"
     }
   },
   "partner": {

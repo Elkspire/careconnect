@@ -374,7 +374,8 @@
       "appointments": "Schedule",
       "billing": "Billing",
       "alerts": "Alerts",
-      "cosign": "Tauseeq"
+      "cosign": "Tauseeq",
+      "tasks": "Kaam"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -619,7 +620,8 @@
         "patientUnassigned": "Tafweez khatam",
         "sentBack": "Wapas bheja",
         "sentToPatient": "Mareez ko bheja",
-        "acknowledged": "Tasleem kiya"
+        "acknowledged": "Tasleem kiya",
+        "taskDone": "Mukammal ya dobara khola"
       },
       "records": {
         "session": "Email aur password",
@@ -653,7 +655,10 @@
         "visit_summary": "muaine ka khulasa",
         "vital_alert": "alert",
         "vital_alerts": "alerts",
-        "alert_rule": "alert ka usool"
+        "alert_rule": "alert ka usool",
+        "tasks": "kaam",
+        "task": "kaam",
+        "task_done": "kaam"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1548,7 +1553,8 @@
         "alerts": "Zyada shiddat ke alert",
         "requests": "Booking ki darkhwastein",
         "queue": "Aaj ki qataar",
-        "risk": "Mareezon mein khatre ka tanasub"
+        "risk": "Mareezon mein khatre ka tanasub",
+        "tasks": "Mere kaam"
       },
       "kpi": {
         "today": "Aaj ki appointments",
@@ -1574,6 +1580,79 @@
       "riskNone": "Tay nahin",
       "riskPatients": "mareez",
       "riskEmpty": "Abhi koi faal mareez nahin"
+    },
+    "tasks": {
+      "heading": "Kaam",
+      "subtitle": "Aap ke kaam, aur woh jo aap ne is branch mein doosron ko diye",
+      "mineHeading": "Mere kaam",
+      "new": "Naya kaam",
+      "add": "Kaam shamil karein",
+      "added": "Kaam shamil ho gaya",
+      "edit": "Tabdeel karein",
+      "editTitle": "Kaam tabdeel karein",
+      "save": "Mehfooz karein",
+      "saved": "Kaam mehfooz ho gaya",
+      "delete": "Hazf karein",
+      "deleteTitle": "Yeh kaam hazf karein?",
+      "deletePrompt": "Jis ke zimme hai us ki fehrist se bhi hat jaye ga. Agar kaam ho chuka hai to hazf karne ke bajaye us par nishan lagayein.",
+      "markDone": "Ho gaya: {title}",
+      "openAll": "{count, plural, =0 {Tamam kaam} other {Tamam kaam (# baqi)}}",
+      "openCount": "{count} baqi",
+      "progress": "Aaj tak ke {total} mein se {done} mukammal",
+      "me": "Main khud",
+      "forMe": "Mere liye",
+      "aboutPatient": "Mareez: <b>{name}</b>",
+      "from": "{name} ki taraf se",
+      "for": "{name} ke liye",
+      "due": "Aakhri tareekh {date}",
+      "dueToday": "Aaj karna hai",
+      "dueTomorrow": "Kal karna hai",
+      "overdueSince": "Takheer, aakhri tareekh {date} thi",
+      "doneOn": "{date} ko {name} ne mukammal kiya",
+      "scope": {
+        "mine": "Mere",
+        "given": "Mere diye hue",
+        "all": "Sab ke"
+      },
+      "sections": {
+        "overdue": "Takheer ({count})",
+        "today": "Aaj ({count})",
+        "upcoming": "Aainda ({count})",
+        "done": "Pichhle 30 din mein mukammal ({count})"
+      },
+      "priority": {
+        "high": "Zyada ahem",
+        "medium": "Darmiyana",
+        "low": "Kam ahem"
+      },
+      "fields": {
+        "title": "Kya karna hai",
+        "titlePlaceholder": "Maslan HbA1c ka nateeja dekhein",
+        "assignee": "Kis ke zimme",
+        "chooseAssignee": "Kisi ko muntakhab karein",
+        "dueOn": "Aakhri tareekh",
+        "priority": "Ahmiyat",
+        "patient": "Mareez (ikhtiyari)",
+        "details": "Tafseel (ikhtiyari)"
+      },
+      "issues": {
+        "left": "Yeh ab is team mein nahi hain. Kaam kisi aur ko dein.",
+        "cannot_see_patient": "Yeh mareez ab is junior doctor ke zimme nahi, is liye unhein yeh kaam nazar nahi aata."
+      },
+      "empty": {
+        "mine": "Aap ke zimme koi kaam nahi",
+        "given": "Aap ne kisi ko kaam nahi diya",
+        "all": "Kisi ke zimme koi kaam nahi",
+        "patient": "Is mareez ke liye koi kaam nahi"
+      },
+      "emptyHint": "Apne liye ya kisi saathi ke liye kaam shamil karein.",
+      "errors": {
+        "incomplete": "Likhein ke kya karna hai, kis ne karna hai aur kab tak.",
+        "gone": "Yeh kaam ya mareez ab dastyab nahi. Isay band karein aur page dobara load karein.",
+        "assignee_gone": "Yeh shakhs ab is branch mein kaam nahi karta. Kisi aur ko muntakhab karein.",
+        "assignee_not_assigned": "Yeh mareez is junior doctor ke zimme nahi. Pehle Staff page par mareez un ke zimme karein, ya kisi aur ko muntakhab karein.",
+        "due_in_past": "Aaj ya us ke baad ka din muntakhab karein."
+      }
     }
   },
   "notifications": {
@@ -1844,7 +1923,8 @@
       "clinic": "Clinic",
       "billing": "Billing",
       "claims": "Daawe",
-      "dayClose": "Day close"
+      "dayClose": "Day close",
+      "tasks": "Kaam"
     }
   },
   "partner": {

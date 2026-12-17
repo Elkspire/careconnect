@@ -36,6 +36,7 @@ export async function RecordOverview({
   ranges,
   timelineHref,
   family,
+  tasks,
   editSummary,
 }: {
   locale: string;
@@ -47,6 +48,8 @@ export async function RecordOverview({
   ranges: Ranges;
   timelineHref: string;
   family: Array<{ name: string; note: string; href: string }>;
+  /** The tasks card, for staff who can see clinical records. */
+  tasks: ReactNode;
   /** The "Edit medical summary" link, for staff who may. */
   editSummary: ReactNode;
 }) {
@@ -151,6 +154,7 @@ export async function RecordOverview({
       )}
 
       <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-3">
+        {tasks}
         {section(
           t("recentHeading"),
           recent.length === 0 ? (

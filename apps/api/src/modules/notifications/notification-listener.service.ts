@@ -13,6 +13,7 @@ import {
   patients,
   practitioners,
 } from '../../common/database/schema';
+import { staffNameAt } from '../../common/database/staff-name';
 import {
   AppointmentBookedEvent,
   AppointmentCancelledEvent,
@@ -39,9 +40,11 @@ import {
   type NoShowMessage,
   PatientCheckedInEvent,
   EVENT_PRESCRIPTION_RETURNED,
+  EVENT_TASK_ASSIGNED,
   PrescriptionAwaitingCosignEvent,
   PrescriptionReturnedEvent,
   StaffInvitedEvent,
+  TaskAssignedEvent,
   WaitlistOfferedEvent,
 } from './events';
 import { NotificationDispatcher } from './notification-dispatcher.service';
@@ -501,6 +504,50 @@ export class NotificationListenerService {
       payload: { ...visit },
       locale: toNotificationLocale(prescriber?.languages?.[0]),
       relatedAppointmentId: event.appointmentId,
+      clinicId: event.clinicId,
+    });
+  }
+
+  /**
+   * A colleague gave them a task. The message leaves out what it says and who
+   * it's about, as it can reach a locked phone's screen: they read it in the app.
+   */
+  @OnEvent(EVENT_TASK_ASSIGNED)
+  async onTaskAssigned(event: TaskAssignedEvent): Promise<void> {
+    const [given] = await this.db
+      .select({
+        clinicName: clinics.name,
+        assignedByName: staffNameAt(event.clinicId, clinicStaff.userId),
+      })
+      .from(clinicStaff)
+      .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
+      .where(
+        and(
+          eq(clinicStaff.clinicId, event.clinicId),
+          eq(clinicStaff.userId, event.assignedBy),
+        ),
+      )
+      .limit(1);
+    if (!given) return;
+    const [assignee] = await this.db
+      .select({ languages: practitioners.languages })
+      .from(practitioners)
+      .where(eq(practitioners.id, event.assignedTo))
+      .limit(1);
+    await this.dispatcher.dispatch({
+      eventType: EVENT_TASK_ASSIGNED,
+      templateKey: 'task_assigned',
+      recipient: { userId: event.assignedTo },
+      payload: {
+        clinicName: given.clinicName,
+        assignedByName: given.assignedByName ?? given.clinicName,
+        priority: event.priority,
+        dueOn: new Date(event.dueOn).toLocaleDateString('en-GB', {
+          timeZone: 'UTC',
+          dateStyle: 'medium',
+        }),
+      },
+      locale: toNotificationLocale(assignee?.languages?.[0]),
       clinicId: event.clinicId,
     });
   }

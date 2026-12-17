@@ -1,3 +1,4 @@
+import type { TaskPriority } from '@careconnect/validation';
 /**
  * Domain events the booking/clinic modules emit via EventEmitter2.
  * NotificationsModule listens for these and fans them out through the
@@ -152,5 +153,19 @@ export class PrescriptionReturnedEvent {
     public readonly clinicId: string,
     public readonly appointmentId: string,
     public readonly prescribedBy: string,
+  ) {}
+}
+
+export const EVENT_TASK_ASSIGNED = 'task.assigned';
+
+/** Someone was given a task by a colleague. Not fired for a task someone gives themself. */
+export class TaskAssignedEvent {
+  constructor(
+    public readonly clinicId: string,
+    public readonly assignedTo: string,
+    public readonly assignedBy: string,
+    public readonly priority: TaskPriority,
+    /** YYYY-MM-DD, in Pakistan. */
+    public readonly dueOn: string,
   ) {}
 }

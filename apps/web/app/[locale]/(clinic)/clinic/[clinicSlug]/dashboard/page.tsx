@@ -9,6 +9,7 @@ import { RiskMix } from "@/components/dashboard/risk-mix";
 import { WidgetPicker } from "@/components/dashboard/widget-picker";
 import { LiveQueue } from "@/components/live-queue";
 import { RequestsCard } from "@/components/schedule/requests-card";
+import { TasksWidget } from "@/components/tasks/tasks-widget";
 import { Alert } from "@/components/ui/alert";
 import { EmptyState } from "@/components/ui/empty-state";
 import { KpiCard, KpiGrid } from "@/components/ui/kpi-card";
@@ -27,6 +28,7 @@ import {
   type TodayAppointment,
 } from "@/lib/api/clinic";
 import { getMe } from "@/lib/api/me";
+import { listTaskAssignees, listTasks } from "@/lib/api/tasks";
 import { formatFee } from "@/lib/format-fee";
 import { can } from "@/lib/staff-access";
 import { averageWaitMinutes, isWaiting } from "@/lib/waiting-now";
@@ -89,18 +91,21 @@ export default async function ClinicDashboardPage(props: PageProps<"/[locale]/cl
     alerts: can(staffCtx, "editRecords"),
     requests: can(staffCtx, "acceptAppointmentRequests"),
     queue: canSchedule,
+    tasks: true,
     risk: true,
   };
   const { widgets, patients, collected } = await getDashboard(clinicId);
   const shown = widgets.filter((w) => w.visible && allowed[w.widget]).map((w) => w.widget);
   const shows = (widget: DashboardWidget) => shown.includes(widget);
 
-  const [today, alerts, requests, workingHours] = await Promise.all([
+  const [today, alerts, requests, workingHours, tasks, assignees] = await Promise.all([
     canSchedule && (shows("queue") || shows("kpis")) ? listToday(clinicId) : null,
     // Null: the API couldn't record the look, so it refused it.
     shows("alerts") ? unlessRefused(listVitalAlerts(clinicId)) : null,
     shows("requests") ? listAppointmentRequests(clinicId) : null,
     staffCtx.role === "owner" ? getPractitionerConfig(clinicId) : undefined,
+    shows("tasks") ? unlessRefused(listTasks(clinicId, "mine")) : null,
+    shows("tasks") ? listTaskAssignees(clinicId) : [],
   ]);
 
   const number = (n: number) => n.toLocaleString(intlLocale(locale));
@@ -177,6 +182,15 @@ export default async function ClinicDashboardPage(props: PageProps<"/[locale]/cl
       />
     ),
     queue: () => <QueueWidget appointments={today ?? []} clinicSlug={clinicSlug} />,
+    tasks: () =>
+      tasks ? (
+        <TasksWidget
+          tasks={tasks}
+          context={{ locale, clinicSlug, clinicId, me: me.id, assignees, patients: true }}
+        />
+      ) : (
+        <AuditNotice kind="refused" />
+      ),
     risk: () => patients && <RiskMix patients={patients} clinicSlug={clinicSlug} locale={locale} />,
   };
   const full = fullWidth(shown);

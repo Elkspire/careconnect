@@ -1,4 +1,4 @@
-import { CalendarDays, LayoutGrid, LockKeyhole, Receipt, ShieldCheck, Stethoscope, Users } from "lucide-react";
+import { CalendarDays, LayoutGrid, ListTodo, LockKeyhole, Receipt, ShieldCheck, Stethoscope, Users } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
@@ -75,6 +75,9 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
               { href: `${base}/claims`, label: t("nav.claims"), icon: <ShieldCheck aria-hidden className={icon} /> },
               { href: `${base}/day-close`, label: t("nav.dayClose"), icon: <LockKeyhole aria-hidden className={icon} /> },
             ]
+          : []),
+        ...(runsQueue || can(staffCtx, "billingPayments") || can(staffCtx, "viewRecords")
+          ? [{ href: `/clinic/${clinicSlug}/tasks`, label: t("nav.tasks"), icon: <ListTodo aria-hidden className={icon} /> }]
           : []),
         {
           href: `/clinic/${clinicSlug}/today`,

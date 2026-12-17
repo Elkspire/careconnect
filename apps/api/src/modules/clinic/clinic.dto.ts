@@ -9,6 +9,10 @@ import {
   moveVisitStageSchema,
   notifyDelaySchema,
   setDoctorStatusSchema,
+  createTaskSchema,
+  listTasksSchema,
+  taskDoneSchema,
+  updateTaskSchema,
   acknowledgeAlertSchema,
   alertDefaultsSchema,
   saveAlertRuleSchema,
@@ -77,3 +81,7 @@ export class SaveAlertRuleDto extends createZodDto(saveAlertRuleSchema) {}
 export class AlertDefaultsDto extends createZodDto(alertDefaultsSchema) {}
 export class AcknowledgeAlertDto extends createZodDto(acknowledgeAlertSchema) {}
 export class SaveDashboardDto extends createZodDto(saveDashboardSchema) {}
+export class ListTasksDto extends createZodDto(listTasksSchema) {}
+export class CreateTaskDto extends createZodDto(createTaskSchema) {}
+export class UpdateTaskDto extends createZodDto(updateTaskSchema) {}
+export class TaskDoneDto extends createZodDto(taskDoneSchema) {}

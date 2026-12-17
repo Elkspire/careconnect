@@ -752,3 +752,22 @@ from (values
   ('missed_doses', null, null, null, null, null, 3)
 ) as v(kind, measure, direction, checks, adults_only, threshold, days)
 where not exists (select 1 from public.alert_rules where organisation_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+
+-- Tasks at Gulberg, between the demo staff, around today.
+delete from public.tasks where id::text like 'adadadad-0000-0000-0000-%';
+insert into public.tasks (id, branch_id, title, details, priority, due_on, assigned_to, patient_id, created_by, done_at, done_by)
+select v.id::uuid, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', v.title, v.details, v.priority,
+  (now() at time zone 'Asia/Karachi')::date + v.due, v.assigned_to::uuid, v.patient_id::uuid, v.created_by::uuid,
+  case when v.done then now() end, case when v.done then v.assigned_to::uuid end
+from (values
+  ('adadadad-0000-0000-0000-000000000001', 'Review Zubaida Khan''s home blood pressure', 'Readings since her last visit. Change the amlodipine if it is still over target.', 'high', 0,
+   '11111111-1111-1111-1111-111111111111', 'dddddddd-0000-0000-0000-000000000003', '88888888-8888-8888-8888-888888888888', false),
+  ('adadadad-0000-0000-0000-000000000002', 'Approve next month''s rota', null, 'medium', -1,
+   '11111111-1111-1111-1111-111111111111', null, '11111111-1111-1111-1111-111111111111', false),
+  ('adadadad-0000-0000-0000-000000000003', 'Check the new price list', null, 'low', 0,
+   '11111111-1111-1111-1111-111111111111', null, '33333333-3333-3333-3333-333333333333', true),
+  ('adadadad-0000-0000-0000-000000000004', 'Call Bilal Ahmed about his patch test', 'Ask whether the redness has gone.', 'medium', 1,
+   '88888888-8888-8888-8888-888888888888', '22222222-2222-2222-2222-222222222222', '77777777-7777-7777-7777-777777777777', false),
+  ('adadadad-0000-0000-0000-000000000005', 'Chase last month''s unpaid claims', null, 'high', 2,
+   '99999999-9999-9999-9999-999999999999', null, '11111111-1111-1111-1111-111111111111', false)
+) as v(id, title, details, priority, due, assigned_to, patient_id, created_by, done);

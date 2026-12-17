@@ -16,6 +16,8 @@ import { PatientMergeService } from './patient-merge.service';
 import { QuietHoursService } from './quiet-hours.service';
 import { ScheduleBlocksService } from './schedule-blocks.service';
 import { DoctorStatusService } from './doctor-status.service';
+import { TasksController } from './tasks.controller';
+import { TasksService } from './tasks.service';
 import { WaitingRoomController } from './waiting-room.controller';
 import { WaitingRoomService } from './waiting-room.service';
 
@@ -35,6 +37,7 @@ import { BillingModule } from '../billing/billing.module';
     AlertRulesController,
     ClinicController,
     DashboardController,
+    TasksController,
     WaitingRoomController,
   ],
   providers: [
@@ -46,6 +49,7 @@ import { BillingModule } from '../billing/billing.module';
     QuietHoursService,
     ScheduleBlocksService,
     DoctorStatusService,
+    TasksService,
     WaitingRoomService,
   ],
   exports: [SecuritySettingsService],

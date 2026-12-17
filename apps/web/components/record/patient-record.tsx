@@ -10,7 +10,8 @@ import {
   type ClinicPatientDetail,
 } from "@/lib/api/clinic";
 import { unlessRefused, type AuditNoticeKind } from "@/lib/api/audit";
-import type { resolveClinicStaffBySlug } from "@/lib/api/me";
+import { getMe, type resolveClinicStaffBySlug } from "@/lib/api/me";
+import { listPatientTasks, listTaskAssignees } from "@/lib/api/tasks";
 import { clinicTodayIso, formatClinicDay } from "@/lib/format-time";
 import { ageInYears } from "@/lib/patient-display";
 import { rangesFor } from "@/lib/readings";
@@ -33,6 +34,7 @@ import { RecordHeader, type RecordPerson } from "./record-header";
 import { RecordMedications } from "./record-medications";
 import { RecordOverview } from "./record-overview";
 import { RecordPain } from "./record-pain";
+import { RecordTasks } from "./record-tasks";
 import { RecordTimeline } from "./record-timeline";
 import { RecordVitals } from "./record-vitals";
 import { timelineItems } from "./timeline-items";
@@ -97,6 +99,14 @@ export async function PatientRecord({
   const medications =
     clinical && tab === "medications"
       ? await unlessRefused(listMedications(clinicId, patientId, familyMemberId))
+      : null;
+  const tasks =
+    clinical && tab === "overview"
+      ? await Promise.all([
+          unlessRefused(listPatientTasks(clinicId, patientId, familyMemberId)),
+          listTaskAssignees(clinicId),
+          getMe(),
+        ])
       : null;
   // The API couldn't record the access, so it showed us nothing.
   const refused = canViewClinical && !clinical;
@@ -288,6 +298,15 @@ export async function PatientRecord({
             ranges={ranges}
             timelineHref={`${path}?tab=timeline`}
             family={family}
+            tasks={
+              tasks && (
+                <RecordTasks
+                  tasks={tasks[0]}
+                  context={{ locale, clinicSlug, clinicId, me: tasks[2].id, assignees: tasks[1], patients: true }}
+                  about={{ patientId, familyMemberId: familyMemberId ?? null, fullName: person.fullName }}
+                />
+              )
+            }
             editSummary={
               clinical &&
               canEditClinical && (

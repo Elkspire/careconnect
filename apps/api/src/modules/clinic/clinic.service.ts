@@ -511,7 +511,7 @@ export class ClinicService {
     };
   }
 
-  private async assertClinicHasTreated(
+  async assertClinicHasTreated(
     clinicId: string,
     callerId: string,
     patientId: string,
