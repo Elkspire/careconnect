@@ -70,6 +70,10 @@ const ALSO_KNOWN_AS: Record<string, string> = {
   R42: 'vertigo',
   R072: 'chest pain',
   R079: 'chest pain',
+  M255: 'joint pain knee pain shoulder pain hip pain ankle pain',
+  Z000: 'routine checkup check up physical',
+  Z349: 'pregnant antenatal checkup',
+  U071: 'covid corona coronavirus',
 };
 
 const IGNORED = new Set(['of', 'the', 'and', 'with', 'in', 'to', 'a', 'due']);
@@ -89,18 +93,23 @@ interface Entry extends DiagnosisCode {
   common: boolean;
 }
 
-const ENTRIES: Entry[] = ICD10_CODES.split('\n').map((line) => {
-  const space = line.indexOf(' ');
-  const code = line.slice(0, space);
-  const title = line.slice(space + 1);
-  return {
-    code,
-    title,
-    words: wordsOf(title),
-    aliases: wordsOf(COMMON_DIAGNOSES[code] ?? ALSO_KNOWN_AS[code] ?? ''),
-    common: code in COMMON_DIAGNOSES,
-  };
-});
+/** The list leaves out U codes; this one is needed. */
+const EXTRA_CODES = 'U071 COVID-19';
+
+const ENTRIES: Entry[] = `${ICD10_CODES}\n${EXTRA_CODES}`
+  .split('\n')
+  .map((line) => {
+    const space = line.indexOf(' ');
+    const code = line.slice(0, space);
+    const title = line.slice(space + 1);
+    return {
+      code,
+      title,
+      words: wordsOf(title),
+      aliases: wordsOf(COMMON_DIAGNOSES[code] ?? ALSO_KNOWN_AS[code] ?? ''),
+      common: code in COMMON_DIAGNOSES,
+    };
+  });
 const BY_CODE = new Map(ENTRIES.map((e) => [e.code, e]));
 const found = ({ code, title }: Entry): DiagnosisCode => ({ code, title });
 
@@ -140,6 +149,7 @@ export function searchIcd10(query: string, limit = 20): DiagnosisCode[] {
           ? 4
           : 0) +
         (wanted.every((w) => entry.words.includes(w)) ? 2 : 0) +
+        (wanted.every((w) => entry.aliases.includes(w)) ? 2 : 0) +
         (wanted.every((w) => starts(entry.aliases, w)) ? 4 : 0) -
         entry.words.length / 10;
       return [{ entry, score }];

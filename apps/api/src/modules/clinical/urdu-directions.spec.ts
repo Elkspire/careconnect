@@ -47,6 +47,10 @@ describe('urduDirections', () => {
       'صبح 10 ملی لیٹر، رات کو 10 ملی لیٹر',
     ],
     [{ dosage: '250 mg/5 ml', frequency: '1+0+0' }, 'صبح ایک خوراک'],
+    // IU is an amount, not a strength: it must never be dropped.
+    [{ dosage: '10 IU', frequency: 'BD' }, 'دن میں دو بار 10 یونٹ'],
+    [{ dosage: '10 IU', frequency: '1+0+1' }, 'صبح 10 یونٹ، رات کو 10 یونٹ'],
+    [{ dosage: '1 tablet', frequency: 't.i.d.' }, 'دن میں تین بار ایک گولی'],
     // How often.
     [{ dosage: '1 tablet', frequency: 'OD' }, 'دن میں ایک بار ایک گولی'],
     [{ dosage: '5 ml', frequency: 'TDS' }, 'دن میں تین بار 5 ملی لیٹر'],

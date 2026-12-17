@@ -88,12 +88,14 @@ function amount(n: number, form: Form): string | null {
 }
 
 /** A strength says which medicine it is, not how many to take. "20 units" does, so it stays. */
-const STRENGTH = /\b\d+(\.\d+)?\s*(mg|mcg|µg|g|gm|iu|%)(\s*\/\s*(\d+(\.\d+)?\s*)?(ml|puff|dose))?(?![a-z])/g;
+const STRENGTH = /\b(\d+\s*\/\s*)?\d+(\.\d+)?\s*(mg|mcg|µg|g|gm|%)(\s*\/\s*(\d+(\.\d+)?\s*)?(ml|puff|dose))?(?![a-z])/g;
 
 /** How many, of what. Either can be missing; null if it says something else. */
 function readDose(dosage: string): { count: number | null; form: Form | null } | null {
   const left = dosage.replace(STRENGTH, " ").replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
   if (!left) return { count: null, form: null };
+  // "1" on its own. Not "500", which is a strength without its unit.
+  if (/^(0\.5|1|1\.5|2|3|4)$/.test(left)) return { count: Number(left), form: null };
   const m = /^(?:(\d+(?:\.\d+)?|half|one|two|three|four)(?: an?)? ?)?([a-z]+)$/.exec(left);
   const form = m && FORMS.find((f) => f.match.test(m[2]!));
   if (!form) return null;
@@ -111,10 +113,10 @@ function formInName(drugName: string): Form | null {
 
 const PER_DAY: Array<[RegExp, string]> = [
   [/^(od|qd|o\.d|daily|once daily|once a day|once per day|one time a day|1 time a day|every day)$/, "دن میں ایک بار"],
-  [/^(bd|bid|b\.d|twice daily|twice a day|two times a day|2 times a day|2 times daily)$/, "دن میں دو بار"],
-  [/^(tds|tid|t\.d\.s|thrice daily|thrice a day|three times a day|three times daily|3 times a day|3 times daily)$/, "دن میں تین بار"],
+  [/^(bd|bid|b\.d|b\.i\.d|twice daily|twice a day|two times a day|2 times a day|2 times daily)$/, "دن میں دو بار"],
+  [/^(tds|tid|t\.d\.s|t\.i\.d|thrice daily|thrice a day|three times a day|three times daily|3 times a day|3 times daily)$/, "دن میں تین بار"],
   [/^(qid|qds|four times a day|four times daily|4 times a day|4 times daily)$/, "دن میں چار بار"],
-  [/^(hs|h\.s|at bedtime|bedtime|before bed)$/, "روزانہ سوتے وقت"],
+  [/^(hs|h\.s|od hs|at bedtime|bedtime|before bed)$/, "روزانہ سوتے وقت"],
   [/^(at night|every night|nightly|night|once at night)$/, "رات کو"],
   [/^(in the morning|every morning|morning|once in the morning)$/, "صبح"],
   [/^(in the evening|every evening|evening)$/, "شام کو"],
@@ -165,7 +167,7 @@ function readSchedule(d: Directions): { text: string } | { unread: DirectionsPar
 
   let each = "";
   if (dose.count !== null) {
-    const said = amount(dose.count, dose.form!);
+    const said = amount(dose.count, dose.form ?? formInName(clean(d.drugName)) ?? DOSE);
     if (!said) return { unread: "dosage" };
     each = ` ${said}`;
   }

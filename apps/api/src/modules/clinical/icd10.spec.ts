@@ -33,6 +33,8 @@ describe('ICD-10 search', () => {
     ['asthma', 'J459'],
     ['ckd', 'N189'],
     ['loose motions', 'A09'],
+    ['covid', 'U071'],
+    ['knee pain', 'M255'],
     // British spellings of an American list.
     ['iron deficiency anaemia', 'D509'],
     ['haemorrhoids', 'K649'],

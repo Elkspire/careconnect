@@ -87,4 +87,11 @@ describe('repeatedMedicines', () => {
       ),
     ).toEqual([]);
   });
+
+  it('knows Caflam is diclofenac, and tells B vitamins apart', () => {
+    expect(repeatedMedicines(['Caflam'], [on('Voltral')])).toMatchObject([
+      { match: 'same', ingredients: ['diclofenac'] },
+    ]);
+    expect(repeatedMedicines(['Vitamin B12'], [on('Vitamin B6')])).toEqual([]);
+  });
 });
