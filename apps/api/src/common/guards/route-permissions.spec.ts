@@ -173,6 +173,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/patient-assignments`]: 'manageTeam',
   [`DELETE ${C}/patient-assignments/:assignmentId`]: 'manageTeam',
 
+  [`GET ${C}/dashboard`]: PATIENT_LOOKUP,
+  [`PUT ${C}/dashboard/widgets`]: PATIENT_LOOKUP,
   [`GET ${C}/today`]: SCHEDULE,
   [`GET ${C}/waitlist`]: SCHEDULE,
   [`POST ${C}/check-in`]: SCHEDULE,

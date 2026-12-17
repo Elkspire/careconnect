@@ -33,6 +33,7 @@ import {
 import { sql } from 'drizzle-orm';
 import type {
   AlertRuleHit,
+  DashboardWidgetSetting,
   DiagnosisCode,
   PainPoint,
   SummaryChannel,
@@ -652,6 +653,17 @@ export const organisationSettings = pgTable('organisation_settings', {
   updatedBy: uuid('updated_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/** Which dashboard widgets each staff member sees, in their order (0064). Their own, at every branch. */
+export const staffDashboards = pgTable('staff_dashboards', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  widgets: jsonb('widgets').$type<DashboardWidgetSetting[]>().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true })
     .notNull()
     .defaultNow(),

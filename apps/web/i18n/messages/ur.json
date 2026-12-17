@@ -358,6 +358,7 @@
     "noDocumentsYet": "ابھی تک کوئی دستاویز اپ لوڈ نہیں ہوئی۔",
     "removeDocument": "ہٹائیں",
     "nav": {
+      "dashboard": "ڈیش بورڈ",
       "today": "آج",
       "patients": "مریض",
       "schedule": "اوقاتِ کار",
@@ -1518,6 +1519,61 @@
       "invalidThreshold": "حد {min} اور {max} کے درمیان ہونی چاہیے۔",
       "tooMany": "ایک پریکٹس کے اصولوں کی زیادہ سے زیادہ تعداد پوری ہو گئی۔ پہلے ایک حذف کریں۔",
       "gone": "کسی نے یہ اصول حذف کر دیا ہے۔"
+    },
+    "dashboard": {
+      "heading": "ڈیش بورڈ",
+      "greeting": {
+        "morning": "صبح بخیر، {name}",
+        "afternoon": "السلام علیکم، {name}",
+        "evening": "شام بخیر، {name}"
+      },
+      "summary": {
+        "appointments": "آج {count} اپائنٹمنٹس",
+        "requests": "{count, plural, =0 {کوئی درخواست منتظر نہیں} one {# درخواست کا جواب باقی} other {# درخواستوں کا جواب باقی}}",
+        "alerts": "{count, plural, =0 {کوئی کھلا الرٹ نہیں} other {# کھلے الرٹ}}"
+      },
+      "customize": "ویجٹس بدلیں",
+      "customizeTitle": "اپنا ڈیش بورڈ ترتیب دیں",
+      "customizePrompt": "چنیں کہ کیا نظر آئے اور کس ترتیب سے۔ صرف آپ کا اپنا ڈیش بورڈ بدلتا ہے، ہر اس برانچ میں جہاں آپ کام کرتے ہیں۔",
+      "save": "محفوظ کریں",
+      "saved": "ڈیش بورڈ محفوظ ہو گیا",
+      "moveUp": "{name} اوپر کریں",
+      "moveDown": "{name} نیچے کریں",
+      "movedTo": "{name} اب نمبر {position} پر ہے",
+      "openSchedule": "شیڈول کھولیں",
+      "empty": "آپ کا ڈیش بورڈ خالی ہے",
+      "emptyHint": "آپ نے سب ویجٹس چھپا دیے ہیں۔ واپس لانے کے لیے ”ویجٹس بدلیں“ دبائیں۔",
+      "widgets": {
+        "kpis": "اہم اعداد",
+        "alerts": "زیادہ شدت کے الرٹ",
+        "requests": "بکنگ کی درخواستیں",
+        "queue": "آج کی قطار",
+        "risk": "مریضوں میں خطرے کا تناسب"
+      },
+      "kpi": {
+        "today": "آج کی اپائنٹمنٹس",
+        "waiting": "ابھی منتظر",
+        "averageWait": "اس مرحلے پر اوسطاً {minutes} منٹ",
+        "nobodyWaiting": "کوئی منتظر نہیں",
+        "patients": "فعال مریض",
+        "newThisMonth": "اس مہینے {count} نئے",
+        "collected": "آج کی وصولی",
+        "month": "اس مہینے {amount}",
+        "afterRefunds": "واپس کی گئی رقم نکال کر"
+      },
+      "openToday": "”آج“ کھولیں",
+      "filterLabel": "دکھائیں",
+      "filters": {
+        "all": "سب",
+        "waiting": "منتظر",
+        "upcoming": "آنے والے",
+        "video": "ویڈیو"
+      },
+      "noneMatch": "ابھی کوئی نہیں",
+      "riskPrompt": "فعال مریض، کلینک کی طے کردہ شدت کے لحاظ سے",
+      "riskNone": "طے نہیں",
+      "riskPatients": "مریض",
+      "riskEmpty": "ابھی کوئی فعال مریض نہیں"
     }
   },
   "notifications": {

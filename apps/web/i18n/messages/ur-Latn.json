@@ -358,6 +358,7 @@
     "noDocumentsYet": "Abhi tak koi document upload nahin hua.",
     "removeDocument": "Hata dein",
     "nav": {
+      "dashboard": "Dashboard",
       "today": "Aaj",
       "patients": "Mareez",
       "schedule": "Kaam ke auqaat",
@@ -1518,6 +1519,61 @@
       "invalidThreshold": "Hadd {min} aur {max} ke darmiyan honi chahiye.",
       "tooMany": "Ek practice ke usoolon ki zyada se zyada tadaad poori ho gayi. Pehle ek hazf karein.",
       "gone": "Kisi ne yeh usool hazf kar diya hai."
+    },
+    "dashboard": {
+      "heading": "Dashboard",
+      "greeting": {
+        "morning": "Subah bakhair, {name}",
+        "afternoon": "Assalam-o-alaikum, {name}",
+        "evening": "Shaam bakhair, {name}"
+      },
+      "summary": {
+        "appointments": "Aaj {count} appointments",
+        "requests": "{count, plural, =0 {koi darkhwast muntazir nahin} one {# darkhwast ka jawab baqi} other {# darkhwaston ka jawab baqi}}",
+        "alerts": "{count, plural, =0 {koi khula alert nahin} other {# khule alert}}"
+      },
+      "customize": "Widgets badlein",
+      "customizeTitle": "Apna dashboard tarteeb dein",
+      "customizePrompt": "Chunein ke kya nazar aaye aur kis tarteeb se. Sirf aap ka apna dashboard badalta hai, har us branch mein jahan aap kaam karte hain.",
+      "save": "Mehfooz karein",
+      "saved": "Dashboard mehfooz ho gaya",
+      "moveUp": "{name} oopar karein",
+      "moveDown": "{name} neeche karein",
+      "movedTo": "{name} ab number {position} par hai",
+      "openSchedule": "Schedule kholein",
+      "empty": "Aap ka dashboard khali hai",
+      "emptyHint": "Aap ne sab widgets chhupa diye hain. Wapas laane ke liye \"Widgets badlein\" dabayein.",
+      "widgets": {
+        "kpis": "Aham numbers",
+        "alerts": "Zyada shiddat ke alert",
+        "requests": "Booking ki darkhwastein",
+        "queue": "Aaj ki qataar",
+        "risk": "Mareezon mein khatre ka tanasub"
+      },
+      "kpi": {
+        "today": "Aaj ki appointments",
+        "waiting": "Abhi muntazir",
+        "averageWait": "Is marhale par ausatan {minutes} minute",
+        "nobodyWaiting": "Koi muntazir nahin",
+        "patients": "Faal mareez",
+        "newThisMonth": "Is mahine {count} naye",
+        "collected": "Aaj ki wasooli",
+        "month": "Is mahine {amount}",
+        "afterRefunds": "Wapas ki gayi raqam nikaal kar"
+      },
+      "openToday": "\"Aaj\" kholein",
+      "filterLabel": "Dikhayein",
+      "filters": {
+        "all": "Sab",
+        "waiting": "Muntazir",
+        "upcoming": "Aane wale",
+        "video": "Video"
+      },
+      "noneMatch": "Abhi koi nahin",
+      "riskPrompt": "Faal mareez, clinic ki tay karda shiddat ke lihaaz se",
+      "riskNone": "Tay nahin",
+      "riskPatients": "mareez",
+      "riskEmpty": "Abhi koi faal mareez nahin"
     }
   },
   "notifications": {

@@ -12,6 +12,7 @@ import {
   acknowledgeAlertSchema,
   alertDefaultsSchema,
   saveAlertRuleSchema,
+  saveDashboardSchema,
   recordVitalsSchema,
   vitalTargetsSchema,
   addPatientSchema,
@@ -75,3 +76,4 @@ export class CreateScheduleBlockDto extends createZodDto(
 export class SaveAlertRuleDto extends createZodDto(saveAlertRuleSchema) {}
 export class AlertDefaultsDto extends createZodDto(alertDefaultsSchema) {}
 export class AcknowledgeAlertDto extends createZodDto(acknowledgeAlertSchema) {}
+export class SaveDashboardDto extends createZodDto(saveDashboardSchema) {}

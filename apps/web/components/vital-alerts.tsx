@@ -68,22 +68,25 @@ export async function VitalAlerts({
   clinicSlug,
   clinicId,
   alerts,
+  widget = false,
 }: {
   locale: string;
   clinicSlug: string;
   clinicId: string;
   alerts: VitalAlert[];
+  /** On the dashboard: fills its place there, and says so when there are none. */
+  widget?: boolean;
 }) {
-  if (alerts.length === 0) return null;
+  if (alerts.length === 0 && !widget) return null;
   const [t, tCare] = await Promise.all([
     getTranslations("clinic.alerts"),
     getTranslations("clinic.patientCare"),
   ]);
 
   return (
-    <Card as="section" className="mb-5" padding="lg">
+    <Card as="section" className={widget ? "h-full" : "mb-5"} padding={widget ? "md" : "lg"}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
+        <div className="flex min-w-0 flex-1 basis-60 items-start gap-3">
           <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-danger-bg text-danger-fg">
             <AlertTriangle aria-hidden className="size-5" />
           </span>
@@ -92,8 +95,11 @@ export async function VitalAlerts({
             <p className="text-xs text-text-muted rtl:leading-loose">{t("subtitle")}</p>
           </div>
         </div>
-        <Badge tone="red">{t("open", { count: alerts.length })}</Badge>
+        {alerts.length > 0 && <Badge tone="red">{t("open", { count: alerts.length })}</Badge>}
       </div>
+      {alerts.length === 0 && (
+        <p className="rounded-lg bg-surface-muted py-6 text-center text-sm text-text-muted">{t("none")}</p>
+      )}
       <ul className="flex flex-col gap-3">
         {alerts.map((alert) => {
           const age = ageInYears(alert.dob);

@@ -22,6 +22,8 @@ import type {
   AlertRuleHit,
   AlertRuleInput,
   SaveAlertRuleInput,
+  SaveDashboardInput,
+  DashboardWidgetSetting,
   DiagnosisCode,
   PainPoint,
   VisitHistory,
@@ -1256,4 +1258,28 @@ export async function stopMedication(
     { method: "POST", body: JSON.stringify({ reason }) },
   );
   return parseJsonOrThrow(res, "Stop medication");
+}
+
+/** The caller's own widgets, and the dashboard's counts (null: not shown to them). */
+export interface Dashboard {
+  widgets: DashboardWidgetSetting[];
+  patients: {
+    active: number;
+    newThisMonth: number;
+    risk: Record<PatientAcuity | "none", number>;
+  } | null;
+  collected: { today: number; month: number | null } | null;
+}
+
+export async function getDashboard(clinicId: string): Promise<Dashboard> {
+  const res = await authedFetch(`/clinics/${clinicId}/dashboard`);
+  return parseJsonOrThrow(res, "Get dashboard");
+}
+
+export async function saveDashboardWidgets(clinicId: string, input: SaveDashboardInput): Promise<void> {
+  const res = await authedFetch(`/clinics/${clinicId}/dashboard/widgets`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  await parseJsonOrThrow(res, "Save dashboard");
 }

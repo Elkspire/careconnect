@@ -26,6 +26,7 @@ import type { PatientMatch } from "@/components/schedule/schedule-modals";
 
 /** The day's appointments appear on the clinic's Today and Schedule pages and the front desk. */
 function revalidateSchedule(locale: string, clinicSlug: string): void {
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/dashboard`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/appointments`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
   revalidatePath(`/${locale}/desk/${clinicSlug}`);
@@ -260,7 +261,8 @@ export async function acceptRequestAction(
   const appointmentId = String(formData.get("appointmentId") ?? "");
   const back = String(formData.get("returnTo") ?? "");
   const page = `/clinic/${clinicSlug}/appointments`;
-  const returnTo = back.startsWith(`${page}?`) || back === page ? back : page;
+  const dashboard = `/clinic/${clinicSlug}/dashboard`;
+  const returnTo = back.startsWith(`${page}?`) || back === page || back === dashboard ? back : page;
   let failed = false;
   try {
     await acceptAppointmentRequest(clinicId, appointmentId);

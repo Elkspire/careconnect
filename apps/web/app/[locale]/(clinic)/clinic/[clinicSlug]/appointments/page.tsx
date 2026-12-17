@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import type { AppointmentStatus } from "@careconnect/shared-types";
@@ -25,6 +25,7 @@ import { Modal } from "@/components/ui/overlay";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { RequestButtons, RequestsCard } from "@/components/schedule/requests-card";
 import { NewAppointmentModal, RescheduleModal } from "@/components/schedule/schedule-modals";
 import { checkInAction } from "../../../actions";
 import {
@@ -710,110 +711,6 @@ function AppointmentPanel({
       <Link href={recordHref} className="mt-4 inline-flex text-xs font-semibold text-primary-700 hover:text-primary-800">
         {t("openRecord")}
       </Link>
-    </Card>
-  );
-}
-
-function RequestButtons({
-  t,
-  id,
-  name,
-  accept,
-  decline,
-  returnTo,
-}: {
-  t: T;
-  id: string;
-  name: string;
-  accept: (formData: FormData) => Promise<void>;
-  decline: Parameters<typeof RescheduleModal>[0]["action"];
-  returnTo: string;
-}) {
-  return (
-    <>
-      <div>
-        <Modal
-          trigger={t("decline")}
-          triggerVariant="secondary"
-          title={t("declineTitle", { name })}
-          description={t("declineHint")}
-          formAction={decline}
-          submitLabel={t("decline")}
-          submitTone="danger"
-        >
-          <input type="hidden" name="appointmentId" value={id} />
-          <FormField label={t("declineReasonLabel")}>
-            <textarea name="reason" rows={3} maxLength={300} placeholder={t("declineReasonPlaceholder")} className={inputClasses} />
-          </FormField>
-        </Modal>
-      </div>
-      <form action={accept}>
-        <input type="hidden" name="appointmentId" value={id} />
-        <input type="hidden" name="returnTo" value={returnTo} />
-        <SubmitButton className={primaryButtonClasses}>{t("accept")}</SubmitButton>
-      </form>
-    </>
-  );
-}
-
-function RequestsCard({
-  t,
-  locale,
-  requests,
-  accept,
-  decline,
-  returnTo,
-  anyApproval,
-}: {
-  t: T;
-  locale: string;
-  requests: AppointmentRequest[];
-  accept: (formData: FormData) => Promise<void>;
-  decline: Parameters<typeof RescheduleModal>[0]["action"];
-  returnTo: string;
-  anyApproval: boolean;
-}) {
-  return (
-    <Card padding="md">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-base font-bold text-text">{t("pendingRequests")}</h2>
-        {requests.length > 0 && <Badge tone="orange">{requests.length}</Badge>}
-      </div>
-      {requests.length === 0 ? (
-        <div className="flex flex-col items-center gap-1 py-4 text-center">
-          <Inbox aria-hidden className="size-6 text-text-faint" />
-          <p className="text-sm text-text-muted">{t("noRequests")}</p>
-          {!anyApproval && <p className="text-xs text-text-faint">{t("noRequestsHint")}</p>}
-        </div>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {requests.map((r) => (
-            <li key={r.id} className="rounded-lg border border-border p-3">
-              <div className="flex items-start justify-between gap-2">
-                <b className="text-sm font-bold text-text">{r.patientFullName}</b>
-                <span className="text-xs text-text-faint">{r.mrn}</span>
-              </div>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-text-muted">
-                <CalendarDays aria-hidden className="size-3.5" />
-                {new Date(r.scheduledStart).toLocaleString(intlLocale(locale), {
-                  timeZone: "Asia/Karachi",
-                  weekday: "short",
-                  day: "numeric",
-                  month: "short",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-                {" · "}
-                {r.practitionerFullName}
-              </p>
-              {r.reason && <p className="mt-1.5 text-sm text-text">{r.reason}</p>}
-              <div className="mt-3 flex flex-wrap justify-end gap-2">
-                <RequestButtons t={t} id={r.id} name={r.patientFullName} accept={accept} decline={decline} returnTo={returnTo} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
     </Card>
   );
 }

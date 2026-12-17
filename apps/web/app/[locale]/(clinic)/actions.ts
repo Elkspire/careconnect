@@ -8,6 +8,7 @@ import {
   acknowledgeAlertSchema,
   returnPrescriptionSchema,
   saveAlertRuleSchema,
+  saveDashboardSchema,
   sendVisitSummarySchema,
   VITAL_BOUNDS,
   checkInAppointmentSchema,
@@ -56,6 +57,7 @@ import {
   deleteAlertRule,
   saveAlertDefaults,
   saveAlertRule,
+  saveDashboardWidgets,
   assignPatient,
   attachRecord,
   checkIn,
@@ -137,6 +139,7 @@ async function finish(locale: string, path: string, notice?: AuditNoticeKind): P
 
 /** The day's appointments appear on the clinic's Today and Schedule pages and the front desk. */
 function revalidateQueue(locale: string, clinicSlug: string): void {
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/dashboard`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/today`);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/appointments`);
   revalidatePath(`/${locale}/desk/${clinicSlug}`);
@@ -615,6 +618,20 @@ export async function acknowledgeVitalAlertAction(
   }
   revalidateQueue(locale, clinicSlug);
   revalidatePath(`/${locale}/clinic/${clinicSlug}/alerts`);
+}
+
+/** Saves the caller's own dashboard: which widgets, in what order. */
+export async function saveDashboardAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.dashboard");
+  const widgets: unknown = JSON.parse(String(formData.get("widgets")));
+  await saveDashboardWidgets(clinicId, saveDashboardSchema.parse({ widgets }));
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/dashboard`);
+  return { status: "success", message: t("saved") };
 }
 
 /** Adds one of the practice's alert rules, or changes the one with this id. */
