@@ -119,12 +119,10 @@ export type PrescriptionItemInput = z.infer<typeof prescriptionItemSchema>;
 
 /**
  * Replaces the whole prescription for a visit — not a per-line add/edit/
- * delete API. The response flags drug names that keyword-match the
- * patient's recorded allergies (ClinicalService.savePrescription) as an
- * informational warning, not a save-blocking check — it's not a real
- * drug-interaction/cross-reactivity check, just a plain string match, so
- * the web form's human-review confirmation (not this schema) is the real
- * safety gate.
+ * delete API. The response flags medicines that may not be safe with the
+ * patient's recorded allergies (matchAllergies). That's a warning, not a
+ * refusal: it knows common names only, so the prescriber's own check in the
+ * web form is the real safety gate.
  *
  * A medicine the patient is already on, or one listed twice, is different:
  * the save is refused (code repeated_medicine) until the prescriber says

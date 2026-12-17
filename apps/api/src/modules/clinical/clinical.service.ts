@@ -12,6 +12,7 @@ import {
   type CurrentMedicine,
   type DiagnosisCode,
   isEmptyNote,
+  zAllergies,
   repeatedMedicines,
   type SavePrescriptionInput,
   type SignClinicalNoteInput,
@@ -62,15 +63,10 @@ const noteChanged = () =>
     message: 'Someone else has changed this note; reload to see it',
   });
 
-/** The drugs whose name contains a recorded allergy, or the other way round. */
-export const allergyMatches = (drugNames: string[], allergies: string[]) =>
-  drugNames.filter((drugName) =>
-    allergies.some((allergy) => {
-      const drug = drugName.toLowerCase().trim();
-      const a = allergy.toLowerCase().trim();
-      return drug.includes(a) || a.includes(drug);
-    }),
-  );
+/** The drugs that may not be safe with a recorded allergy. */
+export const allergyMatches = (drugNames: string[], allergies: string[]) => [
+  ...new Set(matchAllergies(drugNames, allergies).map((m) => m.drugName)),
+];
 
 /** The codes with the list's own titles, whatever the browser sent. */
 export function withIcd10Titles<T extends { diagnosisCodes?: DiagnosisCode[] }>(
@@ -126,8 +122,8 @@ export class ClinicalService {
     private readonly currentMedicines: CurrentMedicinesService,
   ) {}
 
-  /** Whether this staff member's prescriptions go out without the owner's co-sign. */
-  private async signsWithoutCosign(
+  /** Whether this staff member's prescriptions, and the medicines they add, reach the patient without someone else's approval. */
+  async signsWithoutCosign(
     callerId: string,
     clinicId: string,
   ): Promise<boolean> {
@@ -790,16 +786,11 @@ export class ClinicalService {
    * another, or a medicine the patient is already on, until the prescriber
    * says they've seen that (repeatedMedicines in @careconnect/validation).
    *
-   * Flags drug names that
-   * match the patient's (or family member's, matching the appointment's
-   * own subject) recorded allergy list from medical_summaries — a plain
-   * case-insensitive keyword match, *not* a real drug-interaction/
-   * cross-reactivity check (that needs a real pharmacology database, e.g.
-   * knowing "Augmentin" contains a penicillin — out of scope here).
-   * Informational, not a submission block: the web form requires the
-   * prescriber to confirm they've reviewed the allergies shown alongside
-   * it (a human-review gate) rather than trusting an automated keyword
-   * match to be authoritative — see savePrescriptionSchema's doc comment.
+   * Flags medicines that may not be safe with the allergies recorded for the
+   * patient (or family member): the same medicine, the same family, or a
+   * related one (matchAllergies in @careconnect/validation). It knows common
+   * names and brands, not every one, so it warns rather than refuses: the
+   * prescriber confirms they've checked the allergies.
    */
   async savePrescription(
     callerId: string,

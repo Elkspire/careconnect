@@ -339,6 +339,11 @@ describe('Audit log (e2e)', () => {
         ...failure,
         allergyWarnings: [],
       });
+      // Not the same word, but a penicillin.
+      expect((await save('Amoxicillin-clavulanate 625 mg')).body).toEqual({
+        ...failure,
+        allergyWarnings: ['Amoxicillin-clavulanate 625 mg'],
+      });
       expect((await save('Penicillin V')).body).toEqual({
         ...failure,
         allergyWarnings: ['Penicillin V'],

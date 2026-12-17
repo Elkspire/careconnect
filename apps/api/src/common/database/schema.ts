@@ -1327,6 +1327,14 @@ export const medications = pgTable(
       onDelete: 'set null',
     }),
     stopReason: text('stop_reason'),
+    /** Added by someone whose prescriptions need a co-sign: hidden from the patient until a doctor confirms it (0063). */
+    awaitingConfirmation: boolean('awaiting_confirmation')
+      .notNull()
+      .default(false),
+    confirmedBy: uuid('confirmed_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    confirmedAt: timestamp('confirmed_at', { withTimezone: true }),
   },
   (t) => [
     index('medications_subject_idx').on(t.patientId, t.familyMemberId),

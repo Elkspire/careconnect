@@ -313,7 +313,7 @@
     "reviewedAllergiesLabel": "I've reviewed this prescription against the allergies shown above.",
     "reviewedNoAllergiesLabel": "I've checked this patient's allergy record before prescribing.",
     "allergyWarningTitle": "Possible allergy match",
-    "allergyWarningBody": "{drugs} may match something on this patient's recorded allergy list — this is a plain keyword match, not a clinical interaction check, so use your own judgment.",
+    "allergyWarningBody": "{drugs} may not be safe with this patient's recorded allergies. This checks common names and brands only, so use your own judgment.",
     "accessDenied": "You don't have access to this page.",
     "analyticsHeading": "Analytics",
     "windowLabel": "Last 30 days",
@@ -541,7 +541,7 @@
       "diagnosis": "Diagnosis",
       "allergies": "Allergies",
       "noAllergies": "none recorded",
-      "allergyMatch": "The patient has a recorded allergy to this",
+      "allergyMatch": "May not be safe with the patient's recorded allergy",
       "openVisit": "Open visit",
       "changeIt": "Change prescription",
       "cosignLabel": "Co-sign and send to {name}",
@@ -1337,7 +1337,22 @@
         "endBeforeStart": "The end date can't be before the start date.",
         "invalid": "Check the medication's details.",
         "alreadyStopped": "This medication was already stopped."
-      }
+      },
+      "addedWaiting": "Medication added. A doctor has to confirm it before the patient sees it.",
+      "needsConfirmation": "A doctor confirms this before the patient sees it.",
+      "awaiting": "Waiting for a doctor",
+      "awaitingHint": "The patient can't see it yet",
+      "confirm": "Confirm",
+      "confirmLabel": "Confirm {name}",
+      "confirmedBy": "Confirmed by {name}",
+      "remove": "Remove",
+      "removeTitle": "Remove {name}",
+      "removeHint": "The patient never saw it. It moves to past medications here.",
+      "removedBy": "Not confirmed, removed by {name}",
+      "neverConfirmed": "Never confirmed",
+      "queueHeading": "{count, plural, one {# medicine} other {# medicines}} waiting for a doctor to confirm",
+      "queuePrompt": "Added by nurses or junior doctors. Patients don't see these until a doctor confirms them.",
+      "queueMeta": "Added by {name} · {date}"
     },
     "glucoseLabel": "Blood glucose (mg/dL)",
     "spo2Label": "Oxygen, SpO2 (%)",
@@ -1422,13 +1437,14 @@
       "sendBy": "Send by",
       "channel": {
         "app": "CareConnect app",
+        "email": "Email",
         "sms": "SMS",
         "whatsapp": "WhatsApp"
       },
       "noAccount": "This patient has no CareConnect account",
       "noPhone": "No mobile number on file",
-      "linkHint": "SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message.",
-      "linkHintYear": "SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message. It asks for the patient's year of birth.",
+      "linkHint": "Email, SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message.",
+      "linkHintYear": "Email, SMS and WhatsApp carry a link that works for 30 days, with nothing medical in the message. It asks for the patient's year of birth.",
       "send": "Send summary",
       "sendAgain": "Send again",
       "sentBy": "Sent by {name}, {time}",
@@ -1446,8 +1462,10 @@
         "notSigned": "Sign the note first.",
         "awaitingCosign": "You can send the summary once the prescription is co-signed.",
         "noPhone": "There is no mobile number on file for this patient.",
-        "noAccount": "This patient has no CareConnect account."
-      }
+        "noAccount": "This patient has no CareConnect account.",
+        "noEmail": "There is no email on file for this patient."
+      },
+      "noEmail": "No email on file"
     },
     "alertRules": {
       "back": "Back to alerts",
@@ -2428,6 +2446,11 @@
         "anticoagulant": "blood thinners (anticoagulants)",
         "gabapentinoid": "gabapentinoids"
       }
+    },
+    "allergy": {
+      "same": "Recorded allergy: {allergy}.",
+      "family": "Same family as their recorded allergy: {allergy}.",
+      "related": "Related to their recorded allergy: {allergy}. Some people react to both."
     }
   },
   "visitSummary": {
@@ -2442,7 +2465,7 @@
     "questions": "Questions? Call the clinic:",
     "yearLabel": "What year was the patient born?",
     "yearHint": "Four digits, for example 1985",
-    "yearWhy": "We ask so that nobody else can open it if this message went to the wrong phone.",
+    "yearWhy": "We ask so that nobody else can open it if this message went to the wrong person.",
     "show": "Show summary",
     "wrongYear": "That year doesn't match. {count, plural, one {# try} other {# tries}} left.",
     "lockedHeading": "This link is locked",

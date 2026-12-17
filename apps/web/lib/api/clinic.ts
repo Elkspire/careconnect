@@ -1182,6 +1182,10 @@ export interface Medication {
   stoppedAt: string | null;
   stoppedByName: string | null;
   stopReason: string | null;
+  /** Added by a nurse or junior doctor: the patient doesn't see it until a doctor confirms it. */
+  awaitingConfirmation: boolean;
+  confirmedByName: string | null;
+  confirmedAt: string | null;
   lastTakenAt: string | null;
   adherence: Adherence;
 }
@@ -1208,6 +1212,35 @@ export async function addMedication(
     body: JSON.stringify(input),
   });
   return parseJsonOrThrow(res, "Add medication");
+}
+
+/** signWithoutCosign; audited. 404 if it isn't waiting any more. */
+export async function confirmMedication(
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  medicationId: string,
+): Promise<{ id: string }> {
+  const res = await authedFetch(
+    `${subjectPath(clinicId, patientId, familyMemberId)}/medications/${medicationId}/confirm`,
+    { method: "POST" },
+  );
+  return parseJsonOrThrow(res, "Confirm medication");
+}
+
+export interface MedicationToConfirm {
+  id: string;
+  patientId: string;
+  familyMemberId: string | null;
+  patientFullName: string;
+  addedByName: string | null;
+  createdAt: string;
+}
+
+/** signWithoutCosign. Whose medicines wait for a doctor at this branch, oldest first. */
+export async function listMedicationsToConfirm(clinicId: string): Promise<MedicationToConfirm[]> {
+  const res = await authedFetch(`/clinics/${clinicId}/medications/awaiting-confirmation`);
+  return parseJsonOrThrow(res, "List medications to confirm");
 }
 
 /** editRecords; audited. */

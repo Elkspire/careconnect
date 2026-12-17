@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** How a visit summary reaches the patient: their CareConnect account, or a link to their mobile. */
-export const SUMMARY_CHANNEL = ["app", "sms", "whatsapp"] as const;
+/** How a visit summary reaches the patient: their CareConnect account, or a link to their email or mobile. */
+export const SUMMARY_CHANNEL = ["app", "email", "sms", "whatsapp"] as const;
 export type SummaryChannel = (typeof SUMMARY_CHANNEL)[number];
 
 export const MAX_ADVICE = 1000;

@@ -274,7 +274,8 @@ export async function listCosignQueue(
 /** Where a visit's summary can go, and how the last one went. */
 export interface SentVisitSummary {
   hasAccount: boolean;
-  /** With the middle hidden: enough to check it's the right one. */
+  /** With the middle hidden, like the phone: enough to check it's the right one. */
+  email: string | null;
   phone: string | null;
   asksBirthYear: boolean;
   sent: {

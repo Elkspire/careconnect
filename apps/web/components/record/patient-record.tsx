@@ -18,6 +18,7 @@ import { recordPath } from "@/lib/record-path";
 import { can } from "@/lib/staff-access";
 import {
   addMedicationAction,
+  confirmMedicationAction,
   saveVitalTargetsAction,
   stopMedicationAction,
   upsertClinicMedicalSummaryAction,
@@ -76,6 +77,8 @@ export async function PatientRecord({
   const clinicId = staffCtx.clinicId;
   const canViewClinical = can(staffCtx, "viewRecords");
   const canEditClinical = can(staffCtx, "editRecords");
+  // Medicines added by anyone else wait for someone with this.
+  const canConfirm = canEditClinical && can(staffCtx, "signWithoutCosign");
   const member = "familyMember" in detail ? detail.familyMember : null;
   const familyMemberId = member?.familyMemberId;
 
@@ -232,6 +235,7 @@ export async function PatientRecord({
           <RecordMedications
             locale={locale}
             medications={medications}
+            allergies={summary?.allergies ?? []}
             today={clinicTodayIso()}
             add={
               canEditClinical && (
@@ -241,9 +245,25 @@ export async function PatientRecord({
                   current={medications
                     .filter((m) => !m.stoppedAt && (!m.endDate || m.endDate >= clinicTodayIso()))
                     .map((m) => ({ name: m.drugName, source: "record", since: m.startDate }))}
+                  allergies={summary?.allergies ?? []}
+                  needsConfirmation={!canConfirm}
                   action={addMedicationAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId)}
                 />
               )
+            }
+            confirm={
+              canConfirm
+                ? (medicationId) =>
+                    confirmMedicationAction.bind(
+                      null,
+                      locale,
+                      clinicSlug,
+                      clinicId,
+                      patientId,
+                      familyMemberId,
+                      medicationId,
+                    )
+                : undefined
             }
             stop={
               canEditClinical

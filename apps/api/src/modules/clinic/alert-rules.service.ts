@@ -35,6 +35,7 @@ import {
 } from '../../common/database/schema';
 import { inBatches } from '../../common/util/in-batches';
 import { toClinicDateString } from '../booking/availability';
+import { countedFrom } from '../medications/medications.service';
 import { missedSpell } from './alert-rules';
 import { careKey } from './patient-care.service';
 import { PatientMergeService, subjectFromKey } from './patient-merge.service';
@@ -236,6 +237,7 @@ export class AlertRulesService {
         days: medications.days,
         startDate: medications.startDate,
         endDate: medications.endDate,
+        confirmedAt: medications.confirmedAt,
         lastTakenOn: max(medicationDoses.dueOn),
       })
       .from(medications)
@@ -247,6 +249,8 @@ export class AlertRulesService {
         and(
           eq(medications.organisationId, organisationId),
           isNull(medications.stoppedAt),
+          // The patient can't see one a doctor hasn't confirmed.
+          eq(medications.awaitingConfirmation, false),
           lte(medications.startDate, today),
           or(isNull(medications.endDate), gte(medications.endDate, today)),
         ),
@@ -270,7 +274,7 @@ export class AlertRulesService {
 
     const spells = current.flatMap((m) => {
       const spell = missedSpell(
-        { ...m, stoppedOn: null },
+        { ...m, startDate: countedFrom(m), stoppedOn: null },
         m.lastTakenOn,
         firstBy.get(careKey(m)) ?? null,
         today,

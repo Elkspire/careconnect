@@ -36,7 +36,7 @@ export type OpenedVisitSummary =
   | { status: "wrong_year"; clinicName: string; attemptsLeft: number }
   | { status: "invalid" };
 
-/** No session: the link in the patient's SMS or WhatsApp message. */
+/** No session: the link in the patient's email, SMS or WhatsApp message. */
 export async function openVisitSummary(token: string, birthYear?: number): Promise<OpenedVisitSummary> {
   const res = await apiFetch("/visit-summaries/open", {
     method: "POST",
