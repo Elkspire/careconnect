@@ -25,6 +25,7 @@ import { getMe } from "@/lib/api/me";
 import { Link } from "@/i18n/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { IdleSignOut } from "@/components/idle-sign-out";
 import type { StaffPermissionKey } from "@careconnect/shared-types";
 import { can, PRACTITIONER_ROLES, staffHome } from "@/lib/staff-access";
@@ -120,6 +121,17 @@ export default async function ClinicLayout(
       home={staffCtx ? staffHome(staffCtx) : `${base}/today`}
       title={staffCtx?.clinicName ?? ""}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
+      actions={
+        staffCtx &&
+        (can(staffCtx, "viewRecords") || can(staffCtx, "manageSchedule")) && (
+          <GlobalSearch
+            clinicId={staffCtx.clinicId}
+            clinicSlug={clinicSlug}
+            patientsHref={`${base}/patients`}
+            pages={navItems.map(({ href, label }) => ({ href, label }))}
+          />
+        )
+      }
       user={{
         name: me.practitioner?.fullName ?? staffCtx?.staffName ?? me.patient?.fullName ?? me.email ?? "",
         role: role ? t(`roles.${role}` as "roles.owner") : "",

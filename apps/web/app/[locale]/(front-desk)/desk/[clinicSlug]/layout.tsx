@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
 import { AppShell } from "@/components/shell/app-shell";
+import { GlobalSearch } from "@/components/shell/global-search";
 import { SiteHeader } from "@/components/site-header";
 import { Alert } from "@/components/ui/alert";
 import { IdleSignOut } from "@/components/idle-sign-out";
@@ -48,6 +49,30 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
   }
   const base = `/desk/${clinicSlug}`;
   const runsQueue = can(staffCtx, "manageSchedule");
+  const nav = [
+    ...(runsQueue
+      ? [
+          { href: base, label: t("nav.queue"), icon: <LayoutGrid aria-hidden className={icon} />, exact: true },
+          { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarDays aria-hidden className={icon} /> },
+          { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
+        ]
+      : []),
+    ...(can(staffCtx, "billingPayments")
+      ? [
+          { href: `${base}/billing`, label: t("nav.billing"), icon: <Receipt aria-hidden className={icon} /> },
+          { href: `${base}/claims`, label: t("nav.claims"), icon: <ShieldCheck aria-hidden className={icon} /> },
+          { href: `${base}/day-close`, label: t("nav.dayClose"), icon: <LockKeyhole aria-hidden className={icon} /> },
+        ]
+      : []),
+    ...(runsQueue || can(staffCtx, "billingPayments") || can(staffCtx, "viewRecords")
+      ? [{ href: `/clinic/${clinicSlug}/tasks`, label: t("nav.tasks"), icon: <ListTodo aria-hidden className={icon} /> }]
+      : []),
+    {
+      href: `/clinic/${clinicSlug}/today`,
+      label: t("nav.clinic"),
+      icon: <Stethoscope aria-hidden className={icon} />,
+    },
+  ];
   return (
     <AppShell
       variant="rail"
@@ -55,36 +80,26 @@ export default async function FrontDeskLayout(props: LayoutProps<"/[locale]/desk
       navLabel={t("workspaceLabel")}
       home={runsQueue ? base : `${base}/billing`}
       title={t("title", { clinic: staffCtx.clinicName })}
-      actions={<LockScreenControls hasPin={!!me.hasPin} locale={locale} />}
+      actions={
+        <>
+          {/* Billing staff alone don't look patients up. */}
+          {runsQueue && (
+            <GlobalSearch
+              clinicId={staffCtx.clinicId}
+              clinicSlug={clinicSlug}
+              patientsHref={`${base}/patients`}
+              pages={nav.map(({ href, label }) => ({ href, label }))}
+            />
+          )}
+          <LockScreenControls hasPin={!!me.hasPin} locale={locale} />
+        </>
+      }
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{
         name: me.practitioner?.fullName ?? staffCtx.staffName ?? me.patient?.fullName ?? me.email ?? "",
         role: tClinic(`roles.${staffCtx.role}` as "roles.owner"),
       }}
-      nav={[
-        ...(runsQueue
-          ? [
-              { href: base, label: t("nav.queue"), icon: <LayoutGrid aria-hidden className={icon} />, exact: true },
-              { href: `${base}/appointments`, label: t("nav.appointments"), icon: <CalendarDays aria-hidden className={icon} /> },
-              { href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> },
-            ]
-          : []),
-        ...(can(staffCtx, "billingPayments")
-          ? [
-              { href: `${base}/billing`, label: t("nav.billing"), icon: <Receipt aria-hidden className={icon} /> },
-              { href: `${base}/claims`, label: t("nav.claims"), icon: <ShieldCheck aria-hidden className={icon} /> },
-              { href: `${base}/day-close`, label: t("nav.dayClose"), icon: <LockKeyhole aria-hidden className={icon} /> },
-            ]
-          : []),
-        ...(runsQueue || can(staffCtx, "billingPayments") || can(staffCtx, "viewRecords")
-          ? [{ href: `/clinic/${clinicSlug}/tasks`, label: t("nav.tasks"), icon: <ListTodo aria-hidden className={icon} /> }]
-          : []),
-        {
-          href: `/clinic/${clinicSlug}/today`,
-          label: t("nav.clinic"),
-          icon: <Stethoscope aria-hidden className={icon} />,
-        },
-      ]}
+      nav={nav}
     >
       {staffCtx.autoLockIdle && <IdleSignOut lockWithPin={!!me.hasPin} />}
       {props.children}

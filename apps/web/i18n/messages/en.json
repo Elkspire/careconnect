@@ -658,7 +658,8 @@
         "alert_rule": "alert rule",
         "tasks": "tasks",
         "task": "task",
-        "task_done": "task"
+        "task_done": "task",
+        "patient_search": "patient search"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1654,6 +1655,61 @@
         "assignee_not_assigned": "That junior doctor isn't assigned this patient. Assign the patient on the Staff page first, or choose someone else.",
         "due_in_past": "Choose today or a later day."
       }
+    },
+    "patientSearch": {
+      "advanced": "Advanced search",
+      "hideAdvanced": "Hide advanced search",
+      "sex": "Sex",
+      "anySex": "Any",
+      "visitedWithin": "Seen in the last",
+      "notVisitedFor": "Not seen for",
+      "anyTime": "Any time",
+      "days": "{days, plural, one {# day} other {# days}}",
+      "upcoming": "Upcoming visit",
+      "either": "Either",
+      "upcomingYes": "Has an upcoming visit",
+      "upcomingNo": "No upcoming visit",
+      "excludeDischarged": "Leave out discharged",
+      "clinical": "Clinical details",
+      "clinicalNote": "— each search is recorded in the audit log",
+      "condition": "Condition or diagnosis",
+      "conditionPlaceholder": "e.g. diabetes or E11",
+      "medicine": "Medicine",
+      "medicinePlaceholder": "e.g. metformin",
+      "allergy": "Allergy",
+      "allergyPlaceholder": "e.g. penicillin",
+      "activeFilters": "Filtered by",
+      "removeFilter": "Remove filter: {filter}",
+      "ageChip": "Age {min}–{max}",
+      "visitedWithinChip": "Seen in the last {days, plural, one {# day} other {# days}}",
+      "notVisitedForChip": "Not seen for {days, plural, one {# day} other {# days}}",
+      "selectedCount": "{count} selected",
+      "noChoices": "Nothing to choose yet",
+      "savedHeading": "Saved searches",
+      "noneSaved": "None yet",
+      "save": "Save this search",
+      "saveTitle": "Save this search",
+      "savePrompt": "Only you see your saved searches, at this branch.",
+      "nameLabel": "Name",
+      "namePlaceholder": "e.g. Diabetics not seen in 90 days",
+      "saveSubmit": "Save",
+      "saved": "Search saved.",
+      "delete": "Delete saved search {name}",
+      "errors": {
+        "name": "Give the search a name (up to 80 characters).",
+        "empty": "Set at least one filter to save.",
+        "tooMany": "You can keep up to 20 saved searches. Delete one first."
+      }
+    },
+    "globalSearch": {
+      "label": "Search patients and pages",
+      "placeholder": "Search patients, pages…",
+      "patients": "Patients",
+      "pages": "Pages",
+      "noPatients": "No matching patients",
+      "allResults": "All patients matching “{q}”",
+      "familyOf": "family of {name}",
+      "resultCount": "{count, plural, =0 {No patients found} one {# patient found} other {# patients found}}"
     }
   },
   "notifications": {
