@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarRange,
   Clock,
+  LayoutDashboard,
   LockKeyhole,
   ScrollText,
   MonitorCheck,
@@ -59,6 +60,9 @@ export default async function ClinicLayout(
   // Pages someone can't use are left out rather than linking to an
   // "access denied" page — each page still enforces this itself.
   const navItems = [
+    ...(has("viewRecords") || has("manageSchedule")
+      ? [{ href: `${base}/dashboard`, label: t("nav.dashboard"), icon: <LayoutDashboard aria-hidden className={icon} /> }]
+      : []),
     ...(has("manageSchedule")
       ? [
           { href: `${base}/today`, label: t("nav.today"), icon: <CalendarDays aria-hidden className={icon} /> },

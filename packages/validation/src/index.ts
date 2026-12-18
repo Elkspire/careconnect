@@ -20,3 +20,4 @@ export * from "./billing";
 export * from "./alert-rules";
 export * from "./visit-summary";
 export * from "./allergies";
+export * from "./dashboard";

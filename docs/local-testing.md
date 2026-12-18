@@ -41,11 +41,11 @@ Sign in with the email; the password is always **careconnect123**.
 
 | Email | Who | Where to start |
 | --- | --- | --- |
-| ayesha.khan@example.com | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/today |
+| ayesha.khan@example.com | Dr. Ayesha Khan, owner of two branches (Gulberg and DHA) | /clinic/khan-skin-clinic-gulberg/dashboard |
 | nadia.hussain@example.com | Nadia Hussain, receptionist at Gulberg | /desk/khan-skin-clinic-gulberg |
-| hina.shah@example.com | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/today |
-| usman.tariq@example.com | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/today |
-| sadia.bibi@example.com | Sadia Bibi, nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/today |
+| hina.shah@example.com | Dr. Hina Shah, doctor at Gulberg (all patients, prescribes) | /clinic/khan-skin-clinic-gulberg/dashboard |
+| usman.tariq@example.com | Dr. Usman Tariq, junior doctor at Gulberg, assigned two patients | /clinic/khan-skin-clinic-gulberg/dashboard |
+| sadia.bibi@example.com | Sadia Bibi, nurse at Gulberg (records and vitals, no prescriptions) | /clinic/khan-skin-clinic-gulberg/dashboard |
 | imran.ali@example.com | Imran Ali, billing at Gulberg (the desk's Billing screen only) | /desk/khan-skin-clinic-gulberg/billing |
 | admin@example.com | Platform admin | /admin/practitioners |
 | bilal.ahmed@example.com | Patient, Bilal Ahmed | / |
@@ -151,6 +151,11 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Without Twilio and WhatsApp credentials, SMS and WhatsApp say "not set up for this clinic yet"; the app still gets it
 - As the patient, Notifications and the health vault link to the summary
 - The link in the email or SMS (`/v/…`) needs no sign-in, asks for the year of birth and locks after 5 wrong years. Locally, read the link from `notification_log`
+
+**Dashboard** (owner, doctor, junior doctor or nurse: the first page after signing in)
+- Key numbers, high-acuity alerts, booking requests, today's queue and the risk mix. Accept, decline and acknowledge work from here
+- **Customize widgets**: hide one, move another, save. It's the same on another device and at the other branch, and nobody else's changes
+- The junior doctor gets no booking requests or takings, and only their assigned patients are counted. The front desk still starts on Today
 
 **Alerts** (owner, doctor or nurse: Alerts in the sidebar)
 - As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it

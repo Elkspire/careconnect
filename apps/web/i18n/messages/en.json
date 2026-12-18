@@ -358,6 +358,7 @@
     "noDocumentsYet": "No documents uploaded yet.",
     "removeDocument": "Remove",
     "nav": {
+      "dashboard": "Dashboard",
       "today": "Today",
       "patients": "Patients",
       "schedule": "Working hours",
@@ -1518,6 +1519,61 @@
       "invalidThreshold": "The limit must be between {min} and {max}.",
       "tooMany": "You've reached the most rules a practice can have. Delete one first.",
       "gone": "Someone has deleted this rule."
+    },
+    "dashboard": {
+      "heading": "Dashboard",
+      "greeting": {
+        "morning": "Good morning, {name}",
+        "afternoon": "Good afternoon, {name}",
+        "evening": "Good evening, {name}"
+      },
+      "summary": {
+        "appointments": "{count, plural, one {# appointment} other {# appointments}} today",
+        "requests": "{count, plural, =0 {no requests waiting} one {# request to answer} other {# requests to answer}}",
+        "alerts": "{count, plural, =0 {no open alerts} one {# open alert} other {# open alerts}}"
+      },
+      "customize": "Customize widgets",
+      "customizeTitle": "Customize your dashboard",
+      "customizePrompt": "Choose what you see and in what order. Only your own dashboard changes, at every branch you work at.",
+      "save": "Save",
+      "saved": "Dashboard saved",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "movedTo": "{name} is now number {position}",
+      "openSchedule": "Open schedule",
+      "empty": "Your dashboard is empty",
+      "emptyHint": "You've hidden every widget. Use Customize widgets to bring some back.",
+      "widgets": {
+        "kpis": "Key numbers",
+        "alerts": "High-acuity alerts",
+        "requests": "Booking requests",
+        "queue": "Today's queue",
+        "risk": "Patient risk mix"
+      },
+      "kpi": {
+        "today": "Today's appointments",
+        "waiting": "Waiting now",
+        "averageWait": "{minutes} min on average at this step",
+        "nobodyWaiting": "Nobody is waiting",
+        "patients": "Active patients",
+        "newThisMonth": "+{count} new this month",
+        "collected": "Collected today",
+        "month": "{amount} this month",
+        "afterRefunds": "After refunds"
+      },
+      "openToday": "Open Today",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All",
+        "waiting": "Waiting",
+        "upcoming": "Upcoming",
+        "video": "Video"
+      },
+      "noneMatch": "None right now",
+      "riskPrompt": "Active patients, by the acuity your clinic has set",
+      "riskNone": "Not set",
+      "riskPatients": "{count, plural, one {patient} other {patients}}",
+      "riskEmpty": "No active patients yet"
     }
   },
   "notifications": {

@@ -8,6 +8,8 @@ import { AlertRulesController } from './alert-rules.controller';
 import { AlertRulesModule } from './alert-rules.module';
 import { ClinicController } from './clinic.controller';
 import { ClinicService } from './clinic.service';
+import { DashboardController } from './dashboard.controller';
+import { DashboardService } from './dashboard.service';
 import { SecuritySettingsService } from './security-settings.service';
 import { PatientCareService } from './patient-care.service';
 import { PatientMergeService } from './patient-merge.service';
@@ -29,9 +31,15 @@ import { BillingModule } from '../billing/billing.module';
     MedicationsModule,
     BillingModule,
   ],
-  controllers: [AlertRulesController, ClinicController, WaitingRoomController],
+  controllers: [
+    AlertRulesController,
+    ClinicController,
+    DashboardController,
+    WaitingRoomController,
+  ],
   providers: [
     ClinicService,
+    DashboardService,
     SecuritySettingsService,
     PatientCareService,
     PatientMergeService,

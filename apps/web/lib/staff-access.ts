@@ -16,12 +16,14 @@ export function can(staff: Pick<StaffRow, "permissions">, permission: StaffPermi
 export const PRACTITIONER_ROLES: readonly ClinicStaffRole[] = ["owner", "doctor", "junior_doctor"];
 
 /**
- * Where a staff member starts at a branch: the day's queue if they run the
- * schedule, otherwise the patient list, otherwise the desk's Billing screen
+ * Where a staff member starts at a branch: the dashboard for clinical staff,
+ * the day's queue for whoever runs the front desk, otherwise the patient list, otherwise the desk's Billing screen
  * (billing staff), otherwise notifications.
  */
-export function staffHome(staff: Pick<StaffRow, "clinicSlug" | "permissions">): string {
+export function staffHome(staff: Pick<StaffRow, "clinicSlug" | "role" | "permissions">): string {
   const base = `/clinic/${staff.clinicSlug}`;
+  const clinical = staff.role !== "receptionist" && staff.role !== "billing";
+  if (clinical && (can(staff, "manageSchedule") || can(staff, "viewRecords"))) return `${base}/dashboard`;
   if (can(staff, "manageSchedule")) return `${base}/today`;
   if (can(staff, "viewRecords")) return `${base}/patients`;
   if (can(staff, "billingPayments")) return `/desk/${staff.clinicSlug}/billing`;
