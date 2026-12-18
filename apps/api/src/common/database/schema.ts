@@ -37,6 +37,7 @@ import type {
   DiagnosisCode,
   PainPoint,
   SummaryChannel,
+  TaskPriority,
   VisitHistory,
   VitalMeasure,
   VitalTargets,
@@ -657,6 +658,53 @@ export const organisationSettings = pgTable('organisation_settings', {
     .notNull()
     .defaultNow(),
 });
+
+/** Something for one of a branch's staff to do by a day (0065). */
+export const tasks = pgTable(
+  'tasks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references((): AnyPgColumn => clinics.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    details: text('details'),
+    priority: text('priority').$type<TaskPriority>().notNull(),
+    /** A day in Pakistan. */
+    dueOn: date('due_on').notNull(),
+    /** Null once their account is deleted. */
+    assignedTo: uuid('assigned_to').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    patientId: uuid('patient_id').references((): AnyPgColumn => patients.id, {
+      onDelete: 'cascade',
+    }),
+    familyMemberId: uuid('family_member_id').references(
+      (): AnyPgColumn => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    doneAt: timestamp('done_at', { withTimezone: true }),
+    doneBy: uuid('done_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    index('tasks_assignee_idx').on(t.branchId, t.assignedTo),
+    index('tasks_creator_idx').on(t.branchId, t.createdBy),
+    index('tasks_patient_idx')
+      .on(t.patientId)
+      .where(sql`patient_id is not null`),
+  ],
+);
 
 /** Which dashboard widgets each staff member sees, in their order (0064). Their own, at every branch. */
 export const staffDashboards = pgTable('staff_dashboards', {

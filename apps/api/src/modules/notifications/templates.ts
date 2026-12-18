@@ -22,6 +22,7 @@ export type TemplateKey =
   | 'day_closed'
   | 'payment_receipt'
   | 'prescription_returned'
+  | 'task_assigned'
   | 'visit_summary';
 
 type TemplateFn = (payload: Record<string, string>) => string;
@@ -243,6 +244,14 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName}: ادائیگی وصول ہو گئی۔\nرسید: ${p.receipt}\nمریض: ${p.patientName}\nادا شدہ: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS.ur[p.method ?? ''] ?? p.method})\nتاریخ: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nشکریہ۔`,
     'ur-Latn': (p) =>
       `${p.clinicName}: adaigi wusool ho gayi.\nReceipt: ${p.receipt}\nMareez: ${p.patientName}\nAda shuda: ${rupees(p.amount)} (${PAYMENT_METHOD_LABELS['ur-Latn'][p.method ?? ''] ?? p.method})\nTareekh: ${p.when}${p.ntn ? `\nNTN: ${p.ntn}` : ''}\nShukriya.`,
+  },
+  task_assigned: {
+    en: (p) =>
+      `${p.assignedByName} gave you a ${p.priority === 'high' ? 'high-priority ' : ''}task at ${p.clinicName}, due ${p.dueOn}. Open Tasks to read it.`,
+    ur: (p) =>
+      `${p.assignedByName} نے ${p.clinicName} میں آپ کو ایک ${p.priority === 'high' ? 'فوری ' : ''}کام دیا ہے۔ آخری تاریخ: ${p.dueOn}۔ پڑھنے کے لیے کام کا صفحہ کھولیں۔`,
+    'ur-Latn': (p) =>
+      `${p.assignedByName} ne ${p.clinicName} mein aap ko ek ${p.priority === 'high' ? 'fori ' : ''}kaam diya hai. Aakhri tareekh: ${p.dueOn}. Parhne ke liye Kaam ka page kholein.`,
   },
   prescription_returned: {
     en: (p) =>

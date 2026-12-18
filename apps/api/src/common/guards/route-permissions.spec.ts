@@ -136,6 +136,7 @@ const VIEW = 'viewRecords';
 const EDIT = 'editRecords';
 const PATIENT_LOOKUP = 'viewRecords | manageSchedule';
 const BILLING = 'billingPayments';
+const ANY_STAFF = 'viewRecords | manageSchedule | billingPayments';
 
 const C = '/clinics/:clinicId';
 const PATIENT = `${C}/patients/:patientId`;
@@ -175,6 +176,15 @@ const CLINIC_ROUTES: Record<string, string> = {
 
   [`GET ${C}/dashboard`]: PATIENT_LOOKUP,
   [`PUT ${C}/dashboard/widgets`]: PATIENT_LOOKUP,
+  // Tasks: anyone on the team; the service decides whose they see.
+  [`GET ${C}/tasks`]: ANY_STAFF,
+  [`GET ${C}/tasks/assignees`]: ANY_STAFF,
+  [`POST ${C}/tasks`]: ANY_STAFF,
+  [`PUT ${C}/tasks/:taskId`]: ANY_STAFF,
+  [`POST ${C}/tasks/:taskId/done`]: ANY_STAFF,
+  [`DELETE ${C}/tasks/:taskId`]: ANY_STAFF,
+  [`GET ${PATIENT}/tasks`]: VIEW,
+  [`GET ${FAMILY}/tasks`]: VIEW,
   [`GET ${C}/today`]: SCHEDULE,
   [`GET ${C}/waitlist`]: SCHEDULE,
   [`POST ${C}/check-in`]: SCHEDULE,
@@ -309,6 +319,13 @@ const reachableBy = (role: keyof typeof ROLE_PERMISSION_CEILING) =>
 
 /** Route -> what it leaves in the audit log. */
 const AUDITED_ROUTES: Record<string, string> = {
+  [`GET ${C}/tasks`]: 'view tasks',
+  [`GET ${PATIENT}/tasks`]: 'view tasks',
+  [`GET ${FAMILY}/tasks`]: 'view tasks',
+  [`POST ${C}/tasks`]: 'create task',
+  [`PUT ${C}/tasks/:taskId`]: 'update task',
+  [`POST ${C}/tasks/:taskId/done`]: 'update task_done',
+  [`DELETE ${C}/tasks/:taskId`]: 'delete task',
   [`GET ${PATIENT}/timeline`]: 'view patient_timeline',
   [`GET ${FAMILY}/timeline`]: 'view patient_timeline',
   [`GET ${PATIENT}/records`]: 'view patient_record',
@@ -530,10 +547,10 @@ describe('Route permissions', () => {
     );
   });
 
-  it('gives billing staff the Billing screen and nothing else', () => {
+  it('gives billing staff the Billing screen, tasks and nothing else', () => {
     expect(names(reachableBy('billing'))).toEqual(
       Object.entries(CLINIC_ROUTES)
-        .filter(([, rule]) => rule === BILLING)
+        .filter(([, rule]) => rule === BILLING || rule === ANY_STAFF)
         .map(([name]) => name)
         .sort(),
     );

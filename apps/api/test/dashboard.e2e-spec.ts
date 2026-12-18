@@ -175,6 +175,7 @@ describe('Dashboard (e2e)', () => {
       { widget: 'risk', visible: false },
       { widget: 'alerts', visible: true },
       { widget: 'requests', visible: true },
+      { widget: 'tasks', visible: false },
     ];
     await save(owner, mine).expect(200);
     const dashboard = await get(owner);
@@ -205,6 +206,7 @@ describe('Dashboard (e2e)', () => {
       { widget: 'alerts', visible: true },
       { widget: 'requests', visible: true },
       { widget: 'queue', visible: true },
+      { widget: 'tasks', visible: true },
     ]);
   });
 

@@ -137,7 +137,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - The Role permissions table matches the plan: 11 permissions across owner, doctor, junior doctor, nurse, receptionist and billing
 - The receptionist can't open clinical records until you invite them with "View patient records" switched on
 - The nurse can read and write notes and vitals, but the prescription form is read-only, and only a doctor can sign a note
-- Billing staff see only Notifications
+- Billing staff see only Billing, Tasks and Notifications
 
 **Co-sign** (junior doctor, then owner)
 - As the junior doctor, open Ayesha Siddiqui's visit from Today, save a note, then a prescription: it says it's waiting for the owner's co-sign
@@ -153,9 +153,16 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - The link in the email or SMS (`/v/…`) needs no sign-in, asks for the year of birth and locks after 5 wrong years. Locally, read the link from `notification_log`
 
 **Dashboard** (owner, doctor, junior doctor or nurse: the first page after signing in)
-- Key numbers, high-acuity alerts, booking requests, today's queue and the risk mix. Accept, decline and acknowledge work from here
+- Key numbers, high-acuity alerts, booking requests, today's queue, my tasks and the risk mix. Accept, decline and acknowledge work from here
 - **Customize widgets**: hide one, move another, save. It's the same on another device and at the other branch, and nobody else's changes
 - The junior doctor gets no booking requests or takings, and only their assigned patients are counted. The front desk still starts on Today
+
+**Tasks** (Tasks in the sidebar, everyone; needs migration 0065)
+- **New task**: what needs doing, who does it, the due date, a priority and, if you like, a patient. Whoever gets it is notified; the message leaves out what it says and who it's about
+- Mine, Given by me and, for the owner, Everyone. Overdue first, then today, upcoming, and those done in the last 30 days
+- Whoever has a task ticks it off (tick again to reopen). Whoever gave it, or the owner, can edit, pass on or delete it
+- "My tasks" is also a dashboard widget, and a patient's record (Overview) lists everyone's tasks about them for staff who can read records
+- The junior doctor can't be given a task about a patient they aren't assigned. Unassign one later and their task disappears for them; the owner and whoever gave it are told to pass it on
 
 **Alerts** (owner, doctor or nurse: Alerts in the sidebar)
 - As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it

@@ -20,6 +20,8 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "sentToPatient", tone: "purple" };
     case "update:vital_alert":
       return { key: "acknowledged", tone: "teal" };
+    case "update:task_done":
+      return { key: "taskDone", tone: "teal" };
     case "create:clinical_note":
       return { key: "wroteNote", tone: "teal" };
     case "create:patient_record":

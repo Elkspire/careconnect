@@ -41,8 +41,8 @@ export function formatClinicDay(iso: string, locale: string): string {
   });
 }
 
-/** Today's date (YYYY-MM-DD) in the clinic's own timezone, not the server's. */
-export function clinicTodayIso(): string {
+/** Today's date, or the given moment's (YYYY-MM-DD), in the clinic's own timezone, not the server's. */
+export function clinicTodayIso(at = new Date()): string {
   const pktOffsetMs = 5 * 60 * 60 * 1000;
-  return new Date(Date.now() + pktOffsetMs).toISOString().slice(0, 10);
+  return new Date(at.getTime() + pktOffsetMs).toISOString().slice(0, 10);
 }

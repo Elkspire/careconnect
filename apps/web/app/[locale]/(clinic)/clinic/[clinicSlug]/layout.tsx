@@ -6,6 +6,7 @@ import {
   CalendarRange,
   Clock,
   LayoutDashboard,
+  ListTodo,
   LockKeyhole,
   ScrollText,
   MonitorCheck,
@@ -62,6 +63,10 @@ export default async function ClinicLayout(
   const navItems = [
     ...(has("viewRecords") || has("manageSchedule")
       ? [{ href: `${base}/dashboard`, label: t("nav.dashboard"), icon: <LayoutDashboard aria-hidden className={icon} /> }]
+      : []),
+    // Anyone on the team can be given a task, billing staff too.
+    ...(has("viewRecords") || has("manageSchedule") || has("billingPayments")
+      ? [{ href: `${base}/tasks`, label: t("nav.tasks"), icon: <ListTodo aria-hidden className={icon} /> }]
       : []),
     ...(has("manageSchedule")
       ? [
