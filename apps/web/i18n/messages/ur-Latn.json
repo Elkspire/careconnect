@@ -1579,7 +1579,8 @@
       "riskPrompt": "Faal mareez, clinic ki tay karda shiddat ke lihaaz se",
       "riskNone": "Tay nahin",
       "riskPatients": "mareez",
-      "riskEmpty": "Abhi koi faal mareez nahin"
+      "riskEmpty": "Abhi koi faal mareez nahin",
+      "saveFailed": "Aap ka dashboard mehfooz nahin ho saka. Dobara koshish karein."
     },
     "tasks": {
       "heading": "Kaam",
