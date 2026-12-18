@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import {
   acknowledgeAlertSchema,
@@ -628,8 +628,14 @@ export async function saveDashboardAction(
   formData: FormData,
 ): Promise<FormResult> {
   const t = await getTranslations("clinic.dashboard");
-  const widgets: unknown = JSON.parse(String(formData.get("widgets")));
-  await saveDashboardWidgets(clinicId, saveDashboardSchema.parse({ widgets }));
+  try {
+    const widgets: unknown = JSON.parse(String(formData.get("widgets")));
+    await saveDashboardWidgets(clinicId, saveDashboardSchema.parse({ widgets }));
+  } catch (err) {
+    // The screen lock and the device check are redirects: let them through.
+    unstable_rethrow(err);
+    return { status: "error", message: t("saveFailed") };
+  }
   revalidatePath(`/${locale}/clinic/${clinicSlug}/dashboard`);
   return { status: "success", message: t("saved") };
 }
