@@ -1,0 +1,87 @@
+<!doctype html>
+<!--
+  Shown by sw.js when a page can't load because the device is offline. Kept
+  in the service worker's cache, so it's plain HTML with nothing to fetch:
+  no app CSS, fonts or scripts. In all three of the app's languages, since
+  it can't know which one the person chose.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0e2233" />
+    <title>CareConnect — You're offline</title>
+    <style>
+      :root { color-scheme: light dark; }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #f3f6f9;
+        color: #0f1b2d;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+        background: #fff;
+        border: 1px solid #dde4ec;
+        border-radius: 12px;
+        padding: 28px 24px;
+        text-align: center;
+      }
+      .logo {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        background: #0b7a75;
+        margin-bottom: 16px;
+      }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { margin: 0 0 6px; color: #4a5a6d; line-height: 1.5; }
+      .ur { font-size: 18px; line-height: 2; margin-top: 14px; }
+      .latn { margin-top: 10px; }
+      button {
+        margin-top: 20px;
+        min-height: 44px;
+        padding: 10px 20px;
+        border: 0;
+        border-radius: 8px;
+        background: #0b7a75;
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover { background: #096661; }
+      button:focus-visible { outline: 2px solid #0b7a75; outline-offset: 2px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #0b1622; color: #e7eef5; }
+        main { background: #0f1b2d; border-color: #22344a; }
+        p { color: #a9b8c8; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="logo" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" />
+          <path d="M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27" />
+        </svg>
+      </span>
+      <h1>You're offline</h1>
+      <p>CareConnect needs an internet connection. Check your mobile data or Wi-Fi, then try again.</p>
+      <p class="ur" lang="ur" dir="rtl">آپ آف لائن ہیں۔ اپنا موبائل ڈیٹا یا وائی فائی چیک کریں، پھر دوبارہ کوشش کریں۔</p>
+      <p class="latn" lang="ur-Latn">Aap offline hain. Apna mobile data ya Wi-Fi check karen, phir dobara koshish karen.</p>
+      <button type="button" onclick="location.reload()">Try again · دوبارہ کوشش کریں</button>
+    </main>
+  </body>
+</html>

@@ -37,6 +37,10 @@ export interface Appointment {
 export interface MyAppointment extends Appointment {
   practitionerFullName: string;
   practitionerSlug: string;
+  /** Where: the clinic (branch) the visit is at. */
+  clinicName: string;
+  clinicArea: string;
+  clinicCity: string;
 }
 
 export interface WaitlistEntry {

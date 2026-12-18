@@ -1,9 +1,13 @@
-import { CalendarCheck, FolderHeart, LayoutDashboard, UserX, Users } from "lucide-react";
+import { CalendarCheck, CalendarClock, FolderHeart, House, MapPin, Pill, Search, UserX, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import type { AppLocale } from "@/i18n/routing";
+import { intlLocale, type AppLocale } from "@/i18n/routing";
 import { getMyProfile, getTodaysMedicines, listFamilyMembers } from "@/lib/api/patients";
-import { listMyAppointments } from "@/lib/api/booking";
+import { listMyAppointments, type MyAppointment } from "@/lib/api/booking";
+import { clinicTodayIso, formatClinicTime } from "@/lib/format-time";
+import { InitialsAvatar } from "@/components/ui/avatar";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { InstallApp } from "@/components/install-app";
 import { listVaultRecords } from "@/lib/api/vault";
 import { PushNotifications } from "@/components/push-notifications";
 import { TodaysMedicines } from "@/components/todays-medicines";
@@ -16,13 +20,27 @@ import { saveProfileAction } from "../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { LanguageSelectField } from "@/components/language-select-field";
 
+const UPCOMING_STATUSES = ["requested", "booked", "checked_in"];
+
+/** Whose home it shows: everyone (the default with a family), "me", or one family member's id. */
+type Selection = "all" | "me" | string;
+const isFor = (selection: Selection, item: { familyMemberId: string | null }) =>
+  selection === "all" || (selection === "me" ? !item.familyMemberId : item.familyMemberId === selection);
+
+const pill = (active: boolean) =>
+  `tap-target inline-flex shrink-0 items-center gap-2 rounded-full border py-1 ps-1 pe-3.5 text-sm font-semibold no-underline transition ${
+    active ? "border-primary-700 bg-primary-700 text-text-on-primary" : "border-border bg-surface text-text hover:border-primary-500"
+  }`;
+
 export default async function PatientDashboardPage(props: PageProps<"/[locale]/patient">) {
   const { locale } = await props.params;
-  const profileError = (await props.searchParams).profileError;
-  const [t, tOnboarding, tAccount, profile, familyMembers, appointments, records, medicines] = await Promise.all([
+  const sp = await props.searchParams;
+  const profileError = sp.profileError;
+  const [t, tOnboarding, tAccount, tVisit, profile, familyMembers, appointments, records, medicines] = await Promise.all([
     getTranslations("patient"),
     getTranslations("onboarding"),
     getTranslations("account"),
+    getTranslations("visitTypes"),
     getMyProfile(),
     listFamilyMembers(),
     listMyAppointments(),
@@ -30,21 +48,163 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
     getTodaysMedicines(),
   ]);
   const action = saveProfileAction.bind(null, locale);
-  const upcomingCount = appointments.filter((a) => a.status === "booked" || a.status === "requested").length;
+
+  // The family switcher: an unknown id (a removed family member) shows everyone.
+  const asked = typeof sp.for === "string" ? sp.for : undefined;
+  const selection: Selection =
+    asked === "me" || familyMembers.some((m) => m.id === asked) ? asked! : familyMembers.length > 0 ? "all" : "me";
+  const memberName = new Map(familyMembers.map((m) => [m.id, m.fullName]));
+  const whose = (item: { familyMemberId: string | null }) =>
+    item.familyMemberId ? (memberName.get(item.familyMemberId) ?? t("forFamilyMember")) : (profile?.fullName ?? t("forSelf"));
+
+  // A server component renders once per request, so "now" is this request.
+  const now = new Date().getTime();
+  const allUpcoming = appointments.filter((a) => UPCOMING_STATUSES.includes(a.status) && new Date(a.scheduledEnd).getTime() > now);
+  const upcoming = allUpcoming
+    .filter((a) => isFor(selection, a))
+    .sort((a, b) => a.scheduledStart.localeCompare(b.scheduledStart));
+  const next = upcoming[0];
+  const shownMedicines = medicines.filter((m) => isFor(selection, m));
+
+  // "Today, 4:30 PM", "Tomorrow, …" or "Monday 21 Dec, …", in Pakistan time.
+  const when = (appt: MyAppointment) => {
+    const day = clinicTodayIso(new Date(appt.scheduledStart));
+    const time = formatClinicTime(appt.scheduledStart, locale);
+    if (day === clinicTodayIso()) return t("home.todayAt", { time });
+    if (day === clinicTodayIso(new Date(now + 864e5))) return t("home.tomorrowAt", { time });
+    const date = new Date(appt.scheduledStart).toLocaleDateString(intlLocale(locale), {
+      timeZone: "Asia/Karachi",
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+    });
+    return t("home.dayAt", { date, time });
+  };
+
+  const people: { key: Selection; name: string; detail?: string }[] = [
+    { key: "all", name: t("home.everyone") },
+    { key: "me", name: profile?.fullName ?? t("forSelf"), detail: t("home.me") },
+    ...familyMembers.map((m) => ({
+      key: m.id,
+      name: m.fullName,
+      detail: t(`relationship.${m.relationship}` as "relationship.child"),
+    })),
+  ];
 
   return (
     <div>
-      <PageHeader icon={LayoutDashboard} kicker="CareConnect" title={t("dashboardHeading")} />
+      <PageHeader icon={House} kicker="CareConnect" title={t("homeHeading")} />
 
-      <StatGrid>
-        <StatTile icon={CalendarCheck} value={upcomingCount} label={t("appointmentsHeading")} />
-        <StatTile icon={Users} value={familyMembers.length} label={t("familyMembersHeading")} />
-        <StatTile icon={FolderHeart} value={records.length} label={t("vaultHeading")} />
-      </StatGrid>
-
-      {medicines.length > 0 && (
-        <TodaysMedicines locale={locale} medicines={medicines} selfName={profile?.fullName ?? null} />
+      {profile && familyMembers.length > 0 && (
+        <nav aria-label={t("home.switcherLabel")} className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
+          {people.map((person) => {
+            const active = person.key === selection;
+            return (
+              <Link
+                key={person.key}
+                href={person.key === "all" ? "/patient" : `/patient?for=${person.key}`}
+                aria-current={active ? "page" : undefined}
+                className={pill(active)}
+                data-person={person.key}
+              >
+                {person.key === "all" ? (
+                  <span className={`inline-flex size-7 items-center justify-center rounded-full ${active ? "bg-white/20" : "bg-primary-50 text-primary-700"}`}>
+                    <Users aria-hidden className="size-4" />
+                  </span>
+                ) : (
+                  <InitialsAvatar name={person.name} size="sm" />
+                )}
+                <span className="whitespace-nowrap">
+                  {person.name}
+                  {person.detail && (
+                    <span className={`ms-1.5 text-xs font-normal ${active ? "text-text-on-primary/80" : "text-text-muted"}`}>{person.detail}</span>
+                  )}
+                </span>
+              </Link>
+            );
+          })}
+        </nav>
       )}
+
+      {profile && (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+          <div data-next-appointment={next?.id ?? ""}>
+          <Card as="section" padding="lg">
+            <div className="mb-4 flex items-center gap-2">
+              <CalendarClock aria-hidden className="size-5 text-primary-700" />
+              <h2 className="text-base font-bold text-text">{t("home.nextAppointment")}</h2>
+            </div>
+            {next ? (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <p className="font-display text-xl font-bold text-text">{when(next)}</p>
+                  <StatusBadge kind="appointment" status={next.status} label={t(`status.${next.status}` as "status.booked")} />
+                </div>
+                <p className="text-sm font-semibold text-text">{next.practitionerFullName}</p>
+                <p className="flex items-start gap-1.5 text-sm text-text-muted">
+                  <MapPin aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    {next.visitType === "home" && next.visitAddress
+                      ? t("visitAt", { address: next.visitAddress })
+                      : [next.clinicName, next.clinicArea, next.clinicCity].filter(Boolean).join(", ")}
+                  </span>
+                </p>
+                <p className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                  <span className="rounded-full bg-primary-50 px-2 py-0.5 font-semibold text-primary-800">{tVisit(next.visitType)}</span>
+                  {(selection === "all" || selection !== "me") && <span>{t("home.forWhom", { name: whose(next) })}</span>}
+                </p>
+                {next.status === "requested" && <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>}
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+                  <Link href="/patient/appointments" className="text-sm font-semibold text-primary-700">
+                    {upcoming.length > 1 ? t("home.moreUpcoming", { count: upcoming.length - 1 }) : t("home.allAppointments")}
+                  </Link>
+                  <Link href="/directory" className="text-sm font-semibold text-primary-700">
+                    {t("home.bookAnother")}
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-sm text-text-muted">
+                  {selection === "all" || selection === "me" ? t("home.noUpcoming") : t("home.noUpcomingFor", { name: memberName.get(selection) ?? "" })}
+                </p>
+                <Link
+                  href="/directory"
+                  className="tap-target inline-flex items-center gap-2 rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                >
+                  <Search aria-hidden className="size-4" />
+                  {t("findDoctor")}
+                </Link>
+              </div>
+            )}
+          </Card>
+          </div>
+
+          <div id="medicines" className="scroll-mt-24 [&>section]:mt-0">
+            {shownMedicines.length > 0 ? (
+              <TodaysMedicines locale={locale} medicines={shownMedicines} selfName={profile.fullName} />
+            ) : (
+              <Card as="section" padding="lg">
+                <div className="mb-2 flex items-center gap-2">
+                  <Pill aria-hidden className="size-5 text-primary-700" />
+                  <h2 className="text-base font-bold text-text">{t("medicines.heading")}</h2>
+                </div>
+                <p className="text-sm text-text-muted">{t("home.noMedicines")}</p>
+              </Card>
+            )}
+          </div>
+        </div>
+      )}
+
+      <InstallApp />
+
+      <div className="mt-6">
+        <StatGrid>
+          <StatTile icon={CalendarCheck} value={allUpcoming.length} label={t("appointmentsHeading")} />
+          <StatTile icon={Users} value={familyMembers.length} label={t("familyMembersHeading")} />
+          <StatTile icon={FolderHeart} value={records.length} label={t("vaultHeading")} />
+        </StatGrid>
+      </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Card padding="lg">

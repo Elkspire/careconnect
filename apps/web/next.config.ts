@@ -7,6 +7,19 @@ const nextConfig: NextConfig = {
   // Workspace packages ship raw TS (no build step of their own) — Next
   // needs to transpile them itself rather than treating them as pre-built.
   transpilePackages: ["@careconnect/shared-types", "@careconnect/validation"],
+  async headers() {
+    return [
+      {
+        // The browser checks for a new service worker on each visit; never
+        // let a cache hand it the old one.
+        source: "/sw.js",
+        headers: [
+          { key: "Content-Type", value: "application/javascript; charset=utf-8" },
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+        ],
+      },
+    ];
+  },
   experimental: {
     serverActions: {
       // Default is 1MB, too small for the vault upload form (a single phone
