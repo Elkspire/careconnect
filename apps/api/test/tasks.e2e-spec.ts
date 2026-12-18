@@ -379,6 +379,20 @@ describe('Tasks (e2e)', () => {
     const [message, ...rest] = await told();
     expect(rest).toEqual([]);
     expect(message!.message).not.toContain('HbA1c');
+    // In the app and by email; never by SMS or WhatsApp.
+    const channels = await t.db
+      .select({ channel: notificationLog.channel })
+      .from(notificationLog)
+      .where(
+        and(
+          eq(notificationLog.recipientUserId, doctor.id),
+          eq(notificationLog.eventType, 'task.assigned'),
+        ),
+      );
+    const used = channels.map((c) => c.channel);
+    expect(used).toEqual(expect.arrayContaining(['in_app', 'email']));
+    expect(used).not.toContain('sms');
+    expect(used).not.toContain('whatsapp');
     // Changing anything but who has it says nothing new.
     await as(owner, 'put').to(`/tasks/${id}`).send(body(doctor)).expect(200);
     expect(await told()).toHaveLength(1);
