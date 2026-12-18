@@ -1573,7 +1573,8 @@
       "riskPrompt": "Active patients, by the acuity your clinic has set",
       "riskNone": "Not set",
       "riskPatients": "{count, plural, one {patient} other {patients}}",
-      "riskEmpty": "No active patients yet"
+      "riskEmpty": "No active patients yet",
+      "saveFailed": "Your dashboard could not be saved. Try again."
     }
   },
   "notifications": {
