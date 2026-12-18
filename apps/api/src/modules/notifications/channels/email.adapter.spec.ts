@@ -39,3 +39,26 @@ it('emails a visit summary with its own link and no other', async () => {
     'https://web.test/en/v/abc',
   ]);
 });
+
+it('emails a task without saying what it is, with a link to sign in', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  const result = await adapter.send(
+    { userId: 'u1', email: 'nurse@example.com' },
+    'task_assigned',
+    {
+      clinicName: 'City Clinic',
+      assignedByName: 'Dr Ayesha',
+      priority: 'high',
+      dueOn: '20 Dec 2026',
+    },
+    'en',
+  );
+  expect(result.status).toBe('sent');
+  const mail = sendMail.mock.calls[0]![0];
+  expect(mail.subject).toBe('A new task for you at City Clinic');
+  expect(mail.text).toContain('high-priority task');
+  expect(mail.text).toContain('https://web.test/en/login');
+});

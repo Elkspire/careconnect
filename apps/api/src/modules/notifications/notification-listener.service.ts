@@ -530,25 +530,33 @@ export class NotificationListenerService {
       .limit(1);
     if (!given) return;
     const [assignee] = await this.db
-      .select({ languages: practitioners.languages })
-      .from(practitioners)
-      .where(eq(practitioners.id, event.assignedTo))
+      .select({ email: authUsers.email, languages: practitioners.languages })
+      .from(authUsers)
+      .leftJoin(practitioners, eq(practitioners.id, authUsers.id))
+      .where(eq(authUsers.id, event.assignedTo))
       .limit(1);
+    const locale = toNotificationLocale(assignee?.languages?.[0]);
     await this.dispatcher.dispatch({
       eventType: EVENT_TASK_ASSIGNED,
       templateKey: 'task_assigned',
-      recipient: { userId: event.assignedTo },
+      recipient: {
+        userId: event.assignedTo,
+        email: assignee?.email ?? undefined,
+      },
       payload: {
         clinicName: given.clinicName,
         assignedByName: given.assignedByName ?? given.clinicName,
         priority: event.priority,
-        dueOn: new Date(event.dueOn).toLocaleDateString('en-GB', {
-          timeZone: 'UTC',
-          dateStyle: 'medium',
-        }),
+        // A day, not a moment: read as UTC so it can't move by a day.
+        dueOn: new Date(event.dueOn).toLocaleDateString(
+          locale === 'ur' ? 'ur-PK' : 'en-GB',
+          { timeZone: 'UTC', dateStyle: 'medium' },
+        ),
       },
-      locale: toNotificationLocale(assignee?.languages?.[0]),
+      locale,
       clinicId: event.clinicId,
+      // Staff get it in the app and by email, not by SMS or WhatsApp.
+      channels: ['in_app', 'push', 'email'],
     });
   }
 

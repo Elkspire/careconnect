@@ -45,6 +45,12 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} سے آپ کے معائنے کا خلاصہ`,
     'ur-Latn': (p) => `${p.clinicName} se aap ke muaine ka khulasa`,
   },
+  // What the task says and who it's about stay in the app, as in the message.
+  task_assigned: {
+    en: (p) => `A new task for you at ${p.clinicName}`,
+    ur: (p) => `${p.clinicName} میں آپ کے لیے نیا کام`,
+    'ur-Latn': (p) => `${p.clinicName} mein aap ke liye naya kaam`,
+  },
   appointment_no_show: {
     en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
     ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,
