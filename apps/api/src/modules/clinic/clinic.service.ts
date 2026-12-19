@@ -901,6 +901,65 @@ export class ClinicService {
    * the patient's own visits) rather than being folded into the patient's
    * own row, so a family member shows up as a distinct patient to staff.
    */
+  /**
+   * Who is on the caller's patient list, without their details: the same
+   * people as `listPatients` with no filters (a junior doctor's assigned
+   * ones; a merged record once, as the record it was kept as). For counts.
+   */
+  async listSubjects(clinicId: string, callerId: string): Promise<Subject[]> {
+    const [seen, registered, juniorDoctor, organisationId] = await Promise.all([
+      this.db
+        .selectDistinct({
+          patientId: appointments.patientId,
+          familyMemberId: appointments.familyMemberId,
+        })
+        .from(appointments)
+        .where(eq(appointments.clinicId, clinicId)),
+      this.db
+        .selectDistinct({
+          patientId: practicePatients.patientId,
+          familyMemberId: practicePatients.familyMemberId,
+        })
+        .from(practicePatients)
+        .innerJoin(
+          practicePatientBranches,
+          eq(practicePatientBranches.practicePatientId, practicePatients.id),
+        )
+        .where(eq(practicePatientBranches.clinicId, clinicId)),
+      this.isActiveJuniorDoctor(clinicId, callerId),
+      this.patientMerges.organisationOf(clinicId),
+    ]);
+    let assignedKeys: Set<string> | null = null;
+    if (juniorDoctor) {
+      const assignments = await this.db
+        .select({
+          patientId: patientAssignments.patientId,
+          familyMemberId: patientAssignments.familyMemberId,
+        })
+        .from(patientAssignments)
+        .where(
+          and(
+            eq(patientAssignments.clinicId, clinicId),
+            eq(patientAssignments.juniorDoctorUserId, callerId),
+          ),
+        );
+      assignedKeys = new Set(assignments.map(careKey));
+    }
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    const shown = new Map<string, Subject>();
+    for (const row of [...seen, ...registered]) {
+      if (assignedKeys && !assignedKeys.has(careKey(row))) continue;
+      const key = shownAs(careKey(row));
+      if (shown.has(key)) continue;
+      const [patientId, familyMemberId] = key.split(':');
+      shown.set(key, {
+        patientId: patientId!,
+        familyMemberId: familyMemberId || null,
+      });
+    }
+    return [...shown.values()];
+  }
+
   async listPatients(
     clinicId: string,
     callerId: string,
