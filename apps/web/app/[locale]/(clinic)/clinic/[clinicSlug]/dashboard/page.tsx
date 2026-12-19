@@ -94,19 +94,24 @@ export default async function ClinicDashboardPage(props: PageProps<"/[locale]/cl
     tasks: true,
     risk: true,
   };
-  const { widgets, patients, collected } = await getDashboard(clinicId);
-  const shown = widgets.filter((w) => w.visible && allowed[w.widget]).map((w) => w.widget);
-  const shows = (widget: DashboardWidget) => shown.includes(widget);
-
-  const [today, alerts, requests, workingHours, tasks, assignees] = await Promise.all([
-    canSchedule && (shows("queue") || shows("kpis")) ? listToday(clinicId) : null,
-    // Null: the API couldn't record the look, so it refused it.
-    shows("alerts") ? unlessRefused(listVitalAlerts(clinicId)) : null,
-    shows("requests") ? listAppointmentRequests(clinicId) : null,
-    staffCtx.role === "owner" ? getPractitionerConfig(clinicId) : undefined,
-    shows("tasks") ? unlessRefused(listTasks(clinicId, "mine")) : null,
-    shows("tasks") ? listTaskAssignees(clinicId) : [],
-  ]);
+  // One round trip, not two: the reads a widget may need start with the
+  // dashboard itself, chosen by what the role may see; the alerts and tasks
+  // lists are recorded as looked at, so they wait until their widget is shown.
+  const dashboard = getDashboard(clinicId).then((d) => {
+    const shown = d.widgets.filter((w) => w.visible && allowed[w.widget]).map((w) => w.widget);
+    return { ...d, shown, shows: (widget: DashboardWidget) => shown.includes(widget) };
+  });
+  const [{ widgets, patients, collected, shown, shows }, today, alerts, requests, workingHours, tasks, assignees] =
+    await Promise.all([
+      dashboard,
+      canSchedule ? listToday(clinicId) : null,
+      // Null: the API couldn't record the look, so it refused it.
+      dashboard.then((d) => (d.shows("alerts") ? unlessRefused(listVitalAlerts(clinicId)) : null)),
+      allowed.requests ? listAppointmentRequests(clinicId) : null,
+      staffCtx.role === "owner" ? getPractitionerConfig(clinicId) : undefined,
+      dashboard.then((d) => (d.shows("tasks") ? unlessRefused(listTasks(clinicId, "mine")) : null)),
+      listTaskAssignees(clinicId),
+    ]);
 
   const number = (n: number) => n.toLocaleString(intlLocale(locale));
   const kpis = (visits: TodayAppointment[] | null) => {
@@ -196,8 +201,8 @@ export default async function ClinicDashboardPage(props: PageProps<"/[locale]/cl
   const full = fullWidth(shown);
   const name = me.practitioner?.fullName ?? staffCtx.staffName;
   const summary = [
-    today && t("summary.appointments", { count: today.length }),
-    requests && t("summary.requests", { count: requests.length }),
+    today && (shows("queue") || shows("kpis")) && t("summary.appointments", { count: today.length }),
+    requests && shows("requests") && t("summary.requests", { count: requests.length }),
     alerts && t("summary.alerts", { count: alerts.length }),
   ].filter(Boolean);
 

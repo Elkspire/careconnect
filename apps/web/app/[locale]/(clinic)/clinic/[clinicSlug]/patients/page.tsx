@@ -23,6 +23,7 @@ import { AcuityBadge, PatientStatusBadge } from "@/components/patient-badges";
 import { AddPatientFields } from "@/components/add-patient-fields";
 import { DataQualityBanner } from "@/components/data-quality-banner";
 import { PatientSidePanel } from "@/components/patient-side-panel";
+import { RecentSearches, type RecentSearch } from "@/components/recent-searches";
 import { addPatientAction, togglePatientFavoriteAction } from "../../../actions";
 import { deletePatientSearchAction, savePatientSearchAction } from "../../../search-actions";
 import { can } from "@/lib/staff-access";
@@ -194,6 +195,17 @@ export default async function ClinicPatientsPage(
   };
   const currentQuery = queryString({ ...filters, tab: tab === "all" ? undefined : tab });
   const currentHref = currentQuery ? `${base}?${currentQuery}` : base;
+  // Remembered in this browser: not a saved one, and not one by condition,
+  // medicine or allergy (health details stay off a shared computer's storage).
+  const recentSearch: RecentSearch | null =
+    currentQuery &&
+    !savedSearches.some((s) => savedHref(s.query) === currentHref) &&
+    !CLINICAL_SEARCH_KEYS.some((key) => filters[key] !== undefined)
+      ? {
+          query: currentQuery,
+          label: [...(tab === "all" ? [] : [t(`patientCare.tabs.${tab}`)]), ...criteria.map((c) => c.label)].join(" · "),
+        }
+      : null;
 
   return (
     <div>
@@ -483,6 +495,13 @@ export default async function ClinicPatientsPage(
             )}
           </div>
         )}
+
+        <RecentSearches
+          storageKey={`cc.recentSearches.${staffCtx.clinicId}`}
+          base={base}
+          current={recentSearch}
+          heading={t("patientSearch.recentHeading")}
+        />
       </Card>
 
       {!matchingOrRefused && <AuditNotice kind="refused" />}
