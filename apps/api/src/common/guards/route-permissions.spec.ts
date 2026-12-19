@@ -239,6 +239,10 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/primary-doctors`]: EDIT,
   // Duplicates: everyone who sees the list sees them; front desk and clinical staff merge.
   [`GET ${C}/patients/duplicates`]: PATIENT_LOOKUP,
+  // Each person's own; filters only.
+  [`GET ${C}/patient-searches`]: PATIENT_LOOKUP,
+  [`POST ${C}/patient-searches`]: PATIENT_LOOKUP,
+  [`DELETE ${C}/patient-searches/:searchId`]: PATIENT_LOOKUP,
   // The patients list: registering, favourites, export, the side panel's vitals.
   [`POST ${C}/patients`]: 'manageSchedule | editRecords',
   [`PUT ${C}/patients/favorites`]: PATIENT_LOOKUP,

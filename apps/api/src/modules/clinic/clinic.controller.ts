@@ -12,11 +12,13 @@ import {
   Query,
   Req,
   Res,
+  ServiceUnavailableException,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { AuditAction } from '@careconnect/shared-types';
+import { hasClinicalCriteria } from '@careconnect/validation';
 import type { Request, Response } from 'express';
 import { Audit } from '../../common/decorators/audit.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -343,15 +345,49 @@ export class ClinicController {
     );
   }
 
-  /** Non-clinical: name, phone, last visit only. See ClinicService.listPatients. */
+  /**
+   * Non-clinical: name, phone, last visit only. See ClinicService.listPatients.
+   * A search by condition, medicine or allergy says something about the
+   * health of everyone it finds: it needs viewRecords, and it's on the audit
+   * trail with its filters and how many it found (no record, no answer).
+   */
   @Get(':clinicId/patients')
   @RequireStaffPermission('viewRecords', 'manageSchedule')
-  listPatients(
+  async listPatients(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() request: Request,
     @Param('clinicId') clinicId: string,
     @Query() query: PatientListQueryDto,
   ) {
-    return this.clinicService.listPatients(clinicId, user.id, query);
+    const rows = await this.clinicService.listPatients(
+      clinicId,
+      user.id,
+      query,
+    );
+    if (hasClinicalCriteria(query)) {
+      try {
+        await this.recordPatientChange(
+          request,
+          clinicId,
+          'view',
+          'patient_search',
+          undefined,
+          undefined,
+          { filters: query, rows: rows.length },
+        );
+      } catch (err) {
+        throw new ServiceUnavailableException(
+          {
+            statusCode: 503,
+            code: 'audit_view_refused',
+            message:
+              'This access could not be recorded, so it was refused. Please try again.',
+          },
+          { cause: err },
+        );
+      }
+    }
+    return rows;
   }
 
   /**

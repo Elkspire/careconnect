@@ -21,6 +21,7 @@ import {
   vitalTargetsSchema,
   addPatientSchema,
   patientListQuerySchema,
+  savePatientSearchSchema,
   patientSubjectSchema,
   dismissDuplicateSchema,
   mergePatientsSchema,
@@ -85,3 +86,6 @@ export class ListTasksDto extends createZodDto(listTasksSchema) {}
 export class CreateTaskDto extends createZodDto(createTaskSchema) {}
 export class UpdateTaskDto extends createZodDto(updateTaskSchema) {}
 export class TaskDoneDto extends createZodDto(taskDoneSchema) {}
+export class SavePatientSearchDto extends createZodDto(
+  savePatientSearchSchema,
+) {}
