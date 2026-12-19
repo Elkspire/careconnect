@@ -164,6 +164,13 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - "My tasks" is also a dashboard widget, and a patient's record (Overview) lists everyone's tasks about them for staff who can read records
 - The junior doctor can't be given a task about a patient they aren't assigned. Unassign one later and their task disappears for them; the owner and whoever gave it are told to pass it on
 
+**Search** (needs migration 0066)
+- The search box in the top bar (clinic workspace, and the front desk for the receptionist): press `/` or Ctrl+K, type 2+ letters of a name, MRN, CNIC or phone. Arrow keys and Enter open a record; the last row opens the Patients page with that search. Matching pages (e.g. "tasks") are listed too
+- The junior doctor only finds their assigned patients
+- Patients → **Advanced search**: several payers or cities at once, age, sex, seen in the last / not seen for, upcoming visit, leave out discharged
+- With "View patient records" (not the receptionist): condition or diagnosis (text or ICD code, e.g. E11), medicine and allergy. Each such search shows on Audit as "viewed patient search", with the filters and how many matched
+- What's set shows as chips; × removes one. **Save this search** names it; it shows under Saved searches for you only, at this branch (up to 20). × deletes it. Export keeps the filters
+
 **Alerts** (owner, doctor or nurse: Alerts in the sidebar)
 - As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it
 - Record SpO2 89 for a patient: the alert shows on Today and Alerts. Acknowledge it with a note; it moves to "Acknowledged in the last 30 days" with who and when

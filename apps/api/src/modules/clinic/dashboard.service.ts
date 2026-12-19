@@ -21,6 +21,7 @@ import {
 } from '../../common/database/schema';
 import { clinicDateTime, toClinicDateString } from '../booking/availability';
 import { ClinicService } from './clinic.service';
+import { PatientCareService } from './patient-care.service';
 import { PatientMergeService } from './patient-merge.service';
 
 export interface DashboardPatients {
@@ -42,6 +43,7 @@ export class DashboardService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly clinicService: ClinicService,
     private readonly patientMerges: PatientMergeService,
+    private readonly patientCare: PatientCareService,
   ) {}
 
   /**
@@ -103,25 +105,27 @@ export class DashboardService {
     return dashboardWidgets(row?.widgets);
   }
 
-  /** Counted from the patient list, so the numbers match it (a junior doctor's assigned ones, merged records once). */
+  /** Counted from who is on the patient list (not the list itself), so the numbers match it (a junior doctor's assigned ones, merged records once). */
   private async patients(
     clinicId: string,
     callerId: string,
   ): Promise<DashboardPatients> {
-    const [list, firstSeen] = await Promise.all([
-      this.clinicService.listPatients(clinicId, callerId),
+    const [people, firstSeen] = await Promise.all([
+      this.clinicService.listSubjects(clinicId, callerId),
       this.firstSeen(clinicId),
     ]);
+    const care = await this.patientCare.careFor(clinicId, people);
     const monthStart = this.monthStart();
     const result: DashboardPatients = {
       active: 0,
       newThisMonth: 0,
       risk: { high: 0, medium: 0, low: 0, none: 0 },
     };
-    for (const person of list) {
-      if (person.status === 'discharged') continue;
+    for (const person of people) {
+      const { status, acuity } = care.get(keyOf(person))!;
+      if (status === 'discharged') continue;
       result.active++;
-      result.risk[person.acuity ?? 'none']++;
+      result.risk[acuity ?? 'none']++;
       const since = firstSeen.get(keyOf(person));
       if (since && since >= monthStart) result.newThisMonth++;
     }

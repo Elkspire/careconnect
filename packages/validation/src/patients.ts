@@ -100,19 +100,54 @@ export const dismissDuplicateSchema = z.object({
 });
 export type DismissDuplicateInput = z.infer<typeof dismissDuplicateSchema>;
 
-/** The patients list's filters (Patients page and its CSV export). */
+/** "a,b" in an address, or an array: each value once, empty ones dropped. */
+const listOf = <T extends z.ZodTypeAny>(item: T, max: number) =>
+  z.preprocess(
+    (v) =>
+      v === undefined || v === ""
+        ? undefined
+        : [...new Set((Array.isArray(v) ? v : String(v).split(",")).map((s: unknown) => String(s).trim()).filter(Boolean))],
+    z.array(item).min(1).max(max).optional(),
+  );
+
+const days = z.coerce.number().int().min(1).max(3650).optional();
+const clinicalText = z.string().trim().min(2).max(80).optional();
+
+/**
+ * Criteria about health: only for staff who read records, and each search
+ * with one is on the audit trail.
+ */
+export const CLINICAL_SEARCH_KEYS = ["condition", "medicine", "allergy"] as const;
+
+/** The patients list's filters (Patients page, its CSV export and saved searches). */
 export const patientListQuerySchema = z.object({
   q: z.string().max(100).optional(),
   tab: z.enum(["all", "current", "new", "discharged", "highPriority"]).optional(),
   acuity: z.enum(PATIENT_ACUITY).optional(),
   /** Primary doctor. */
   doctorId: z.string().uuid().optional(),
-  payer: z.enum(PATIENT_PAYER).optional(),
-  city: z.string().max(80).optional(),
+  /** Any of these. */
+  payer: listOf(z.enum(PATIENT_PAYER), PATIENT_PAYER.length),
+  /** Any of these (the household's city). */
+  city: listOf(z.string().max(80), 20),
   ageMin: z.coerce.number().int().min(0).max(130).optional(),
   ageMax: z.coerce.number().int().min(0).max(130).optional(),
   /** "1": only the caller's starred patients. */
   favorites: z.enum(["1"]).optional(),
+  gender: z.enum(GENDER).optional(),
+  /** Seen at this branch in the last so many days. */
+  visitedWithin: days,
+  /** Not seen at this branch for at least so many days (or never). */
+  notVisitedFor: days,
+  /** "yes": a visit booked at this branch from now on; "no": none. */
+  upcoming: z.enum(["yes", "no"]).optional(),
+  /** "1": leave out discharged patients. */
+  excludeDischarged: z.enum(["1"]).optional(),
+  /** A chronic condition on their summary, or a diagnosis (words or ICD-10 code) on a note here. */
+  condition: clinicalText,
+  /** On their medications list now, or on their summary. */
+  medicine: clinicalText,
+  allergy: clinicalText,
 });
 export type PatientListQuery = z.infer<typeof patientListQuerySchema>;
 
@@ -147,3 +182,18 @@ export const addPatientSchema = z
     path: ["email"],
   });
 export type AddPatientInput = z.infer<typeof addPatientSchema>;
+
+/** Whether any criterion is about health (see CLINICAL_SEARCH_KEYS). */
+export function hasClinicalCriteria(query: Partial<PatientListQuery>): boolean {
+  return CLINICAL_SEARCH_KEYS.some((key) => !!query[key]);
+}
+
+/** A search on the Patients page kept under a name, for the person who saved it at this branch. */
+export const savePatientSearchSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  query: patientListQuerySchema.refine((q) => Object.values(q).some((v) => v !== undefined), "Nothing to save"),
+});
+export type SavePatientSearchInput = z.infer<typeof savePatientSearchSchema>;
+
+/** Saved searches each person keeps, per branch. */
+export const MAX_SAVED_SEARCHES = 20;

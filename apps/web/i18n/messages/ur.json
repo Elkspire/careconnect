@@ -683,7 +683,8 @@
         "alert_rule": "الرٹ کا اصول",
         "tasks": "کام",
         "task": "کام",
-        "task_done": "کام"
+        "task_done": "کام",
+        "patient_search": "مریضوں کی تلاش"
       }
     },
     "resetSecondStep": "آتھنٹیکیٹر ری سیٹ کریں",
@@ -1679,6 +1680,62 @@
         "assignee_not_assigned": "یہ مریض اس جونیئر ڈاکٹر کے ذمے نہیں۔ پہلے عملے کے صفحے پر مریض ان کے ذمے کریں، یا کسی اور کو منتخب کریں۔",
         "due_in_past": "آج یا اس کے بعد کا دن منتخب کریں۔"
       }
+    },
+    "patientSearch": {
+      "advanced": "تفصیلی تلاش",
+      "hideAdvanced": "تفصیلی تلاش چھپائیں",
+      "sex": "جنس",
+      "anySex": "کوئی بھی",
+      "visitedWithin": "پچھلے اتنے عرصے میں دیکھا گیا",
+      "notVisitedFor": "اتنے عرصے سے نہیں دیکھا گیا",
+      "anyTime": "کبھی بھی",
+      "days": "{days, plural, one {# دن} other {# دن}}",
+      "upcoming": "آنے والی ملاقات",
+      "either": "کوئی بھی",
+      "upcomingYes": "آنے والی ملاقات ہے",
+      "upcomingNo": "کوئی آنے والی ملاقات نہیں",
+      "excludeDischarged": "فارغ شدہ مریض شامل نہ کریں",
+      "clinical": "طبی تفصیلات",
+      "clinicalNote": "— ہر تلاش آڈٹ لاگ میں درج ہوتی ہے",
+      "condition": "بیماری یا تشخیص",
+      "conditionPlaceholder": "مثلاً ذیابیطس یا E11",
+      "medicine": "دوا",
+      "medicinePlaceholder": "مثلاً میٹفارمن",
+      "allergy": "الرجی",
+      "allergyPlaceholder": "مثلاً پینسلین",
+      "activeFilters": "فلٹر",
+      "removeFilter": "فلٹر ہٹائیں: {filter}",
+      "ageChip": "عمر {min}–{max}",
+      "visitedWithinChip": "پچھلے {days, plural, one {# دن} other {# دن}} میں دیکھا گیا",
+      "notVisitedForChip": "{days, plural, one {# دن} other {# دن}} سے نہیں دیکھا گیا",
+      "selectedCount": "{count} منتخب",
+      "noChoices": "ابھی کوئی انتخاب نہیں",
+      "savedHeading": "محفوظ تلاشیں",
+      "noneSaved": "ابھی کوئی نہیں",
+      "recentHeading": "حالیہ",
+      "save": "یہ تلاش محفوظ کریں",
+      "saveTitle": "یہ تلاش محفوظ کریں",
+      "savePrompt": "آپ کی محفوظ تلاشیں صرف آپ کو، اسی برانچ میں نظر آتی ہیں۔",
+      "nameLabel": "نام",
+      "namePlaceholder": "مثلاً ذیابیطس کے مریض جو 90 دن سے نہیں آئے",
+      "saveSubmit": "محفوظ کریں",
+      "saved": "تلاش محفوظ ہو گئی۔",
+      "delete": "محفوظ تلاش {name} حذف کریں",
+      "errors": {
+        "name": "تلاش کا نام لکھیں (زیادہ سے زیادہ 80 حروف)۔",
+        "empty": "محفوظ کرنے کے لیے کم از کم ایک فلٹر لگائیں۔",
+        "tooMany": "آپ زیادہ سے زیادہ 20 تلاشیں محفوظ رکھ سکتے ہیں۔ پہلے ایک حذف کریں۔"
+      }
+    },
+    "globalSearch": {
+      "label": "مریض اور صفحات تلاش کریں",
+      "placeholder": "مریض، صفحات تلاش کریں…",
+      "patients": "مریض",
+      "pages": "صفحات",
+      "noPatients": "کوئی مریض نہیں ملا",
+      "allResults": "“{q}” سے ملنے والے تمام مریض",
+      "familyOf": "{name} کے خاندان سے",
+      "resultCount": "{count, plural, =0 {کوئی مریض نہیں ملا} one {# مریض ملا} other {# مریض ملے}}"
     }
   },
   "notifications": {

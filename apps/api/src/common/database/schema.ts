@@ -35,6 +35,7 @@ import type {
   AlertRuleHit,
   DashboardWidgetSetting,
   DiagnosisCode,
+  PatientListQuery,
   PainPoint,
   SummaryChannel,
   TaskPriority,
@@ -658,6 +659,26 @@ export const organisationSettings = pgTable('organisation_settings', {
     .notNull()
     .defaultNow(),
 });
+
+/** A Patients page search a staff member kept under a name, at one branch (0066). */
+export const savedPatientSearches = pgTable(
+  'saved_patient_searches',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references((): AnyPgColumn => clinics.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    query: jsonb('query').$type<PatientListQuery>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('saved_patient_searches_user_idx').on(t.userId, t.branchId)],
+);
 
 /** Something for one of a branch's staff to do by a day (0065). */
 export const tasks = pgTable(

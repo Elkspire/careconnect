@@ -23,10 +23,12 @@ import type {
   UpsertMedicalSummaryInput,
   UpsertPractitionerClinicInput,
 } from '@careconnect/validation';
+import { hasClinicalCriteria } from '@careconnect/validation';
 import {
   ROLE_PERMISSION_OFF_BY_DEFAULT,
   type AppointmentStatus,
   type RecordType,
+  staffPermissions,
 } from '@careconnect/shared-types';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -86,6 +88,7 @@ import {
   toClinicDateString,
 } from '../booking/availability';
 import { staffNameAt } from '../../common/database/staff-name';
+import { meetingClinicalCriteria, withUpcomingVisit } from './patient-criteria';
 import { ClinicalService } from '../clinical/clinical.service';
 import { MedicationsService } from '../medications/medications.service';
 import { BillingService } from '../billing/billing.service';
@@ -222,6 +225,25 @@ export class ClinicService {
       )
       .limit(1);
     return !!row;
+  }
+
+  /** What the caller can do here: their role's ceiling minus what's revoked. */
+  private async permissionsOf(clinicId: string, userId: string) {
+    const [row] = await this.db
+      .select({
+        role: clinicStaff.role,
+        revokedPermissions: clinicStaff.revokedPermissions,
+      })
+      .from(clinicStaff)
+      .where(
+        and(
+          eq(clinicStaff.clinicId, clinicId),
+          eq(clinicStaff.userId, userId),
+          eq(clinicStaff.status, 'active'),
+        ),
+      )
+      .limit(1);
+    return row ? staffPermissions(row.role, row.revokedPermissions) : [];
   }
 
   private async isActiveJuniorDoctor(
@@ -879,11 +901,78 @@ export class ClinicService {
    * the patient's own visits) rather than being folded into the patient's
    * own row, so a family member shows up as a distinct patient to staff.
    */
+  /**
+   * Who is on the caller's patient list, without their details: the same
+   * people as `listPatients` with no filters (a junior doctor's assigned
+   * ones; a merged record once, as the record it was kept as). For counts.
+   */
+  async listSubjects(clinicId: string, callerId: string): Promise<Subject[]> {
+    const [seen, registered, juniorDoctor, organisationId] = await Promise.all([
+      this.db
+        .selectDistinct({
+          patientId: appointments.patientId,
+          familyMemberId: appointments.familyMemberId,
+        })
+        .from(appointments)
+        .where(eq(appointments.clinicId, clinicId)),
+      this.db
+        .selectDistinct({
+          patientId: practicePatients.patientId,
+          familyMemberId: practicePatients.familyMemberId,
+        })
+        .from(practicePatients)
+        .innerJoin(
+          practicePatientBranches,
+          eq(practicePatientBranches.practicePatientId, practicePatients.id),
+        )
+        .where(eq(practicePatientBranches.clinicId, clinicId)),
+      this.isActiveJuniorDoctor(clinicId, callerId),
+      this.patientMerges.organisationOf(clinicId),
+    ]);
+    let assignedKeys: Set<string> | null = null;
+    if (juniorDoctor) {
+      const assignments = await this.db
+        .select({
+          patientId: patientAssignments.patientId,
+          familyMemberId: patientAssignments.familyMemberId,
+        })
+        .from(patientAssignments)
+        .where(
+          and(
+            eq(patientAssignments.clinicId, clinicId),
+            eq(patientAssignments.juniorDoctorUserId, callerId),
+          ),
+        );
+      assignedKeys = new Set(assignments.map(careKey));
+    }
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    const shown = new Map<string, Subject>();
+    for (const row of [...seen, ...registered]) {
+      if (assignedKeys && !assignedKeys.has(careKey(row))) continue;
+      const key = shownAs(careKey(row));
+      if (shown.has(key)) continue;
+      const [patientId, familyMemberId] = key.split(':');
+      shown.set(key, {
+        patientId: patientId!,
+        familyMemberId: familyMemberId || null,
+      });
+    }
+    return [...shown.values()];
+  }
+
   async listPatients(
     clinicId: string,
     callerId: string,
     filters: PatientListQuery = {},
   ) {
+    if (
+      hasClinicalCriteria(filters) &&
+      !(await this.permissionsOf(clinicId, callerId)).includes('viewRecords')
+    ) {
+      throw new ForbiddenException(
+        'Searching by condition, medicine or allergy needs "View patient records"',
+      );
+    }
     const query = filters.q;
     const columns = {
       patientId: patients.id,
@@ -1036,7 +1125,8 @@ export class ClinicService {
             .filter((d): d is Date => d !== null)
             .sort((x, y) => y.getTime() - x.getTime())[0] ?? null;
         const own = members.find((m) => careKey(m) === key);
-        if (own) return { ...own, lastVisit };
+        const memberKeys = members.map(careKey);
+        if (own) return { ...own, lastVisit, memberKeys };
         // Kept record never seen at this branch: its details, this branch's visits.
         const person = practicePeople.find((p) => careKey(p) === key)!;
         const guardian = practicePeople.find(
@@ -1049,14 +1139,32 @@ export class ClinicService {
           gender: null,
           payer: null,
           lastVisit,
+          memberKeys,
         };
       });
 
-    const [care, vitalsAt, favorites] = await Promise.all([
+    const patientIds = [
+      ...new Set(
+        shown.flatMap((r) => r.memberKeys.map((k) => k.split(':')[0]!)),
+      ),
+    ];
+    const [care, vitalsAt, favorites, upcoming, clinical] = await Promise.all([
       this.patientCare.careFor(clinicId, shown),
       this.latestVitalsAt(clinicId, shown),
       this.favoritesOf(organisationId, callerId),
+      withUpcomingVisit(this.db, clinicId, filters, patientIds),
+      meetingClinicalCriteria(
+        this.db,
+        clinicId,
+        organisationId,
+        filters,
+        patientIds,
+      ),
     ]);
+    const anyOf = (set: Set<string>, row: { memberKeys: string[] }) =>
+      row.memberKeys.some((k) => set.has(k));
+    const daysSince = (date: Date | null) =>
+      date ? (Date.now() - date.getTime()) / 86_400_000 : Infinity;
     const today = new Date();
     const age = (dob: string | null) => {
       if (!dob) return null;
@@ -1074,10 +1182,23 @@ export class ClinicService {
         return (
           (!filters.acuity || c.acuity === filters.acuity) &&
           (!filters.doctorId || c.primaryDoctorId === filters.doctorId) &&
-          (!filters.payer || row.payer === filters.payer) &&
+          (!filters.payer ||
+            (row.payer !== null && filters.payer.includes(row.payer))) &&
           (!filters.city ||
-            (row.city ?? '').trim().toLowerCase() ===
-              filters.city.trim().toLowerCase()) &&
+            filters.city.some(
+              (city) =>
+                (row.city ?? '').trim().toLowerCase() ===
+                city.trim().toLowerCase(),
+            )) &&
+          (!filters.gender || row.gender === filters.gender) &&
+          (filters.visitedWithin === undefined ||
+            daysSince(row.lastVisit) <= filters.visitedWithin) &&
+          (filters.notVisitedFor === undefined ||
+            daysSince(row.lastVisit) >= filters.notVisitedFor) &&
+          (!upcoming ||
+            anyOf(upcoming, row) === (filters.upcoming === 'yes')) &&
+          (!clinical || anyOf(clinical, row)) &&
+          (!filters.excludeDischarged || c.status !== 'discharged') &&
           (filters.ageMin === undefined ||
             (years !== null && years >= filters.ageMin)) &&
           (filters.ageMax === undefined ||

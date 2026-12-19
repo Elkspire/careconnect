@@ -683,7 +683,8 @@
         "alert_rule": "alert ka usool",
         "tasks": "kaam",
         "task": "kaam",
-        "task_done": "kaam"
+        "task_done": "kaam",
+        "patient_search": "mareezon ki talaash"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1679,6 +1680,62 @@
         "assignee_not_assigned": "Yeh mareez is junior doctor ke zimme nahi. Pehle Staff page par mareez un ke zimme karein, ya kisi aur ko muntakhab karein.",
         "due_in_past": "Aaj ya us ke baad ka din muntakhab karein."
       }
+    },
+    "patientSearch": {
+      "advanced": "Tafseeli talaash",
+      "hideAdvanced": "Tafseeli talaash chhupayen",
+      "sex": "Jins",
+      "anySex": "Koi bhi",
+      "visitedWithin": "Pichhle itne arse mein dekha gaya",
+      "notVisitedFor": "Itne arse se nahin dekha gaya",
+      "anyTime": "Kabhi bhi",
+      "days": "{days, plural, one {# din} other {# din}}",
+      "upcoming": "Aane wali mulaqat",
+      "either": "Koi bhi",
+      "upcomingYes": "Aane wali mulaqat hai",
+      "upcomingNo": "Koi aane wali mulaqat nahin",
+      "excludeDischarged": "Farigh shuda mareez shamil na karen",
+      "clinical": "Tibbi tafseelat",
+      "clinicalNote": "— har talaash audit log mein darj hoti hai",
+      "condition": "Bimari ya tashkhees",
+      "conditionPlaceholder": "maslan diabetes ya E11",
+      "medicine": "Dawa",
+      "medicinePlaceholder": "maslan metformin",
+      "allergy": "Allergy",
+      "allergyPlaceholder": "maslan penicillin",
+      "activeFilters": "Filter",
+      "removeFilter": "Filter hatayen: {filter}",
+      "ageChip": "Umar {min}–{max}",
+      "visitedWithinChip": "Pichhle {days, plural, one {# din} other {# din}} mein dekha gaya",
+      "notVisitedForChip": "{days, plural, one {# din} other {# din}} se nahin dekha gaya",
+      "selectedCount": "{count} muntakhib",
+      "noChoices": "Abhi koi intikhab nahin",
+      "savedHeading": "Mehfooz talaashen",
+      "noneSaved": "Abhi koi nahin",
+      "recentHeading": "Haaliya",
+      "save": "Yeh talaash mehfooz karen",
+      "saveTitle": "Yeh talaash mehfooz karen",
+      "savePrompt": "Aap ki mehfooz talaashen sirf aap ko, isi branch mein nazar aati hain.",
+      "nameLabel": "Naam",
+      "namePlaceholder": "maslan diabetes ke mareez jo 90 din se nahin aaye",
+      "saveSubmit": "Mehfooz karen",
+      "saved": "Talaash mehfooz ho gayi.",
+      "delete": "Mehfooz talaash {name} hazf karen",
+      "errors": {
+        "name": "Talaash ka naam likhen (zyada se zyada 80 huroof).",
+        "empty": "Mehfooz karne ke liye kam az kam aik filter lagayen.",
+        "tooMany": "Aap zyada se zyada 20 talaashen mehfooz rakh sakte hain. Pehle aik hazf karen."
+      }
+    },
+    "globalSearch": {
+      "label": "Mareez aur safhaat talaash karen",
+      "placeholder": "Mareez, safhaat talaash karen…",
+      "patients": "Mareez",
+      "pages": "Safhaat",
+      "noPatients": "Koi mareez nahin mila",
+      "allResults": "“{q}” se milne wale tamam mareez",
+      "familyOf": "{name} ke khandan se",
+      "resultCount": "{count, plural, =0 {Koi mareez nahin mila} one {# mareez mila} other {# mareez mile}}"
     }
   },
   "notifications": {
