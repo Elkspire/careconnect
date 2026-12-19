@@ -225,6 +225,31 @@
       "asNeeded": "Zaroorat par lein",
       "from": "{practice} se",
       "lastThirtyDays": "Pichhle 30 din mein li gayi:"
+    },
+    "homeHeading": "Home",
+    "home": {
+      "switcherLabel": "Kis ki maloomat dikhayen",
+      "everyone": "Sab",
+      "me": "Main",
+      "nextAppointment": "Agli appointment",
+      "todayAt": "Aaj, {time}",
+      "tomorrowAt": "Kal, {time}",
+      "dayAt": "{date}, {time}",
+      "forWhom": "{name} ke liye",
+      "moreUpcoming": "{count, plural, one {# aur aane wali} other {# aur aane wali}}",
+      "allAppointments": "Tamam appointments",
+      "bookAnother": "Aik aur book karen",
+      "noUpcoming": "Koi aane wali appointment nahin.",
+      "noUpcomingFor": "{name} ki koi aane wali appointment nahin.",
+      "noMedicines": "Aaj koi dawa nahin leni."
+    },
+    "install": {
+      "heading": "CareConnect install karen",
+      "prompt": "Ise apni home screen par lagayen taake adwiyaat aur appointments aik tap mein, app ki tarah khulen.",
+      "install": "App install karen",
+      "notNow": "Abhi nahin",
+      "iosStep1": "Safari ke toolbar mein Share par tap karen",
+      "iosStep2": "Phir “Add to Home Screen” par tap karen"
     }
   },
   "clinic": {

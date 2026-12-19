@@ -225,6 +225,31 @@
       "asNeeded": "ضرورت پر لیں",
       "from": "{practice} سے",
       "lastThirtyDays": "پچھلے 30 دن میں لی گئی:"
+    },
+    "homeHeading": "ہوم",
+    "home": {
+      "switcherLabel": "کس کی معلومات دکھائیں",
+      "everyone": "سب",
+      "me": "میں",
+      "nextAppointment": "اگلی اپائنٹمنٹ",
+      "todayAt": "آج، {time}",
+      "tomorrowAt": "کل، {time}",
+      "dayAt": "{date}، {time}",
+      "forWhom": "{name} کے لیے",
+      "moreUpcoming": "{count, plural, one {# اور آنے والی} other {# اور آنے والی}}",
+      "allAppointments": "تمام اپائنٹمنٹس",
+      "bookAnother": "ایک اور بک کریں",
+      "noUpcoming": "کوئی آنے والی اپائنٹمنٹ نہیں۔",
+      "noUpcomingFor": "{name} کی کوئی آنے والی اپائنٹمنٹ نہیں۔",
+      "noMedicines": "آج کوئی دوا نہیں لینی۔"
+    },
+    "install": {
+      "heading": "CareConnect انسٹال کریں",
+      "prompt": "اسے اپنی ہوم اسکرین پر لگائیں تاکہ ادویات اور اپائنٹمنٹس ایک ٹیپ میں، ایپ کی طرح کھلیں۔",
+      "install": "ایپ انسٹال کریں",
+      "notNow": "ابھی نہیں",
+      "iosStep1": "Safari کے ٹول بار میں Share پر ٹیپ کریں",
+      "iosStep2": "پھر “Add to Home Screen” پر ٹیپ کریں"
     }
   },
   "clinic": {

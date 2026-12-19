@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getTranslations } from "next-intl/server";
@@ -57,8 +57,20 @@ export function generateStaticParams() {
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("metadata");
-  return { title: t("title"), description: t("description") };
+  return {
+    title: t("title"),
+    description: t("description"),
+    // Installed on an iPhone (Share → Add to Home Screen): full screen, with
+    // its own icon and name. Other browsers read app/manifest.ts.
+    appleWebApp: { capable: true, title: "CareConnect", statusBarStyle: "black" },
+    icons: { apple: "/icons/apple-touch-icon.png" },
+  };
 }
+
+export const viewport: Viewport = {
+  // The workspace's navy bar, so an installed app's status bar matches it.
+  themeColor: "#0e2233",
+};
 
 export default async function LocaleLayout(props: LayoutProps<"/[locale]">) {
   const { locale } = await props.params;

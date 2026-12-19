@@ -225,6 +225,31 @@
       "asNeeded": "Take when needed",
       "from": "from {practice}",
       "lastThirtyDays": "Taken in the last 30 days:"
+    },
+    "homeHeading": "Home",
+    "home": {
+      "switcherLabel": "Whose home to show",
+      "everyone": "Everyone",
+      "me": "Me",
+      "nextAppointment": "Next appointment",
+      "todayAt": "Today, {time}",
+      "tomorrowAt": "Tomorrow, {time}",
+      "dayAt": "{date}, {time}",
+      "forWhom": "For {name}",
+      "moreUpcoming": "{count, plural, one {# more upcoming} other {# more upcoming}}",
+      "allAppointments": "All appointments",
+      "bookAnother": "Book another",
+      "noUpcoming": "No upcoming appointments.",
+      "noUpcomingFor": "No upcoming appointments for {name}.",
+      "noMedicines": "No medicines to take today."
+    },
+    "install": {
+      "heading": "Install CareConnect",
+      "prompt": "Add it to your home screen to open your medicines and appointments in one tap, like an app.",
+      "install": "Install app",
+      "notNow": "Not now",
+      "iosStep1": "Tap Share in Safari's toolbar",
+      "iosStep2": "Then tap “Add to Home Screen”"
     }
   },
   "clinic": {

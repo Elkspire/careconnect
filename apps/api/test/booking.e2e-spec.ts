@@ -167,7 +167,14 @@ describe('Booking (e2e)', () => {
         .auth(patient.token, { type: 'bearer' })
         .expect(200);
       expect(res.body).toContainEqual(
-        expect.objectContaining({ id: appointmentId, status: 'booked' }),
+        expect.objectContaining({
+          id: appointmentId,
+          status: 'booked',
+          // Where, for the home screen's next visit.
+          clinicName: expect.any(String) as string,
+          clinicArea: expect.any(String) as string,
+          clinicCity: expect.any(String) as string,
+        }),
       );
     });
 

@@ -1,18 +1,53 @@
-// Minimal Web Push service worker. Registered by components/toast-provider.tsx
-// and components/push-notifications.tsx. No offline caching / fetch handling
-// — this app doesn't need it, and adding one would be a separate, unrelated
-// concern from push delivery.
+// CareConnect's service worker: Web Push, and an offline page. Registered
+// by components/toast-provider.tsx and components/push-notifications.tsx.
+//
+// Offline: only a page that couldn't load at all (no connection) gets
+// /offline.html instead of the browser's error. Nothing else is cached:
+// pages hold medical details, and a phone is often shared, so a page is
+// always fetched fresh and never kept on the device.
+const OFFLINE_CACHE = "careconnect-offline-v1";
+const OFFLINE_URL = "/offline.html";
 
-// Without these two, an updated sw.js installs but stays "waiting" until
-// every tab using the old one closes — any edit here (like adding the
-// postMessage broadcast below) would silently never take effect for anyone
-// already registered. skipWaiting + clients.claim make a new version take
-// over immediately instead.
-self.addEventListener("install", () => {
+// skipWaiting + clients.claim: an updated sw.js takes over at once, rather
+// than waiting until every tab using the old one closes (so a change here
+// reaches people already registered).
+self.addEventListener("install", (event) => {
   self.skipWaiting();
+  event.waitUntil(caches.open(OFFLINE_CACHE).then((cache) => cache.add(new Request(OFFLINE_URL, { cache: "reload" }))));
 });
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([
+      self.clients.claim(),
+      // Older offline pages (a later version renames the cache).
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(keys.filter((key) => key.startsWith("careconnect-offline-") && key !== OFFLINE_CACHE).map((key) => caches.delete(key))),
+        ),
+      // Starts each page's request while this worker wakes up, so having a
+      // fetch handler doesn't slow navigation down.
+      self.registration.navigationPreload?.enable(),
+    ]),
+  );
+});
+
+// Page loads only (not data, images or scripts): the network as usual, and
+// the offline page if there's no connection.
+self.addEventListener("fetch", (event) => {
+  if (event.request.mode !== "navigate") {
+    return;
+  }
+  event.respondWith(
+    (async () => {
+      try {
+        const preloaded = await event.preloadResponse;
+        return preloaded || (await fetch(event.request));
+      } catch {
+        return (await caches.match(OFFLINE_URL)) || Response.error();
+      }
+    })(),
+  );
 });
 
 self.addEventListener("push", (event) => {

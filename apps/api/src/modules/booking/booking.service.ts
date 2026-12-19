@@ -403,7 +403,11 @@ export class BookingService {
     return row;
   }
 
-  /** Includes the practitioner's name/slug — the list needs to say who each appointment is with, and a "leave a review" link needs the slug. */
+  /**
+   * Includes the practitioner's name/slug — the list needs to say who each
+   * appointment is with, and a "leave a review" link needs the slug — and
+   * the clinic's name and area, for where (the home screen's next visit).
+   */
   listMyAppointments(callerId: string) {
     return this.db
       .select({
@@ -415,6 +419,9 @@ export class BookingService {
         practitionerFullName: practitioners.fullName,
         practitionerSlug: practitioners.slug,
         clinicId: appointments.clinicId,
+        clinicName: clinics.name,
+        clinicArea: clinics.area,
+        clinicCity: clinics.city,
         scheduledStart: appointments.scheduledStart,
         scheduledEnd: appointments.scheduledEnd,
         status: appointments.status,
@@ -429,6 +436,7 @@ export class BookingService {
         practitioners,
         eq(practitioners.id, appointments.practitionerId),
       )
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
       .where(eq(appointments.patientId, callerId))
       .orderBy(desc(appointments.scheduledStart));
   }

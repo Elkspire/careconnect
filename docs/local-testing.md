@@ -240,7 +240,10 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - The patient opening /admin/practitioners gets the normal site header and an access message
 
 **Patient** (bilal.ahmed@example.com)
-- Same navy sidebar: My account, Find a doctor, appointments, family, records, notifications
+- Same navy sidebar: Home, Find a doctor, appointments, family, records, notifications
+- **Home**: the next appointment (when, doctor, clinic, waiting for the clinic to confirm) and today's medicines to tick off. With family members, the chips at the top switch between Everyone, Me and each of them
+- **Install** (needs HTTPS or localhost): Chrome on Android or a computer shows "Install CareConnect" on Home; it opens on Home, full screen, with the CareConnect icon. On an iPhone the card shows Share → Add to Home Screen instead. "Not now" (×) hides it on that device
+- Offline: with the app installed (or a page open once), turn off the connection and open a page: "You're offline", in English and Urdu, with Try again. Pages themselves are never kept on the device
 - Top bar greets the patient by name with today's date
 - Booking (Find a doctor → a doctor → a clinic) ends on a booking page inside the sidebar frame
 
