@@ -11,6 +11,10 @@ const ENGLISH_NAMES: Record<AppLocale, string> = {
   "ur-Latn": "Urdu in English letters",
 };
 
+/** The compact menu's width (w-56), and the room it keeps from the screen's edges. */
+const MENU_WIDTH = 224;
+const SCREEN_MARGIN = 8;
+
 /** Compact trigger label for narrow screens. */
 const SHORT_LABELS: Record<AppLocale, string> = {
   en: "EN",
@@ -48,6 +52,10 @@ export function LanguageMenu({
   labelledBy?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Which edge of the button the compact menu lines up with: its end
+  // normally, its start when that would run off the screen (on a phone the
+  // header wraps, and the button can end up at the screen's start).
+  const [alignStart, setAlignStart] = useState(false);
   const [activeIndex, setActiveIndex] = useState(() => routing.locales.indexOf(value));
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -55,6 +63,14 @@ export function LanguageMenu({
   const menuId = useId();
 
   function openMenu(focusIndex = routing.locales.indexOf(value)) {
+    const button = buttonRef.current?.getBoundingClientRect();
+    if (button) {
+      const width = Math.min(MENU_WIDTH, window.innerWidth - 2 * SCREEN_MARGIN);
+      const rtl = getComputedStyle(buttonRef.current!).direction === "rtl";
+      setAlignStart(
+        rtl ? button.left + width > window.innerWidth - SCREEN_MARGIN : button.right - width < SCREEN_MARGIN,
+      );
+    }
     setActiveIndex(focusIndex);
     setOpen(true);
   }
@@ -196,7 +212,9 @@ export function LanguageMenu({
           className={`absolute top-full z-50 mt-2 animate-[menu-in_120ms_ease-out] overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-lg motion-reduce:animate-none ${
             variant === "field"
               ? "inset-x-0 origin-top"
-              : "end-0 w-56 origin-top-right rtl:origin-top-left"
+              : `w-56 max-w-[calc(100vw-1rem)] ${
+                  alignStart ? "start-0 origin-top-left rtl:origin-top-right" : "end-0 origin-top-right rtl:origin-top-left"
+                }`
           }`}
         >
           {routing.locales.map((l, i) => {
