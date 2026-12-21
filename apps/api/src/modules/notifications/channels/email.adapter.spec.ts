@@ -78,3 +78,35 @@ it('marks a red flag as urgent in the subject', async () => {
     'Urgent: red-flag symptom reported at City Clinic',
   );
 });
+
+it('names how many medicines are running low', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  await adapter.send(
+    { userId: 'u1', email: 'patient@example.com' },
+    'refill_due',
+    { count: '2', url: '' },
+    'en',
+  );
+  expect(sendMail.mock.calls[0]![0].subject).toBe(
+    '2 medicines are running low',
+  );
+});
+
+it('says a lab report is ready, in their language', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  await adapter.send(
+    { userId: 'u1', email: 'patient@example.com' },
+    'lab_report_ready',
+    { clinicName: 'Khan Skin Clinic', url: '' },
+    'ur-Latn',
+  );
+  expect(sendMail.mock.calls[0]![0].subject).toBe(
+    'Khan Skin Clinic se aap ki lab report tayyar hai',
+  );
+});
