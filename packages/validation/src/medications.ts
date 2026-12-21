@@ -51,3 +51,11 @@ export const medicationDoseSchema = z.object({
   slot: z.number().int().min(1).max(MAX_DOSES_PER_DAY),
 });
 export type MedicationDoseInput = z.infer<typeof medicationDoseSchema>;
+
+/** What the patient has left, counted by them: whole or half units (tablets, puffs, ml). */
+export const medicationSupplySchema = z.object({
+  unitsLeft: z.number().min(0).max(5000).multipleOf(0.5),
+  /** Units in one dose. */
+  unitsPerDose: z.number().min(0.5).max(100).multipleOf(0.5),
+});
+export type MedicationSupplyInput = z.infer<typeof medicationSupplySchema>;

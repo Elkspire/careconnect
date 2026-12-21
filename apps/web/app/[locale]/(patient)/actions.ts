@@ -10,8 +10,29 @@ import { orSavedUnrecorded, unlessRefused } from "@/lib/api/audit";
 import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
 import { ApiError } from "@/lib/api/authedFetch";
-import { addFamilyMember, setDoseTaken, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
-import { nationalIdSchema, normalizePhone, preVisitFormSchema, type PreVisitFormInput } from "@careconnect/validation";
+import {
+  addFamilyMember,
+  getMyProfile,
+  getTodaysMedicines,
+  listFamilyMembers,
+  setDoseTaken,
+  setEmergencyContact,
+  setMedicineSupply,
+  updateFamilyMember,
+  upsertMyProfile,
+} from "@/lib/api/patients";
+import {
+  emergencyContactSchema,
+  medicationSupplySchema,
+  nationalIdSchema,
+  normalizePhone,
+  notificationPreferencesSchema,
+  preVisitFormSchema,
+  type NotificationPreferences,
+  type PreVisitFormInput,
+} from "@careconnect/validation";
+import { saveNotificationPreferences } from "@/lib/api/notifications";
+import type { EmergencyCard } from "@/lib/emergency";
 import {
   cancelAppointment,
   createAppointment,
@@ -22,6 +43,8 @@ import {
 } from "@/lib/api/booking";
 import { getVaultRecordSignedUrl, uploadVaultRecord } from "@/lib/api/vault";
 import {
+  getFamilyMemberMedicalSummary,
+  getMyMedicalSummary,
   upsertFamilyMemberMedicalSummary,
   upsertMyMedicalSummary,
 } from "@/lib/api/medical-summary";
@@ -408,4 +431,114 @@ export async function setDoseTakenAction(locale: string, formData: FormData): Pr
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
   revalidatePath(`/${locale}/patient`);
+  revalidatePath(`/${locale}/patient/medicines`);
+}
+
+/** "How many do you have?": what refill reminders count down from. */
+export async function saveMedicineSupplyAction(
+  locale: string,
+  medicationId: string,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("patient.medicines.supply");
+  const number = (key: string) => {
+    const raw = String(formData.get(key) ?? "").trim();
+    return raw === "" ? undefined : Number(raw);
+  };
+  const parsed = medicationSupplySchema.safeParse({
+    unitsLeft: number("unitsLeft"),
+    unitsPerDose: number("unitsPerDose"),
+  });
+  if (!parsed.success) return { status: "error", message: t("invalid") };
+  try {
+    await setMedicineSupply(medicationId, parsed.data);
+  } catch (err) {
+    // Stopped by the clinic since the page loaded.
+    if (err instanceof ApiError && err.status === 404) return { status: "error", message: t("gone") };
+    throw err;
+  }
+  revalidatePath(`/${locale}/patient`);
+  revalidatePath(`/${locale}/patient/medicines`);
+  return { status: "success", message: t("saved") };
+}
+
+export async function clearMedicineSupplyAction(locale: string, medicationId: string): Promise<void> {
+  try {
+    await setMedicineSupply(medicationId, null);
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 404)) throw err;
+  }
+  revalidatePath(`/${locale}/patient`);
+  revalidatePath(`/${locale}/patient/medicines`);
+}
+
+/** Saved as they're switched. False: it wasn't. */
+export async function saveNotificationPreferencesAction(locale: string, input: NotificationPreferences): Promise<boolean> {
+  const parsed = notificationPreferencesSchema.safeParse(input);
+  if (!parsed.success) return false;
+  try {
+    await saveNotificationPreferences(parsed.data);
+  } catch {
+    return false;
+  }
+  revalidatePath(`/${locale}/patient/notifications`);
+  return true;
+}
+
+/** The emergency sheet's medical IDs, read when it's opened. Null when they can't be: the calls still work. */
+export async function loadEmergencyCardAction(): Promise<EmergencyCard | null> {
+  try {
+    const profile = await getMyProfile();
+    if (!profile) return { people: [], contact: null };
+    const [family, medicines] = await Promise.all([listFamilyMembers(), getTodaysMedicines()]);
+    const summaries = await Promise.all([
+      getMyMedicalSummary(),
+      ...family.map((m) => getFamilyMemberMedicalSummary(m.id)),
+    ]);
+    const people = [{ id: null, fullName: profile.fullName, dob: profile.dob }, ...family].map((person, i) => {
+      const summary = summaries[i];
+      // The practice's list first; then what they wrote down themselves.
+      const names = [
+        ...medicines
+          .filter((m) => m.familyMemberId === person.id)
+          .map((m) => [m.drugName, m.dose].filter(Boolean).join(", ")),
+        ...(summary?.activeMedications ?? []),
+      ];
+      return {
+        id: person.id,
+        name: person.fullName,
+        dob: person.dob,
+        bloodGroup: summary?.bloodGroup ?? null,
+        allergies: summary?.allergies ?? [],
+        conditions: summary?.chronicConditions ?? [],
+        medicines: names.filter((n, at) => names.findIndex((o) => o.toLowerCase() === n.toLowerCase()) === at),
+      };
+    });
+    return {
+      people,
+      contact:
+        profile.emergencyContactName && profile.emergencyContactPhone
+          ? { name: profile.emergencyContactName, phone: profile.emergencyContactPhone }
+          : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Both left empty takes the contact off. */
+export async function saveEmergencyContactAction(
+  formData: FormData,
+): Promise<{ ok: true; contact: EmergencyCard["contact"] } | { ok: false; message: string }> {
+  const t = await getTranslations("emergency");
+  const name = String(formData.get("name") ?? "").trim();
+  const phone = normalizePhone(String(formData.get("phone") ?? ""));
+  const parsed = emergencyContactSchema.safeParse({ contact: name || phone ? { name, phone } : null });
+  if (!parsed.success) return { ok: false, message: t("contactInvalid") };
+  try {
+    await setEmergencyContact(parsed.data.contact);
+  } catch {
+    return { ok: false, message: t("contactFailed") };
+  }
+  return { ok: true, contact: parsed.data.contact };
 }

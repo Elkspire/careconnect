@@ -239,7 +239,33 @@
       "notToday": "Not due today",
       "asNeeded": "Take when needed",
       "from": "from {practice}",
-      "lastThirtyDays": "Taken in the last 30 days:"
+      "lastThirtyDays": "Taken in the last 30 days:",
+      "pageHeading": "Medicines",
+      "supply": {
+        "track": "Remind me to refill",
+        "refilled": "I've refilled, or count again",
+        "title": "How much {name} do you have?",
+        "hint": "Count what you have now, with any you've just bought. We'll count down each dose and remind you about 5 days before it runs out.",
+        "unitsLeft": "You have now",
+        "unitsLeftHint": "Tablets, capsules, puffs or ml. Halves are fine.",
+        "unitsPerDose": "In one dose",
+        "unitsPerDoseHint": "For example 1 tablet, or 2 puffs.",
+        "save": "Save",
+        "saved": "Saved. We'll remind you before it runs out.",
+        "invalid": "Enter how much you have and how much one dose is, in whole or half units.",
+        "gone": "This medicine is no longer on your list. Reload the page.",
+        "left": "About {count, number} left",
+        "until": "runs out {date}",
+        "coversCourse": "enough for the whole course",
+        "out": "Run out",
+        "lowFor": "{count, plural, =0 {Runs out today} one {About # day left} other {About # days left}}",
+        "lowTitle": "{count, plural, one {A medicine is running low} other {# medicines are running low}}",
+        "see": "See medicines",
+        "stop": "Stop counting",
+        "stopLabel": "Stop counting {name}",
+        "estimate": "What's left is an estimate: we take off every dose that was due, even one you didn't check off.",
+        "explain": "Tell us how much you have of a medicine and we'll remind you before it runs out."
+      }
     },
     "homeHeading": "Home",
     "home": {
@@ -273,7 +299,10 @@
       "open": "{count, plural, =0 {no open times} one {# open time} other {# open times}}",
       "openWord": "open",
       "otherDate": "Or pick another date"
-    }
+    },
+    "medicinesHeading": "Medicines",
+    "labsHeading": "Lab reports",
+    "messageSettings": "Choose what we message you about"
   },
   "clinic": {
     "todayHeading": "Today",
@@ -708,7 +737,9 @@
         "task": "task",
         "task_done": "task",
         "patient_search": "patient search",
-        "pre_visit_form": "pre-visit form"
+        "pre_visit_form": "pre-visit form",
+        "lab_reports": "lab reports",
+        "lab_report": "lab report"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1266,7 +1297,8 @@
         "timeline": "Timeline",
         "medications": "Medications",
         "vitals": "Vitals",
-        "pain": "Pain map"
+        "pain": "Pain map",
+        "labs": "Labs"
       },
       "gender": {
         "male": "Male",
@@ -1764,13 +1796,119 @@
       "allResults": "All patients matching “{q}”",
       "familyOf": "family of {name}",
       "resultCount": "{count, plural, =0 {No patients found} one {# patient found} other {# patients found}}"
+    },
+    "labs": {
+      "heading": "Lab reports",
+      "subtitle": "Typed in from the lab's printout. The patient sees each one with plain-language notes.",
+      "empty": "No lab reports yet",
+      "emptyHint": "Uploaded files are on the Timeline tab.",
+      "add": "Add lab report",
+      "edit": "Edit",
+      "editTitle": "Edit lab report",
+      "save": "Save report",
+      "seenAtOnce": "The patient sees this as soon as you save it. If a result needs a careful conversation, call them first.",
+      "results": "Results",
+      "resultsHint": "Pick a test to fill in its rows, then copy each value and range from the printout. Rows with no value aren't saved.",
+      "otherResult": "Other result",
+      "panels": {
+        "cbc": "CBC",
+        "lipids": "Lipids",
+        "diabetes": "Blood sugar",
+        "liver": "Liver (LFT)",
+        "kidney": "Kidney (RFT)",
+        "thyroid": "Thyroid",
+        "vitamins": "Vitamins, iron"
+      },
+      "fields": {
+        "testName": "Test",
+        "labName": "Lab",
+        "reportedOn": "Report date",
+        "name": "Name on the report",
+        "value": "Value",
+        "unit": "Unit",
+        "refLow": "Range from",
+        "refHigh": "Range to",
+        "refText": "Or in words",
+        "abnormal": "Not normal",
+        "note": "Note to the patient",
+        "noteHint": "In plain words: what it means for them, and what to do next."
+      },
+      "removeRow": "Remove {name}",
+      "added": "Report saved. The patient can see it now.",
+      "updated": "Report updated.",
+      "deleted": "Report deleted.",
+      "delete": "Delete",
+      "deleteTitle": "Delete {name}?",
+      "deleteHint": "It goes from the patient's list too, and can't be brought back.",
+      "addedBy": "added by {name}",
+      "noteLabel": "Note to the patient:",
+      "columns": {
+        "test": "Test",
+        "value": "Value",
+        "range": "Range on the report"
+      },
+      "errors": {
+        "noResults": "Enter at least one value.",
+        "row": "Check result {number}: it needs a name, and its range must go from low to high.",
+        "date": "Enter the report's date. It can't be in the future.",
+        "testName": "Enter the test's name.",
+        "invalid": "Something in the form isn't right. Check it and try again.",
+        "gone": "This report has been deleted. Reload the page."
+      }
     }
   },
   "notifications": {
     "heading": "Notifications",
     "empty": "No notifications yet.",
     "bookAgain": "Book again",
-    "openSummary": "Open your visit summary"
+    "openSummary": "Open your visit summary",
+    "openLab": "Open the lab report",
+    "openMedicines": "Open medicines",
+    "preferences": {
+      "heading": "What we message you about",
+      "about": "Messages",
+      "how": "How",
+      "appointmentReminders": "Appointment reminders",
+      "medicineReminders": "Medicines running low",
+      "labResults": "New lab reports",
+      "hints": {
+        "appointmentReminders": "The day before, and 2 hours before.",
+        "medicineReminders": "For medicines you've counted.",
+        "labResults": "When a clinic adds one. Results are never in the message."
+      },
+      "always": "Bookings, changes and cancellations always reach you. Anything switched off is still listed on this page.",
+      "sms": "SMS",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "noPhone": "There's no mobile number on your profile, so we'll use email for now. Add one on Home.",
+      "quietHours": "Quiet hours",
+      "quiet": "Hold messages at night",
+      "quietHint": "They're sent when quiet hours end. 2-hour reminders, and a clinic moving or cancelling your visit, still come through.",
+      "quietStart": "From",
+      "quietEnd": "To",
+      "status": {
+        "saved": "Saved",
+        "failed": "Couldn't save that change, so it's been put back. Try again.",
+        "lastChannel": "Keep at least one of SMS, WhatsApp and email on, so a clinic can reach you."
+      }
+    },
+    "events": {
+      "appointment_booked": "Appointment booked",
+      "appointment_requested": "Appointment requested",
+      "appointment_request_declined": "Request declined",
+      "appointment_rescheduled": "Appointment moved",
+      "appointment_cancelled": "Appointment cancelled",
+      "appointment_reminder_24h": "Appointment reminder",
+      "appointment_reminder_2h": "Appointment reminder",
+      "appointment_delayed": "The doctor is running late",
+      "appointment_no_show": "Missed appointment",
+      "waitlist_offered": "A slot has opened",
+      "visit_summary_sent": "Visit summary",
+      "visit_token_emailed": "Your token",
+      "billing_receipt_sent": "Receipt",
+      "medicine_refill_due": "Medicine running low",
+      "lab_report_ready": "New lab report"
+    }
   },
   "vault": {
     "heading": "My records",
@@ -2805,5 +2943,207 @@
       "seenBefore": "Seen this doctor before",
       "firstVisit": "First time with this doctor"
     }
+  },
+  "labs": {
+    "analytes": {
+      "hemoglobin": {
+        "about": "Haemoglobin carries oxygen around your body in the red blood cells.",
+        "high": "A higher value can come from not drinking enough water, smoking, or living at high altitude, among other causes.",
+        "low": "A lower value is called anaemia. It can cause tiredness and is often, but not always, from low iron."
+      },
+      "wbc": {
+        "about": "White blood cells help your body fight infection.",
+        "high": "The count often goes up with an infection, inflammation, stress, or some medicines such as steroids.",
+        "low": "The count can go down after some viral infections or with some medicines."
+      },
+      "platelets": {
+        "about": "Platelets help your blood clot and stop bleeding.",
+        "high": "The count can go up after an infection, bleeding, or with low iron.",
+        "low": "The count can go down with viral infections, including dengue. If you have fever, bleeding or new bruises, contact a doctor today."
+      },
+      "mcv": {
+        "about": "MCV is the average size of your red blood cells. It helps find the cause of anaemia.",
+        "high": "Larger cells can be seen with low vitamin B12 or folate, or with some medicines.",
+        "low": "Smaller cells are often seen with low iron, or in people who carry thalassaemia."
+      },
+      "total_cholesterol": {
+        "about": "This is all the cholesterol in your blood, the good and the bad together.",
+        "high": "Over the years a high value can raise the chance of heart disease. The LDL and HDL values tell more.",
+        "low": "A low value is usually not a worry, but it can go with some illnesses or poor nutrition."
+      },
+      "ldl": {
+        "about": "LDL is often called “bad” cholesterol. It can build up in the walls of blood vessels.",
+        "high": "Over the years a high value raises the chance of heart disease and stroke. Your own target depends on your other risks.",
+        "low": "A low LDL is usually fine, and is often the aim of treatment."
+      },
+      "hdl": {
+        "about": "HDL is often called “good” cholesterol. It helps carry cholesterol out of the blood.",
+        "high": "A higher HDL is usually not a problem.",
+        "low": "A low HDL can go with a higher chance of heart disease. Being active and not smoking can help raise it."
+      },
+      "triglycerides": {
+        "about": "Triglycerides are a type of fat in the blood that your body uses for energy.",
+        "high": "The value goes up after eating, and with sugary food, extra weight or diabetes. Ask if the test was done fasting.",
+        "low": "A low value is usually not a worry."
+      },
+      "fasting_glucose": {
+        "about": "This is the sugar in your blood after at least 8 hours without food.",
+        "high": "A high value can be a sign of diabetes or a stage before it. It usually needs a second test to be sure.",
+        "low": "Low sugar can cause shaking, sweating and confusion. If you feel this now, take something sugary and call a doctor."
+      },
+      "hba1c": {
+        "about": "HbA1c shows your average blood sugar over about the last three months.",
+        "high": "A high value means sugar has been above normal for some time. If you have diabetes, your doctor sets your own target.",
+        "low": "A low value can go with low sugar spells, or with anaemia or blood loss, which make this test less exact."
+      },
+      "alt": {
+        "about": "ALT is an enzyme found mostly in the liver.",
+        "high": "It goes up when liver cells are irritated, for example by fatty liver, hepatitis or some medicines.",
+        "low": "A low ALT is usually not a worry."
+      },
+      "ast": {
+        "about": "AST is an enzyme found in the liver, heart and muscles.",
+        "high": "It can go up with liver problems, and also after hard exercise or a muscle injury.",
+        "low": "A low AST is usually not a worry."
+      },
+      "alp": {
+        "about": "ALP is an enzyme found mostly in the liver, bile ducts and bones.",
+        "high": "It is naturally higher in growing children and in pregnancy. It can also go up with bile duct or bone problems.",
+        "low": "A low value is uncommon and can go with poor nutrition."
+      },
+      "bilirubin": {
+        "about": "Bilirubin is a yellow substance made when old red blood cells break down. The liver clears it.",
+        "high": "A high value can turn the eyes and skin yellow (jaundice). If you see this, contact a doctor soon.",
+        "low": "A low value is not a worry."
+      },
+      "creatinine": {
+        "about": "Creatinine is a waste product from the muscles. The kidneys clear it, so it shows how well they are working.",
+        "high": "A high value can mean the kidneys are clearing less than they should. Not drinking enough water can raise it too.",
+        "low": "A low value is usually from having less muscle, and is common in pregnancy."
+      },
+      "urea": {
+        "about": "Urea is a waste product from protein in food. The kidneys clear it.",
+        "high": "It can go up with too little water, a lot of protein, or when the kidneys are working less well.",
+        "low": "It can be low with little protein in the diet, or in pregnancy."
+      },
+      "uric_acid": {
+        "about": "Uric acid is a waste product, partly from foods such as red meat.",
+        "high": "A high value can lead to gout (sudden painful joints) or kidney stones, though many people with it have neither.",
+        "low": "A low value is usually not a worry."
+      },
+      "sodium": {
+        "about": "Sodium is a salt that keeps the water in your body in balance.",
+        "high": "A high value is often from not having enough water. Talk to your doctor soon.",
+        "low": "A low value can come from some medicines, vomiting or diarrhoea. Talk to your doctor soon, and at once if you feel confused."
+      },
+      "potassium": {
+        "about": "Potassium is a salt your heart and muscles need to work properly.",
+        "high": "A high value can affect the heartbeat. Contact your doctor today, even if you feel well.",
+        "low": "A low value can cause weakness and affect the heartbeat. Contact your doctor today, even if you feel well."
+      },
+      "tsh": {
+        "about": "TSH tells your thyroid gland how much hormone to make.",
+        "high": "A high TSH often means the thyroid is underactive.",
+        "low": "A low TSH often means the thyroid is overactive, or that a thyroid medicine dose is too strong."
+      },
+      "free_t4": {
+        "about": "Free T4 is a hormone made by the thyroid gland. It sets how fast your body works.",
+        "high": "A high value can mean an overactive thyroid.",
+        "low": "A low value can mean an underactive thyroid."
+      },
+      "vitamin_d": {
+        "about": "Vitamin D keeps bones and muscles strong. Your body makes it from sunlight.",
+        "high": "A high value is almost always from taking too much of a supplement.",
+        "low": "A low value is very common in Pakistan and can cause aches. Ask your doctor before starting a supplement."
+      },
+      "vitamin_b12": {
+        "about": "Vitamin B12 helps make red blood cells and keeps the nerves healthy.",
+        "high": "A high value is usually from supplements or injections.",
+        "low": "A low value can cause tiredness, and tingling in the hands and feet. It is more likely with little meat or dairy, or on metformin."
+      },
+      "ferritin": {
+        "about": "Ferritin shows how much iron your body has stored.",
+        "high": "It can go up with infection or inflammation, liver problems, or too much iron.",
+        "low": "A low value means your iron stores are low. This is a common cause of anaemia."
+      }
+    },
+    "heading": "Lab reports",
+    "search": "Search by test, lab or clinic",
+    "empty": "No lab reports yet",
+    "emptyHint": "When your clinic adds your results, they show here with what each one means. Photos and PDFs you uploaded are in your records.",
+    "openVault": "Open my records",
+    "noMatch": "Nothing found for “{query}”",
+    "outside": "{count, plural, one {# outside the normal range} other {# outside the normal range}}",
+    "status": {
+      "review": "Outside the normal range",
+      "normal": "All in the normal range",
+      "unknown": "See the results"
+    },
+    "flag": {
+      "low": "Low",
+      "high": "High",
+      "normal": "Normal",
+      "abnormal": "Not normal"
+    },
+    "range": {
+      "between": "{low} – {high}",
+      "atLeast": "{low} or more",
+      "atMost": "Up to {high}"
+    },
+    "normalRange": "Normal range: {range}",
+    "noRange": "No range on the report",
+    "back": "All lab reports",
+    "for": "For",
+    "reportedOn": "Reported on",
+    "lab": "Lab",
+    "addedBy": "Added by",
+    "print": "Print or save as PDF",
+    "note": "Note from your clinic",
+    "noteFrom": "Note from {name}",
+    "otherResults": "Other results",
+    "disclaimerTitle": "These notes explain the test, not your health",
+    "disclaimer": "A value a little outside the range is common and often means nothing on its own. The range is the one printed by your lab. Ask your doctor what your results mean for you, and don't start or stop a medicine because of this page.",
+    "bookVisit": "Book a visit to discuss it"
+  },
+  "emergency": {
+    "button": "Emergency",
+    "title": "Emergency",
+    "description": "If someone's life is in danger, call now.",
+    "calls": {
+      "rescue": "Call Rescue",
+      "edhi": "Call Edhi Ambulance"
+    },
+    "nearest": "Find the nearest emergency department",
+    "shareLocation": "Share my location",
+    "finding": "Finding where you are…",
+    "locationDenied": "Your browser isn't letting CareConnect see your location. Allow it in the browser's settings, or tell them where you are by phone.",
+    "locationFailed": "Couldn't find your location. Try again, or tell them where you are by phone.",
+    "locationMessage": "I need help. I am here: {url}",
+    "sendTo": "Send your location to {name}",
+    "sendToSomeone": "Send your location",
+    "shareOther": "Another app",
+    "copy": "Copy",
+    "copied": "Copied",
+    "loading": "Loading your medical details…",
+    "notLoaded": "Your medical details couldn't be loaded. The calls above still work.",
+    "contact": "Emergency contact",
+    "noContact": "Nobody added yet.",
+    "addContact": "Add someone",
+    "change": "Change",
+    "contactName": "Name",
+    "contactPhone": "Mobile number",
+    "contactHint": "They aren't told, and we never message them. Leave both empty to remove them.",
+    "contactInvalid": "Enter a name and a mobile number, e.g. 0300 1234567.",
+    "contactFailed": "Couldn't save. Check your connection and try again.",
+    "save": "Save",
+    "cancel": "Cancel",
+    "medicalId": "Medical ID",
+    "age": "{age, plural, one {# year} other {# years}}",
+    "bloodGroup": "Blood group",
+    "allergies": "Allergies",
+    "conditions": "Conditions",
+    "medicines": "Medicines",
+    "notRecorded": "Nothing recorded",
+    "editMedicalId": "Update in my records"
   }
 }

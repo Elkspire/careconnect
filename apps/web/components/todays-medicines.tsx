@@ -1,15 +1,19 @@
-import { Check, Pill } from "lucide-react";
+import { Check, Pill, TriangleAlert } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import type { TodaysMedicine } from "@/lib/api/patients";
-import { formatClinicTime } from "@/lib/format-time";
+import { formatClinicDay, formatClinicTime } from "@/lib/format-time";
 import { adherenceBadge, scheduleText, slotName } from "@/lib/medicines";
-import { setDoseTakenAction } from "@/app/[locale]/(patient)/actions";
+import { clearMedicineSupplyAction, saveMedicineSupplyAction, setDoseTakenAction } from "@/app/[locale]/(patient)/actions";
+import { Link } from "@/i18n/navigation";
+import { MedicineSupplyModal } from "@/components/medicine-supply";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { SubmitButton } from "@/components/ui/submit-button";
 
+const low = (m: TodaysMedicine) => m.supply?.status === "low" || m.supply?.status === "out";
+
 /**
- * Home's "Today's medicines": each of today's doses, for the patient and
+ * Home's "Today's medicines", and the Medicines page: each of today's doses, for the patient and
  * their family, to check off as they're taken. The clinic sees how many
  * were checked off as adherence on the record's Medications tab.
  */
@@ -17,10 +21,13 @@ export async function TodaysMedicines({
   locale,
   medicines,
   selfName,
+  withSupply = false,
 }: {
   locale: string;
   medicines: TodaysMedicine[];
   selfName: string | null;
+  /** What's left of each, and counting it again. Off (Home): only which are running low. */
+  withSupply?: boolean;
 }) {
   const t = await getTranslations("patient.medicines");
   const tm = await getTranslations("medicines");
@@ -69,6 +76,48 @@ export async function TodaysMedicines({
                           <p className="mt-1 text-xs text-text-muted">
                             {t("lastThirtyDays")} <Badge tone={badge.tone}>{badge.label}</Badge>
                           </p>
+                        )}
+                        {m.frequency !== "as_needed" && (withSupply || low(m)) && (
+                          <div data-supply={m.supply?.status ?? "none"} className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+                            {low(m) && (
+                              <Badge tone={m.supply!.status === "out" ? "red" : "orange"} icon={TriangleAlert}>
+                                {m.supply!.status === "out" ? t("supply.out") : t("supply.lowFor", { count: m.supply!.daysLeft ?? 0 })}
+                              </Badge>
+                            )}
+                            {!withSupply ? (
+                              <Link href="/patient/medicines" className="font-semibold text-primary-700">
+                                {t("supply.see")}
+                              </Link>
+                            ) : (
+                              <>
+                                {m.supply && (
+                                  <span>
+                                    {t("supply.left", { count: m.supply.unitsLeft })}
+                                    {m.supply.status !== "out" && m.supply.runsOutOn
+                                      ? ` · ${t("supply.until", { date: formatClinicDay(m.supply.runsOutOn, locale) })}`
+                                      : m.supply.status === "covers_course"
+                                        ? ` · ${t("supply.coversCourse")}`
+                                        : ""}
+                                  </span>
+                                )}
+                                <MedicineSupplyModal
+                                  drugName={m.drugName}
+                                  supply={m.supply}
+                                  action={saveMedicineSupplyAction.bind(null, locale, m.id)}
+                                />
+                                {m.supply && (
+                                  <form action={clearMedicineSupplyAction.bind(null, locale, m.id)}>
+                                    <SubmitButton
+                                      aria-label={t("supply.stopLabel", { name: m.drugName })}
+                                      className="tap-target inline-flex items-center text-xs font-semibold text-text-muted hover:text-text"
+                                    >
+                                      {t("supply.stop")}
+                                    </SubmitButton>
+                                  </form>
+                                )}
+                              </>
+                            )}
+                          </div>
                         )}
                       </div>
                       <div className="flex flex-wrap gap-2">

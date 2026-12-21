@@ -1,5 +1,7 @@
 import type {
   AddFamilyMemberInput,
+  EmergencyContactInput,
+  MedicationSupplyInput,
   UpdateFamilyMemberInput,
   UpdatePatientProfileInput,
 } from "@careconnect/validation";
@@ -20,6 +22,9 @@ export interface PatientProfile {
   nationalId: string | null;
   /** Contact mobile (E.164), for reminders. */
   phone: string | null;
+  /** Who to call for them; both or neither. */
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
 }
 
 export interface FamilyMember {
@@ -71,6 +76,17 @@ export async function addFamilyMember(input: AddFamilyMemberInput): Promise<Fami
   return parseJsonOrThrow(res, "Add family member");
 }
 
+/** What's left of a medicine, by its schedule since the last count. */
+export interface MedicineSupply {
+  unitsLeft: number;
+  unitsPerDose: number;
+  countedOn: string;
+  status: "ok" | "low" | "out" | "covers_course";
+  /** The first day there isn't enough for; null if there's enough for the course, or for years. */
+  runsOutOn: string | null;
+  daysLeft: number | null;
+}
+
 /** One of today's medicines for the patient or a family member, with today's doses. */
 export interface TodaysMedicine {
   id: string;
@@ -91,6 +107,8 @@ export interface TodaysMedicine {
   /** Today's doses, in order; none for "as needed" or a day it isn't due. */
   slots: Array<{ slot: number; takenAt: string | null }>;
   adherence: Adherence;
+  /** What's left, once the patient has counted it. */
+  supply: MedicineSupply | null;
   lastTakenAt: string | null;
 }
 
@@ -108,4 +126,21 @@ export async function setDoseTaken(medicationId: string, slot: number, taken: bo
       })
     : await authedFetch(`/patients/me/medications/${medicationId}/doses/${slot}`, { method: "DELETE" });
   await parseJsonOrThrow(res, "Record dose");
+}
+
+/** How much they have now: after counting, or a refill. Null stops keeping count. */
+export async function setMedicineSupply(medicationId: string, supply: MedicationSupplyInput | null): Promise<void> {
+  const res = await authedFetch(`/patients/me/medications/${medicationId}/supply`, {
+    method: supply ? "PUT" : "DELETE",
+    ...(supply && { body: JSON.stringify(supply) }),
+  });
+  await parseJsonOrThrow(res, "Save medicine supply");
+}
+
+export async function setEmergencyContact(contact: EmergencyContactInput["contact"]): Promise<void> {
+  const res = await authedFetch("/patients/me/emergency-contact", {
+    method: "PUT",
+    body: JSON.stringify({ contact }),
+  });
+  await parseJsonOrThrow(res, "Save emergency contact");
 }

@@ -8,10 +8,11 @@ import {
   ParseIntPipe,
   ParseUUIDPipe,
   Post,
+  Put,
 } from '@nestjs/common';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
-import { MedicationDoseDto } from './medications.dto';
+import { MedicationDoseDto, MedicationSupplyDto } from './medications.dto';
 import { MedicationsService } from './medications.service';
 
 /**
@@ -46,5 +47,25 @@ export class PatientMedicationsController {
     @Param('slot', ParseIntPipe) slot: number,
   ) {
     return this.medications.untakeDose(user.id, medicationId, slot);
+  }
+
+  /** How much they have now: after counting, or a refill. */
+  @Put(':medicationId/supply')
+  @HttpCode(204)
+  setSupply(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+    @Body() body: MedicationSupplyDto,
+  ) {
+    return this.medications.setSupply(user.id, user.id, medicationId, body);
+  }
+
+  @Delete(':medicationId/supply')
+  @HttpCode(204)
+  clearSupply(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('medicationId', ParseUUIDPipe) medicationId: string,
+  ) {
+    return this.medications.clearSupply(user.id, medicationId);
   }
 }

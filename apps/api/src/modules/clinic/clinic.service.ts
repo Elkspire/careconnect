@@ -388,6 +388,28 @@ export class ClinicService {
     ];
   }
 
+  /** A record a staff member may open: the practice, and everyone it covers (merges followed). */
+  async recordOf(
+    clinicId: string,
+    callerId: string,
+    patientId: string,
+    familyMemberId?: string,
+  ) {
+    await this.assertClinicHasTreated(
+      clinicId,
+      callerId,
+      patientId,
+      familyMemberId,
+    );
+    return {
+      organisationId: await this.patientMerges.organisationOf(clinicId),
+      subjects: await this.withMergedRecords(clinicId, {
+        patientId,
+        familyMemberId: familyMemberId ?? null,
+      }),
+    };
+  }
+
   /** Seen at this branch (themself, or as a record since merged into theirs), or added here. */
   private async isPatientHere(
     clinicId: string,

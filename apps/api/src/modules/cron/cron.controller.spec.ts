@@ -9,6 +9,7 @@ import { ClinicRoleGuard } from '../../common/guards/clinic-role.guard';
 import { SupabaseAuthGuard } from '../../common/guards/supabase-auth.guard';
 import { AlertRulesService } from '../clinic/alert-rules.service';
 import { NoShowService } from '../booking/no-show.service';
+import { RefillReminderService } from '../medications/refill-reminder.service';
 import { ReminderService } from '../notifications/reminder.service';
 import { CronController } from './cron.controller';
 import { NotificationQueueService } from '../notifications/notification-queue.service';
@@ -21,6 +22,7 @@ const ROUTES = [
   '/internal/cron/reminders-2h',
   '/internal/cron/notifications',
   '/internal/cron/missed-doses',
+  '/internal/cron/refill-reminders',
 ];
 
 describe('CronController', () => {
@@ -29,6 +31,7 @@ describe('CronController', () => {
   const markNoShows = jest.fn(() => Promise.resolve(2));
   const flushDue = jest.fn(() => Promise.resolve(5));
   const raiseMissedDoses = jest.fn(() => Promise.resolve(6));
+  const sendDue = jest.fn(() => Promise.resolve(7));
   let secret: string | undefined;
   let app: INestApplication<App>;
 
@@ -48,6 +51,7 @@ describe('CronController', () => {
         { provide: APP_GUARD, useClass: ClinicRoleGuard },
         { provide: NotificationQueueService, useValue: { flushDue } },
         { provide: AlertRulesService, useValue: { raiseMissedDoses } },
+        { provide: RefillReminderService, useValue: { sendDue } },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -75,6 +79,7 @@ describe('CronController', () => {
     expect(sendTwoHourReminders).not.toHaveBeenCalled();
     expect(flushDue).not.toHaveBeenCalled();
     expect(raiseMissedDoses).not.toHaveBeenCalled();
+    expect(sendDue).not.toHaveBeenCalled();
   };
 
   describe.each(ROUTES)('%s', (path) => {
@@ -121,6 +126,14 @@ describe('CronController', () => {
       .expect({ reminders: 3 });
     expect(sendReminders).toHaveBeenCalledTimes(1);
     expect(markNoShows).not.toHaveBeenCalled();
+  });
+
+  it('runs only the refill reminders', async () => {
+    await call(ROUTES[5]!, `Bearer ${SECRET}`)
+      .expect(200)
+      .expect({ reminded: 7 });
+    expect(sendDue).toHaveBeenCalledTimes(1);
+    expect(raiseMissedDoses).not.toHaveBeenCalled();
   });
 
   it('runs only the no-shows', async () => {

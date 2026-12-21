@@ -1,9 +1,11 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import type { NotificationPreferences } from '@careconnect/validation';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   authUsers,
   clinics,
   notificationLog,
+  notificationPreferences,
 } from '../../common/database/schema';
 import { EmailAdapter } from './channels/email.adapter';
 import { ExpoPushAdapter } from './channels/expo-push.adapter';
@@ -21,6 +23,12 @@ import {
   type NotificationLocale,
   toNotificationLocale,
 } from './templates';
+import {
+  followsPreferences,
+  heldByOwnQuietHours,
+  preferencesFrom,
+  wantsChannel,
+} from './preferences';
 import { quietUntil } from '../booking/availability';
 import { eq, sql } from 'drizzle-orm';
 
@@ -95,11 +103,23 @@ export class NotificationDispatcher {
       params.payload,
     );
 
-    const adapters = params.channels
-      ? this.adapters.filter((a) => params.channels!.includes(a.channel))
-      : this.adapters;
+    // The patient's own choices; not for channels someone picked by hand.
+    const prefs =
+      !params.channels && followsPreferences(params.templateKey)
+        ? await this.preferencesOf(params.recipient.userId)
+        : null;
+    const adapters = this.adapters.filter((a) =>
+      prefs
+        ? wantsChannel(
+            prefs,
+            params.templateKey,
+            a.channel,
+            !!params.recipient.phone,
+          )
+        : (params.channels?.includes(a.channel) ?? true),
+    );
 
-    const holdUntil = await this.quietHoursEnd(params);
+    const holdUntil = await this.quietHoursEnd(params, prefs);
     if (holdUntil) {
       await this.db.insert(notificationLog).values(
         adapters.map((adapter) => ({
@@ -161,12 +181,38 @@ export class NotificationDispatcher {
     });
   }
 
-  private async quietHoursEnd(params: DispatchParams): Promise<Date | null> {
-    if (!params.clinicId || params.bypassQuietHours) return null;
+  async preferencesOf(userId: string): Promise<NotificationPreferences> {
+    const [row] = await this.db
+      .select()
+      .from(notificationPreferences)
+      .where(eq(notificationPreferences.userId, userId))
+      .limit(1);
+    return preferencesFrom(row);
+  }
+
+  /** The later of the clinic's and the patient's own. */
+  private async quietHoursEnd(
+    params: DispatchParams,
+    prefs: NotificationPreferences | null,
+  ): Promise<Date | null> {
+    if (params.bypassQuietHours) return null;
+    const own =
+      prefs && heldByOwnQuietHours(params.templateKey)
+        ? quietUntil(prefs.quietStart, prefs.quietEnd, new Date())
+        : null;
+    const theirs = await this.clinicQuietHoursEnd(params.clinicId);
+    if (!own || !theirs) return own ?? theirs;
+    return own > theirs ? own : theirs;
+  }
+
+  private async clinicQuietHoursEnd(
+    clinicId: string | undefined,
+  ): Promise<Date | null> {
+    if (!clinicId) return null;
     const [clinic] = await this.db
       .select({ quietStart: clinics.quietStart, quietEnd: clinics.quietEnd })
       .from(clinics)
-      .where(eq(clinics.id, params.clinicId))
+      .where(eq(clinics.id, clinicId))
       .limit(1);
     return clinic
       ? quietUntil(clinic.quietStart, clinic.quietEnd, new Date())

@@ -771,3 +771,32 @@ from (values
   ('adadadad-0000-0000-0000-000000000005', 'Chase last month''s unpaid claims', null, 'high', 2,
    '99999999-9999-9999-9999-999999999999', null, '11111111-1111-1111-1111-111111111111', false)
 ) as v(id, title, details, priority, due, assigned_to, patient_id, created_by, done);
+
+-- Lab reports typed in from printouts (0069): Bilal's, with two values over
+-- the lab's range, and his son's, all in range. Re-created on every run.
+delete from public.lab_reports where id::text like 'aeaeaeae-0000-0000-0000-%';
+insert into public.lab_reports (id, organisation_id, branch_id, patient_id, family_member_id, test_name, lab_name, reported_on, note, created_by)
+select v.id::uuid, 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',
+  '22222222-2222-2222-2222-222222222222', v.family_member_id::uuid, v.test_name, 'Demo Diagnostics',
+  (now() at time zone 'Asia/Karachi')::date - v.ago, v.note, '11111111-1111-1111-1111-111111111111'
+from (values
+  ('aeaeaeae-0000-0000-0000-000000000001', null, 'Lipid profile', 3,
+   'Your LDL is still above where I would like it. Keep taking the atorvastatin at night, and we will repeat this test in three months.'),
+  ('aeaeaeae-0000-0000-0000-000000000002', 'ffffffff-0000-0000-0000-000000000002', 'Complete blood count (CBC)', 20, null)
+) as v(id, family_member_id, test_name, ago, note);
+insert into public.lab_results (report_id, sort_order, section, analyte, name, value, unit, ref_low, ref_high)
+select v.report_id::uuid, v.sort_order, v.section, v.analyte, v.name, v.value, v.unit, v.ref_low, v.ref_high
+from (values
+  ('aeaeaeae-0000-0000-0000-000000000001', 0, 'Lipid profile', 'total_cholesterol', 'Total cholesterol', '214', 'mg/dL', null::float8, 200::float8),
+  ('aeaeaeae-0000-0000-0000-000000000001', 1, 'Lipid profile', 'ldl', 'LDL cholesterol', '142', 'mg/dL', null, 100),
+  ('aeaeaeae-0000-0000-0000-000000000001', 2, 'Lipid profile', 'hdl', 'HDL cholesterol', '48', 'mg/dL', 40, 60),
+  ('aeaeaeae-0000-0000-0000-000000000001', 3, 'Lipid profile', 'triglycerides', 'Triglycerides', '138', 'mg/dL', null, 150),
+  ('aeaeaeae-0000-0000-0000-000000000002', 0, 'Complete blood count (CBC)', 'hemoglobin', 'Haemoglobin (Hb)', '12.4', 'g/dL', 11.5, 15.5),
+  ('aeaeaeae-0000-0000-0000-000000000002', 1, 'Complete blood count (CBC)', 'platelets', 'Platelets', '310', '10^3/µL', 150, 450)
+) as v(report_id, sort_order, section, analyte, name, value, unit, ref_low, ref_high);
+
+-- Bilal has counted two medicines today: one is running low.
+insert into public.medication_supplies (medication_id, account_id, units_left, units_per_dose, counted_on, doses_left_that_day)
+values
+  ('acacacac-0000-0000-0000-000000000006', '22222222-2222-2222-2222-222222222222', 24, 1, (now() at time zone 'Asia/Karachi')::date, 1),
+  ('acacacac-0000-0000-0000-000000000007', '22222222-2222-2222-2222-222222222222', 6, 1, (now() at time zone 'Asia/Karachi')::date, 2);

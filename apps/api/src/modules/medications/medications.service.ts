@@ -1,7 +1,13 @@
-import { Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import type {
   AddMedicationInput,
   MedicationDoseInput,
+  MedicationSupplyInput,
 } from '@careconnect/validation';
 import {
   and,
@@ -23,6 +29,7 @@ import {
   familyMembers,
   medicationDoses,
   medications,
+  medicationSupplies,
   organisations,
   patients,
   practicePatientMerges,
@@ -36,6 +43,7 @@ import {
   dosesDueOn,
   type Adherence,
 } from './adherence';
+import { forecastSupply } from './supply';
 
 /** A patient, or one of their family members. */
 export interface MedicationSubject {
@@ -284,8 +292,18 @@ export class MedicationsService {
         endDate: medications.endDate,
         stoppedAt: medications.stoppedAt,
         confirmedAt: medications.confirmedAt,
+        supply: {
+          unitsLeft: medicationSupplies.unitsLeft,
+          unitsPerDose: medicationSupplies.unitsPerDose,
+          countedOn: medicationSupplies.countedOn,
+          dosesLeftThatDay: medicationSupplies.dosesLeftThatDay,
+        },
       })
       .from(medications)
+      .leftJoin(
+        medicationSupplies,
+        eq(medicationSupplies.medicationId, medications.id),
+      )
       .leftJoin(practicePatientMerges, mergedIntoAccount(patientId))
       .innerJoin(patients, eq(patients.id, patientId))
       .innerJoin(
@@ -323,11 +341,18 @@ export class MedicationsService {
         stoppedAt: _s,
         confirmedAt: _c,
         shownForMemberId,
+        supply,
         ...m
       }) => {
-        const due = dosesDueOn({ ...m, stoppedOn: null }, day);
+        const schedule = { ...m, stoppedOn: null };
+        const due = dosesDueOn(schedule, day);
+        const taken = todays.filter(
+          (d) => d.medicationId === m.id && d.slot <= due,
+        ).length;
         return {
           ...m,
+          /** What's left, for one the patient has counted. */
+          supply: supply && forecastSupply(schedule, supply, day, taken),
           familyMemberId: shownForMemberId,
           today: day,
           slots: Array.from({ length: due }, (_, i) => ({
@@ -388,6 +413,48 @@ export class MedicationsService {
           eq(medicationDoses.slot, slot),
         ),
       );
+  }
+
+  /** The patient counted what's left, or has just refilled it: one new reminder to come. */
+  async setSupply(
+    patientId: string,
+    userId: string,
+    medicationId: string,
+    { unitsLeft, unitsPerDose }: MedicationSupplyInput,
+  ) {
+    const m = await this.mine(patientId, medicationId);
+    if (m.frequency === 'as_needed') {
+      throw new BadRequestException(
+        'No telling when an as-needed medicine runs out',
+      );
+    }
+    const day = today();
+    const due = dosesDueOn(m, day);
+    const taken = (await this.dosesOn([medicationId], day)).filter(
+      (d) => d.slot <= due,
+    ).length;
+    const count = {
+      accountId: userId,
+      unitsLeft,
+      unitsPerDose,
+      countedOn: day,
+      dosesLeftThatDay: due - taken,
+      remindedAt: null,
+    };
+    await this.db
+      .insert(medicationSupplies)
+      .values({ medicationId, ...count })
+      .onConflictDoUpdate({
+        target: medicationSupplies.medicationId,
+        set: count,
+      });
+  }
+
+  async clearSupply(patientId: string, medicationId: string) {
+    await this.mine(patientId, medicationId);
+    await this.db
+      .delete(medicationSupplies)
+      .where(eq(medicationSupplies.medicationId, medicationId));
   }
 
   /** One of the patient's or their family's medicines (merges followed), or not found. */

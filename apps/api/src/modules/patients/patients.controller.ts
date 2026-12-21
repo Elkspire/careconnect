@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -12,6 +13,7 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
 import {
   AddFamilyMemberDto,
+  EmergencyContactDto,
   UpdateFamilyMemberDto,
   UpdatePatientProfileDto,
   UpsertMedicalSummaryDto,
@@ -33,6 +35,16 @@ export class PatientsController {
     @Body() body: UpdatePatientProfileDto,
   ) {
     return this.patientsService.upsertProfile(user.id, body);
+  }
+
+  /** Who to call for them, on the emergency sheet. */
+  @Put('emergency-contact')
+  @HttpCode(204)
+  setEmergencyContact(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: EmergencyContactDto,
+  ) {
+    return this.patientsService.setEmergencyContact(user.id, body);
   }
 
   @Get('family-members')

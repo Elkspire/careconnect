@@ -5,7 +5,7 @@ import { intlLocale, type AppLocale } from "@/i18n/routing";
 import { getMyProfile, getTodaysMedicines, listFamilyMembers } from "@/lib/api/patients";
 import { listMyAppointments, type MyAppointment } from "@/lib/api/booking";
 import { clinicTodayIso, formatClinicTime } from "@/lib/format-time";
-import { InitialsAvatar } from "@/components/ui/avatar";
+import { FamilySwitcher, isFor, selectionFrom } from "@/components/family-switcher";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { InstallApp } from "@/components/install-app";
 import { listVaultRecords } from "@/lib/api/vault";
@@ -21,16 +21,6 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { LanguageSelectField } from "@/components/language-select-field";
 
 const UPCOMING_STATUSES = ["requested", "booked", "checked_in"];
-
-/** Whose home it shows: everyone (the default with a family), "me", or one family member's id. */
-type Selection = "all" | "me" | string;
-const isFor = (selection: Selection, item: { familyMemberId: string | null }) =>
-  selection === "all" || (selection === "me" ? !item.familyMemberId : item.familyMemberId === selection);
-
-const pill = (active: boolean) =>
-  `tap-target inline-flex shrink-0 items-center gap-2 rounded-full border py-1 ps-1 pe-3.5 text-sm font-semibold no-underline transition ${
-    active ? "border-primary-700 bg-primary-700 text-text-on-primary" : "border-border bg-surface text-text hover:border-primary-500"
-  }`;
 
 export default async function PatientDashboardPage(props: PageProps<"/[locale]/patient">) {
   const { locale } = await props.params;
@@ -50,10 +40,7 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
   ]);
   const action = saveProfileAction.bind(null, locale);
 
-  // The family switcher: an unknown id (a removed family member) shows everyone.
-  const asked = typeof sp.for === "string" ? sp.for : undefined;
-  const selection: Selection =
-    asked === "me" || familyMembers.some((m) => m.id === asked) ? asked! : familyMembers.length > 0 ? "all" : "me";
+  const selection = selectionFrom(sp.for, familyMembers);
   const memberName = new Map(familyMembers.map((m) => [m.id, m.fullName]));
   const whose = (item: { familyMemberId: string | null }) =>
     item.familyMemberId ? (memberName.get(item.familyMemberId) ?? t("forFamilyMember")) : (profile?.fullName ?? t("forSelf"));
@@ -82,50 +69,11 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
     return t("home.dayAt", { date, time });
   };
 
-  const people: { key: Selection; name: string; detail?: string }[] = [
-    { key: "all", name: t("home.everyone") },
-    { key: "me", name: profile?.fullName ?? t("forSelf"), detail: t("home.me") },
-    ...familyMembers.map((m) => ({
-      key: m.id,
-      name: m.fullName,
-      detail: t(`relationship.${m.relationship}` as "relationship.child"),
-    })),
-  ];
-
   return (
     <div>
       <PageHeader icon={House} kicker="CareConnect" title={t("homeHeading")} />
 
-      {profile && familyMembers.length > 0 && (
-        <nav aria-label={t("home.switcherLabel")} className="-mx-1 mb-5 flex gap-2 overflow-x-auto px-1 pb-1">
-          {people.map((person) => {
-            const active = person.key === selection;
-            return (
-              <Link
-                key={person.key}
-                href={person.key === "all" ? "/patient" : `/patient?for=${person.key}`}
-                aria-current={active ? "page" : undefined}
-                className={pill(active)}
-                data-person={person.key}
-              >
-                {person.key === "all" ? (
-                  <span className={`inline-flex size-7 items-center justify-center rounded-full ${active ? "bg-white/20" : "bg-primary-50 text-primary-700"}`}>
-                    <Users aria-hidden className="size-4" />
-                  </span>
-                ) : (
-                  <InitialsAvatar name={person.name} size="sm" />
-                )}
-                <span className="whitespace-nowrap">
-                  {person.name}
-                  {person.detail && (
-                    <span className={`ms-1.5 text-xs font-normal ${active ? "text-text-on-primary/80" : "text-text-muted"}`}>{person.detail}</span>
-                  )}
-                </span>
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      {profile && <FamilySwitcher path="/patient" selection={selection} selfName={profile.fullName} family={familyMembers} />}
 
       {profile && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
@@ -306,6 +254,9 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
             {t("preferencesHeading")}
           </h4>
           <PushNotifications />
+          <Link href="/patient/notifications#preferences" className="tap-target inline-flex items-center text-sm font-semibold text-primary-700">
+            {t("messageSettings")}
+          </Link>
           <div className="mt-5 border-t border-border pt-4">
             <Link href="/account/delete" className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted transition hover:text-danger-fg">
               <UserX aria-hidden className="size-4" />

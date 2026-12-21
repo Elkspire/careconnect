@@ -1,18 +1,30 @@
-import { Body, Controller, Delete, Get, Inject, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Inject,
+  Post,
+  Put,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { and, desc, eq } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   expoPushTokens,
   notificationLog,
+  notificationPreferences,
   pushSubscriptions,
 } from '../../common/database/schema';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
+import { NotificationDispatcher } from './notification-dispatcher.service';
+import { preferencesFrom } from './preferences';
 import {
   ExpoPushRegisterDto,
   ExpoPushUnregisterDto,
+  NotificationPreferencesDto,
   PushSubscribeDto,
   PushUnsubscribeDto,
 } from './notifications.dto';
@@ -22,6 +34,7 @@ export class NotificationsController {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly config: ConfigService,
+    private readonly dispatcher: NotificationDispatcher,
   ) {}
 
   /** The in-app feed: this caller's own in_app-channel notification_log rows. */
@@ -38,6 +51,26 @@ export class NotificationsController {
       )
       .orderBy(desc(notificationLog.createdAt))
       .limit(50);
+  }
+
+  /** What the caller wants messages about as a patient, and how; everything on until changed. */
+  @Get('preferences')
+  preferences(@CurrentUser() user: AuthenticatedUser) {
+    return this.dispatcher.preferencesOf(user.id);
+  }
+
+  @Put('preferences')
+  async savePreferences(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: NotificationPreferencesDto,
+  ) {
+    const set = { ...body, updatedAt: new Date() };
+    const [row] = await this.db
+      .insert(notificationPreferences)
+      .values({ userId: user.id, ...set })
+      .onConflictDoUpdate({ target: notificationPreferences.userId, set })
+      .returning();
+    return preferencesFrom(row);
   }
 
   /** Public — the frontend needs this to construct a PushManager.subscribe() call. */

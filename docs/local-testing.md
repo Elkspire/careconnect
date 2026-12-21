@@ -115,6 +115,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Allergies, on a prescription: type Augmentin for Zubaida Khan (allergic to penicillin) and it says it's in the same family; Velosef, a cephalosporin, gets a softer note. Saving warns again but isn't refused. It knows common names and brands only
 - Urdu directions, on a prescription: 1 tablet, 1+0+1, 5 days, after meals fills in the Urdu below the line. It can be changed by hand; changing the line writes it again. A dose or frequency it can't read (1-2 tablets, 1x3) gives no Urdu and says why. The patient sees it under the medicine in their vault. All four need migration 0061
 - Medications (try Zubaida Khan): what she's on, with adherence from her check-ins over the last 30 days (green 85% and up, orange from 70%, red below), and past medications with who stopped them and why. "Add medication" (every day, on specific days, or as needed; up to four doses a day) and "Stop" are for clinical staff. One added by a nurse or junior doctor says "Waiting for a doctor" and the patient doesn't see it; the owner or a doctor finds it on Today and presses Confirm or Remove on this tab. Needs migration 0063. Adherence counts only from the day the patient first checked a dose off, so someone who never uses the app shows "No check-ins yet", not 0%
+- Labs tab (try Bilal Ahmed; needs migration 0069): type in a lab's printed report, picking a panel or adding tests one by one. Copy the lab's own range; High and Low come only from that. A result in words (e.g. Positive) needs a tick if it's not normal. The patient sees it as soon as it's saved and is notified of a new report, not of an edit
 - As the receptionist: the header without allergies or conditions, and only visits on the timeline
 - Status works itself out: New until the first visit, then Current; Discharged until they visit again
 - As the patient (bilal.ahmed@example.com): Home shows your MRN, mobile and CNIC; Family lets you add a child's B-Form
@@ -242,7 +243,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - The patient opening /admin/practitioners gets the normal site header and an access message
 
 **Patient** (bilal.ahmed@example.com)
-- Same navy sidebar: Home, Find a doctor, appointments, family, records, notifications
+- Same navy sidebar: Home, Find a doctor, appointments, medicines, lab reports, family, records, notifications
 - **Home**: the next appointment (when, doctor, clinic, waiting for the clinic to confirm) and today's medicines to tick off. With family members, the chips at the top switch between Everyone, Me and each of them
 - **Install** (needs HTTPS or localhost): Chrome on Android or a computer shows "Install CareConnect" on Home; it opens on Home, full screen, with the CareConnect icon. On an iPhone the card shows Share → Add to Home Screen instead. "Not now" (×) hides it on that device
 - Offline: with the app installed (or a page open once), turn off the connection and open a page: "You're offline", in English and Urdu, with Try again. Pages themselves are never kept on the device
@@ -250,6 +251,11 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Find a doctor filters**: gender, Sehat Card, Video and a highest-fee slider; they combine, stay through a name search and are in the address. With Video on, the slider and the cards mean the video fee. Sehat Card lists practices whose payer cover rules have Sehat Card paying towards consultations
 - **Booking** (Find a doctor → a doctor → a clinic): a 7-day strip with how many times are open each day, opening on the first day that has some. A day with none offers the waitlist. The arrows turn the week, and the date field still takes any date
 - **Pre-visit form**: offered after booking, on each upcoming appointment and on Home. Pick "Chest pain" (or any under "Any of these right now?"): a red warning to call 1122 shows at once and stays through sending. Medical history starts from the medical summary. The answers can be changed until the visit is over
+
+- **Lab reports** (needs migration 0069): open Bilal's lipid profile. Each value has the lab's range, High, Low or Normal, and a line on what the test is; the doctor's note is at the top. Print or save as PDF leaves out the sidebar
+- **Medicines**: "Take" checks a dose off, press again to undo. "Remind me to refill" asks how many are left; from 5 days before they run out it shows as low. What's left assumes every due dose was taken. The reminder itself goes out once a day from `GET /internal/cron/refill-reminders` (see docs/staging-cron.md), once per count
+- **Emergency** (red button in the top bar, every patient page): 1122 and 115, the nearest emergency department, send my location (from the person's own phone), an emergency contact, and the medical ID of each family member. Don't press the call buttons on a real phone
+- **Notification preferences** (on Notifications): appointment reminders, medicines running low, new lab reports; SMS, WhatsApp or email (one has to stay on); own quiet hours. Bookings, changes and cancellations always go out
 
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 

@@ -43,7 +43,7 @@ import type {
   VitalMeasure,
   VitalTargets,
 } from '@careconnect/validation';
-import type { PreVisitSymptom } from '@careconnect/shared-types';
+import type { LabAnalyte, PreVisitSymptom } from '@careconnect/shared-types';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -247,6 +247,9 @@ export const patients = pgTable('patients', {
    * duplicate check. Not a sign-in; that's email and password (0035).
    */
   phone: text('phone'),
+  /** Who to call for them in an emergency (0069); both or neither. */
+  emergencyContactName: text('emergency_contact_name'),
+  emergencyContactPhone: text('emergency_contact_phone'),
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -1463,6 +1466,118 @@ export const medicationDoses = pgTable(
   },
   (t) => [primaryKey({ columns: [t.medicationId, t.dueOn, t.slot] })],
 );
+
+/** What the patient had left when they last counted (0069); one reminder per count. */
+export const medicationSupplies = pgTable(
+  'medication_supplies',
+  {
+    medicationId: uuid('medication_id')
+      .primaryKey()
+      .references(() => medications.id, { onDelete: 'cascade' }),
+    /** Who counted, and so who is reminded. */
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => authUsers.id, { onDelete: 'cascade' }),
+    unitsLeft: numeric('units_left', {
+      precision: 6,
+      scale: 1,
+      mode: 'number',
+    }).notNull(),
+    unitsPerDose: numeric('units_per_dose', {
+      precision: 4,
+      scale: 1,
+      mode: 'number',
+    }).notNull(),
+    countedOn: date('counted_on').notNull(),
+    /** That day's doses still to come when they counted. */
+    dosesLeftThatDay: smallint('doses_left_that_day').notNull(),
+    remindedAt: timestamp('reminded_at', { withTimezone: true }),
+  },
+  (t) => [index('medication_supplies_account_idx').on(t.accountId)],
+);
+
+// ---- lab reports (0069) ----
+
+/** Typed in by the clinic from the lab's printout. Per organisation, like medications. */
+export const labReports = pgTable(
+  'lab_reports',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'cascade' }),
+    branchId: uuid('branch_id').references(() => clinics.id, {
+      onDelete: 'set null',
+    }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'cascade' },
+    ),
+    testName: text('test_name').notNull(),
+    labName: text('lab_name'),
+    reportedOn: date('reported_on').notNull(),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('lab_reports_subject_idx').on(t.patientId, t.familyMemberId),
+    index('lab_reports_organisation_idx').on(t.organisationId),
+  ],
+);
+
+export const labResults = pgTable(
+  'lab_results',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    reportId: uuid('report_id')
+      .notNull()
+      .references(() => labReports.id, { onDelete: 'cascade' }),
+    sortOrder: smallint('sort_order').notNull(),
+    section: text('section'),
+    analyte: text('analyte').$type<LabAnalyte>(),
+    name: text('name').notNull(),
+    /** As printed: "13.2", "Negative", "<5". */
+    value: text('value').notNull(),
+    unit: text('unit'),
+    /** The lab's own printed range. */
+    refLow: doublePrecision('ref_low'),
+    refHigh: doublePrecision('ref_high'),
+    refText: text('ref_text'),
+    abnormal: boolean('abnormal').notNull().default(false),
+  },
+  (t) => [index('lab_results_report_idx').on(t.reportId, t.sortOrder)],
+);
+
+/** What a patient wants messages about, and how (0069). No row: everything on. */
+export const notificationPreferences = pgTable('notification_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => authUsers.id, { onDelete: 'cascade' }),
+  appointmentReminders: boolean('appointment_reminders')
+    .notNull()
+    .default(true),
+  medicineReminders: boolean('medicine_reminders').notNull().default(true),
+  labResults: boolean('lab_results').notNull().default(true),
+  sms: boolean('sms').notNull().default(true),
+  whatsapp: boolean('whatsapp').notNull().default(true),
+  email: boolean('email').notNull().default(true),
+  quietStart: time('quiet_start'),
+  quietEnd: time('quiet_end'),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
 
 // ---- billing (0053) ----
 

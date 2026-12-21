@@ -1,6 +1,7 @@
-import { Bell, CalendarCheck, FolderHeart, House, Search, Users } from "lucide-react";
+import { Bell, CalendarCheck, FlaskConical, FolderHeart, House, Pill, Search, Users } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
+import { EmergencySheet } from "@/components/emergency-sheet";
 import { AppShell } from "@/components/shell/app-shell";
 
 const icon = "size-[18px] shrink-0";
@@ -24,12 +25,15 @@ export default async function PatientLayout(props: LayoutProps<"/[locale]">) {
       title={name ? t("greeting", { name }) : t("dashboardHeading")}
       description={format.dateTime(new Date(), { dateStyle: "full", timeZone: "Asia/Karachi" })}
       user={{ name: name ?? me.practitioner?.fullName ?? me.email ?? "", role: t("roleLabel") }}
+      actions={<EmergencySheet />}
       nav={[
         { href: "/patient", label: t("homeHeading"), icon: <House aria-hidden className={icon} />, exact: true },
         // Booking starts from the directory (pick a doctor, then a clinic),
         // which is a public page outside this frame.
         { href: "/directory", label: t("findDoctor"), icon: <Search aria-hidden className={icon} /> },
         { href: "/patient/appointments", label: t("appointmentsHeading"), icon: <CalendarCheck aria-hidden className={icon} /> },
+        { href: "/patient/medicines", label: t("medicinesHeading"), icon: <Pill aria-hidden className={icon} /> },
+        { href: "/patient/labs", label: t("labsHeading"), icon: <FlaskConical aria-hidden className={icon} /> },
         { href: "/patient/family", label: t("familyMembersHeading"), icon: <Users aria-hidden className={icon} /> },
         { href: "/patient/vault", label: t("vaultHeading"), icon: <FolderHeart aria-hidden className={icon} /> },
         { href: "/patient/notifications", label: t("notificationsHeading"), icon: <Bell aria-hidden className={icon} /> },
