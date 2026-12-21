@@ -108,6 +108,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Timeline: visits, notes, prescriptions, records and readings, newest first, with a filter for each. "Attach a report" on Today adds a record
 - Vitals: a trend chart per measure with its target band (hover, or focus a chart and use the arrow keys), then the measurement history. Zubaida has her own blood pressure target (under 130/80); "Edit targets" sets any measure's low and high, and empty ones go back to the usual range. Glucose and SpO2 are taken with the other vitals at check-in and on the queue board
 - A visit's note (Write note on Today or the Timeline): pick history chips (symptoms, onset, timing), write findings and a diagnosis. It saves itself about a second after you stop and says when. Templates adds a saved note to this one, never over it, and can save this note as a new one; the demo has two. Sign & save note makes it read-only, with who signed and when. Until then it's a Draft on the Timeline, and the patient sees only a prescription, not the note. With the same note open in two windows, the second to save is told it has changed and stops saving. Needs migration 0059
+- Pre-visit form, at the top of a visit: what the patient sent, red flags first. It shows only once they've sent it, and each look is on the audit trail
 - Diagnosis codes, on a visit's note: press the ICD-10 box for everyday diagnoses, or search by name, code or everyday word (asthma, J45, BP, heart attack). British spellings work. Pick as many as apply, up to 12. The list is ICD-10-CM 2026 at up to four characters
 - Pain map, on a visit's note: press a place on the front or back view, then a score from 0 to 10; add what it feels like and a remark. It saves and locks with the note. The record's Pain map tab shows each place's latest score and the ones before: Zubaida Khan's right knee went from 8 to 6
 - Repeated medicines, on a prescription: type Norvasc for Zubaida Khan and it says Amlodipine is already on her list (same ingredient). Brufen on one line and Voltral on the next says both are NSAIDs. Saving needs a tick that it's been seen; the API refuses without it. It looks at this prescription, the practice's medications list, prescriptions from other visits that haven't run out (30 days if they don't say how long), and the patient's medical summary. Add medication on the record checks the medications list
@@ -174,6 +175,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 **Alerts** (owner, doctor or nurse: Alerts in the sidebar)
 - As the owner, Alert rules: switch the built-in alert off, add a rule, change it, switch it off, delete it
 - Record SpO2 89 for a patient: the alert shows on Today and Alerts. Acknowledge it with a note; it moves to "Acknowledged in the last 30 days" with who and when
+- As the patient, send a pre-visit form with "Chest pain": the alert shows on Today, Alerts and the dashboard with the number to call, and the visit's doctor and the owner are notified (the message leaves out who and what). Changing the form doesn't remove it; a new red flag opens it again
 - "Medicine not checked off" is checked once a day by `GET /internal/cron/missed-doses` (see docs/staging-cron.md)
 
 **Security** (owner, Security in the sidebar)
@@ -245,7 +247,9 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Install** (needs HTTPS or localhost): Chrome on Android or a computer shows "Install CareConnect" on Home; it opens on Home, full screen, with the CareConnect icon. On an iPhone the card shows Share → Add to Home Screen instead. "Not now" (×) hides it on that device
 - Offline: with the app installed (or a page open once), turn off the connection and open a page: "You're offline", in English and Urdu, with Try again. Pages themselves are never kept on the device
 - Top bar greets the patient by name with today's date
-- Booking (Find a doctor → a doctor → a clinic) ends on a booking page inside the sidebar frame
+- **Find a doctor filters**: gender, Sehat Card, Video and a highest-fee slider; they combine, stay through a name search and are in the address. With Video on, the slider and the cards mean the video fee. Sehat Card lists practices whose payer cover rules have Sehat Card paying towards consultations
+- **Booking** (Find a doctor → a doctor → a clinic): a 7-day strip with how many times are open each day, opening on the first day that has some. A day with none offers the waitlist. The arrows turn the week, and the date field still takes any date
+- **Pre-visit form**: offered after booking, on each upcoming appointment and on Home. Pick "Chest pain" (or any under "Any of these right now?"): a red warning to call 1122 shows at once and stays through sending. Medical history starts from the medical summary. The answers can be changed until the visit is over
 
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 

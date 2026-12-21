@@ -35,6 +35,7 @@ import {
   patientAssignments,
   patients,
   practitioners,
+  preVisitForms,
   prescriptionItems,
   visitSummaries,
 } from '../../common/database/schema';
@@ -658,6 +659,40 @@ export class ClinicalService {
     clinicId: string,
     appointmentId: string,
   ): Promise<string[]> {
+    const appt = await this.getTreatedAppointment(
+      callerId,
+      clinicId,
+      appointmentId,
+    );
+    const summary = await this.medicalSummaryService.get(
+      appt.patientId,
+      appt.subjectType,
+      appt.familyMemberId ?? undefined,
+    );
+    return summary?.allergies ?? [];
+  }
+
+  /** What the patient said before the visit; `form` is null if they didn't. */
+  async getPreVisitForm(
+    callerId: string,
+    clinicId: string,
+    appointmentId: string,
+  ) {
+    await this.getTreatedAppointment(callerId, clinicId, appointmentId);
+    const [form] = await this.db
+      .select()
+      .from(preVisitForms)
+      .where(eq(preVisitForms.appointmentId, appointmentId))
+      .limit(1);
+    return { form: form ?? null };
+  }
+
+  /** An appointment here whose patient the caller treats; refused otherwise. */
+  private async getTreatedAppointment(
+    callerId: string,
+    clinicId: string,
+    appointmentId: string,
+  ) {
     const [appt] = await this.db
       .select({
         practitionerId: appointments.practitionerId,
@@ -685,13 +720,7 @@ export class ClinicalService {
         'You are not treating this patient at this clinic',
       );
     }
-
-    const summary = await this.medicalSummaryService.get(
-      appt.patientId,
-      appt.subjectType,
-      appt.familyMemberId ?? undefined,
-    );
-    return summary?.allergies ?? [];
+    return appt;
   }
 
   /** Shared by everything that acts on one note: find the note + the same owner/junior-doctor check as everywhere else in this file. */

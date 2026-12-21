@@ -37,7 +37,22 @@
     "viewProfile": "Profile dekhein",
     "empty": "Is search ke liye koi doctor nahin mila.",
     "resultCount": "{count, plural, =0 {Koi result nahin} one {# result} other {# results}}",
-    "feeFrom": "{fee} se shuru"
+    "feeFrom": "{fee} se shuru",
+    "filters": {
+      "gender": "Doctor ki jins",
+      "anyGender": "Koi bhi",
+      "female": "Khatoon",
+      "male": "Mard",
+      "offers": "Sahulatein",
+      "sehatCard": "Sehat Card",
+      "video": "Video",
+      "maxFee": "Zyada se zyada fee",
+      "maxVideoFee": "Video ki zyada se zyada fee",
+      "upTo": "{fee} tak",
+      "anyFee": "Koi bhi fee",
+      "clear": "Filter hatayein"
+    },
+    "videoFee": "Video {fee}"
   },
   "practitionerProfile": {
     "notFound": "Yeh doctor nahin mil saka.",
@@ -250,6 +265,14 @@
       "notNow": "Abhi nahin",
       "iosStep1": "Safari ke toolbar mein Share par tap karen",
       "iosStep2": "Phir “Add to Home Screen” par tap karen"
+    },
+    "dayStrip": {
+      "label": "Din chunein",
+      "earlier": "Pichle din",
+      "later": "Agle din",
+      "open": "{count, plural, =0 {koi waqt khali nahi} other {# waqt khali}}",
+      "openWord": "khali",
+      "otherDate": "Ya koi aur tareekh chunein"
     }
   },
   "clinic": {
@@ -684,7 +707,8 @@
         "tasks": "kaam",
         "task": "kaam",
         "task_done": "kaam",
-        "patient_search": "mareezon ki talaash"
+        "patient_search": "mareezon ki talaash",
+        "pre_visit_form": "visit se pehle ka form"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1390,7 +1414,7 @@
     "spo2Label": "Oxygen, SpO2 (%)",
     "alerts": {
       "heading": "Zyada shiddat ke alerts",
-      "subtitle": "Mareez ke hadaf ya aam hadd se bahar vitals, ya clinic ka koi alert usool poora hona. Har alert yahan rehta hai jab tak koi mualij use tasleem na kare.",
+      "subtitle": "Mareez ke hadaf ya aam hadd se bahar vitals, clinic ka koi alert usool poora hona, ya visit se pehle ke form mein khatre ki alamat. Har alert yahan rehta hai jab tak koi mualij use tasleem na kare.",
       "open": "{count} khulay",
       "reading": "{measure} {value} · {flag}",
       "source": "Clinic vitals · {time}",
@@ -1406,12 +1430,16 @@
         "above": "{measure} {value} · {threshold} se zyada{checks, plural, one {} other {, lagataar # baar}}",
         "below": "{measure} {value} · {threshold} se kam{checks, plural, one {} other {, lagataar # baar}}",
         "weightGain": "Wazan {value} · {days} din mein {gain}",
-        "missedDoses": "{drug} par {date} se {days} din nishan nahin lagaya gaya"
+        "missedDoses": "{drug} par {date} se {days} din nishan nahin lagaya gaya",
+        "redFlag": "Khatre ki alamat: {symptom}"
       },
       "noteLabel": "Kya kiya gaya? (ikhtiyari)",
       "notePlaceholder": "Maslan: haath se dobara check kiya, doctor ko bataya",
       "acknowledgedHeading": "Pichle 30 dinon mein tasleem shuda",
-      "acknowledgedBy": "{name} ne tasleem kiya, {time}"
+      "acknowledgedBy": "{name} ne tasleem kiya, {time}",
+      "sourceForm": "Visit se pehle ka form · {time}",
+      "openVisit": "Visit kholein",
+      "call": "{name} ko call karein"
     },
     "vitals": {
       "trends": "Rujhaan",
@@ -2691,5 +2719,91 @@
     "lockedBody": "Bohat baar ghalat saal likha gaya. {clinic} se kahein ke khulasa dobara bheje.",
     "invalidHeading": "Yeh link ab kaam nahin karta",
     "invalidBody": "Shayad is ki muddat khatam ho gayi hai ya clinic ne naya link bheja hai. Taza tareen paigham dekhein, ya clinic se dobara bhejne ka kahein."
+  },
+  "preVisit": {
+    "heading": "Visit se pehle ka form",
+    "fill": "Visit se pehle ka form bharein",
+    "sentChange": "Form bhej diya gaya · tabdeel karein",
+    "offer": "Visit se pehle doctor ko apni alamaat batayein. Is mein taqreeban 2 minute lagte hain.",
+    "forWhom": "{name} ke liye",
+    "emergencyLine": "Saans nahi aa raha, behoshi hai ya bohat khoon beh raha hai? Yeh form na bharein, abhi <call>1122 par call karein</call>.",
+    "closed": "Yeh visit ho chuka hai ya cancel ho gaya hai, is liye form band hai.",
+    "stepReason": "Aane ki wajah",
+    "stepHistory": "Tibbi maloomat",
+    "symptomsLabel": "Aap ko kya alamaat hain?",
+    "searchPlaceholder": "Talash karein, maslan bukhar",
+    "urgentSymptoms": "Kya is waqt in mein se kuch hai?",
+    "commonSymptoms": "Deegar alamaat",
+    "noMatch": "List mein nahi hai. Neeche likh dein.",
+    "otherLabel": "Kuch aur",
+    "otherHint": "Apne alfaaz mein likhein, ya aane ki wajah batayein.",
+    "seenBeforeLabel": "Kya aap pehle is doctor ko dikha chuke hain?",
+    "yes": "Ji haan",
+    "no": "Nahi",
+    "discussLabel": "Koi khaas baat jis par aap baat karna chahte hain?",
+    "historyHint": "Jo laagu na ho usay khali chhor dein. Clinic yeh maloomat aap ke visit ke saath dekhta hai.",
+    "longTermConditionsLabel": "Purani bimariyan",
+    "longTermConditionsHint": "Jaise sugar, high blood pressure ya dama.",
+    "medicinesLabel": "Maujooda dawaiyan",
+    "medicinesHint": "Hakeemi ya jari bootiyon ki dawaiyan bhi likhein.",
+    "allergiesLabel": "Allergy",
+    "allergiesHint": "Dawa, khane ya kisi bhi cheez se.",
+    "needSymptom": "Koi alamat chunein ya aane ki wajah likhein.",
+    "sendFailed": "Form nahi bheja ja saka. Internet check karein aur dobara koshish karein.",
+    "next": "Aage",
+    "back": "Peeche",
+    "send": "Doctor ko bhejein",
+    "done": "Appointments par jayein",
+    "change": "Jawab tabdeel karein",
+    "sentTitle": "Aap ke doctor ko bhej diya gaya",
+    "sentBody": "Visit mukammal hone tak aap apne jawab tabdeel kar sakte hain.",
+    "tipsHeading": "Visit se pehle",
+    "tips": {
+      "arriveEarly": "10 minute pehle pohanchein.",
+      "quietPlace": "Pursukoon jagah par rahein jahan internet acha ho.",
+      "reports": "Purani reports aur nuskhay saath rakhein.",
+      "medicines": "Apni dawaiyan ya un ki tasveer saath rakhein."
+    },
+    "redFlag": {
+      "title": "Appointment ka intezar na karein",
+      "body": "Yeh emergency ho sakti hai. Abhi Rescue 1122 par call karein ya qareebi hospital ki emergency mein jayein.",
+      "call": "1122 par call karein",
+      "clinicNote": "Yeh form bhejne se clinic ko bhi ittila milti hai, lekin un ki call ka intezar na karein."
+    },
+    "symptoms": {
+      "chest_pain": "Seene mein dard",
+      "difficulty_breathing": "Saans lene mein dushwari",
+      "heavy_bleeding": "Bohat zyada khoon behna",
+      "fainting": "Behosh hona",
+      "one_sided_weakness": "Jism ke ek taraf kamzori",
+      "seizure": "Daura parna",
+      "severe_abdominal_pain": "Pait mein shadeed dard",
+      "sudden_vision_change": "Achanak nazar jana ya badalna",
+      "reduced_baby_movements": "Bache ki harkat kam hona (hamal)",
+      "fever": "Bukhar",
+      "cough": "Khansi",
+      "sore_throat": "Galay mein dard",
+      "headache": "Sar dard",
+      "dizziness": "Chakkar aana",
+      "tiredness": "Thakawat",
+      "stomach_pain": "Pait mein dard",
+      "nausea": "Matli ya qay",
+      "diarrhoea": "Dast",
+      "burning_urination": "Peshab mein jalan",
+      "back_pain": "Kamar dard",
+      "joint_pain": "Joron ka dard",
+      "foot_swelling": "Pairon mein sujan",
+      "rash": "Jild par daane",
+      "itching": "Kharish",
+      "acne": "Keel muhase",
+      "hair_loss": "Baal girna"
+    },
+    "clinic": {
+      "heading": "Visit se pehle ka form",
+      "sentAt": "{time} par bheja gaya",
+      "redFlags": "Khatre ki alamaat:",
+      "seenBefore": "Pehle is doctor ko dikha chuke hain",
+      "firstVisit": "Is doctor ke paas pehli baar"
+    }
   }
 }

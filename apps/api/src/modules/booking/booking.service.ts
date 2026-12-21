@@ -40,6 +40,7 @@ import {
   practitionerClinic,
   practitionerLeave,
   practitioners,
+  preVisitForms,
   scheduleBlocks,
   waitlistEntries,
 } from '../../common/database/schema';
@@ -75,7 +76,7 @@ export const ACTIVE_APPOINTMENT_STATUSES = [
   'checked_in',
 ] as const;
 
-function isActiveStatus(status: string): boolean {
+export function isActiveStatus(status: string): boolean {
   return (ACTIVE_APPOINTMENT_STATUSES as readonly string[]).includes(status);
 }
 
@@ -430,6 +431,8 @@ export class BookingService {
         visitType: appointments.visitType,
         fee: appointments.fee,
         visitAddress: appointments.visitAddress,
+        /** Null until the patient sends the pre-visit form. */
+        preVisitSentAt: preVisitForms.submittedAt,
       })
       .from(appointments)
       .innerJoin(
@@ -437,6 +440,7 @@ export class BookingService {
         eq(practitioners.id, appointments.practitionerId),
       )
       .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .leftJoin(preVisitForms, eq(preVisitForms.appointmentId, appointments.id))
       .where(eq(appointments.patientId, callerId))
       .orderBy(desc(appointments.scheduledStart));
   }

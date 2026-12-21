@@ -40,9 +40,11 @@ import {
   type NoShowMessage,
   PatientCheckedInEvent,
   EVENT_PRESCRIPTION_RETURNED,
+  EVENT_RED_FLAG_REPORTED,
   EVENT_TASK_ASSIGNED,
   PrescriptionAwaitingCosignEvent,
   PrescriptionReturnedEvent,
+  RedFlagReportedEvent,
   StaffInvitedEvent,
   TaskAssignedEvent,
   WaitlistOfferedEvent,
@@ -558,6 +560,50 @@ export class NotificationListenerService {
       // Staff get it in the app and by email, not by SMS or WhatsApp.
       channels: ['in_app', 'push', 'email'],
     });
+  }
+
+  /** At once, quiet hours or not: the visit's doctor and the owner. */
+  @OnEvent(EVENT_RED_FLAG_REPORTED)
+  async onRedFlagReported(event: RedFlagReportedEvent): Promise<void> {
+    const staff = await this.db
+      .select({
+        userId: clinicStaff.userId,
+        email: authUsers.email,
+        languages: practitioners.languages,
+        clinicName: clinics.name,
+      })
+      .from(clinicStaff)
+      .innerJoin(clinics, eq(clinics.id, clinicStaff.clinicId))
+      .innerJoin(authUsers, eq(authUsers.id, clinicStaff.userId))
+      .leftJoin(practitioners, eq(practitioners.id, clinicStaff.userId))
+      .where(
+        and(
+          eq(clinicStaff.clinicId, event.clinicId),
+          eq(clinicStaff.status, 'active'),
+          or(
+            eq(clinicStaff.role, 'owner'),
+            eq(clinicStaff.userId, event.practitionerId),
+          ),
+        ),
+      );
+    await Promise.all(
+      staff.map((person) =>
+        this.dispatcher.dispatch({
+          eventType: EVENT_RED_FLAG_REPORTED,
+          templateKey: 'red_flag_reported',
+          recipient: {
+            userId: person.userId,
+            email: person.email ?? undefined,
+          },
+          payload: { clinicName: person.clinicName },
+          locale: toNotificationLocale(person.languages?.[0]),
+          relatedAppointmentId: event.appointmentId,
+          clinicId: event.clinicId,
+          bypassQuietHours: true,
+          channels: ['in_app', 'push', 'email'],
+        }),
+      ),
+    );
   }
 
   /**

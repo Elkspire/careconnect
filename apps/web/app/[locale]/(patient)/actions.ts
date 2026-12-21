@@ -11,13 +11,14 @@ import { getTranslations } from "next-intl/server";
 import type { FormResult } from "@/lib/form-result";
 import { ApiError } from "@/lib/api/authedFetch";
 import { addFamilyMember, setDoseTaken, updateFamilyMember, upsertMyProfile } from "@/lib/api/patients";
-import { nationalIdSchema, normalizePhone } from "@careconnect/validation";
+import { nationalIdSchema, normalizePhone, preVisitFormSchema, type PreVisitFormInput } from "@careconnect/validation";
 import {
   cancelAppointment,
   createAppointment,
   joinWaitlist,
   leaveWaitlist,
   rescheduleAppointment,
+  savePreVisitForm,
 } from "@/lib/api/booking";
 import { getVaultRecordSignedUrl, uploadVaultRecord } from "@/lib/api/vault";
 import {
@@ -174,6 +175,7 @@ export async function createAppointmentAction(
 
   let refusal: string | undefined;
   let requested = false;
+  let bookedId = "";
   if (visitType === "home" && !visitAddress) {
     refusal = "address";
   } else {
@@ -198,6 +200,7 @@ export async function createAppointmentAction(
         });
       // The doctor has the clinic accept bookings first.
       requested = booked.status === "requested";
+      bookedId = booked.id;
     } catch (err) {
       refusal = bookingRefusal(err);
     }
@@ -215,7 +218,32 @@ export async function createAppointmentAction(
   }
 
   revalidatePath(`/${locale}/patient/appointments`);
-  redirect(requested ? `/patient/appointments?requested=1` : `/patient/appointments`);
+  // The page thanks them and offers the pre-visit form for this one.
+  const query = new URLSearchParams({ booked: bookedId, ...(requested ? { requested: "1" } : {}) });
+  redirect(`/patient/appointments?${query}`);
+}
+
+/** Called from the form itself, which keeps the answers if this fails. */
+export async function savePreVisitFormAction(
+  locale: string,
+  appointmentId: string,
+  answers: PreVisitFormInput,
+): Promise<FormResult> {
+  const t = await getTranslations("preVisit");
+  const parsed = preVisitFormSchema.safeParse(answers);
+  if (!parsed.success) {
+    return { status: "error", message: t("sendFailed") };
+  }
+  try {
+    await savePreVisitForm(appointmentId, parsed.data);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) return { status: "error", message: t("closed") };
+    console.error(err);
+    return { status: "error", message: t("sendFailed") };
+  }
+  revalidatePath(`/${locale}/patient/appointments`);
+  revalidatePath(`/${locale}/patient`);
+  return { status: "success", message: t("sentTitle") };
 }
 
 export async function rescheduleAppointmentAction(

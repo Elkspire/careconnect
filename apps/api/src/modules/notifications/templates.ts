@@ -23,6 +23,7 @@ export type TemplateKey =
   | 'payment_receipt'
   | 'prescription_returned'
   | 'task_assigned'
+  | 'red_flag_reported'
   | 'visit_summary';
 
 type TemplateFn = (payload: Record<string, string>) => string;
@@ -252,6 +253,15 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.assignedByName} نے ${p.clinicName} میں آپ کو ایک ${p.priority === 'high' ? 'فوری ' : ''}کام دیا ہے۔ آخری تاریخ: ${p.dueOn}۔ پڑھنے کے لیے کام کا صفحہ کھولیں۔`,
     'ur-Latn': (p) =>
       `${p.assignedByName} ne ${p.clinicName} mein aap ko ek ${p.priority === 'high' ? 'fori ' : ''}kaam diya hai. Aakhri tareekh: ${p.dueOn}. Parhne ke liye Kaam ka page kholein.`,
+  },
+  // No name or symptom in it: a phone's lock screen is not private.
+  red_flag_reported: {
+    en: (p) =>
+      `Urgent: a patient reported a red-flag symptom on their pre-visit form at ${p.clinicName}. Open Alerts to see who and call them.`,
+    ur: (p) =>
+      `فوری: ${p.clinicName} میں ایک مریض نے وزٹ سے پہلے کے فارم میں خطرے کی علامت بتائی ہے۔ مریض کو دیکھنے اور کال کرنے کے لیے الرٹس کا صفحہ کھولیں۔`,
+    'ur-Latn': (p) =>
+      `Fori: ${p.clinicName} mein ek mareez ne visit se pehle ke form mein khatre ki alamat batayi hai. Mareez ko dekhne aur call karne ke liye Alerts ka page kholein.`,
   },
   prescription_returned: {
     en: (p) =>

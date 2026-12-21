@@ -6,6 +6,7 @@ import {
   getAppointmentAllergies,
   getClinicalNote,
   getPrescription,
+  getPreVisitForm,
   getSentVisitSummary,
   listCurrentMedicines,
   listNoteTemplates,
@@ -20,6 +21,7 @@ import { ListRow } from "@/components/ui/list-row";
 import { NoteEditor } from "@/components/notes/note-editor";
 import { NoteView } from "@/components/notes/note-view";
 import { CosignDecision } from "@/components/notes/cosign-decision";
+import { PreVisitCard } from "@/components/pre-visit/pre-visit-card";
 import { VisitSummaryCard } from "@/components/notes/visit-summary-card";
 import { clinicTodayIso, formatClinicDateTime } from "@/lib/format-time";
 import { PrescriptionEditor } from "@/components/notes/prescription-editor";
@@ -88,6 +90,7 @@ export default async function ClinicalNotePage(
       getVitals(clinicId, appointmentId),
       canEditNote ? listNoteTemplates(clinicId) : [],
       listCurrentMedicines(clinicId, appointmentId),
+      getPreVisitForm(clinicId, appointmentId),
     ]),
   );
   if (!clinical) {
@@ -101,7 +104,7 @@ export default async function ClinicalNotePage(
       </div>
     );
   }
-  const [note, allergies, prescriptionItems, vitals, templates, currentMedicines] = clinical;
+  const [note, allergies, prescriptionItems, vitals, templates, currentMedicines, preVisit] = clinical;
   const path = `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
   const isDoctor = PRACTITIONER_STAFF_ROLES.includes(staffCtx.role);
   // Null: there's no signed note to summarise, or the look was refused.
@@ -123,6 +126,8 @@ export default async function ClinicalNotePage(
           ))}
         </div>
       )}
+
+      {preVisit && <PreVisitCard form={preVisit} />}
 
       <Card>
         <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">

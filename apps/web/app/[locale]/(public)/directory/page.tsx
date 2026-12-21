@@ -1,4 +1,4 @@
-import { CheckCircle2, Search } from "lucide-react";
+import { CheckCircle2, CreditCard, Search, Video, X } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { searchPractitioners } from "@/lib/api/directory";
@@ -9,8 +9,17 @@ import { InitialsAvatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { localizedName } from "@/i18n/routing";
 import { formatFee } from "@/lib/format-fee";
+import { directoryFiltersFrom, directoryHref, type DirectoryFilters } from "@/lib/directory-filters";
+import { FeeSlider } from "@/components/fee-slider";
 
 const DEFAULT_CITY = "Lahore";
+
+const pill = (active: boolean) =>
+  `tap-target inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium no-underline transition ${
+    active
+      ? "border-primary-700 bg-primary-700 text-text-on-primary"
+      : "border-border bg-surface text-text hover:border-primary-500 hover:text-primary-700"
+  }`;
 
 /** The reference's separate "Directory" screen (search + results) — split out of Home so Home stays a pure marketing entry point. */
 export default async function DirectorySearchPage(
@@ -18,15 +27,15 @@ export default async function DirectorySearchPage(
 ) {
   const { locale } = await props.params;
   const sp = await props.searchParams;
-  const city = typeof sp.city === "string" && sp.city ? sp.city : DEFAULT_CITY;
-  const q = typeof sp.q === "string" ? sp.q : undefined;
-  const specialty = typeof sp.specialty === "string" ? sp.specialty : undefined;
+  const filters = directoryFiltersFrom(sp, DEFAULT_CITY);
+  const { city, q, specialty, gender, sehatCard, video, maxFee } = filters;
+  /** This page with something changed; undefined takes a filter off. */
+  const hrefWith = (change: Partial<DirectoryFilters>) => directoryHref({ ...filters, ...change });
+  const filtered = Boolean(specialty || gender || sehatCard || video || maxFee);
 
   const t = await getTranslations("directory");
   const { results, total } = await searchPractitioners({
-    city,
-    q,
-    specialty,
+    ...filters,
     page: 1,
     pageSize: 20,
   });
@@ -75,10 +84,11 @@ export default async function DirectorySearchPage(
               className="tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600"
             />
           </label>
-          {/* Not a visible field — carries the active specialty chip
-              through a name/city search submit, which otherwise only
-              posts city+q and would silently drop it. */}
-          {specialty && <input type="hidden" name="specialty" value={specialty} />}
+          {/* Not visible fields: they carry the chosen filters through a
+              name/city search, which would otherwise drop them. */}
+          {Object.entries({ specialty, gender, sehatCard, video, maxFee }).map(
+            ([name, value]) => value !== undefined && <input key={name} type="hidden" name={name} value={value} />,
+          )}
           <button
             type="submit"
             className="tap-target flex items-center justify-center gap-2 self-end rounded-md bg-primary-700 px-5 py-2 text-sm font-semibold text-text-on-primary transition hover:bg-primary-800"
@@ -87,6 +97,63 @@ export default async function DirectorySearchPage(
             {t("heading")}
           </button>
         </form>
+
+        <div className="mt-5 flex flex-wrap items-end gap-x-6 gap-y-4 border-t border-border pt-5" data-filters="">
+          <div role="group" aria-label={t("filters.gender")}>
+            <span className="mb-1.5 block text-xs font-semibold text-text-label">{t("filters.gender")}</span>
+            <div className="flex flex-wrap gap-2">
+              {([undefined, "female", "male"] as const).map((g) => (
+                <Link
+                  key={g ?? "any"}
+                  href={hrefWith({ gender: g })}
+                  replace
+                  scroll={false}
+                  aria-current={gender === g ? "true" : undefined}
+                  className={pill(gender === g)}
+                >
+                  {t(`filters.${g ?? "anyGender"}`)}
+                </Link>
+              ))}
+            </div>
+          </div>
+          <div role="group" aria-label={t("filters.offers")}>
+            <span className="mb-1.5 block text-xs font-semibold text-text-label">{t("filters.offers")}</span>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={hrefWith({ sehatCard: sehatCard ? undefined : "1" })}
+                replace
+                scroll={false}
+                aria-current={sehatCard ? "true" : undefined}
+                className={pill(Boolean(sehatCard))}
+              >
+                <CreditCard aria-hidden className="size-4" />
+                {t("filters.sehatCard")}
+              </Link>
+              <Link
+                href={hrefWith({ video: video ? undefined : "1" })}
+                replace
+                scroll={false}
+                aria-current={video ? "true" : undefined}
+                className={pill(Boolean(video))}
+              >
+                <Video aria-hidden className="size-4" />
+                {t("filters.video")}
+              </Link>
+            </div>
+          </div>
+          <FeeSlider filters={filters} />
+          {filtered && (
+            <Link
+              href={directoryHref({ city, q })}
+              replace
+              scroll={false}
+              className="tap-target inline-flex items-center gap-1 text-sm font-semibold text-primary-700"
+            >
+              <X aria-hidden className="size-4" />
+              {t("filters.clear")}
+            </Link>
+          )}
+        </div>
       </Card>
 
       {specialtyList.length > 0 && (
@@ -94,10 +161,8 @@ export default async function DirectorySearchPage(
           {specialtyList.slice(0, 8).map((s) => (
             <Link
               key={s.id}
-              href={{
-                pathname: "/directory",
-                query: q ? { city, q, specialty: s.slug } : { city, specialty: s.slug },
-              }}
+              href={hrefWith({ specialty: specialty === s.slug ? undefined : s.slug })}
+              aria-current={specialty === s.slug ? "true" : undefined}
               className={`tap-target inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                 specialty === s.slug
                   ? "border-primary-600 bg-primary-600 text-white"
@@ -137,6 +202,16 @@ export default async function DirectorySearchPage(
                         {t("verifiedBadge")}
                       </Badge>
                     )}
+                    {listing.acceptsSehatCard && (
+                      <Badge tone="blue" icon={CreditCard}>
+                        {t("filters.sehatCard")}
+                      </Badge>
+                    )}
+                    {listing.videoFee && (
+                      <Badge tone="gray" icon={Video}>
+                        {t("filters.video")}
+                      </Badge>
+                    )}
                     {listing.averageRating !== null && (
                       <span className="flex items-center gap-1 text-xs text-text-muted">
                         <StarRating rating={listing.averageRating} />
@@ -147,7 +222,9 @@ export default async function DirectorySearchPage(
 
                   <div className="mt-auto flex items-baseline justify-end gap-1 border-t border-border pt-3">
                     <span className="text-sm font-bold text-text">
-                      {t("feeFrom", { fee: formatFee(listing.consultationFee, locale) })}
+                      {video && listing.videoFee
+                        ? t("videoFee", { fee: formatFee(listing.videoFee, locale) })
+                        : t("feeFrom", { fee: formatFee(listing.consultationFee, locale) })}
                     </span>
                   </div>
                 </Card>

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarClock, FolderHeart, House, MapPin, Pill, Search, UserX, Users } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, FolderHeart, House, MapPin, Pill, Search, UserX, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { intlLocale, type AppLocale } from "@/i18n/routing";
@@ -36,8 +36,9 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
   const { locale } = await props.params;
   const sp = await props.searchParams;
   const profileError = sp.profileError;
-  const [t, tOnboarding, tAccount, tVisit, profile, familyMembers, appointments, records, medicines] = await Promise.all([
+  const [t, tPre, tOnboarding, tAccount, tVisit, profile, familyMembers, appointments, records, medicines] = await Promise.all([
     getTranslations("patient"),
+    getTranslations("preVisit"),
     getTranslations("onboarding"),
     getTranslations("account"),
     getTranslations("visitTypes"),
@@ -154,6 +155,13 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                   {(selection === "all" || selection !== "me") && <span>{t("home.forWhom", { name: whose(next) })}</span>}
                 </p>
                 {next.status === "requested" && <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>}
+                <Link
+                  href={`/patient/appointments/${next.id}/form`}
+                  className="tap-target mt-1 inline-flex w-fit items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-primary-700 no-underline transition hover:border-primary-500"
+                >
+                  <ClipboardList aria-hidden className="size-4" />
+                  {next.preVisitSentAt ? tPre("sentChange") : tPre("fill")}
+                </Link>
                 <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
                   <Link href="/patient/appointments" className="text-sm font-semibold text-primary-700">
                     {upcoming.length > 1 ? t("home.moreUpcoming", { count: upcoming.length - 1 }) : t("home.allAppointments")}

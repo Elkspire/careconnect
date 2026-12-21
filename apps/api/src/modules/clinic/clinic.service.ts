@@ -3177,10 +3177,10 @@ export class ClinicService {
    */
   private assignedAlerts(clinicId: string, callerId: string) {
     const visit = (column: AnyColumn) =>
-      sql`(select ${column} from ${appointments} where ${appointments.id} = ${vitalAlerts.appointmentId})`;
+      sql`(select ${column} from ${appointments} where ${appointments.id} = coalesce(${vitalAlerts.appointmentId}, ${vitalAlerts.preVisitAppointmentId}))`;
     return this.assignedOnly(clinicId, callerId, {
       patientId: sql`coalesce(${visit(appointments.patientId)}, ${vitalAlerts.patientId})`,
-      familyMemberId: sql`case when ${vitalAlerts.appointmentId} is null then ${vitalAlerts.familyMemberId} else ${visit(appointments.familyMemberId)} end`,
+      familyMemberId: sql`case when ${vitalAlerts.medicationId} is not null then ${vitalAlerts.familyMemberId} else ${visit(appointments.familyMemberId)} end`,
     });
   }
 
@@ -3212,9 +3212,20 @@ export class ClinicService {
         acknowledgeNote: vitalAlerts.acknowledgeNote,
         doctorName: practitioners.fullName,
         recordedByName: staffNameAt(clinicId, vitals.recordedBy),
+        preVisitAppointmentId: vitalAlerts.preVisitAppointmentId,
+        // A red flag needs a call: a family member's is the account's number.
+        phone: sql<
+          string | null
+        >`case when ${vitalAlerts.preVisitAppointmentId} is not null then ${patients.phone} end`,
       })
       .from(vitalAlerts)
-      .leftJoin(appointments, eq(appointments.id, vitalAlerts.appointmentId))
+      .leftJoin(
+        appointments,
+        eq(
+          appointments.id,
+          sql`coalesce(${vitalAlerts.appointmentId}, ${vitalAlerts.preVisitAppointmentId})`,
+        ),
+      )
       .innerJoin(patients, eq(patients.id, vitalAlerts.patientId))
       .leftJoin(familyMembers, eq(familyMembers.id, vitalAlerts.familyMemberId))
       .leftJoin(

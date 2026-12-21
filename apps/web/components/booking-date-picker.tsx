@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { FormField } from "@/components/ui/form-field";
 
@@ -31,9 +31,16 @@ export function BookingDatePicker({
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
 
+  // A day picked elsewhere (the week strip) shows here too.
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (input.current && input.current.value !== date) input.current.value = date;
+  }, [date]);
+
   function onChange(value: string) {
     // A date input reports "" while a date is only partly typed.
-    if (!value || value === date) return;
+    // Before today: a year still being typed ("0002").
+    if (!value || value === date || value < minDate) return;
     startTransition(() => {
       const query = new URLSearchParams({ date: value, ...keep });
       router.replace(`${pathname}?${query}`, { scroll: false });
@@ -44,6 +51,7 @@ export function BookingDatePicker({
     <FormField label={label}>
       <span className="flex items-center gap-3">
         <input
+          ref={input}
           type="date"
           name="date"
           defaultValue={date}

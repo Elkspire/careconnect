@@ -15,6 +15,10 @@ export interface DirectoryListing {
   specialties: Array<{ id: string; nameEn: string; nameUr: string | null; slug: string }>;
   clinic: { id: string; slug: string; name: string; city: string; area: string };
   consultationFee: string;
+  /** Null when they don't offer video there. */
+  videoFee: string | null;
+  /** Sehat Card pays towards a consultation there. */
+  acceptsSehatCard: boolean;
   slotLengthMinutes: number;
 }
 

@@ -4,6 +4,7 @@ import {
   createAppointmentSchema,
   declineAppointmentRequestSchema,
   joinWaitlistSchema,
+  preVisitFormSchema,
   rescheduleAppointmentSchema,
   scheduleDayQuerySchema,
   staffCreateAppointmentSchema,
@@ -22,6 +23,7 @@ export class RescheduleAppointmentDto extends createZodDto(
 export class CancelAppointmentDto extends createZodDto(
   cancelAppointmentSchema,
 ) {}
+export class PreVisitFormDto extends createZodDto(preVisitFormSchema) {}
 export class JoinWaitlistDto extends createZodDto(joinWaitlistSchema) {}
 export class StaffCreateAppointmentDto extends createZodDto(
   staffCreateAppointmentSchema,

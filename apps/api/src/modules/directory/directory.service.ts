@@ -1,10 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { DirectorySearchQuery } from '@careconnect/validation';
 import type { PractitionerType } from '@careconnect/shared-types';
-import { and, asc, eq, gte, ilike, inArray, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   clinics,
+  payerCoverRules,
+  practiceVisitTypes,
   practitionerClinic,
   practitionerSpecialties,
   practitioners,
@@ -39,7 +41,12 @@ export interface DirectoryListing {
     city: string;
     area: string;
   };
+  /** The lowest fee offered here. */
   consultationFee: string;
+  /** Null: no video visits here. */
+  videoFee: string | null;
+  /** Sehat Card pays towards the consultation here (the practice's cover rules). */
+  acceptsSehatCard: boolean;
   slotLengthMinutes: number;
 }
 
@@ -109,6 +116,18 @@ export class DirectoryService {
   }
 
   async search(query: DirectorySearchQuery): Promise<DirectorySearchResult> {
+    const videoFee = sql<string | null>`(
+      select ${practiceVisitTypes.fee} from ${practiceVisitTypes}
+      where ${practiceVisitTypes.practitionerClinicId} = ${practitionerClinic.id}
+        and ${practiceVisitTypes.visitType} = 'video')`;
+    const acceptsSehatCard = sql<boolean>`exists (
+      select 1 from ${payerCoverRules}
+      where ${payerCoverRules.organisationId} = ${clinics.organisationId}
+        and ${payerCoverRules.payer} = 'sehat_card'
+        and ${payerCoverRules.category} = 'consultation')`;
+    // Looking for video: the fee limits are about the video fee.
+    const fee = query.video ? videoFee : practitionerClinic.consultationFee;
+
     const conditions = [
       eq(clinics.city, query.city),
       eq(practitionerClinic.isActive, true),
@@ -120,13 +139,11 @@ export class DirectoryService {
       );
     if (query.gender) conditions.push(eq(practitioners.gender, query.gender));
     if (query.minFee !== undefined)
-      conditions.push(
-        gte(practitionerClinic.consultationFee, String(query.minFee)),
-      );
+      conditions.push(sql`${fee} >= ${query.minFee}`);
     if (query.maxFee !== undefined)
-      conditions.push(
-        lte(practitionerClinic.consultationFee, String(query.maxFee)),
-      );
+      conditions.push(sql`${fee} <= ${query.maxFee}`);
+    if (query.video) conditions.push(sql`${videoFee} is not null`);
+    if (query.sehatCard) conditions.push(acceptsSehatCard);
     if (query.q) conditions.push(ilike(practitioners.fullName, `%${query.q}%`));
     if (query.language) {
       conditions.push(sql`${query.language} = any(${practitioners.languages})`);
@@ -169,6 +186,8 @@ export class DirectoryService {
           clinicCity: clinics.city,
           clinicArea: clinics.area,
           consultationFee: practitionerClinic.consultationFee,
+          videoFee,
+          acceptsSehatCard,
           slotLengthMinutes: practitionerClinic.slotLengthMinutes,
         })
         .from(practitionerClinic)
@@ -251,6 +270,8 @@ export class DirectoryService {
         area: r.clinicArea,
       },
       consultationFee: r.consultationFee,
+      videoFee: r.videoFee,
+      acceptsSehatCard: r.acceptsSehatCard,
       slotLengthMinutes: r.slotLengthMinutes,
     }));
 
