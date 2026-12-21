@@ -16,6 +16,7 @@ import {
   nationalIdSchema,
   noteTemplateSchema,
   addMedicationSchema,
+  saveLabReportSchema,
   normalizePhone,
   recordVitalsSchema,
   VITAL_MEASURES,
@@ -50,6 +51,7 @@ import { type AuditNoticeKind, changeResult, orSavedUnrecorded, savedEitherWay, 
 import type { FormResult } from "@/lib/form-result";
 import { getAdvancesDue } from "@/lib/api/billing";
 import { ApiError } from "@/lib/api/authedFetch";
+import { deleteLabReport, saveLabReport } from "@/lib/api/labs";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { can } from "@/lib/staff-access";
 import {
@@ -784,6 +786,79 @@ export async function stopMedicationAction(
       return { status: "error", message: t("errors.alreadyStopped") };
     }
     throw err;
+  }
+}
+
+/** Adds a lab report typed in from its printout, or replaces `reportId`. The patient sees it at once. */
+export async function saveLabReportAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  reportId: string | undefined,
+  formData: FormData,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.labs");
+  const text = (key: string) => String(formData.get(key) ?? "").trim() || undefined;
+  let results: unknown;
+  try {
+    results = JSON.parse(String(formData.get("results") ?? "[]"));
+  } catch {
+    results = undefined;
+  }
+  const parsed = saveLabReportSchema.safeParse({
+    testName: text("testName") ?? "",
+    labName: text("labName"),
+    reportedOn: text("reportedOn") ?? "",
+    note: text("note"),
+    results,
+  });
+  if (!parsed.success) {
+    const [field, row] = parsed.error.issues[0]?.path ?? [];
+    return {
+      status: "error",
+      message:
+        field === "results"
+          ? typeof row === "number"
+            ? t("errors.row", { number: row + 1 })
+            : t("errors.noResults")
+          : field === "reportedOn"
+            ? t("errors.date")
+            : field === "testName"
+              ? t("errors.testName")
+              : t("errors.invalid"),
+    };
+  }
+  try {
+    return await changeResult(
+      saveLabReport(clinicId, patientId, familyMemberId, reportId, parsed.data),
+      t(reportId ? "updated" : "added"),
+    );
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404 && reportId) return { status: "error", message: t("errors.gone") };
+    throw err;
+  } finally {
+    revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
+  }
+}
+
+export async function deleteLabReportAction(
+  locale: string,
+  clinicSlug: string,
+  clinicId: string,
+  patientId: string,
+  familyMemberId: string | undefined,
+  reportId: string,
+): Promise<FormResult> {
+  const t = await getTranslations("clinic.labs");
+  try {
+    return await changeResult(deleteLabReport(clinicId, patientId, familyMemberId, reportId), t("deleted"));
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return { status: "error", message: t("errors.gone") };
+    throw err;
+  } finally {
+    revalidatePath(`/${locale}${patientPath(clinicSlug, patientId, familyMemberId)}`);
   }
 }
 

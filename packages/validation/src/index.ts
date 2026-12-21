@@ -23,3 +23,4 @@ export * from "./allergies";
 export * from "./dashboard";
 export * from "./tasks";
 export * from "./pre-visit";
+export * from "./labs";

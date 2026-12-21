@@ -1,13 +1,19 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { BookingModule } from '../booking/booking.module';
+import { MedicationsModule } from '../medications/medications.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { AlertRulesModule } from '../clinic/alert-rules.module';
 import { CronTimersService } from './cron-timers.service';
 import { CronController } from './cron.controller';
 
 @Module({
-  imports: [AlertRulesModule, BookingModule, NotificationsModule],
+  imports: [
+    AlertRulesModule,
+    BookingModule,
+    MedicationsModule,
+    NotificationsModule,
+  ],
   controllers: [CronController],
 })
 export class CronModule {

@@ -197,3 +197,9 @@ export type SavePatientSearchInput = z.infer<typeof savePatientSearchSchema>;
 
 /** Saved searches each person keeps, per branch. */
 export const MAX_SAVED_SEARCHES = 20;
+
+/** Who to call if the patient can't speak for themselves; null removes them. */
+export const emergencyContactSchema = z.object({
+  contact: z.object({ name: z.string().trim().min(1).max(120), phone: phoneSchema }).nullable(),
+});
+export type EmergencyContactInput = z.infer<typeof emergencyContactSchema>;

@@ -5,7 +5,7 @@
 // /offline.html instead of the browser's error. Nothing else is cached:
 // pages hold medical details, and a phone is often shared, so a page is
 // always fetched fresh and never kept on the device.
-const OFFLINE_CACHE = "careconnect-offline-v1";
+const OFFLINE_CACHE = "careconnect-offline-v2";
 const OFFLINE_URL = "/offline.html";
 
 // skipWaiting + clients.claim: an updated sw.js takes over at once, rather

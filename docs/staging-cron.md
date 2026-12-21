@@ -12,6 +12,7 @@ instead. The routes it calls are listed in
 | `reminders-2h-5m` | `/internal/cron/reminders-2h` | The 2h reminder lands 2h–1h55m before the visit. It ignores quiet hours. |
 | `notifications-5m` | `/internal/cron/notifications` | Sends notifications held for a clinic's quiet hours once they end. |
 | `missed-doses-daily` | `/internal/cron/missed-doses` | Once a day at 8 AM in Pakistan: raises an alert for medicines not checked off for as many days as the practice's rule says. Practices without that rule are skipped. |
+| `refill-reminders-daily` | `/internal/cron/refill-reminders` | Once a day at 9 AM in Pakistan: tells patients whose counted medicine will run out within 5 days. One message per count. |
 
 Every route answers 401 without `Authorization: Bearer $CRON_SECRET`.
 
@@ -64,6 +65,15 @@ Run in the staging project's SQL editor. Never put the secret in this file.
          (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
        timeout_milliseconds := 60000);
    $$);
+
+   -- Added with refill reminders (migration 0069). 04:00 UTC is 9 AM in Pakistan.
+   select cron.schedule('refill-reminders-daily', '0 4 * * *', $$
+     select net.http_get(
+       url := 'https://careconnect-api-delta.vercel.app/internal/cron/refill-reminders',
+       headers := jsonb_build_object('Authorization', 'Bearer ' ||
+         (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+       timeout_milliseconds := 60000);
+   $$);
    ```
 
    The 30-second timeout covers a cold Vercel function; pg_net's default of
@@ -76,7 +86,7 @@ Run in the staging project's SQL editor. Never put the secret in this file.
 select jobname, status, start_time from cron.job_run_details d
   join cron.job j using (jobid) order by start_time desc limit 10;
 
--- What did the API answer? Expect 200: {"noShows":…}, {"reminders":…}, {"sent":…}, {"alerts":…}
+-- What did the API answer? Expect 200: {"noShows":…}, {"reminders":…}, {"sent":…}, {"alerts":…}, {"reminded":…}
 select status_code, left(content, 120), created from net._http_response
   order by created desc limit 10;
 ```

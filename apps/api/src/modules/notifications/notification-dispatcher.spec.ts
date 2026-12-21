@@ -48,8 +48,8 @@ describe('NotificationDispatcher', () => {
     const ok = () => Promise.resolve();
     const slow = () => new Promise<void>((resolve) => setTimeout(resolve, 30));
     const logRows: unknown[][] = [];
-    const db = drizzle((_sql, params) => {
-      logRows.push(params);
+    const db = drizzle((sql, params) => {
+      if (sql.startsWith('insert')) logRows.push(params);
       return Promise.resolve({ rows: [] });
     });
     const dispatcher = new NotificationDispatcher(

@@ -239,7 +239,33 @@
       "notToday": "Aaj nahin leni",
       "asNeeded": "Zaroorat par lein",
       "from": "{practice} se",
-      "lastThirtyDays": "Pichhle 30 din mein li gayi:"
+      "lastThirtyDays": "Pichhle 30 din mein li gayi:",
+      "pageHeading": "Dawaiyan",
+      "supply": {
+        "track": "Khatam hone se pehle yaad dilayein",
+        "refilled": "Dobara le li, ya phir se ginein",
+        "title": "Aap ke paas {name} kitni hai?",
+        "hint": "Abhi jitni hai gin lein, nayi khareedi hui bhi shamil karein. Hum har khuraak kam karte jayenge aur khatam hone se taqreeban 5 din pehle yaad dilayenge.",
+        "unitsLeft": "Abhi kitni hai",
+        "unitsLeftHint": "Goliyan, capsule, puff ya ml. Aadhi bhi likh sakte hain.",
+        "unitsPerDose": "Ek khuraak mein",
+        "unitsPerDoseHint": "Maslan 1 goli, ya 2 puff.",
+        "save": "Mehfooz karein",
+        "saved": "Mehfooz ho gaya. Khatam hone se pehle hum yaad dilayenge.",
+        "invalid": "Likhein ke kitni hai aur ek khuraak kitni hai, poori ya aadhi mein.",
+        "gone": "Yeh dawa ab aap ki fehrist mein nahin. Safha dobara kholein.",
+        "left": "Taqreeban {count, number} baqi",
+        "until": "{date} ko khatam hogi",
+        "coversCourse": "poore course ke liye kaafi",
+        "out": "Khatam ho gayi",
+        "lowFor": "{count, plural, =0 {Aaj khatam ho jayegi} one {Taqreeban # din ki baqi} other {Taqreeban # din ki baqi}}",
+        "lowTitle": "{count, plural, one {Ek dawa khatam hone wali hai} other {# dawaiyan khatam hone wali hain}}",
+        "see": "Dawaiyan dekhein",
+        "stop": "Ginna band karein",
+        "stopLabel": "{name} ginna band karein",
+        "estimate": "Baqi miqdar andaza hai: hum har muqarrara khuraak kam karte hain, chahe aap ne nishan na lagaya ho.",
+        "explain": "Batayein ke dawa kitni hai, hum khatam hone se pehle yaad dilayenge."
+      }
     },
     "homeHeading": "Home",
     "home": {
@@ -273,7 +299,10 @@
       "open": "{count, plural, =0 {koi waqt khali nahi} other {# waqt khali}}",
       "openWord": "khali",
       "otherDate": "Ya koi aur tareekh chunein"
-    }
+    },
+    "medicinesHeading": "Dawaiyan",
+    "labsHeading": "Lab reports",
+    "messageSettings": "Chunein ke hum aap ko kin baton ke paigham bhejein"
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -708,7 +737,9 @@
         "task": "kaam",
         "task_done": "kaam",
         "patient_search": "mareezon ki talaash",
-        "pre_visit_form": "visit se pehle ka form"
+        "pre_visit_form": "visit se pehle ka form",
+        "lab_reports": "lab reports",
+        "lab_report": "lab report"
       }
     },
     "resetSecondStep": "Authenticator reset karein",
@@ -1266,7 +1297,8 @@
         "timeline": "Timeline",
         "medications": "Adwiyaat",
         "vitals": "Vitals",
-        "pain": "Dard ka naqsha"
+        "pain": "Dard ka naqsha",
+        "labs": "Labs"
       },
       "gender": {
         "male": "Mard",
@@ -1764,13 +1796,119 @@
       "allResults": "“{q}” se milne wale tamam mareez",
       "familyOf": "{name} ke khandan se",
       "resultCount": "{count, plural, =0 {Koi mareez nahin mila} one {# mareez mila} other {# mareez mile}}"
+    },
+    "labs": {
+      "heading": "Lab reports",
+      "subtitle": "Lab ki chhapi report se darj ki gayi. Mareez har report sada wazahat ke saath dekhte hain.",
+      "empty": "Abhi koi lab report nahin",
+      "emptyHint": "Upload ki hui files Timeline tab par hain.",
+      "add": "Lab report shamil karein",
+      "edit": "Tabdeel karein",
+      "editTitle": "Lab report tabdeel karein",
+      "save": "Report mehfooz karein",
+      "seenAtOnce": "Mehfooz karte hi mareez ise dekh sakte hain. Agar kisi natije par ehtiyat se baat karni ho to pehle unhein phone karein.",
+      "results": "Nataij",
+      "resultsHint": "Test chunein to us ki qataarein aa jayengi, phir har qadar aur had report se naqal karein. Jis qataar mein qadar na ho woh mehfooz nahin hoti.",
+      "otherResult": "Koi aur natija",
+      "panels": {
+        "cbc": "CBC",
+        "lipids": "Lipids",
+        "diabetes": "Blood sugar",
+        "liver": "Jigar (LFT)",
+        "kidney": "Gurde (RFT)",
+        "thyroid": "Thyroid",
+        "vitamins": "Vitamins, iron"
+      },
+      "fields": {
+        "testName": "Test",
+        "labName": "Lab",
+        "reportedOn": "Report ki tareekh",
+        "name": "Report par naam",
+        "value": "Qadar",
+        "unit": "Unit",
+        "refLow": "Had: se",
+        "refHigh": "Had: tak",
+        "refText": "Ya alfaaz mein",
+        "abnormal": "Mamool se mukhtalif",
+        "note": "Mareez ke liye note",
+        "noteHint": "Sada alfaaz mein: un ke liye is ka kya matlab hai aur aage kya karna hai."
+      },
+      "removeRow": "{name} hatayein",
+      "added": "Report mehfooz ho gayi. Mareez ab ise dekh sakte hain.",
+      "updated": "Report tabdeel ho gayi.",
+      "deleted": "Report delete ho gayi.",
+      "delete": "Delete karein",
+      "deleteTitle": "{name} delete karein?",
+      "deleteHint": "Yeh mareez ki fehrist se bhi hat jayegi aur wapas nahin aa sakti.",
+      "addedBy": "{name} ne shamil ki",
+      "noteLabel": "Mareez ke liye note:",
+      "columns": {
+        "test": "Test",
+        "value": "Qadar",
+        "range": "Report par darj had"
+      },
+      "errors": {
+        "noResults": "Kam az kam ek qadar darj karein.",
+        "row": "Natija {number} dekhein: naam zaroori hai, aur had kam se zyada ki taraf honi chahiye.",
+        "date": "Report ki tareekh darj karein. Yeh aane wale din ki nahin ho sakti.",
+        "testName": "Test ka naam darj karein.",
+        "invalid": "Form mein kuch durust nahin. Dekh kar dobara koshish karein.",
+        "gone": "Yeh report delete ho chuki hai. Safha dobara kholein."
+      }
     }
   },
   "notifications": {
     "heading": "Notifications",
     "empty": "Abhi tak koi notification nahin.",
     "bookAgain": "Dobara book karein",
-    "openSummary": "Apne muaine ka khulasa kholein"
+    "openSummary": "Apne muaine ka khulasa kholein",
+    "openLab": "Lab report kholein",
+    "openMedicines": "Dawaiyan kholein",
+    "preferences": {
+      "heading": "Hum aap ko kin baton ke paigham bhejein",
+      "about": "Paighamat",
+      "how": "Kaise",
+      "appointmentReminders": "Appointment ki yaad dehani",
+      "medicineReminders": "Dawa khatam hone ki yaad dehani",
+      "labResults": "Nayi lab reports",
+      "hints": {
+        "appointmentReminders": "Ek din pehle aur 2 ghante pehle.",
+        "medicineReminders": "Un dawaon ke liye jo aap ne gini hain.",
+        "labResults": "Jab clinic shamil kare. Natija kabhi paigham mein nahin hota."
+      },
+      "always": "Booking, tabdeeli aur mansookhi ke paigham hamesha aate hain. Jo band karein woh bhi is safhe par nazar aata hai.",
+      "sms": "SMS",
+      "whatsapp": "WhatsApp",
+      "email": "Email",
+      "noPhone": "Aap ke profile mein mobile number nahin, is liye abhi hum email istemal karenge. Home par number shamil karein.",
+      "quietHours": "Khamoshi ke auqaat",
+      "quiet": "Raat ko paigham rokein",
+      "quietHint": "Khamoshi ke auqaat khatam hone par bheje jate hain. 2 ghante pehle ki yaad dehani, aur clinic ki taraf se tabdeeli ya mansookhi ke paigham phir bhi aate hain.",
+      "quietStart": "Se",
+      "quietEnd": "Tak",
+      "status": {
+        "saved": "Mehfooz ho gaya",
+        "failed": "Yeh tabdeeli mehfooz nahin hui, is liye pehle jaisa kar diya gaya. Dobara koshish karein.",
+        "lastChannel": "SMS, WhatsApp aur email mein se kam az kam ek khula rakhein taake clinic aap se rabta kar sake."
+      }
+    },
+    "events": {
+      "appointment_booked": "Appointment book ho gayi",
+      "appointment_requested": "Appointment ki darkhwast",
+      "appointment_request_declined": "Darkhwast qabool nahin hui",
+      "appointment_rescheduled": "Appointment ka waqt badal gaya",
+      "appointment_cancelled": "Appointment mansookh",
+      "appointment_reminder_24h": "Appointment ki yaad dehani",
+      "appointment_reminder_2h": "Appointment ki yaad dehani",
+      "appointment_delayed": "Doctor ko der ho rahi hai",
+      "appointment_no_show": "Appointment reh gayi",
+      "waitlist_offered": "Ek waqt khali hua hai",
+      "visit_summary_sent": "Muaine ka khulasa",
+      "visit_token_emailed": "Aap ka token",
+      "billing_receipt_sent": "Raseed",
+      "medicine_refill_due": "Dawa khatam hone wali hai",
+      "lab_report_ready": "Nayi lab report"
+    }
   },
   "vault": {
     "heading": "Mere records",
@@ -2805,5 +2943,207 @@
       "seenBefore": "Pehle is doctor ko dikha chuke hain",
       "firstVisit": "Is doctor ke paas pehli baar"
     }
+  },
+  "labs": {
+    "analytes": {
+      "hemoglobin": {
+        "about": "Haemoglobin khoon ke surkh khaliyon mein hota hai aur poore jism mein oxygen pohanchata hai.",
+        "high": "Zyada hone ki wajah kam pani peena, cigarette noshi ya buland pahari ilaqe mein rehna ho sakti hai, aur bhi wajoohat hoti hain.",
+        "low": "Kam hone ko khoon ki kami (anaemia) kehte hain. Is se thakan ho sakti hai. Wajah aksar, magar hamesha nahin, iron ki kami hoti hai."
+      },
+      "wbc": {
+        "about": "Khoon ke safaid khaliye jism ko infection se larne mein madad dete hain.",
+        "high": "Infection, sozish, jismani dabao ya steroid jaisi kuch dawaon se yeh tadaad aksar barh jati hai.",
+        "low": "Kuch viral infection ke baad ya kuch dawaon se yeh tadaad kam ho sakti hai."
+      },
+      "platelets": {
+        "about": "Platelets khoon jamane aur khoon behna rokne mein madad dete hain.",
+        "high": "Infection, khoon behne ya iron ki kami se yeh tadaad barh sakti hai.",
+        "low": "Dengue samet viral infection mein yeh tadaad kam ho sakti hai. Agar bukhar ho, khoon aa raha ho ya naye neel par rahe hon to aaj hi doctor se rabta karein."
+      },
+      "mcv": {
+        "about": "MCV khoon ke surkh khaliyon ka ausat size hai. Yeh khoon ki kami ki wajah janne mein madad deta hai.",
+        "high": "Vitamin B12 ya folate ki kami ya kuch dawaon se khaliye bare ho sakte hain.",
+        "low": "Iron ki kami mein ya thalassaemia carrier afraad mein khaliye aksar chhote hote hain."
+      },
+      "total_cholesterol": {
+        "about": "Yeh khoon mein maujood tamam cholesterol hai, acha aur bura dono mila kar.",
+        "high": "Barson tak zyada rahe to dil ki bimari ka imkan barh sakta hai. LDL aur HDL se zyada pata chalta hai.",
+        "low": "Kam hona aam taur par fikr ki baat nahin, magar kuch bimariyon ya ghizai kami mein aisa ho sakta hai."
+      },
+      "ldl": {
+        "about": "LDL ko aksar “bura” cholesterol kehte hain. Yeh khoon ki naliyon mein jam sakta hai.",
+        "high": "Barson tak zyada rahe to dil ki bimari aur falij ka imkan barhta hai. Aap ka hadaf aap ke doosre khatraat par munhasir hai.",
+        "low": "LDL ka kam hona aam taur par theek hai, aur ilaj ka maqsad bhi aksar yahi hota hai."
+      },
+      "hdl": {
+        "about": "HDL ko aksar “acha” cholesterol kehte hain. Yeh khoon se cholesterol nikalne mein madad deta hai.",
+        "high": "HDL ka zyada hona aam taur par masla nahin hota.",
+        "low": "HDL kam ho to dil ki bimari ka imkan zyada ho sakta hai. Chalne phirne aur cigarette na peene se yeh barh sakta hai."
+      },
+      "triglycerides": {
+        "about": "Triglycerides khoon mein maujood chiknai hain jise jism tawanai ke liye istemal karta hai.",
+        "high": "Khane ke baad, meethi cheezon, zyada wazan ya sugar ki bimari se yeh barh jate hain. Pooch lein ke test khali pait hua tha ya nahin.",
+        "low": "Kam hona aam taur par fikr ki baat nahin."
+      },
+      "fasting_glucose": {
+        "about": "Yeh kam az kam 8 ghante kuch na khane ke baad khoon mein sugar ki miqdar hai.",
+        "high": "Zyada hona sugar ki bimari ya is se pehle ke marhale ki alamat ho sakti hai. Yaqeen ke liye aam taur par doosra test hota hai.",
+        "low": "Sugar kam ho to kapkapi, paseena aur ghabrahat ho sakti hai. Agar abhi aisa lag raha hai to koi meethi cheez lein aur doctor ko phone karein."
+      },
+      "hba1c": {
+        "about": "HbA1c pichhle taqreeban teen mahinon ki ausat sugar batata hai.",
+        "high": "Zyada hone ka matlab hai ke kuch arse se sugar mamool se zyada rahi hai. Sugar ki bimari ho to aap ka hadaf doctor tay karte hain.",
+        "low": "Kam hona sugar girne, khoon ki kami ya khoon zaya hone ki wajah se ho sakta hai. Khoon ki kami mein yeh test poori tarah durust nahin rehta."
+      },
+      "alt": {
+        "about": "ALT ek enzyme hai jo zyada tar jigar mein hota hai.",
+        "high": "Jigar ke khaliye mutasir hon to yeh barhta hai, maslan jigar ki charbi, hepatitis ya kuch dawaon se.",
+        "low": "ALT ka kam hona aam taur par fikr ki baat nahin."
+      },
+      "ast": {
+        "about": "AST ek enzyme hai jo jigar, dil aur patthon mein hota hai.",
+        "high": "Jigar ke masail mein yeh barh sakta hai, aur sakht warzish ya patthon ki chot ke baad bhi.",
+        "low": "AST ka kam hona aam taur par fikr ki baat nahin."
+      },
+      "alp": {
+        "about": "ALP ek enzyme hai jo zyada tar jigar, pitt ki naliyon aur haddiyon mein hota hai.",
+        "high": "Barhte bachon aur hamal mein yeh qudrati taur par zyada hota hai. Pitt ki nali ya haddiyon ke masail mein bhi barh sakta hai.",
+        "low": "Kam hona aam nahin, aur ghizai kami mein aisa ho sakta hai."
+      },
+      "bilirubin": {
+        "about": "Bilirubin ek peela madda hai jo purane surkh khaliye tootne se banta hai. Jigar ise saaf karta hai.",
+        "high": "Zyada ho to aankhen aur jild peeli ho sakti hain (yarqan). Aisa nazar aaye to jald doctor se rabta karein.",
+        "low": "Kam hona fikr ki baat nahin."
+      },
+      "creatinine": {
+        "about": "Creatinine patthon se banne wala fazil madda hai. Gurde ise saaf karte hain, is liye is se gurdon ke kaam ka pata chalta hai.",
+        "high": "Zyada hone ka matlab ho sakta hai ke gurde poori tarah safai nahin kar rahe. Kam pani peene se bhi barh sakta hai.",
+        "low": "Kam hona aam taur par patthe kam hone ki wajah se hota hai, aur hamal mein aam hai."
+      },
+      "urea": {
+        "about": "Urea khane ki protein se banne wala fazil madda hai. Gurde ise saaf karte hain.",
+        "high": "Kam pani peene, zyada protein khane ya gurde kam kaam karne se yeh barh sakta hai.",
+        "low": "Khane mein protein kam ho ya hamal ho to yeh kam ho sakta hai."
+      },
+      "uric_acid": {
+        "about": "Uric acid ek fazil madda hai jo kuch had tak surkh gosht jaisi ghizaon se banta hai.",
+        "high": "Zyada ho to gout (joron mein achanak dard) ya gurde ki pathri ho sakti hai, magar bohat se logon ko kuch nahin hota.",
+        "low": "Kam hona aam taur par fikr ki baat nahin."
+      },
+      "sodium": {
+        "about": "Sodium ek namak hai jo jism mein pani ka tawazun rakhta hai.",
+        "high": "Zyada hone ki wajah aksar pani ki kami hoti hai. Jald apne doctor se baat karein.",
+        "low": "Kuch dawaon, ulti ya dast se kam ho sakta hai. Jald apne doctor se baat karein, aur zehen uljha hua lage to foran."
+      },
+      "potassium": {
+        "about": "Potassium ek namak hai jo dil aur patthon ke theek kaam ke liye zaroori hai.",
+        "high": "Zyada ho to dil ki dharkan mutasir ho sakti hai. Tabiyat theek lage tab bhi aaj hi doctor se rabta karein.",
+        "low": "Kam ho to kamzori ho sakti hai aur dil ki dharkan mutasir ho sakti hai. Tabiyat theek lage tab bhi aaj hi doctor se rabta karein."
+      },
+      "tsh": {
+        "about": "TSH thyroid ghadood ko batata hai ke kitna hormone banana hai.",
+        "high": "TSH zyada ho to aksar thyroid sust hota hai.",
+        "low": "TSH kam ho to aksar thyroid tez hota hai, ya thyroid ki dawa ki miqdar zyada hoti hai."
+      },
+      "free_t4": {
+        "about": "Free T4 thyroid ghadood ka hormone hai. Yeh tay karta hai ke jism kitni tezi se kaam kare.",
+        "high": "Zyada hone ka matlab thyroid ka tez hona ho sakta hai.",
+        "low": "Kam hone ka matlab thyroid ka sust hona ho sakta hai."
+      },
+      "vitamin_d": {
+        "about": "Vitamin D haddiyon aur patthon ko mazboot rakhta hai. Jism ise dhoop se banata hai.",
+        "high": "Zyada hone ki wajah taqreeban hamesha supplement zyada lena hoti hai.",
+        "low": "Pakistan mein is ki kami bohat aam hai aur jism mein dard ho sakta hai. Supplement shuru karne se pehle doctor se poochein."
+      },
+      "vitamin_b12": {
+        "about": "Vitamin B12 khoon ke surkh khaliye banane aur aasab ko sehatmand rakhne mein madad deta hai.",
+        "high": "Zyada hona aam taur par supplement ya injection ki wajah se hota hai.",
+        "low": "Kam ho to thakan aur haath paon mein sansanahat ho sakti hai. Gosht ya doodh kam lene ya metformin lene se imkan barhta hai."
+      },
+      "ferritin": {
+        "about": "Ferritin batata hai ke jism mein kitna iron jama hai.",
+        "high": "Infection, sozish, jigar ke masail ya zyada iron se yeh barh sakta hai.",
+        "low": "Kam hone ka matlab hai ke iron ka zakheera kam hai. Yeh khoon ki kami ki ek aam wajah hai."
+      }
+    },
+    "heading": "Lab reports",
+    "search": "Test, lab ya clinic se talash karein",
+    "empty": "Abhi koi lab report nahin",
+    "emptyHint": "Jab aap ka clinic nataij shamil karega to woh yahan sada wazahat ke saath nazar aayenge. Aap ki upload ki hui tasaveer aur PDF aap ke records mein hain.",
+    "openVault": "Mere records kholein",
+    "noMatch": "“{query}” ke liye kuch nahin mila",
+    "outside": "{count, plural, one {# mamool ki had se bahar} other {# mamool ki had se bahar}}",
+    "status": {
+      "review": "Mamool ki had se bahar",
+      "normal": "Sab mamool ki had mein",
+      "unknown": "Nataij dekhein"
+    },
+    "flag": {
+      "low": "Kam",
+      "high": "Zyada",
+      "normal": "Mamool ke mutabiq",
+      "abnormal": "Mamool se mukhtalif"
+    },
+    "range": {
+      "between": "{low} – {high}",
+      "atLeast": "{low} ya zyada",
+      "atMost": "{high} tak"
+    },
+    "normalRange": "Mamool ki had: {range}",
+    "noRange": "Report par had darj nahin",
+    "back": "Tamam lab reports",
+    "for": "Kis ki",
+    "reportedOn": "Report ki tareekh",
+    "lab": "Lab",
+    "addedBy": "Shamil ki",
+    "print": "Print karein ya PDF banayein",
+    "note": "Clinic ki taraf se note",
+    "noteFrom": "{name} ki taraf se note",
+    "otherResults": "Deegar nataij",
+    "disclaimerTitle": "Yeh wazahat test ke baare mein hai, aap ki sehat ke baare mein nahin",
+    "disclaimer": "Had se thora bahar hona aam hai aur akele is ka aksar koi matlab nahin hota. Had wohi hai jo aap ki lab ne chhapi hai. Apne nataij ka matlab doctor se poochein, aur is safhe ki wajah se koi dawa shuru ya band na karein.",
+    "bookVisit": "Baat karne ke liye waqt lein"
+  },
+  "emergency": {
+    "button": "Emergency",
+    "title": "Emergency",
+    "description": "Agar kisi ki jaan khatre mein hai to abhi phone karein.",
+    "calls": {
+      "rescue": "Rescue ko phone karein",
+      "edhi": "Edhi Ambulance ko phone karein"
+    },
+    "nearest": "Qareeb tareen emergency dhoondein",
+    "shareLocation": "Meri jagah bhejein",
+    "finding": "Aap ki jagah maloom ki ja rahi hai…",
+    "locationDenied": "Aap ka browser CareConnect ko aap ki jagah dekhne nahin de raha. Browser ki settings mein ijazat dein, ya phone par batayein ke aap kahan hain.",
+    "locationFailed": "Aap ki jagah maloom nahin ho saki. Dobara koshish karein, ya phone par batayein ke aap kahan hain.",
+    "locationMessage": "Mujhe madad chahiye. Main yahan hoon: {url}",
+    "sendTo": "Apni jagah {name} ko bhejein",
+    "sendToSomeone": "Apni jagah bhejein",
+    "shareOther": "Koi aur app",
+    "copy": "Copy karein",
+    "copied": "Copy ho gaya",
+    "loading": "Aap ki tibbi maloomat aa rahi hain…",
+    "notLoaded": "Aap ki tibbi maloomat nahin aa sakin. Upar diye gaye phone number kaam karte hain.",
+    "contact": "Hangami rabta",
+    "noContact": "Abhi koi shamil nahin.",
+    "addContact": "Kisi ko shamil karein",
+    "change": "Tabdeel karein",
+    "contactName": "Naam",
+    "contactPhone": "Mobile number",
+    "contactHint": "Unhein ittila nahin di jati aur hum unhein kabhi paigham nahin bhejte. Hatane ke liye dono khali chhorein.",
+    "contactInvalid": "Naam aur mobile number darj karein, maslan 0300 1234567.",
+    "contactFailed": "Mehfooz nahin ho saka. Internet dekh kar dobara koshish karein.",
+    "save": "Mehfooz karein",
+    "cancel": "Mansookh karein",
+    "medicalId": "Tibbi shanakht",
+    "age": "{age} saal",
+    "bloodGroup": "Blood group",
+    "allergies": "Allergies",
+    "conditions": "Bimariyan",
+    "medicines": "Dawaiyan",
+    "notRecorded": "Kuch darj nahin",
+    "editMedicalId": "Mere records mein tabdeel karein"
   }
 }

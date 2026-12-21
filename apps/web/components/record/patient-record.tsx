@@ -9,6 +9,7 @@ import {
   type ClinicFamilyMemberDetail,
   type ClinicPatientDetail,
 } from "@/lib/api/clinic";
+import { listLabReports } from "@/lib/api/labs";
 import { unlessRefused, type AuditNoticeKind } from "@/lib/api/audit";
 import { getMe, type resolveClinicStaffBySlug } from "@/lib/api/me";
 import { listPatientTasks, listTaskAssignees } from "@/lib/api/tasks";
@@ -20,6 +21,8 @@ import { can } from "@/lib/staff-access";
 import {
   addMedicationAction,
   confirmMedicationAction,
+  deleteLabReportAction,
+  saveLabReportAction,
   saveVitalTargetsAction,
   stopMedicationAction,
   upsertClinicMedicalSummaryAction,
@@ -30,7 +33,9 @@ import { MergeNotices } from "@/components/duplicate-actions";
 import { MedicalSummaryModal } from "@/components/medical-summary-modal";
 import { Tabs } from "@/components/ui/tabs";
 import { AddMedicationModal } from "./add-medication-modal";
+import { LabReportModal } from "./lab-report-modal";
 import { RecordHeader, type RecordPerson } from "./record-header";
+import { RecordLabs } from "./record-labs";
 import { RecordMedications } from "./record-medications";
 import { RecordOverview } from "./record-overview";
 import { RecordPain } from "./record-pain";
@@ -41,7 +46,7 @@ import { timelineItems } from "./timeline-items";
 import { VitalTargetsModal } from "./vital-targets-modal";
 import { LiveRefresh } from "@/components/live-queue";
 
-export const RECORD_TABS = ["overview", "timeline", "vitals", "medications", "pain"] as const;
+export const RECORD_TABS = ["overview", "timeline", "vitals", "medications", "labs", "pain"] as const;
 export type RecordTab = (typeof RECORD_TABS)[number];
 
 type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
@@ -49,7 +54,7 @@ type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySl
 /**
  * A patient's or family member's record at the clinic: the header, then
  * Overview, Timeline (?tab=timeline), Vitals (?tab=vitals), Medications
- * (?tab=medications) or Pain map (?tab=pain). Notes, readings, prescriptions,
+ * (?tab=medications), Labs (?tab=labs) or Pain map (?tab=pain). Notes, readings, prescriptions,
  * records and the medical summary come with viewRecords (a receptionist
  * only once the owner switches it on); without it, just who they are and
  * their visits.
@@ -100,6 +105,8 @@ export async function PatientRecord({
     clinical && tab === "medications"
       ? await unlessRefused(listMedications(clinicId, patientId, familyMemberId))
       : null;
+  const labs =
+    clinical && tab === "labs" ? await unlessRefused(listLabReports(clinicId, patientId, familyMemberId)) : null;
   const tasks =
     clinical && tab === "overview"
       ? await Promise.all([
@@ -219,6 +226,7 @@ export async function PatientRecord({
             ...(clinical
               ? [{ key: "medications", label: t("clinic.record.tabs.medications"), href: `${path}?tab=medications` }]
               : []),
+            ...(clinical ? [{ key: "labs", label: t("clinic.record.tabs.labs"), href: `${path}?tab=labs` }] : []),
             ...(timeline ? [{ key: "pain", label: t("clinic.record.tabs.pain"), href: `${path}?tab=pain` }] : []),
           ]}
         />
@@ -282,7 +290,39 @@ export async function PatientRecord({
                 : undefined
             }
           />
-        ) : tab === "medications" && clinical ? (
+        ) : tab === "labs" && labs ? (
+          <RecordLabs
+            locale={locale}
+            reports={labs}
+            add={
+              canEditClinical && (
+                <LabReportModal
+                  today={clinicTodayIso()}
+                  subjectName={person.fullName}
+                  action={saveLabReportAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId, undefined)}
+                />
+              )
+            }
+            edit={
+              canEditClinical
+                ? (report) => (
+                    <LabReportModal
+                      report={report}
+                      today={clinicTodayIso()}
+                      subjectName={person.fullName}
+                      action={saveLabReportAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId, report.id)}
+                    />
+                  )
+                : undefined
+            }
+            remove={
+              canEditClinical
+                ? (reportId) =>
+                    deleteLabReportAction.bind(null, locale, clinicSlug, clinicId, patientId, familyMemberId, reportId)
+                : undefined
+            }
+          />
+        ) : (tab === "medications" || tab === "labs") && clinical ? (
           <AuditNotice kind="refused" />
         ) : tab === "timeline" ? (
           <RecordTimeline

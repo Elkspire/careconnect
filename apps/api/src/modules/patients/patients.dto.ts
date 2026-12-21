@@ -1,5 +1,6 @@
 import {
   addFamilyMemberSchema,
+  emergencyContactSchema,
   updateFamilyMemberSchema,
   updatePatientProfileSchema,
   upsertMedicalSummarySchema,
@@ -16,3 +17,4 @@ export class UpdateFamilyMemberDto extends createZodDto(
 export class UpsertMedicalSummaryDto extends createZodDto(
   upsertMedicalSummarySchema,
 ) {}
+export class EmergencyContactDto extends createZodDto(emergencyContactSchema) {}

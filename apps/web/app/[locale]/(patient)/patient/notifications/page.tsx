@@ -1,8 +1,12 @@
-import { Bell } from "lucide-react";
+import { Bell, SlidersHorizontal } from "lucide-react";
 import { getTranslations } from "next-intl/server";
-import { listMyNotifications } from "@/lib/api/notifications";
+import { getNotificationPreferences, listMyNotifications } from "@/lib/api/notifications";
+import { getMyProfile } from "@/lib/api/patients";
+import { NotificationPreferencesForm } from "@/components/notification-preferences";
+import { PushNotifications } from "@/components/push-notifications";
+import { saveNotificationPreferencesAction } from "../../actions";
 import { Link } from "@/i18n/navigation";
-import { formatClinicTime } from "@/lib/format-time";
+import { formatClinicDateTime } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -10,28 +14,29 @@ import { EmptyState } from "@/components/ui/empty-state";
 /**
  * A "book again" message ends in those words and the link, spelled out for
  * SMS. Here the words themselves are the link, in the message's own language.
- * A visit summary's link is on its own line, and gets words of its own.
+ * A visit summary's, a lab report's and the medicines' links are on their own
+ * line, and get words of their own.
  */
 function NotificationMessage({
   message,
   bookAgain,
-  openSummary,
+  open,
 }: {
   message: string;
   bookAgain: string;
-  openSummary: string;
+  open: Record<"visits" | "labs" | "medicines", string>;
 }) {
-  const summary =
-    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/visits\/[0-9a-f-]+)$/.exec(message);
-  if (summary) {
+  const own =
+    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(visits|labs|medicines)(?:\/[0-9a-f-]+)?)$/.exec(message);
+  if (own) {
     return (
       <p className="mt-1 text-sm text-text-muted">
-        {summary[1]}{" "}
+        {own[1]}{" "}
         <Link
-          href={summary[2]!}
+          href={own[2]!}
           className="inline-block py-2 font-semibold text-primary-700 underline hover:text-primary-800"
         >
-          {openSummary}
+          {open[own[3] as keyof typeof open]}
         </Link>
       </p>
     );
@@ -62,14 +67,22 @@ export default async function PatientNotificationsPage(
   props: PageProps<"/[locale]/patient/notifications">,
 ) {
   const { locale } = await props.params;
-  const [t, notifications] = await Promise.all([
+  const [t, notifications, preferences, profile] = await Promise.all([
     getTranslations("notifications"),
     listMyNotifications(),
+    getNotificationPreferences(),
+    getMyProfile(),
   ]);
+  // "appointment.reminder.24h" is the key appointment_reminder_24h; one without words yet shows as it is.
+  const title = (eventType: string) => {
+    const key = `events.${eventType.replaceAll(".", "_")}` as "events.appointment_booked";
+    return t.has(key) ? t(key) : eventType.replaceAll(/[._]/g, " ");
+  };
 
   return (
-    <div className="max-w-2xl">
+    <div>
       <PageHeader icon={Bell} kicker="CareConnect" title={t("heading")} />
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
       {notifications.length === 0 ? (
         <EmptyState icon={Bell} title={t("empty")} />
       ) : (
@@ -78,18 +91,16 @@ export default async function PatientNotificationsPage(
             {notifications.map((n) => (
               <div key={n.id} className="py-3 first:pt-0 last:pb-0">
                 <div className="flex items-center justify-between gap-3">
-                  <b className="font-semibold capitalize text-text">
-                    {n.eventType.replaceAll("_", " ")}
-                  </b>
-                  <span className="text-xs text-text-muted">
-                    {formatClinicTime(n.createdAt, locale)}
+                  <b className="font-semibold text-text">{title(n.eventType)}</b>
+                  <span className="shrink-0 text-xs text-text-muted">
+                    {formatClinicDateTime(n.createdAt, locale)}
                   </span>
                 </div>
                 {n.message && (
                   <NotificationMessage
                     message={n.message}
                     bookAgain={t("bookAgain")}
-                    openSummary={t("openSummary")}
+                    open={{ visits: t("openSummary"), labs: t("openLab"), medicines: t("openMedicines") }}
                   />
                 )}
               </div>
@@ -97,6 +108,23 @@ export default async function PatientNotificationsPage(
           </div>
         </Card>
       )}
+      <div id="preferences" className="scroll-mt-24">
+        <Card as="section" padding="lg">
+          <h2 className="mb-4 flex items-center gap-2 text-base font-bold text-text">
+            <SlidersHorizontal aria-hidden className="size-5 text-primary-700" />
+            {t("preferences.heading")}
+          </h2>
+          <NotificationPreferencesForm
+            initial={preferences}
+            hasPhone={!!profile?.phone}
+            save={saveNotificationPreferencesAction.bind(null, locale)}
+          />
+          <div className="mt-2 border-t border-border pt-3">
+            <PushNotifications />
+          </div>
+        </Card>
+      </div>
+      </div>
     </div>
   );
 }

@@ -279,6 +279,9 @@ export class AccountService {
             email: null,
             // The MRN stays: it's the clinic's reference to the record it keeps.
             nationalId: null,
+            // Someone else's name and number.
+            emergencyContactName: null,
+            emergencyContactPhone: null,
             preferredLanguage: 'en',
             deletedAt: now,
           })

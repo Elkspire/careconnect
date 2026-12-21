@@ -1,6 +1,7 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   AddFamilyMemberInput,
+  EmergencyContactInput,
   UpdateFamilyMemberInput,
   UpdatePatientProfileInput,
   UpsertMedicalSummaryInput,
@@ -24,6 +25,21 @@ export class PatientsService {
       .onConflictDoUpdate({ target: patients.id, set: input })
       .returning();
     return row;
+  }
+
+  async setEmergencyContact(
+    userId: string,
+    { contact }: EmergencyContactInput,
+  ): Promise<void> {
+    const [row] = await this.db
+      .update(patients)
+      .set({
+        emergencyContactName: contact?.name ?? null,
+        emergencyContactPhone: contact?.phone ?? null,
+      })
+      .where(eq(patients.id, userId))
+      .returning({ id: patients.id });
+    if (!row) throw new NotFoundException('Patient profile not found');
   }
 
   async getProfile(userId: string) {

@@ -134,6 +134,13 @@
   to { opacity: 0.72; }
 }
 
+/* Printing a page of its own (a lab report): without the sidebar and top bar. */
+@media print {
+  body:has(.print-page) :is(aside, header) {
+    display: none;
+  }
+}
+
 /* Printing the check-in token slip: only the slip, at the top of the page. */
 @media print {
   body:has(.print-slip) * {

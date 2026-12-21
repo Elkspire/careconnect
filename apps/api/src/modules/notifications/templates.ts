@@ -24,7 +24,9 @@ export type TemplateKey =
   | 'prescription_returned'
   | 'task_assigned'
   | 'red_flag_reported'
-  | 'visit_summary';
+  | 'visit_summary'
+  | 'refill_due'
+  | 'lab_report_ready';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -270,6 +272,23 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName} میں ${p.patientName} کے لیے آپ کا نسخہ ایک نوٹ کے ساتھ واپس بھیجا گیا ہے۔ نوٹ پڑھنے اور نسخہ بدلنے کے لیے توثیق کا صفحہ کھولیں۔`,
     'ur-Latn': (p) =>
       `${p.clinicName} mein ${p.patientName} ke liye aap ka nuskha ek note ke saath wapas bheja gaya hai. Note parhne aur nuskha badalne ke liye tauseeq ka page kholein.`,
+  },
+  // No medicine names or results in these two: a phone's lock screen is not private.
+  refill_due: {
+    en: (p) =>
+      `${p.count === '1' ? 'A medicine is' : `${p.count} medicines are`} running low. Check which in CareConnect and refill in time.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.count === '1' ? 'ایک دوا ختم ہونے والی ہے' : `${p.count} دوائیں ختم ہونے والی ہیں`}۔ CareConnect میں دیکھیں اور وقت پر دوبارہ لے لیں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.count === '1' ? 'Ek dawa khatam hone wali hai' : `${p.count} dawaiyan khatam hone wali hain`}. CareConnect mein dekhein aur waqt par dobara le lein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  lab_report_ready: {
+    en: (p) =>
+      `${p.clinicName} has added a lab report for you or a family member. Sign in to CareConnect to read it.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName} نے آپ یا آپ کے گھر کے کسی فرد کی لیب رپورٹ شامل کی ہے۔ پڑھنے کے لیے CareConnect میں سائن ان کریں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} ne aap ya aap ke ghar ke kisi fard ki lab report shamil ki hai. Parhne ke liye CareConnect mein sign in karein.${p.url ? `\n${p.url}` : ''}`,
   },
   // No diagnosis or medicines in it: a phone's lock screen is not private.
   visit_summary: {

@@ -496,3 +496,49 @@ export type PreVisitSymptom = (typeof PRE_VISIT_SYMPTOM)[number];
 export function redFlagsIn(symptoms: readonly string[]): RedFlagSymptom[] {
   return RED_FLAG_SYMPTOM.filter((s) => symptoms.includes(s));
 }
+
+/**
+ * Lab results the app can explain in plain words (labs.analytes in the web
+ * messages), with the unit most labs here print. No ranges: those come from
+ * each report's own printout.
+ */
+export const LAB_ANALYTE_UNITS = {
+  hemoglobin: "g/dL",
+  wbc: "10^3/µL",
+  platelets: "10^3/µL",
+  mcv: "fL",
+  total_cholesterol: "mg/dL",
+  ldl: "mg/dL",
+  hdl: "mg/dL",
+  triglycerides: "mg/dL",
+  fasting_glucose: "mg/dL",
+  hba1c: "%",
+  alt: "U/L",
+  ast: "U/L",
+  alp: "U/L",
+  bilirubin: "mg/dL",
+  creatinine: "mg/dL",
+  urea: "mg/dL",
+  uric_acid: "mg/dL",
+  sodium: "mmol/L",
+  potassium: "mmol/L",
+  tsh: "mIU/L",
+  free_t4: "ng/dL",
+  vitamin_d: "ng/mL",
+  vitamin_b12: "pg/mL",
+  ferritin: "ng/mL",
+} as const;
+export type LabAnalyte = keyof typeof LAB_ANALYTE_UNITS;
+export const LAB_ANALYTES = Object.keys(LAB_ANALYTE_UNITS) as [LabAnalyte, ...LabAnalyte[]];
+
+/** The usual tests, for filling the clinic's form with their rows. */
+export const LAB_PANELS = {
+  cbc: ["hemoglobin", "wbc", "platelets", "mcv"],
+  lipids: ["total_cholesterol", "ldl", "hdl", "triglycerides"],
+  diabetes: ["fasting_glucose", "hba1c"],
+  liver: ["alt", "ast", "alp", "bilirubin"],
+  kidney: ["creatinine", "urea", "uric_acid", "sodium", "potassium"],
+  thyroid: ["tsh", "free_t4"],
+  vitamins: ["vitamin_d", "vitamin_b12", "ferritin"],
+} as const satisfies Record<string, readonly LabAnalyte[]>;
+export type LabPanel = keyof typeof LAB_PANELS;

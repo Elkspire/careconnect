@@ -1,3 +1,4 @@
+import type { NotificationPreferences } from "@careconnect/validation";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 
 export interface NotificationLogEntry {
@@ -12,6 +13,16 @@ export interface NotificationLogEntry {
 export async function listMyNotifications(): Promise<NotificationLogEntry[]> {
   const res = await authedFetch("/notifications/mine");
   return parseJsonOrThrow(res, "List notifications");
+}
+
+export async function getNotificationPreferences(): Promise<NotificationPreferences> {
+  const res = await authedFetch("/notifications/preferences");
+  return parseJsonOrThrow(res, "Get notification preferences");
+}
+
+export async function saveNotificationPreferences(input: NotificationPreferences): Promise<NotificationPreferences> {
+  const res = await authedFetch("/notifications/preferences", { method: "PUT", body: JSON.stringify(input) });
+  return parseJsonOrThrow(res, "Save notification preferences");
 }
 
 // Push subscribe/unsubscribe are called from components/push-notifications.tsx,
