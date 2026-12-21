@@ -3212,8 +3212,11 @@ export class ClinicService {
     which: SQL,
     order: SQL,
   ) {
-    const assigned = await this.assignedAlerts(clinicId, callerId);
-    return this.db
+    const [assigned, phone] = await Promise.all([
+      this.assignedAlerts(clinicId, callerId),
+      this.phoneFor(clinicId, callerId),
+    ]);
+    const rows = await this.db
       .select({
         id: vitalAlerts.id,
         patientId: vitalAlerts.patientId,
@@ -3258,6 +3261,7 @@ export class ClinicService {
       .where(and(eq(vitalAlerts.branchId, clinicId), which, assigned))
       .orderBy(order)
       .limit(MAX_ALERTS);
+    return rows.map((row) => ({ ...row, phone: phone(row.phone) }));
   }
 
   /** A clinician has seen the alert and acted on it: it leaves the Today page. */

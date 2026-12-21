@@ -142,16 +142,23 @@ export async function VitalAlerts({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {alert.phone && (
-                  <a
-                    href={`tel:${alert.phone}`}
-                    className="tap-target inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-text no-underline transition hover:bg-surface-muted"
-                  >
-                    <Phone aria-hidden className="size-4" />
-                    <span className="sr-only">{t("call", { name: alert.fullName })}</span>
-                    <bdi dir="ltr">{alert.phone}</bdi>
-                  </a>
-                )}
+                {alert.phone &&
+                  // Masked for this person (the clinic hides numbers): shown, but not a link.
+                  (alert.phone.includes("•") ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-2 text-sm text-text-muted">
+                      <Phone aria-hidden className="size-4" />
+                      <bdi dir="ltr">{alert.phone}</bdi>
+                    </span>
+                  ) : (
+                    <a
+                      href={`tel:${alert.phone}`}
+                      className="tap-target inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-text no-underline transition hover:bg-surface-muted"
+                    >
+                      <Phone aria-hidden className="size-4" />
+                      <span className="sr-only">{t("call", { name: alert.fullName })}</span>
+                      <bdi dir="ltr">{alert.phone}</bdi>
+                    </a>
+                  ))}
                 <Link
                   href={
                     visitId
