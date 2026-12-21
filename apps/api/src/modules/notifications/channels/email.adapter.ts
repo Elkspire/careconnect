@@ -51,6 +51,12 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.clinicName} میں آپ کے لیے نیا کام`,
     'ur-Latn': (p) => `${p.clinicName} mein aap ke liye naya kaam`,
   },
+  // No name or symptom, as in the message.
+  red_flag_reported: {
+    en: (p) => `Urgent: red-flag symptom reported at ${p.clinicName}`,
+    ur: (p) => `فوری: ${p.clinicName} میں خطرے کی علامت کی اطلاع`,
+    'ur-Latn': (p) => `Fori: ${p.clinicName} mein khatre ki alamat ki ittila`,
+  },
   appointment_no_show: {
     en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
     ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,

@@ -62,3 +62,19 @@ it('emails a task without saying what it is, with a link to sign in', async () =
   expect(mail.text).toContain('high-priority task');
   expect(mail.text).toContain('https://web.test/en/login');
 });
+
+it('marks a red flag as urgent in the subject', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  await adapter.send(
+    { userId: 'u1', email: 'doctor@example.com' },
+    'red_flag_reported',
+    { clinicName: 'City Clinic' },
+    'en',
+  );
+  expect(sendMail.mock.calls[0]![0].subject).toBe(
+    'Urgent: red-flag symptom reported at City Clinic',
+  );
+});
