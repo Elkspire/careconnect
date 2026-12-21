@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { cookies } from "next/headers";
 import { hasLocale } from "next-intl";
 import { LOCALE_COOKIE, routing, type AppLocale } from "@/i18n/routing";
@@ -237,6 +237,8 @@ export async function savePreVisitFormAction(
   try {
     await savePreVisitForm(appointmentId, parsed.data);
   } catch (err) {
+    // The screen lock and the device check are redirects: let them through.
+    unstable_rethrow(err);
     if (err instanceof ApiError && err.status === 409) return { status: "error", message: t("closed") };
     console.error(err);
     return { status: "error", message: t("sendFailed") };
