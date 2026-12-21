@@ -7,11 +7,13 @@ import { getTranslations } from "next-intl/server";
 import { getAvailability } from "@/lib/api/booking";
 import { getPractitionerProfile } from "@/lib/api/directory";
 import { listFamilyMembers } from "@/lib/api/patients";
+import { addDays } from "@/lib/add-days";
 import { clinicTodayIso, formatClinicTime } from "@/lib/format-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import { FormField } from "@/components/ui/form-field";
+import { DayStrip } from "@/components/day-strip";
 import { BookingDatePicker } from "@/components/booking-date-picker";
 import { createAppointmentAction, joinWaitlistAction } from "../../../../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -19,13 +21,24 @@ import { SubmitButton } from "@/components/ui/submit-button";
 const inputClasses =
   "tap-target w-full rounded-md border border-border-strong px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
 
+/** A real date in the address, today or later; anything else is left out. */
+function dateFrom(value: string | string[] | undefined, today: string): string | undefined {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value < today) return undefined;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : undefined;
+}
+
 export default async function BookAppointmentPage(
   props: PageProps<"/[locale]/patient/book/[practitionerSlug]/[clinicSlug]">,
 ) {
   const { locale, practitionerSlug, clinicSlug } = await props.params;
   const sp = await props.searchParams;
   const today = clinicTodayIso();
-  const date = typeof sp.date === "string" && sp.date ? sp.date : today;
+  // ?date is a chosen day; ?week only turns the strip. Weeks run from today.
+  const askedDate = dateFrom(sp.date, today);
+  const shownDay = askedDate ?? dateFrom(sp.week, today) ?? today;
+  const daysAhead = (Date.parse(shownDay) - Date.parse(today)) / 864e5;
+  const weekStart = addDays(today, daysAhead - (daysAhead % 7));
 
   const [t, tVisit, profile] = await Promise.all([
     getTranslations("patient"),
@@ -51,14 +64,16 @@ export default async function BookAppointmentPage(
 
   const [days, familyMembers] = await Promise.all([
     visitType
-      ? getAvailability({ practitionerId, clinicId, fromDate: date, toDate: date, visitType })
+      ? getAvailability({ practitionerId, clinicId, fromDate: weekStart, toDate: addDays(weekStart, 6), visitType })
       : Promise.resolve([]),
     listFamilyMembers(),
   ]);
   const errorKey = (["unavailable", "address", "visitType"] as const).find((k) => k === sp.error);
   const action = createAppointmentAction.bind(null, locale, practitionerSlug, clinicSlug);
   const waitlistAction = joinWaitlistAction.bind(null, locale);
-  const slots = days[0]?.slots ?? [];
+  // Until a day is chosen, the first one with times.
+  const date = askedDate ?? days.find((d) => d.slots.length > 0)?.date ?? weekStart;
+  const slots = days.find((d) => d.date === date)?.slots ?? [];
 
   return (
     <div className="max-w-2xl">
@@ -101,12 +116,22 @@ export default async function BookAppointmentPage(
             })}
           </div>
 
+          <div className="mb-4">
+            <DayStrip
+              days={days}
+              selected={date}
+              hasEarlier={weekStart > today}
+              basePath={bookingPath}
+              keep={{ type: visitType }}
+            />
+          </div>
+
           {/* Choosing a date loads its times straight away (see
               BookingDatePicker). The GET form and its button only matter
               without JavaScript, so the button is in <noscript>. */}
           <form method="get" className="flex flex-wrap items-end gap-3">
             <BookingDatePicker
-              label={t("pickDate")}
+              label={t("dayStrip.otherDate")}
               loadingLabel={t("loadingSlots")}
               date={date}
               minDate={today}

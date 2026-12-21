@@ -37,7 +37,22 @@
     "viewProfile": "View profile",
     "empty": "No practitioners found for this search.",
     "resultCount": "{count, plural, =0 {No results} one {# result} other {# results}}",
-    "feeFrom": "From {fee}"
+    "feeFrom": "From {fee}",
+    "filters": {
+      "gender": "Doctor's gender",
+      "anyGender": "Any",
+      "female": "Female",
+      "male": "Male",
+      "offers": "Offers",
+      "sehatCard": "Sehat Card",
+      "video": "Video",
+      "maxFee": "Highest fee",
+      "maxVideoFee": "Highest video fee",
+      "upTo": "Up to {fee}",
+      "anyFee": "Any fee",
+      "clear": "Clear filters"
+    },
+    "videoFee": "Video {fee}"
   },
   "practitionerProfile": {
     "notFound": "This practitioner could not be found.",
@@ -250,6 +265,14 @@
       "notNow": "Not now",
       "iosStep1": "Tap Share in Safari's toolbar",
       "iosStep2": "Then tap “Add to Home Screen”"
+    },
+    "dayStrip": {
+      "label": "Choose a day",
+      "earlier": "Earlier days",
+      "later": "Later days",
+      "open": "{count, plural, =0 {no open times} one {# open time} other {# open times}}",
+      "openWord": "open",
+      "otherDate": "Or pick another date"
     }
   },
   "clinic": {
@@ -684,7 +707,8 @@
         "tasks": "tasks",
         "task": "task",
         "task_done": "task",
-        "patient_search": "patient search"
+        "patient_search": "patient search",
+        "pre_visit_form": "pre-visit form"
       }
     },
     "resetSecondStep": "Reset authenticator",
@@ -1390,7 +1414,7 @@
     "spo2Label": "Oxygen, SpO2 (%)",
     "alerts": {
       "heading": "High-acuity alerts",
-      "subtitle": "Vitals outside the patient's targets or the usual ranges, or one of the clinic's alert rules met. Each stays here until a clinician acknowledges it.",
+      "subtitle": "Vitals outside the patient's targets or the usual ranges, one of the clinic's alert rules met, or a red flag on a pre-visit form. Each stays here until a clinician acknowledges it.",
       "open": "{count} open",
       "reading": "{measure} {value} · {flag}",
       "source": "Clinic vitals · {time}",
@@ -1406,12 +1430,16 @@
         "above": "{measure} {value} · above {threshold}{checks, plural, one {} other {, # checks in a row}}",
         "below": "{measure} {value} · below {threshold}{checks, plural, one {} other {, # checks in a row}}",
         "weightGain": "Weight {value} · {gain} within {days, plural, one {# day} other {# days}}",
-        "missedDoses": "{drug} not checked off for {days, plural, one {# day} other {# days}}, since {date}"
+        "missedDoses": "{drug} not checked off for {days, plural, one {# day} other {# days}}, since {date}",
+        "redFlag": "Red flag: {symptom}"
       },
       "noteLabel": "What was done? (optional)",
       "notePlaceholder": "For example: checked again by hand, told the doctor",
       "acknowledgedHeading": "Acknowledged in the last 30 days",
-      "acknowledgedBy": "Acknowledged by {name}, {time}"
+      "acknowledgedBy": "Acknowledged by {name}, {time}",
+      "sourceForm": "Pre-visit form · {time}",
+      "openVisit": "Open visit",
+      "call": "Call {name}"
     },
     "vitals": {
       "trends": "Trends",
@@ -2691,5 +2719,91 @@
     "lockedBody": "The wrong year was entered too many times. Ask {clinic} to send the summary again.",
     "invalidHeading": "This link doesn't work any more",
     "invalidBody": "It may have expired, or the clinic may have sent you a newer one. Use the latest message, or ask the clinic to send it again."
+  },
+  "preVisit": {
+    "heading": "Pre-visit form",
+    "fill": "Fill pre-visit form",
+    "sentChange": "Pre-visit form sent · change",
+    "offer": "Tell the doctor about your symptoms before the visit. It takes about 2 minutes.",
+    "forWhom": "For {name}",
+    "emergencyLine": "Can't breathe, unconscious or bleeding heavily? Don't fill this in: <call>call 1122</call> now.",
+    "closed": "This visit is over or was cancelled, so the form is closed.",
+    "stepReason": "Reason for visit",
+    "stepHistory": "Medical history",
+    "symptomsLabel": "What symptoms do you have?",
+    "searchPlaceholder": "Search, e.g. fever",
+    "urgentSymptoms": "Any of these right now?",
+    "commonSymptoms": "Other symptoms",
+    "noMatch": "Not in the list. Describe it below.",
+    "otherLabel": "Something else",
+    "otherHint": "In your own words, or why you're coming.",
+    "seenBeforeLabel": "Have you seen this doctor before?",
+    "yes": "Yes",
+    "no": "No",
+    "discussLabel": "Anything specific you want to discuss?",
+    "historyHint": "Leave anything blank that doesn't apply. The clinic sees this with your visit.",
+    "longTermConditionsLabel": "Long-term conditions",
+    "longTermConditionsHint": "Such as diabetes, high blood pressure or asthma.",
+    "medicinesLabel": "Medicines taken now",
+    "medicinesHint": "Include hakeem or herbal remedies.",
+    "allergiesLabel": "Allergies",
+    "allergiesHint": "Medicines, foods or anything else.",
+    "needSymptom": "Pick a symptom, or describe why you're coming.",
+    "sendFailed": "The form wasn't sent. Check your connection and try again.",
+    "next": "Next",
+    "back": "Previous",
+    "send": "Send to doctor",
+    "done": "Go to appointments",
+    "change": "Change answers",
+    "sentTitle": "Sent to your doctor",
+    "sentBody": "You can change your answers until the visit is over.",
+    "tipsHeading": "Before your visit",
+    "tips": {
+      "arriveEarly": "Arrive 10 minutes early.",
+      "quietPlace": "Be somewhere quiet with a good connection.",
+      "reports": "Keep past reports and prescriptions with you.",
+      "medicines": "Keep your medicines, or a photo of them, with you."
+    },
+    "redFlag": {
+      "title": "Don't wait for your appointment",
+      "body": "This can be an emergency. Call Rescue 1122 or go to the nearest emergency department now.",
+      "call": "Call 1122",
+      "clinicNote": "Sending this form tells the clinic too, but don't wait for them to call."
+    },
+    "symptoms": {
+      "chest_pain": "Chest pain",
+      "difficulty_breathing": "Difficulty breathing",
+      "heavy_bleeding": "Heavy bleeding",
+      "fainting": "Fainting",
+      "one_sided_weakness": "Weakness on one side",
+      "seizure": "Fits (seizure)",
+      "severe_abdominal_pain": "Severe stomach pain",
+      "sudden_vision_change": "Sudden loss or change of vision",
+      "reduced_baby_movements": "Baby moving less (pregnancy)",
+      "fever": "Fever",
+      "cough": "Cough",
+      "sore_throat": "Sore throat",
+      "headache": "Headache",
+      "dizziness": "Dizziness",
+      "tiredness": "Tiredness",
+      "stomach_pain": "Stomach pain",
+      "nausea": "Nausea or vomiting",
+      "diarrhoea": "Diarrhoea",
+      "burning_urination": "Burning when passing urine",
+      "back_pain": "Back pain",
+      "joint_pain": "Joint pain",
+      "foot_swelling": "Swollen feet",
+      "rash": "Rash",
+      "itching": "Itching",
+      "acne": "Acne",
+      "hair_loss": "Hair loss"
+    },
+    "clinic": {
+      "heading": "Pre-visit form",
+      "sentAt": "Sent {time}",
+      "redFlags": "Red flags:",
+      "seenBefore": "Seen this doctor before",
+      "firstVisit": "First time with this doctor"
+    }
   }
 }

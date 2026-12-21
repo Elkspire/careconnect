@@ -13,6 +13,10 @@ export const directorySearchQuerySchema = z.object({
   minFee: z.coerce.number().nonnegative().optional(),
   maxFee: z.coerce.number().nonnegative().optional(),
   gender: z.enum(GENDER).optional(),
+  /** Only practices where Sehat Card pays towards the consultation. */
+  sehatCard: z.literal("1").optional(),
+  /** Only doctors offering video there; minFee and maxFee then mean the video fee. */
+  video: z.literal("1").optional(),
   language: z.string().max(40).optional(),
   nextAvailableOnly: z.coerce.boolean().optional(),
   page: z.coerce.number().int().positive().default(1),

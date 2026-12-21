@@ -778,7 +778,7 @@ export async function getVitals(clinicId: string, appointmentId: string): Promis
   return parseJsonOrThrow(res, "Get vitals");
 }
 
-/** An open or acknowledged alert: vitals out of range, or one of the practice's rules met. */
+/** An open or acknowledged alert: vitals out of range, one of the practice's rules met, or a red flag on a pre-visit form. */
 export interface VitalAlert {
   id: string;
   /** The record it shows on (merges followed). */
@@ -795,6 +795,9 @@ export interface VitalAlert {
   /** The visit's doctor; null if it's about a medicine. */
   doctorName: string | null;
   recordedByName: string | null;
+  /** The visit whose pre-visit form raised it, and the number to call; null for other alerts. */
+  preVisitAppointmentId: string | null;
+  phone: string | null;
   acknowledgedAt: string | null;
   acknowledgedByName: string | null;
   acknowledgeNote: string | null;

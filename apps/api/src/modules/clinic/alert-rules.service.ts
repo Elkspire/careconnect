@@ -33,6 +33,8 @@ import {
   organisationSettings,
   vitalAlerts,
 } from '../../common/database/schema';
+import type { RedFlagSymptom } from '@careconnect/shared-types';
+import type { Transaction } from '../booking/booking.service';
 import { inBatches } from '../../common/util/in-batches';
 import { toClinicDateString } from '../booking/availability';
 import { countedFrom } from '../medications/medications.service';
@@ -190,6 +192,73 @@ export class AlertRulesService {
         await this.patientMerges.organisationOf(clinicId),
       ),
     );
+  }
+
+  /**
+   * Whose record an alert about this visit goes on. Looked up before the
+   * transaction that raises it: inside, it would wait for a second connection.
+   */
+  async recordFor(visit: {
+    clinicId: string;
+    patientId: string;
+    familyMemberId: string | null;
+  }) {
+    const organisationId = await this.patientMerges.organisationOf(
+      visit.clinicId,
+    );
+    const { shownAs } = await this.patientMerges.resolver(organisationId);
+    return {
+      organisationId,
+      branchId: visit.clinicId,
+      ...subjectFromKey(shownAs(careKey(visit))),
+    };
+  }
+
+  /**
+   * An alert for the red flags on a pre-visit form. True if it's news: the
+   * first, or one with a symptom it didn't have, which opens it again. Never
+   * taken back when the patient changes the form; a clinician closes it.
+   */
+  async raiseRedFlags(
+    tx: Transaction,
+    appointmentId: string,
+    record: Awaited<ReturnType<AlertRulesService['recordFor']>>,
+    flags: RedFlagSymptom[],
+  ): Promise<boolean> {
+    const [existing] = await tx
+      .select({ ruleHits: vitalAlerts.ruleHits })
+      .from(vitalAlerts)
+      .where(eq(vitalAlerts.preVisitAppointmentId, appointmentId))
+      .limit(1);
+    const known = (existing?.ruleHits ?? []).flatMap((hit) =>
+      hit.kind === 'red_flag' ? [hit.symptom] : [],
+    );
+    const added = flags.filter((flag) => !known.includes(flag));
+    if (added.length === 0) return false;
+
+    const ruleHits = [...known, ...added].map((symptom) => ({
+      kind: 'red_flag' as const,
+      symptom,
+    }));
+    await tx
+      .insert(vitalAlerts)
+      .values({
+        ...record,
+        preVisitAppointmentId: appointmentId,
+        readings: [],
+        ruleHits,
+      })
+      .onConflictDoUpdate({
+        target: vitalAlerts.preVisitAppointmentId,
+        set: {
+          ruleHits,
+          raisedAt: new Date(),
+          acknowledgedAt: null,
+          acknowledgedBy: null,
+          acknowledgeNote: null,
+        },
+      });
+    return true;
   }
 
   /**

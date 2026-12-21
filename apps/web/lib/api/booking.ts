@@ -3,9 +3,10 @@ import type {
   CancelAppointmentInput,
   CreateAppointmentInput,
   JoinWaitlistInput,
+  PreVisitFormInput,
   RescheduleAppointmentInput,
 } from "@careconnect/validation";
-import type { VisitType } from "@careconnect/shared-types";
+import type { PreVisitSymptom, VisitType } from "@careconnect/shared-types";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 import { apiFetch } from "./config";
 
@@ -41,6 +42,21 @@ export interface MyAppointment extends Appointment {
   clinicName: string;
   clinicArea: string;
   clinicCity: string;
+  /** When the pre-visit form was last sent; null if it hasn't been. */
+  preVisitSentAt: string | null;
+}
+
+/** What the patient told the doctor before the visit. */
+export interface PreVisitForm {
+  appointmentId: string;
+  symptoms: PreVisitSymptom[];
+  otherSymptoms: string | null;
+  seenBefore: boolean;
+  discuss: string | null;
+  longTermConditions: string | null;
+  medicines: string | null;
+  allergies: string | null;
+  submittedAt: string;
 }
 
 export interface WaitlistEntry {
@@ -101,6 +117,19 @@ export async function cancelAppointment(input: CancelAppointmentInput): Promise<
 export async function listMyAppointments(): Promise<MyAppointment[]> {
   const res = await authedFetch("/booking/appointments");
   return parseJsonOrThrow(res, "List appointments");
+}
+
+export async function getMyPreVisitForm(appointmentId: string): Promise<PreVisitForm | null> {
+  const res = await authedFetch(`/booking/appointments/${appointmentId}/pre-visit-form`);
+  return (await parseJsonOrThrow<{ form: PreVisitForm | null }>(res, "Get pre-visit form")).form;
+}
+
+export async function savePreVisitForm(appointmentId: string, input: PreVisitFormInput): Promise<void> {
+  const res = await authedFetch(`/booking/appointments/${appointmentId}/pre-visit-form`, {
+    method: "PUT",
+    body: JSON.stringify(input),
+  });
+  await parseJsonOrThrow(res, "Save pre-visit form");
 }
 
 export async function joinWaitlist(input: JoinWaitlistInput): Promise<WaitlistEntry> {

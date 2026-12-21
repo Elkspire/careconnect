@@ -452,3 +452,47 @@ export const PAIN_TYPE = [
   "limited_movement",
 ] as const;
 export type PainType = (typeof PAIN_TYPE)[number];
+
+/**
+ * What a patient can pick on the pre-visit form (0067). The red flags come
+ * first: picking one tells them not to wait for the appointment.
+ */
+export const RED_FLAG_SYMPTOM = [
+  "chest_pain",
+  "difficulty_breathing",
+  "heavy_bleeding",
+  "fainting",
+  "one_sided_weakness",
+  "seizure",
+  "severe_abdominal_pain",
+  "sudden_vision_change",
+  "reduced_baby_movements",
+] as const;
+export type RedFlagSymptom = (typeof RED_FLAG_SYMPTOM)[number];
+
+export const PRE_VISIT_SYMPTOM = [
+  ...RED_FLAG_SYMPTOM,
+  "fever",
+  "cough",
+  "sore_throat",
+  "headache",
+  "dizziness",
+  "tiredness",
+  "stomach_pain",
+  "nausea",
+  "diarrhoea",
+  "burning_urination",
+  "back_pain",
+  "joint_pain",
+  "foot_swelling",
+  "rash",
+  "itching",
+  "acne",
+  "hair_loss",
+] as const;
+export type PreVisitSymptom = (typeof PRE_VISIT_SYMPTOM)[number];
+
+/** The picked symptoms that shouldn't wait for an appointment. */
+export function redFlagsIn(symptoms: readonly string[]): RedFlagSymptom[] {
+  return RED_FLAG_SYMPTOM.filter((s) => symptoms.includes(s));
+}

@@ -13,6 +13,7 @@ import type {
   UpdateClinicalNoteInput,
   VisitHistory,
 } from "@careconnect/validation";
+import type { PreVisitForm } from "./booking";
 import { savedEitherWay } from "./audit";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 
@@ -291,6 +292,12 @@ export interface SummaryDelivery {
   status: "sent" | "failed";
   error?: string;
   at: string;
+}
+
+/** What the patient sent before the visit; null if nothing. */
+export async function getPreVisitForm(clinicId: string, appointmentId: string): Promise<PreVisitForm | null> {
+  const res = await authedFetch(`/clinics/${clinicId}/clinical-notes/${appointmentId}/pre-visit-form`);
+  return (await parseJsonOrThrow<{ form: PreVisitForm | null }>(res, "Get pre-visit form")).form;
 }
 
 export async function getSentVisitSummary(clinicId: string, appointmentId: string): Promise<SentVisitSummary> {

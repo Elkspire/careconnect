@@ -1,9 +1,10 @@
-import { CalendarCheck, CalendarClock } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { listMyAppointments, listMyWaitlist } from "@/lib/api/booking";
 import { listFamilyMembers } from "@/lib/api/patients";
 import { formatClinicDate, formatClinicDateTime } from "@/lib/format-time";
+import { PRE_VISIT_STATUSES } from "@/lib/pre-visit";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
@@ -32,10 +33,11 @@ export default async function AppointmentsPage(
   props: PageProps<"/[locale]/patient/appointments">,
 ) {
   const { locale } = await props.params;
-  const { tab: tabParam, requested } = await props.searchParams;
+  const { tab: tabParam, requested, booked } = await props.searchParams;
   const tab = TABS.find((x) => x === tabParam) ?? "upcoming";
-  const [t, tVisit, appointments, waitlistEntries, familyMembers] = await Promise.all([
+  const [t, tPre, tVisit, appointments, waitlistEntries, familyMembers] = await Promise.all([
     getTranslations("patient"),
+    getTranslations("preVisit"),
     getTranslations("visitTypes"),
     listMyAppointments(),
     listMyWaitlist(),
@@ -51,6 +53,8 @@ export default async function AppointmentsPage(
   const activeWaitlistEntries = waitlistEntries.filter((e) =>
     ACTIVE_WAITLIST_STATUSES.includes(e.status),
   );
+  // Just booked: offer the pre-visit form until it's sent.
+  const justBooked = upcoming.find((a) => a.id === booked);
   const shown = tab === "past" ? past : upcoming;
   const subjectName = (entry: { subjectType: string; familyMemberId: string | null }) =>
     entry.subjectType === "family_member"
@@ -61,9 +65,29 @@ export default async function AppointmentsPage(
   return (
     <div>
       <PageHeader icon={CalendarCheck} kicker="CareConnect" title={t("appointmentsHeading")} />
-      {requested === "1" && (
+      {(justBooked || requested === "1") && (
         <div className="mb-4">
-          <Alert tone="info" title={t("requestSentTitle")} description={t("requestSentBody")} />
+          <Alert
+            tone={requested === "1" ? "info" : "success"}
+            title={requested === "1" ? t("requestSentTitle") : t("bookingConfirmed")}
+            description={
+              <>
+                {requested === "1" && <p>{t("requestSentBody")}</p>}
+                {justBooked && !justBooked.preVisitSentAt && (
+                  <>
+                    <p>{tPre("offer")}</p>
+                    <Link
+                      href={`/patient/appointments/${justBooked.id}/form`}
+                      className="tap-target mt-2 inline-flex items-center gap-2 rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                    >
+                      <ClipboardList aria-hidden className="size-4" />
+                      {tPre("fill")}
+                    </Link>
+                  </>
+                )}
+              </>
+            }
+          />
         </div>
       )}
 
@@ -117,6 +141,16 @@ export default async function AppointmentsPage(
                   <p className="text-xs text-text-faint">{subjectName(appt)}</p>
                   {appt.status === "requested" && (
                     <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>
+                  )}
+
+                  {PRE_VISIT_STATUSES.includes(appt.status) && (
+                    <Link
+                      href={`/patient/appointments/${appt.id}/form`}
+                      className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary-700"
+                    >
+                      <ClipboardList aria-hidden className="size-4" />
+                      {appt.preVisitSentAt ? tPre("sentChange") : tPre("fill")}
+                    </Link>
                   )}
 
                   {REVIEWABLE_STATUSES.includes(appt.status) && (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { RedFlagSymptom } from "@careconnect/shared-types";
 import { VITAL_BOUNDS, VITAL_MEASURES, type VitalMeasure } from "./vitals";
 
 export const ALERT_RULE_KIND = ["reading", "weight_gain", "missed_doses"] as const;
@@ -48,7 +49,7 @@ export type SaveAlertRuleInput = z.infer<typeof saveAlertRuleSchema>;
 /** The built-in alert: a reading outside the patient's targets or the usual ranges. */
 export const alertDefaultsSchema = z.object({ outsideRange: z.boolean() });
 
-/** A rule that was met, as it stood then: what the alert says. */
+/** A rule that was met, as it stood then, or a red flag the patient picked: what the alert says. */
 export type AlertRuleHit =
   | {
       kind: "reading";
@@ -59,7 +60,9 @@ export type AlertRuleHit =
       checks: number;
     }
   | { kind: "weight_gain"; value: number; gain: number; threshold: number; days: number }
-  | { kind: "missed_doses"; drugName: string; days: number; since: string };
+  | { kind: "missed_doses"; drugName: string; days: number; since: string }
+  /** On the pre-visit form; always alerts, whatever the rules. */
+  | { kind: "red_flag"; symptom: RedFlagSymptom };
 
 export const acknowledgeAlertSchema = z
   .object({

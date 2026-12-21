@@ -142,6 +142,22 @@ export class ClinicalController {
     );
   }
 
+  /** The patient's own answers, sent before the visit. */
+  @Get(':appointmentId/pre-visit-form')
+  @RequireStaffPermission('viewRecords')
+  @Audit('view', 'pre_visit_form')
+  getPreVisitForm(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('clinicId') clinicId: string,
+    @Param('appointmentId') appointmentId: string,
+  ) {
+    return this.clinicalService.getPreVisitForm(
+      user.id,
+      clinicId,
+      appointmentId,
+    );
+  }
+
   @Get(':appointmentId/prescription')
   @RequireStaffPermission('viewRecords')
   @Audit('view', 'clinical_note')

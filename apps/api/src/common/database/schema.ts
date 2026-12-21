@@ -43,6 +43,7 @@ import type {
   VitalMeasure,
   VitalTargets,
 } from '@careconnect/validation';
+import type { PreVisitSymptom } from '@careconnect/shared-types';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -852,6 +853,23 @@ export const practiceVisitTypes = pgTable(
   (t) => [primaryKey({ columns: [t.practitionerClinicId, t.visitType] })],
 );
 
+/** The patient's answers before a visit (0067), one form per appointment. */
+export const preVisitForms = pgTable('pre_visit_forms', {
+  appointmentId: uuid('appointment_id')
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  symptoms: text('symptoms').array().$type<PreVisitSymptom[]>().notNull(),
+  otherSymptoms: text('other_symptoms'),
+  seenBefore: boolean('seen_before').notNull(),
+  discuss: text('discuss'),
+  longTermConditions: text('long_term_conditions'),
+  medicines: text('medicines'),
+  allergies: text('allergies'),
+  submittedAt: timestamp('submitted_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 /** One-off blocks in a doctor's diary at a branch (0038). */
 export const scheduleBlocks = pgTable(
   'schedule_blocks',
@@ -1274,13 +1292,17 @@ export const vitalAlerts = pgTable('vital_alerts', {
   ),
   /** The first due day with nothing checked off. */
   missedSince: date('missed_since'),
+  /** Red flags on this visit's pre-visit form (0068). */
+  preVisitAppointmentId: uuid('pre_visit_appointment_id')
+    .unique()
+    .references(() => preVisitForms.appointmentId, { onDelete: 'cascade' }),
   patientId: uuid('patient_id')
     .notNull()
     .references(() => patients.id, { onDelete: 'cascade' }),
   familyMemberId: uuid('family_member_id').references(() => familyMembers.id, {
     onDelete: 'cascade',
   }),
-  /** The practice's rules that were met, as they stood then. */
+  /** The practice's rules that were met, as they stood then, or the red flags. */
   ruleHits: jsonb('rule_hits').$type<AlertRuleHit[]>().notNull().default([]),
   readings: jsonb('readings').$type<OutOfRangeReading[]>().notNull(),
   raisedAt: timestamp('raised_at', { withTimezone: true })

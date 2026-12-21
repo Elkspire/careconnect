@@ -1,4 +1,4 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Phone } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import type { VitalAlert } from "@/lib/api/clinic";
@@ -17,7 +17,11 @@ const ltr = (value: string) => `⁦${value}⁩`;
 
 /** What an alert is about, a line each: readings out of range, then the practice's rules that were met. */
 export async function AlertLines({ alert, locale }: { alert: VitalAlert; locale: string }) {
-  const [t, tVitals] = await Promise.all([getTranslations("clinic.alerts"), getTranslations("clinic.vitals")]);
+  const [t, tVitals, tPre] = await Promise.all([
+    getTranslations("clinic.alerts"),
+    getTranslations("clinic.vitals"),
+    getTranslations("preVisit"),
+  ]);
   const lines = [
     ...alert.readings.map((r) =>
       t("reading", {
@@ -44,6 +48,8 @@ export async function AlertLines({ alert, locale }: { alert: VitalAlert; locale:
             days: hit.days,
             date: formatClinicDay(hit.since, locale),
           });
+        case "red_flag":
+          return t("rule.redFlag", { symptom: tPre(`symptoms.${hit.symptom}`) });
       }
     }),
   ];
@@ -59,7 +65,8 @@ export async function AlertLines({ alert, locale }: { alert: VitalAlert; locale:
 /**
  * "High-acuity alerts", on the Today and Alerts pages: vitals out of the
  * patient's targets or the usual ranges, or one of the practice's rules
- * met, until a clinician acknowledges them. Raised by the API when vitals
+ * met, or a red flag on a pre-visit form (0068), until a clinician
+ * acknowledges them. Raised by the API when vitals
  * are saved (missed doses: each morning), and live like the queue (0052,
  * 0062). Renders nothing when there are none.
  */
@@ -110,6 +117,7 @@ export async function VitalAlerts({
           ].filter(Boolean);
           const subject = { patientId: alert.patientId, familyMemberId: alert.familyMemberId };
           const aboutMedicine = alert.ruleHits.some((hit) => hit.kind === "missed_doses");
+          const visitId = alert.preVisitAppointmentId;
           return (
             <li
               key={alert.id}
@@ -125,7 +133,7 @@ export async function VitalAlerts({
                 <AlertLines alert={alert} locale={locale} />
                 <p className="text-xs text-text-muted rtl:leading-loose">
                   {[
-                    t(aboutMedicine ? "sourceMedicine" : "source", { time: formatClinicDateTime(alert.raisedAt, locale) }),
+                    t(visitId ? "sourceForm" : aboutMedicine ? "sourceMedicine" : "source", { time: formatClinicDateTime(alert.raisedAt, locale) }),
                     alert.recordedByName && t("recordedBy", { name: alert.recordedByName }),
                     alert.doctorName && t("doctor", { name: alert.doctorName }),
                   ]
@@ -134,11 +142,25 @@ export async function VitalAlerts({
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
+                {alert.phone && (
+                  <a
+                    href={`tel:${alert.phone}`}
+                    className="tap-target inline-flex items-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-text no-underline transition hover:bg-surface-muted"
+                  >
+                    <Phone aria-hidden className="size-4" />
+                    <span className="sr-only">{t("call", { name: alert.fullName })}</span>
+                    <bdi dir="ltr">{alert.phone}</bdi>
+                  </a>
+                )}
                 <Link
-                  href={`${recordPath(clinicSlug, subject)}?tab=${aboutMedicine ? "medications" : "vitals"}`}
+                  href={
+                    visitId
+                      ? `/clinic/${clinicSlug}/clinical-notes/${visitId}`
+                      : `${recordPath(clinicSlug, subject)}?tab=${aboutMedicine ? "medications" : "vitals"}`
+                  }
                   className="tap-target inline-flex items-center rounded-md border border-border-strong bg-surface px-3 py-2 text-sm font-semibold text-text transition hover:bg-surface-muted"
                 >
-                  {t("openRecord")}
+                  {t(visitId ? "openVisit" : "openRecord")}
                 </Link>
                 <Modal
                   triggerVariant="primary"

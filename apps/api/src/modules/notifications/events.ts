@@ -156,6 +156,17 @@ export class PrescriptionReturnedEvent {
   ) {}
 }
 
+export const EVENT_RED_FLAG_REPORTED = 'pre_visit.red_flag';
+
+/** A patient picked a red-flag symptom on the pre-visit form: the visit's doctor and the owner are told. */
+export class RedFlagReportedEvent {
+  constructor(
+    public readonly clinicId: string,
+    public readonly appointmentId: string,
+    public readonly practitionerId: string,
+  ) {}
+}
+
 export const EVENT_TASK_ASSIGNED = 'task.assigned';
 
 /** Someone was given a task by a colleague. Not fired for a task someone gives themself. */
