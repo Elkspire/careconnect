@@ -1459,6 +1459,7 @@
       "added": "Dawa shamil ho gayi",
       "ongoing": "jaari",
       "doses": "{due} mein se {taken} khuraakein",
+      "lastTaken": "Aakhri khurak: {time}",
       "empty": "Fehrist mein koi dawa nahin",
       "emptyHint": "Is mareez ki adwiyaat shamil karein taake woh CareConnect par har khuraak ka nishan laga sakein.",
       "stop": "Band karein",

@@ -4,7 +4,7 @@ import { matchAllergies } from "@careconnect/validation";
 import type { ReactNode } from "react";
 import type { Medication } from "@/lib/api/clinic";
 import type { FormResult } from "@/lib/form-result";
-import { formatClinicDay } from "@/lib/format-time";
+import { formatClinicDateTime, formatClinicDay } from "@/lib/format-time";
 import { adherenceBadge, scheduleText } from "@/lib/medicines";
 import { Badge } from "@/components/ui/badge";
 import { AllergyNote } from "@/components/notes/allergy-note";
@@ -135,6 +135,11 @@ export async function RecordMedications({
                             {m.adherence.status === "measured" && (
                               <span className="text-xs text-text-muted">
                                 {t("doses", { taken: m.adherence.taken, due: m.adherence.due })}
+                              </span>
+                            )}
+                            {m.lastTakenAt && (
+                              <span data-last-taken className="text-xs text-text-muted">
+                                {t("lastTaken", { time: formatClinicDateTime(m.lastTakenAt, locale) })}
                               </span>
                             )}
                           </span>
