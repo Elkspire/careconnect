@@ -1459,6 +1459,7 @@
       "added": "Dawa shamil ho gayi",
       "ongoing": "jaari",
       "doses": "{due} mein se {taken} khuraakein",
+      "lastTaken": "Aakhri khurak: {time}",
       "empty": "Fehrist mein koi dawa nahin",
       "emptyHint": "Is mareez ki adwiyaat shamil karein taake woh CareConnect par har khuraak ka nishan laga sakein.",
       "stop": "Band karein",
@@ -3252,7 +3253,11 @@
     "otherResults": "Deegar nataij",
     "disclaimerTitle": "Yeh wazahat test ke baare mein hai, aap ki sehat ke baare mein nahin",
     "disclaimer": "Had se thora bahar hona aam hai aur akele is ka aksar koi matlab nahin hota. Had wohi hai jo aap ki lab ne chhapi hai. Apne nataij ka matlab doctor se poochein, aur is safhe ki wajah se koi dawa shuru ya band na karein.",
-    "bookVisit": "Baat karne ke liye waqt lein"
+    "bookVisit": "Baat karne ke liye waqt lein",
+    "byDate": "Tareekh ke lihaz se",
+    "byTest": "Test ke lihaz se",
+    "viewLabel": "Lab reports dikhayein",
+    "savePdf": "PDF mehfooz karein"
   },
   "emergency": {
     "button": "Emergency",

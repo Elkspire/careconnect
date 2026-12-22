@@ -42,6 +42,7 @@ interface Medication {
   awaitingConfirmation: boolean;
   confirmedByName: string | null;
   adherence: { status: string; percent?: number; taken?: number; due?: number };
+  lastTakenAt: string | null;
 }
 interface TodayDose {
   id: string;
@@ -211,6 +212,9 @@ describe('Medications and adherence (e2e)', () => {
     expect(
       today.find((m) => m.id === twiceDaily)!.slots[0]!.takenAt,
     ).not.toBeNull();
+    // The clinic's record sees it straight away.
+    const onRecord = (await list()).find((m) => m.id === twiceDaily)!;
+    expect(onRecord.lastTakenAt).not.toBeNull();
     await me.untake(twiceDaily, 1).expect(204);
     today = await me.today();
     expect(today.find((m) => m.id === twiceDaily)!.slots[0]!.takenAt).toBe(

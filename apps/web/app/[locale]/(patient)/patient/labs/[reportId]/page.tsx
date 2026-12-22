@@ -92,8 +92,9 @@ export default async function PatientLabReportPage(props: PageProps<"/[locale]/p
           <Badge tone={STATUS_TONE[report.status]}>
             {report.status === "review" ? t("outside", { count: outside }) : t(`status.${report.status}`)}
           </Badge>
-          <div className="print:hidden">
+          <div className="flex flex-wrap gap-2 print:hidden">
             <PrintButton label={t("print")} />
+            <PrintButton label={t("savePdf")} />
           </div>
         </div>
       </Card>
