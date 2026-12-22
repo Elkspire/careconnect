@@ -80,7 +80,7 @@ export function SandboxPhone({
               {formatFee(request.amount, locale)}
             </p>
             <p className="text-xs text-text-muted">
-              {t("account", { method: tMethod(request.method), mobile: request.mobile })}
+              {t("account", { method: tMethod(request.method), mobile: request.mobile ?? "" })}
             </p>
           </div>
 

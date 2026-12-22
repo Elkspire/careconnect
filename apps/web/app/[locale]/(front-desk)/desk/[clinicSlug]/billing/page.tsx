@@ -42,8 +42,12 @@ export default async function FrontDeskBillingPage(props: PageProps<"/[locale]/d
   }
   const clinicId = staffCtx.clinicId;
   const [desk, settings] = await Promise.all([getBillingDesk(clinicId), getBillingSettings(clinicId)]);
+  // A bill sent to a patient's app is picked only when asked for.
   const selected =
-    desk.toCollect.find((v) => v.appointmentId === visit) ?? desk.toCollect[0] ?? null;
+    desk.toCollect.find((v) => v.appointmentId === visit) ??
+    desk.inApp.find((v) => v.appointmentId === visit) ??
+    desk.toCollect[0] ??
+    null;
 
   // Opened on first look (the API keeps one per visit). The patient may
   // have left a moment ago: then there's nothing to open.

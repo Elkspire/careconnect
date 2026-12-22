@@ -125,6 +125,8 @@ const PUBLIC_ROUTES = [
   // The key in the link is the permission: tokens only, no patient details.
   'GET /waiting-room/:key',
   'POST /payments/sandbox/:ref/approve',
+  // The sandbox's stand-in for the card provider's page, for paying in the app.
+  'POST /payments/sandbox/:ref/card',
   'POST /payments/sandbox/:ref/decline',
   // The link in a visit summary's SMS, with the patient's year of birth.
   'POST /visit-summaries/open',

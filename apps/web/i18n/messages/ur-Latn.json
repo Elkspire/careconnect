@@ -302,7 +302,85 @@
     },
     "medicinesHeading": "Dawaiyan",
     "labsHeading": "Lab reports",
-    "messageSettings": "Chunein ke hum aap ko kin baton ke paigham bhejein"
+    "messageSettings": "Chunein ke hum aap ko kin baton ke paigham bhejein",
+    "billsHeading": "Bills",
+    "bills": {
+      "pageHeading": "Bills",
+      "toPay": "Ada karna hai",
+      "summary": "{people, plural, one {# fard} other {# afraad}} ke {bills, plural, one {# bill} other {# bills}}",
+      "payAll": "Sab ada karein {amount}",
+      "payPerson": "{name} ke bills ada karein",
+      "pay": "{amount} ada karein",
+      "me": "Aap",
+      "family": "Ghar ka fard",
+      "nothingTitle": "Ada karne ko kuch nahin",
+      "nothingBody": "Aap aur aap ke ghar walon ke bills yahan nazar aate hain: abhi jari muaina, ya woh bill jo clinic app mein bheje.",
+      "onlineOff": "App mein adaigi abhi shuru nahin hui. Clinic ke counter par ada karein.",
+      "inClinic": "Abhi clinic mein",
+      "inClinicNote": "Aap ke jane tak clinic is bill mein mazeed cheezein shamil kar sakta hai. Jo aap abhi ada karein woh isi mein shumar hoga.",
+      "sentOn": "{date} ko bheja",
+      "balance": "Ada karna hai",
+      "whatsOnIt": "Is bill mein kya hai",
+      "consultation": "Muaina, {doctor}",
+      "covers": "{payer} ada karega",
+      "discount": "Riayat",
+      "paidAlready": "Pehle ada kiya",
+      "waitingDesk": "Clinic ne is bill ki adaigi ki darkhwast ek phone par bheji hai. Wahin jawab dein, ya counter se kahein ke ise mansookh kar dein.",
+      "waitingApp": "Is bill ki ek adaigi manzoori ki muntazir hai.",
+      "paidHeading": "Haal hi mein ada kiye",
+      "inApp": "app mein",
+      "refunded": "{amount} wapas kiye",
+      "pendingBanner": "{method} se {amount} ki adaigi aap ki manzoori ki muntazir hai.",
+      "pendingOpen": "Kholein",
+      "dialogTitle": "Bills ada karein",
+      "total": "Kul",
+      "howToPay": "Adaigi ka tareeqa",
+      "sehatCard": "Sehat Card",
+      "walletMobile": "Aap ka {method} mobile number",
+      "walletHint": "Is number par darkhwast jayegi. Ise {method} app mein apne MPIN se manzoor karein.",
+      "cardHint": "Adaigi ke liye aap card company ke mehfooz safhe par jayenge. CareConnect aap ka card number kabhi nahin dekhta.",
+      "sehatHint": "Hum account holder ke CNIC se aap ke gharane ka Sehat Card check karte hain. Agar yeh cover ho to clinic Sehat Card se raqam lega aur aap sirf baqi raqam ada karenge. Yeh in {total} mein se {count} bills par lag sakta hai.",
+      "throughCareConnect": "Adaigi CareConnect ko hoti hai, jo clinic ko ada karta hai. Raseed isi safhe par nazar aayegi.",
+      "payBy": "{method} se {amount} ada karein",
+      "checkSehat": "Mera Sehat Card check karein",
+      "sehatAll": "Sehat Card {amount} ada karega. Ada karne ko kuch baqi nahin.",
+      "sehatSome": "Sehat Card {amount} ada karega. {left} baqi hain: neeche adaigi ka tareeqa chunein.",
+      "waitingTitle": "Aap ki manzoori ka intezar hai",
+      "waitingWallet": "Apne phone par {method} kholein aur {amount} apne MPIN se manzoor karein.",
+      "waitingCard": "Card ke safhe par {amount} ki adaigi mukammal karein.",
+      "expiresIn": "{time} baqi",
+      "openTestPhone": "Test phone kholein",
+      "openCardPage": "Card ka safha kholein",
+      "sandboxNote": "Sandbox: koi asal raqam muntaqil nahin hoti.",
+      "cancelPayment": "Yeh adaigi mansookh karein",
+      "toCardPage": "Aap ko card ke safhe par le ja rahe hain…",
+      "nothingLeft": "In bills par ada karne ko kuch baqi nahin.",
+      "close": "Band karein",
+      "paidDone": "{amount} ada ho gaye. Shukriya.",
+      "paidCard": "{last4} par khatam hone wale card se",
+      "declined": "Adaigi nahin hui: {reason}",
+      "expired": "Manzoori se pehle waqt khatam ho gaya. Koi raqam nahin kati.",
+      "cancelled": "Adaigi mansookh ho gayi. Koi raqam nahin kati.",
+      "failed": "Adaigi nahin ho saki: {reason}",
+      "errors": {
+        "amount_changed": "Yeh safha kholne ke baad ek bill badal gaya hai. Raqam dekh kar dobara koshish karein.",
+        "paying_in_app": "In bills ki adaigi pehle hi ho rahi hai. Thori der baad dobara dekhein.",
+        "payment_pending": "Clinic ne is bill ki adaigi ki darkhwast ek phone par bheji hai. Us ka jawab dein, ya counter se kahein ke ise mansookh kar dein.",
+        "online_not_set_up": "App mein adaigi abhi shuru nahin hui.",
+        "gateway_unreachable": "Adaigi ki company se rabta nahin ho saka. Ek minute baad dobara koshish karein.",
+        "no_cnic": "Sehat Card account holder ke CNIC se check hota hai. Home par apni tafseelat mein CNIC number shamil karein, phir dobara koshish karein.",
+        "not_enrolled": "Aap ke gharane ka CNIC Sehat Card mein register nahin hai.",
+        "not_covered": "Yeh clinic is bill ke liye Sehat Card qabool nahin karta.",
+        "has_payer": "Is bill ka ada karne wala pehle se maujood hai.",
+        "below_paid": "Aap is se zyada pehle hi ada kar chuke hain. Clinic se baat karein.",
+        "sehat_unreachable": "Sehat Card se rabta nahin ho saka. Ek minute baad dobara koshish karein.",
+        "sehat_not_set_up": "Sehat Card ki janch abhi shuru nahin hui.",
+        "invoice_closed": "Yeh bill ab yahan ada nahin ho sakta. Clinic se baat karein.",
+        "gone": "Yeh bill ab maujood nahin.",
+        "mobile": "Pakistani mobile number likhein, jaise 0300 1234567.",
+        "generic": "Kuch ghalat ho gaya. Koi raqam nahin kati. Dobara koshish karein."
+      }
+    }
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -1903,7 +1981,8 @@
       "visit_token_emailed": "Aap ka token",
       "billing_receipt_sent": "Raseed",
       "medicine_refill_due": "Dawa khatam hone wali hai",
-      "lab_report_ready": "Nayi lab report"
+      "lab_report_ready": "Nayi lab report",
+      "billing_bill_sent": "Naya bill"
     }
   },
   "vault": {
@@ -2320,7 +2399,10 @@
       "visit_open": "Refund se pehle visit mukammal ya cancel karein.",
       "refund_method": "Refund usi tareeqe se karein jis se adaigi hui thi, ya cash mein.",
       "over_refund": "Yeh is adaigi ki baqi raqam se zyada hai.",
-      "drawer_short": "Drawer mein itna cash nahin hai. Opening float check karein, ya kisi aur tareeqe se refund karein."
+      "drawer_short": "Drawer mein itna cash nahin hai. Opening float check karein, ya kisi aur tareeqe se refund karein.",
+      "cannot_send": "Bill doctor ke muaina khatam karne ke baad hi app mein jata hai.",
+      "no_account": "Is mareez ka CareConnect account nahin, is liye bill app mein nahin ja sakta.",
+      "paying_in_app": "Mareez yeh app mein ada kar rahe hain. Chand minute baad dobara koshish karein."
     },
     "desk": {
       "heading": "Billing",
@@ -2382,7 +2464,17 @@
       "claimHint": "{amount} {payer} ke daawe mein shamil honge. Mareez abhi kuch ada nahin karega.",
       "billPayer": "{payer} ko bill karein · {amount}",
       "billedToPayer": "Ada kunanda ko bill kar diya gaya.",
-      "dayClosed": "Din band ho chuka hai: aaj mazeed adaigi nahin. Maalik ise Day close mein dobara khol sakta hai."
+      "dayClosed": "Din band ho chuka hai: aaj mazeed adaigi nahin. Maalik ise Day close mein dobara khol sakta hai.",
+      "inApp": "App mein bheje gaye",
+      "inAppHint": "Yeh bills mareez apni app mein ada kar sakte hain. Yahan bhi ada ho sakte hain.",
+      "sentOn": "{date} ko bheja",
+      "inAppShort": "app",
+      "toApp": "Mareez ki app",
+      "sendToApp": "{amount} mareez ki app mein bhejein",
+      "appHint": "Muaina khatam ho jayega aur {amount} paigham ke saath mareez ke CareConnect Bills safhe par chale jayenge. Woh wahan JazzCash, Easypaisa ya card se, ya baad mein yahan ada kar sakte hain.",
+      "sentNote": "{date} ko mareez ki app mein bheja gaya. Woh wahan ada kar sakte hain, ya aap yahan wusool kar sakte hain.",
+      "payingInApp": "Mareez yeh app mein ada kar rahe hain. Un ke mukammal karne par, ya chand minute baad yeh khul jayega.",
+      "sentToApp": "Mareez ki app mein bhej diya"
     },
     "receipt": {
       "title": "Adaigi wusool ho gayi",
@@ -2568,7 +2660,8 @@
       "noHistory": "Abhi koi din band nahin kiya gaya.",
       "day": "Din",
       "difference": "Farq",
-      "closedByColumn": "Band karne wala"
+      "closedByColumn": "Band karne wala",
+      "paidOnline": "Mareezon ne app mein ada kiye: {amount}. Yeh raqam CareConnect practice ko ada karega; yeh daraz mein nahin."
     }
   },
   "sandboxWallet": {
@@ -3141,5 +3234,33 @@
     "medicines": "Dawaiyan",
     "notRecorded": "Kuch darj nahin",
     "editMedicalId": "Mere records mein tabdeel karein"
+  },
+  "sandboxCard": {
+    "metaTitle": "Sandbox card safha",
+    "title": "Card se adaigi",
+    "banner": "Sandbox: yeh card company ke safhe ki jagah hai. Test card istemal karein; koi asal raqam muntaqil nahin hoti.",
+    "paying": "{merchant} ko adaigi",
+    "number": "Card number",
+    "expiry": "Miyaad",
+    "cvc": "CVC",
+    "testCards": "Test cards: 4242 4242 4242 4242 se adaigi ho jati hai; 4000 0000 0000 0002 mustarad hota hai. Koi bhi aainda miyaad aur koi bhi CVC.",
+    "continue": "Aage barhein",
+    "otpIntro": "Aap ke bank ne aap ke phone par ek baar istemal hone wala code bheja hai.",
+    "otp": "Ek baar ka code",
+    "otpHint": "Sandbox mein code 123456 hai.",
+    "pay": "{amount} ada karein",
+    "cancel": "Mansookh karein",
+    "back": "CareConnect par wapas",
+    "gone": "Yeh adaigi ab khuli nahin.",
+    "notTestCard": "Neeche diye gaye test cards mein se ek istemal karein.",
+    "badOtp": "Yeh code ghalat hai. Dobara koshish karein.",
+    "invalid": "Card number, miyaad (MM/YY) aur CVC dekh lein.",
+    "outcome": {
+      "approved": "Adaigi ho gayi.",
+      "declined": "Card mustarad ho gaya.",
+      "expired": "Is adaigi ka waqt khatam ho gaya.",
+      "cancelled": "Yeh adaigi mansookh ho gayi.",
+      "failed": "Yeh adaigi nahin ho saki."
+    }
   }
 }

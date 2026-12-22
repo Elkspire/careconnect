@@ -88,6 +88,15 @@ export interface PaidTodayRow extends VisitHeader {
   amount: number;
   method: PaymentMethod;
   receivedAt: string;
+  /** Paid by the patient in the app: not in the drawer. */
+  online: boolean;
+}
+
+/** A bill sent to the patient's app at the end of the visit, still owed. */
+export interface InAppRow extends VisitHeader {
+  invoiceId: string;
+  sentToPatientAt: string;
+  totals: InvoiceTotals;
 }
 
 export interface BillingDesk {
@@ -97,6 +106,8 @@ export interface BillingDesk {
   paidToday: PaidTodayRow[];
   /** Paid in advance for a visit since cancelled, in the last 90 days. */
   toRefund: PaidTodayRow[];
+  /** Sent to patients' apps and not paid yet; the desk can still take them. */
+  inApp: InAppRow[];
 }
 
 export interface InvoiceItem {
@@ -119,6 +130,8 @@ export interface InvoicePayment {
   /** The card machine's approval code, or the wallet's transaction id. */
   reference: string | null;
   receivedAt: string;
+  /** Paid by the patient in the app. */
+  online: boolean;
 }
 
 /** A JazzCash / Easypaisa request waiting on the patient's phone. */
@@ -173,6 +186,10 @@ export interface Invoice extends VisitHeader {
   claim: InvoiceClaim | null;
   /** The patient's share, put on the claim at the desk instead of paid. */
   billedToPayer: number;
+  /** The desk sent the balance to the patient's app at the end of the visit. */
+  sentToPatientAt: string | null;
+  /** The patient is paying it in the app now, until then. */
+  payingInApp: string | null;
 }
 
 export interface PaymentRequestState {
@@ -208,6 +225,8 @@ export interface SettleResult {
   paymentId: string | null;
   /** The doctor had finished: the visit is over. */
   completed: boolean;
+  /** Left for the patient to pay in the app. */
+  sentToPatient: boolean;
   invoice: Invoice;
 }
 
@@ -385,6 +404,8 @@ export interface DayClose {
   isToday: boolean;
   byMethod: Record<PaymentMethod, number>;
   collected: number;
+  /** Paid by patients in the app: CareConnect pays it out; not in `collected`. */
+  paidOnline: number;
   /** Given back, by any method; not taken off `collected`. */
   refunded: number;
   /** Put on payers' claims: owed, not collected. */

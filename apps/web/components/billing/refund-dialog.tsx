@@ -34,8 +34,10 @@ export function RefundDialog({
   const tMethod = useTranslations("billing.methods");
   const locale = useLocale();
   const left = refundable(payment);
-  const methods: PaymentMethod[] = payment.method === "cash" ? ["cash"] : [payment.method, "cash"];
-  const [method, setMethod] = useState<PaymentMethod>(payment.method);
+  // Paid in the app: CareConnect's provider holds it, so it goes back in cash.
+  const methods: PaymentMethod[] =
+    payment.method === "cash" || payment.online ? ["cash"] : [payment.method, "cash"];
+  const [method, setMethod] = useState<PaymentMethod>(methods[0]!);
 
   return (
     <Modal

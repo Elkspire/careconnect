@@ -4,7 +4,7 @@ import type {
   PaymentMethod,
 } from '@careconnect/shared-types';
 import type { LedgerLine } from '../ledger/ledger';
-import type { InvoiceTotals } from './invoice-totals';
+import { percentOf, type InvoiceTotals } from './invoice-totals';
 
 /**
  * What desk billing writes in the practice's books. ledger_catch_up() in
@@ -19,6 +19,54 @@ export function paymentLines(
   return [
     { account: method, amount },
     { account: 'patients', amount: -amount },
+  ];
+}
+
+/**
+ * The payment provider's cut of money paid in the app, which the practice
+ * bears. A placeholder, as docs/ledger.md says; CareConnect takes no
+ * commission on bills.
+ */
+export const ONLINE_GATEWAY_FEE_PERCENT = 1.5;
+
+/**
+ * A bill paid in the app, into CareConnect's payment account: in the
+ * practice's books CareConnect now owes it (less the provider's fee), and
+ * in CareConnect's the provider holds the money and the practice is owed.
+ */
+export function onlinePaymentLines(
+  amount: number,
+  practiceId: string,
+): { practice: LedgerLine[]; careconnect: LedgerLine[] } {
+  const fee = percentOf(amount, ONLINE_GATEWAY_FEE_PERCENT);
+  const net = amount - fee;
+  return {
+    practice: [
+      { account: 'due_from_careconnect', amount: net },
+      { account: 'gateway_fees', amount: fee },
+      { account: 'patients', amount: -amount },
+    ],
+    careconnect: [
+      { account: 'gateway', amount: net },
+      { account: 'owed_to_partners', amount: -net, partnerId: practiceId },
+    ],
+  };
+}
+
+/**
+ * A finished visit's payer changed afterwards (the patient used their
+ * Sehat Card in the app): what the visit posted, moved to the new sums.
+ * Income doesn't change; who owes it, and the discount on it, do.
+ */
+export function payerChangeLines(
+  before: Pick<InvoiceTotals, 'cover' | 'discount' | 'total'>,
+  after: Pick<InvoiceTotals, 'cover' | 'discount' | 'total'>,
+  payer: PatientPayer,
+): LedgerLine[] {
+  return [
+    { account: 'patients', amount: after.total - before.total },
+    { account: 'payers', amount: after.cover - before.cover, payer },
+    { account: 'discounts', amount: after.discount - before.discount },
   ];
 }
 

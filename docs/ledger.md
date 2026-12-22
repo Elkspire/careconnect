@@ -2,8 +2,8 @@
 
 Every rupee that moves, or is owed, is written as a balanced transaction in
 an organisation's own books (`supabase/migrations/0056_ledger.sql`). Desk
-billing posts to it today. Online payments and payouts are meant to post to
-the same tables; nothing does yet.
+billing and patients' in-app payments post to it today. Payouts are meant
+to post to the same tables; nothing does yet.
 
 ## How it works
 
@@ -34,6 +34,7 @@ The lines are worked out in `apps/api/src/modules/billing/ledger-postings.ts`.
 | `visit`: a visit finishes | `patients`, `payers`, `discounts` | `service_income` at full price |
 | `refund`: an advance, the visit cancelled | `patients` | `cash`, `jazzcash`, `easypaisa` or `card` |
 | `refund`: a finished visit | `refunds` (off income) | the same |
+| `payer_change`: Sehat Card applied to a finished bill | `payers` | `patients` |
 | `claim`: rejected, or approved for less | `claim_shortfall` | `payers` |
 | `claim`: paid | `bank` | `payers` |
 | `day_close`: drawer short (the reverse if over) | `cash_over_short` | `cash` |
@@ -44,6 +45,9 @@ The lines are worked out in `apps/api/src/modules/billing/ledger-postings.ts`.
   still owes the visit.
 - A claim can move between any two statuses, so each step posts the
   difference from the last one.
+- `payer_change` posts only for a bill that's already finished (one sent to
+  the patient's app). On an open visit the payer just changes, and `visit`
+  posts the split when it finishes.
 - `cash` leaves out the opening float. Moving cash from the drawer to the
   bank isn't recorded in CareConnect, so it isn't here either.
 
@@ -53,14 +57,15 @@ Once a day is closed, its payments and the close itself can't be changed,
 in the database as well as the API (`0057_closed_days.sql`). The owner
 reopens the day, which keeps the first close, and it's closed again.
 
-This lists every payment the ledger doesn't match. It should return nothing:
+This lists every desk payment the ledger doesn't match (payments made in
+the app post as `online_payment`, below). It should return nothing:
 
 ```sql
 select p.id, p.amount, p.method, l.amount as in_ledger
 from invoice_payments p
 left join ledger_transactions t on t.kind = 'payment' and t.source_id = p.id
 left join ledger_lines l on l.transaction_id = t.id and l.account = p.method::text
-where l.amount is distinct from p.amount
+where p.online_payment_id is null and l.amount is distinct from p.amount
 union all
 select t.source_id, null, null, l.amount
 from ledger_transactions t
@@ -69,23 +74,30 @@ where t.kind = 'payment'
   and not exists (select 1 from invoice_payments p where p.id = t.source_id);
 ```
 
-## Online payments and payouts, later
+## Online payments and payouts
 
-The accounts and kinds for these exist. An example: Rs 2,000 paid online,
-with CareConnect's commission at 5% and the payment provider's fee at 1.5%.
-Both rates come from the prototypes and are placeholders.
+Patients pay bills in the app (Bills) by JazzCash, Easypaisa or card. The
+money goes to CareConnect, which owes it to the practice. CareConnect takes
+no commission on bills; the practice bears the payment provider's fee,
+1.5% for now (`ONLINE_GATEWAY_FEE_PERCENT`, a placeholder), rounded half up.
+An example, Rs 2,000 paid in the app:
 
 | Kind | Practice's books | CareConnect's books |
 | --- | --- | --- |
-| `online_payment` | `due_from_careconnect` +1,870, `commission` +100, `gateway_fees` +30, `patients` -2,000 | `gateway` +1,970, `owed_to_partners` -1,870, `commission_income` -100 |
-| `gateway_settlement` | | `bank` +1,970, `gateway` -1,970 |
-| `payout` | `bank` +1,870, `due_from_careconnect` -1,870 | `owed_to_partners` +1,870, `bank` -1,870 |
+| `online_payment` (posted) | `due_from_careconnect` +1,970, `gateway_fees` +30, `patients` -2,000 | `gateway` +1,970, `owed_to_partners` -1,970 |
+| `gateway_settlement` (later) | | `bank` +1,970, `gateway` -1,970 |
+| `payout` (later) | `bank` +1,970, `due_from_careconnect` -1,970 | `owed_to_partners` +1,970, `bank` -1,970 |
 
-- `owed_to_partners` lines name the clinic, lab or pharmacy in `partner_id`.
-  What to pay one is `ledgerBalances(db, careconnectId, { partnerId })`.
-- Use the payment's own id as `sourceId` in both books. A webhook sent twice
-  then posts once.
-- The billing e2e tests run this example through both sets of books.
+- One `online_payment` per bill paid, with that bill's `invoice_payments`
+  row as `sourceId` in both books, so a gateway callback sent twice posts
+  once. "Pay all" for three bills posts three.
+- `owed_to_partners` lines name the practice in `partner_id`. What to pay
+  one is `ledgerBalances(db, careconnectId, { partnerId })`.
+- In-app payments aren't in the drawer or Day close's collections by
+  method; Day close shows them on their own line. The desk refunds them in
+  cash only (the refund posts as a desk `refund`).
+- The commission accounts (`commission`, `commission_income`) stay for
+  bookings paid in advance, which aren't built.
 
 ## Deploying
 

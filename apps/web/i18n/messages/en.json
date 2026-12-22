@@ -302,7 +302,85 @@
     },
     "medicinesHeading": "Medicines",
     "labsHeading": "Lab reports",
-    "messageSettings": "Choose what we message you about"
+    "messageSettings": "Choose what we message you about",
+    "billsHeading": "Bills",
+    "bills": {
+      "pageHeading": "Bills",
+      "toPay": "To pay",
+      "summary": "{bills, plural, one {# bill} other {# bills}} for {people, plural, one {# person} other {# people}}",
+      "payAll": "Pay all {amount}",
+      "payPerson": "Pay {name}'s bills",
+      "pay": "Pay {amount}",
+      "me": "You",
+      "family": "Family",
+      "nothingTitle": "Nothing to pay",
+      "nothingBody": "Bills for you and your family show here: a visit going on now, or one the clinic sends to the app.",
+      "onlineOff": "Paying in the app isn't switched on yet. Pay at the clinic's desk.",
+      "inClinic": "At the clinic now",
+      "inClinicNote": "The clinic can still add to this bill until you leave. What you pay now counts towards it.",
+      "sentOn": "Sent {date}",
+      "balance": "To pay",
+      "whatsOnIt": "What's on this bill",
+      "consultation": "Consultation, {doctor}",
+      "covers": "{payer} pays",
+      "discount": "Discount",
+      "paidAlready": "Already paid",
+      "waitingDesk": "The clinic has sent a payment request for this bill to a phone. Answer it there, or ask the desk to cancel it.",
+      "waitingApp": "A payment for this bill is waiting to be approved.",
+      "paidHeading": "Paid recently",
+      "inApp": "in the app",
+      "refunded": "{amount} refunded",
+      "pendingBanner": "A payment of {amount} by {method} is waiting for you to approve it.",
+      "pendingOpen": "Open",
+      "dialogTitle": "Pay bills",
+      "total": "Total",
+      "howToPay": "How to pay",
+      "sehatCard": "Sehat Card",
+      "walletMobile": "Your {method} mobile number",
+      "walletHint": "A request goes to this number. Approve it in the {method} app with your MPIN.",
+      "cardHint": "You'll go to the card company's secure page to pay. CareConnect never sees your card number.",
+      "sehatHint": "We check your household's Sehat Card with the account holder's CNIC. If it's covered, the clinic claims it from Sehat Card and you pay only what's left. It can be used on {count} of these {total} bills.",
+      "throughCareConnect": "Paid to CareConnect, which pays the clinic. The receipt shows on this page.",
+      "payBy": "Pay {amount} by {method}",
+      "checkSehat": "Check my Sehat Card",
+      "sehatAll": "Sehat Card covers {amount}. Nothing is left to pay.",
+      "sehatSome": "Sehat Card covers {amount}. {left} is left to pay: pick how below.",
+      "waitingTitle": "Waiting for you to approve",
+      "waitingWallet": "Open {method} on your phone and approve {amount} with your MPIN.",
+      "waitingCard": "Finish paying {amount} on the card page.",
+      "expiresIn": "{time} left",
+      "openTestPhone": "Open the test phone",
+      "openCardPage": "Open the card page",
+      "sandboxNote": "Sandbox: no real money moves.",
+      "cancelPayment": "Cancel this payment",
+      "toCardPage": "Taking you to the card page…",
+      "nothingLeft": "Nothing is left to pay on these bills.",
+      "close": "Close",
+      "paidDone": "Paid {amount}. Thank you.",
+      "paidCard": "By card ending {last4}",
+      "declined": "Not paid: {reason}",
+      "expired": "The time ran out before it was approved. Nothing was taken.",
+      "cancelled": "The payment was cancelled. Nothing was taken.",
+      "failed": "The payment didn't go through: {reason}",
+      "errors": {
+        "amount_changed": "A bill has changed since you opened this page. Check the amounts and try again.",
+        "paying_in_app": "These bills are already being paid. Wait a moment and look again.",
+        "payment_pending": "The clinic has sent a payment request for this bill to a phone. Answer that one, or ask the desk to cancel it.",
+        "online_not_set_up": "Paying in the app isn't switched on yet.",
+        "gateway_unreachable": "The payment company couldn't be reached. Try again in a minute.",
+        "no_cnic": "Sehat Card is checked by the account holder's CNIC. Add yours on Home, under your details, then try again.",
+        "not_enrolled": "Your household's CNIC isn't enrolled in Sehat Card.",
+        "not_covered": "This clinic doesn't take Sehat Card for this bill.",
+        "has_payer": "This bill already has a payer.",
+        "below_paid": "You've already paid more than this would come to. Ask the clinic.",
+        "sehat_unreachable": "Sehat Card couldn't be reached. Try again in a minute.",
+        "sehat_not_set_up": "Sehat Card checks aren't switched on yet.",
+        "invoice_closed": "This bill can't be paid here any more. Ask the clinic.",
+        "gone": "This bill isn't there any more.",
+        "mobile": "Enter a Pakistani mobile number, e.g. 0300 1234567.",
+        "generic": "Something went wrong. Nothing was taken. Try again."
+      }
+    }
   },
   "clinic": {
     "todayHeading": "Today",
@@ -1903,7 +1981,8 @@
       "visit_token_emailed": "Your token",
       "billing_receipt_sent": "Receipt",
       "medicine_refill_due": "Medicine running low",
-      "lab_report_ready": "New lab report"
+      "lab_report_ready": "New lab report",
+      "billing_bill_sent": "New bill"
     }
   },
   "vault": {
@@ -2320,7 +2399,10 @@
       "visit_open": "Finish or cancel the visit before refunding it.",
       "refund_method": "Refund it the way it was paid, or in cash.",
       "over_refund": "That's more than is left of this payment.",
-      "drawer_short": "There isn't that much cash in the drawer. Check the opening float, or refund it another way."
+      "drawer_short": "There isn't that much cash in the drawer. Check the opening float, or refund it another way.",
+      "cannot_send": "A bill goes to the app once the doctor has finished the visit.",
+      "no_account": "This patient has no CareConnect account, so the bill can't go to an app.",
+      "paying_in_app": "The patient is paying this in the app. Try again in a few minutes."
     },
     "desk": {
       "heading": "Billing",
@@ -2382,7 +2464,17 @@
       "claimHint": "{amount} goes on the claim to {payer}. The patient pays nothing now.",
       "billPayer": "Bill {payer} · {amount}",
       "billedToPayer": "Billed to the payer.",
-      "dayClosed": "The day is closed: no more payments today. The owner can reopen it under Day close."
+      "dayClosed": "The day is closed: no more payments today. The owner can reopen it under Day close.",
+      "inApp": "Sent to the app",
+      "inAppHint": "Bills patients can pay in their app. They can still pay here.",
+      "sentOn": "Sent {date}",
+      "inAppShort": "in app",
+      "toApp": "Patient's app",
+      "sendToApp": "Send {amount} to the patient's app",
+      "appHint": "The visit ends and {amount} goes to the patient's Bills page in CareConnect, with a message. They pay there by JazzCash, Easypaisa or card, or here later.",
+      "sentNote": "Sent to the patient's app on {date}. They can pay there, or you can take it here.",
+      "payingInApp": "The patient is paying this in the app. It unlocks when they finish, or after a few minutes.",
+      "sentToApp": "Sent to the patient's app"
     },
     "receipt": {
       "title": "Payment received",
@@ -2568,7 +2660,8 @@
       "noHistory": "No days closed yet.",
       "day": "Day",
       "difference": "Difference",
-      "closedByColumn": "Closed by"
+      "closedByColumn": "Closed by",
+      "paidOnline": "Paid by patients in the app: {amount}. CareConnect pays it to the practice; it isn't in the drawer."
     }
   },
   "sandboxWallet": {
@@ -3141,5 +3234,33 @@
     "medicines": "Medicines",
     "notRecorded": "Nothing recorded",
     "editMedicalId": "Update in my records"
+  },
+  "sandboxCard": {
+    "metaTitle": "Sandbox card page",
+    "title": "Card payment",
+    "banner": "Sandbox: this stands in for the card company's page. Use a test card; no real money moves.",
+    "paying": "Paying {merchant}",
+    "number": "Card number",
+    "expiry": "Expiry",
+    "cvc": "CVC",
+    "testCards": "Test cards: 4242 4242 4242 4242 pays; 4000 0000 0000 0002 is declined. Any future expiry and any CVC.",
+    "continue": "Continue",
+    "otpIntro": "Your bank has sent a one-time code to your phone.",
+    "otp": "One-time code",
+    "otpHint": "In the sandbox the code is 123456.",
+    "pay": "Pay {amount}",
+    "cancel": "Cancel",
+    "back": "Back to CareConnect",
+    "gone": "This payment isn't open any more.",
+    "notTestCard": "Use one of the test cards listed below.",
+    "badOtp": "That code is wrong. Try again.",
+    "invalid": "Check the card number, expiry (MM/YY) and CVC.",
+    "outcome": {
+      "approved": "Paid.",
+      "declined": "The card was declined.",
+      "expired": "This payment has expired.",
+      "cancelled": "This payment was cancelled.",
+      "failed": "This payment didn't go through."
+    }
   }
 }

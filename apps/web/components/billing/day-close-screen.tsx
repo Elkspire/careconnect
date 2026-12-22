@@ -162,6 +162,11 @@ export function DayCloseScreen({
               {t("claimed", { amount: rs(day.claimed) })}
             </p>
           )}
+          {day.paidOnline > 0 && (
+            <p className="rounded-md bg-surface-muted px-3 py-2 text-sm text-text-muted" data-testid="paid-online">
+              {t("paidOnline", { amount: rs(day.paidOnline) })}
+            </p>
+          )}
         </section>
 
         <section aria-labelledby="drawer" className={card}>

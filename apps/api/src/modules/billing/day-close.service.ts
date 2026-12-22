@@ -101,9 +101,12 @@ export class DayCloseService {
     clinicId: string,
     { start, end }: { start: Date; end: Date },
   ) {
+    // Paid in the app is CareConnect's to pay out, not the desk's takings.
+    const online = sql<boolean>`${invoicePayments.onlinePaymentId} is not null`;
     const rows = await db
       .select({
         method: invoicePayments.method,
+        online,
         amount: sum(invoicePayments.amount).mapWith(Number),
       })
       .from(invoicePayments)
@@ -115,13 +118,19 @@ export class DayCloseService {
           lt(invoicePayments.receivedAt, end),
         ),
       )
-      .groupBy(invoicePayments.method);
-    return Object.fromEntries(
-      PAYMENT_METHOD.map((m) => [
-        m,
-        rows.find((r) => r.method === m)?.amount ?? 0,
-      ]),
-    ) as Record<PaymentMethod, number>;
+      .groupBy(invoicePayments.method, online);
+    const atDesk = rows.filter((r) => !r.online);
+    return {
+      ...(Object.fromEntries(
+        PAYMENT_METHOD.map((m) => [
+          m,
+          atDesk.find((r) => r.method === m)?.amount ?? 0,
+        ]),
+      ) as Record<PaymentMethod, number>),
+      online: rows
+        .filter((r) => r.online)
+        .reduce((total, r) => total + r.amount, 0),
+    };
   }
 
   /** What was given back that day, by how: whenever it had been paid. */
@@ -278,6 +287,8 @@ export class DayCloseService {
             eq(invoices.clinicId, clinicId),
             gte(invoicePayments.receivedAt, since),
             lt(invoicePayments.receivedAt, today),
+            // The desk has nothing to close for what came in through the app.
+            isNull(invoicePayments.onlinePaymentId),
           ),
         )
         .groupBy(sql`1`)
@@ -304,8 +315,12 @@ export class DayCloseService {
     return {
       date,
       isToday,
-      byMethod,
+      byMethod: Object.fromEntries(
+        PAYMENT_METHOD.map((m) => [m, byMethod[m]]),
+      ) as Record<PaymentMethod, number>,
       collected: PAYMENT_METHOD.reduce((total, m) => total + byMethod[m], 0),
+      /** Paid by patients in the app: CareConnect pays it out; not in `collected`. */
+      paidOnline: byMethod.online,
       /** Given back, by any method; not taken off `collected`. */
       refunded: refunds.total,
       /** Put on payers' claims: owed, not collected. */

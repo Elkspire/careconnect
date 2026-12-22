@@ -54,6 +54,7 @@ export class RefundsService {
         .select({
           amount: invoicePayments.amount,
           method: invoicePayments.method,
+          onlinePaymentId: invoicePayments.onlinePaymentId,
         })
         .from(invoicePayments)
         .where(
@@ -70,6 +71,14 @@ export class RefundsService {
         throw new ConflictException({
           code: 'visit_open',
           message: 'Finish or cancel the visit before refunding it',
+        });
+      }
+      // Paid in the app: CareConnect's provider holds it, so the desk can
+      // only give it back from the drawer.
+      if (payment.onlinePaymentId && input.method !== 'cash') {
+        throw new ConflictException({
+          code: 'refund_method',
+          message: 'Paid in the app: refund it in cash',
         });
       }
       if (input.method !== 'cash' && input.method !== payment.method) {
