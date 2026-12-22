@@ -96,6 +96,10 @@ An example, Rs 2,000 paid in the app:
 - In-app payments aren't in the drawer or Day close's collections by
   method; Day close shows them on their own line. The desk refunds them in
   cash only (the refund posts as a desk `refund`).
+- A late approval (the provider took the money after the request expired or
+  was cancelled) that the bill still owes posts like any other payment. One
+  the bill no longer owes is refunded through the provider and posts
+  nothing. See [payment-webhooks.md](payment-webhooks.md).
 - The commission accounts (`commission`, `commission_income`) stay for
   bookings paid in advance, which aren't built.
 

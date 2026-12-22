@@ -71,6 +71,11 @@ const SUBJECTS: Partial<
         ? 'Ek dawa khatam hone wali hai'
         : `${p.count} dawaein khatam hone wali hain`,
   },
+  payment_refunded: {
+    en: (p) => `${p.from} has refunded your payment`,
+    ur: (p) => `${p.from} نے آپ کی ادائیگی واپس کر دی`,
+    'ur-Latn': (p) => `${p.from} ne aap ki adaigi wapas kar di`,
+  },
   bill_sent: {
     en: (p) => `A bill from ${p.clinicName}`,
     ur: (p) => `${p.clinicName} کی طرف سے بل`,

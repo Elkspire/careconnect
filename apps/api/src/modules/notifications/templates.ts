@@ -27,7 +27,8 @@ export type TemplateKey =
   | 'visit_summary'
   | 'refill_due'
   | 'lab_report_ready'
-  | 'bill_sent';
+  | 'bill_sent'
+  | 'payment_refunded';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -103,6 +104,14 @@ const PAYMENT_METHOD_LABELS: Record<
 /** "Rs 2,500", in every language. */
 const rupees = (amount: number | string | undefined) =>
   `Rs ${Number(amount).toLocaleString('en-US')}`;
+
+/** A payment method as people say it; the brand names stay as they are. */
+const walletName = (method: string | undefined) =>
+  method === 'jazzcash'
+    ? 'JazzCash'
+    : method === 'easypaisa'
+      ? 'Easypaisa'
+      : 'card';
 
 /** Counted cash against expected: p.difference is "0", "500" or "-500". */
 function drawerLine(
@@ -299,6 +308,15 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName} نے آپ کو ${rupees(p.amount)} کا بل بھیجا ہے۔ اسے CareConnect میں JazzCash، Easypaisa یا کارڈ سے ادا کریں۔${p.url ? `\n${p.url}` : ''}`,
     'ur-Latn': (p) =>
       `${p.clinicName} ne aap ko ${rupees(p.amount)} ka bill bheja hai. Ise CareConnect mein JazzCash, Easypaisa ya card se ada karein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  // A payment that came through after the bill had been settled another way.
+  payment_refunded: {
+    en: (p) =>
+      `${p.from}: your ${walletName(p.method)} payment of ${rupees(p.amount)} came through after the bill was already settled, so it has been refunded. It can take a few days to show.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.from}: آپ کی ${rupees(p.amount)} کی ${walletName(p.method)} ادائیگی بل ادا ہو جانے کے بعد پہنچی، اس لیے واپس کر دی گئی ہے۔ رقم نظر آنے میں چند دن لگ سکتے ہیں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.from}: aap ki ${rupees(p.amount)} ki ${walletName(p.method)} adaigi bill ada ho jane ke baad pohanchi, is liye wapas kar di gayi hai. Raqam nazar aane mein chand din lag sakte hain.${p.url ? `\n${p.url}` : ''}`,
   },
   // No diagnosis or medicines in it: a phone's lock screen is not private.
   visit_summary: {

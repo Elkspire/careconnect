@@ -4,7 +4,8 @@ import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: payment webhooks are checked against the exact bytes signed.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   // Validates every DTO built with createZodDto() against the same Zod
   // schema packages/validation exports — apps/web validates client-side
   // against the identical schema, so there is one source of truth per

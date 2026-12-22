@@ -2,6 +2,12 @@ import { randomBytes } from 'node:crypto';
 import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { OnlinePaymentMethod } from '@careconnect/shared-types';
+import {
+  type GatewayRefund,
+  type GatewayRefundResult,
+  newSandboxTxnId,
+  sandboxRefund,
+} from './wallet-gateway';
 
 /** How long a patient has to approve a wallet payment in the app. */
 export const ONLINE_WALLET_TTL_MS = 5 * 60 * 1000;
@@ -24,14 +30,24 @@ export interface OnlinePaymentStart {
  * Takes a patient's payment into CareConnect's own merchant account (not a
  * practice's): wallets get a request to approve on the phone; a card goes
  * to the provider's hosted page, so no card number ever reaches us. The
- * answer comes back through PatientBillsService.resolve.
+ * answer comes back as a signed webhook (PaymentWebhooksService).
  */
 export interface OnlinePaymentGateway {
   /** Stored on each payment ('sandbox', ...). */
   readonly name: string;
   readonly enabled: boolean;
-  /** Where to send the patient for a card; null for a wallet. Throws if unreachable. */
-  start(payment: OnlinePaymentStart): Promise<{ redirectUrl: string | null }>;
+  /**
+   * Where to send the patient for a card (null for a wallet), and the
+   * provider's transaction ID when it gives one. Throws if unreachable.
+   */
+  start(payment: OnlinePaymentStart): Promise<OnlinePaymentStarted>;
+  /** Sends money back (an approval that came when the bills no longer owed it). */
+  refund(refund: GatewayRefund): Promise<GatewayRefundResult>;
+}
+
+export interface OnlinePaymentStarted {
+  redirectUrl: string | null;
+  transactionId: string | null;
 }
 
 export const ONLINE_GATEWAY = Symbol('ONLINE_GATEWAY');
@@ -44,16 +60,25 @@ export const ONLINE_GATEWAY = Symbol('ONLINE_GATEWAY');
 export class SandboxOnlineGateway implements OnlinePaymentGateway {
   readonly name = 'sandbox';
   readonly enabled = true;
-  start(): Promise<{ redirectUrl: string | null }> {
+  start(): Promise<OnlinePaymentStarted> {
     // The web app knows its own sandbox pages; a real provider returns a URL.
-    return Promise.resolve({ redirectUrl: null });
+    return Promise.resolve({
+      redirectUrl: null,
+      transactionId: newSandboxTxnId(),
+    });
+  }
+  refund(): Promise<GatewayRefundResult> {
+    return Promise.resolve(sandboxRefund());
   }
 }
 
 export class DisabledOnlineGateway implements OnlinePaymentGateway {
   readonly name = 'none';
   readonly enabled = false;
-  start(): Promise<{ redirectUrl: string | null }> {
+  start(): Promise<OnlinePaymentStarted> {
+    return Promise.reject(new Error('No online payment gateway is set up'));
+  }
+  refund(): Promise<GatewayRefundResult> {
     return Promise.reject(new Error('No online payment gateway is set up'));
   }
 }

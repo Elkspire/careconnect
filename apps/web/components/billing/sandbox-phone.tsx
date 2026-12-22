@@ -16,7 +16,9 @@ const button =
 
 /**
  * A phone-sized card playing the patient's wallet app: who's asking, how
- * much, an MPIN to approve, or decline.
+ * much, an MPIN to approve, or decline. Once the request has expired or
+ * been cancelled it can still be approved, to try a wallet's answer that
+ * arrives late.
  */
 export function SandboxPhone({
   request,
@@ -146,6 +148,19 @@ export function SandboxPhone({
               )}
               {t(`outcome.${request.status}`)}
             </p>
+          )}
+          {(request.status === "expired" || request.status === "cancelled") && (
+            <form action={(formData) => answer(() => approve(formData))} className="flex flex-col gap-1.5">
+              <input type="hidden" name="mpin" value="1234" />
+              <button
+                type="submit"
+                disabled={pending}
+                className={`${button} border border-dashed border-warning-fg/50 bg-warning-bg text-sm text-warning-fg`}
+              >
+                {t("approveLate")}
+              </button>
+              <p className="text-xs text-text-muted">{t("approveLateHint")}</p>
+            </form>
           )}
         </>
       )}

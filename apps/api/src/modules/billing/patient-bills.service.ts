@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import type {
   OnlinePaymentMethod,
   PatientPayer,
@@ -36,7 +37,7 @@ import { DAY_MS } from '../booking/availability';
 import { postToLedger } from '../ledger/ledger';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
 import { toNotificationLocale } from '../notifications/templates';
-import { BillingService } from './billing.service';
+import { BillingService, type LockedInvoice } from './billing.service';
 import { coverPercentFor, invoiceTotals } from './invoice-totals';
 import { onlinePaymentLines, payerChangeLines } from './ledger-postings';
 import {
@@ -53,6 +54,13 @@ import {
   type SehatCardGateway,
   type SehatEligibility,
 } from './sehat-card';
+import {
+  ALREADY_SETTLED,
+  type GatewayOutcome,
+  type Settlement,
+  WAITING_WEBHOOKS,
+  type WaitingWebhooks,
+} from './settlement';
 import { SANDBOX_DECLINE_MPIN } from './wallet-gateway';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
@@ -99,6 +107,7 @@ export class PatientBillsService {
     @Inject(SEHAT_CARD_GATEWAY) private readonly sehat: SehatCardGateway,
     private readonly notifications: NotificationDispatcher,
     private readonly config: ConfigService,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   // ---- what's owed ----
@@ -448,8 +457,9 @@ export class PatientBillsService {
     });
 
     let redirectUrl: string | null = null;
+    let transactionId: string | null = null;
     try {
-      ({ redirectUrl } = await this.gateway.start({
+      ({ redirectUrl, transactionId } = await this.gateway.start({
         providerRef,
         method: input.method,
         mobile: input.method === 'card' ? null : input.mobile!,
@@ -467,6 +477,14 @@ export class PatientBillsService {
         message: 'The payment provider could not be reached; try again',
       });
     }
+    await this.moduleRef
+      .get<WaitingWebhooks>(WAITING_WEBHOOKS, { strict: false })
+      .recordTransactionId(
+        'online',
+        providerRef,
+        this.gateway.name,
+        transactionId,
+      );
     return { ...(await this.state(accountId, paymentId)), redirectUrl };
   }
 
@@ -555,131 +573,217 @@ export class PatientBillsService {
     return platform.id;
   }
 
-  /**
-   * The provider's answer. Approved, each bill gets its payment, in the
-   * practice's books and CareConnect's; a visit whose doctor has finished
-   * and is now paid off ends, as at the desk. Answering twice changes
-   * nothing. The money has moved, so it's recorded whatever the day.
-   */
+  /** An answer in its own transaction: the gateway couldn't be reached. */
   async resolve(
     providerRef: string,
-    outcome:
-      | { approved: true; cardLast4?: string }
-      | { approved: false; reason: string; failed?: boolean },
+    outcome: GatewayOutcome,
   ): Promise<PaymentRequestStatus> {
-    return this.db.transaction(async (tx) => {
-      const [payment] = await tx
-        .select()
-        .from(onlinePayments)
-        .where(eq(onlinePayments.providerRef, providerRef))
-        .for('update')
-        .limit(1);
-      if (!payment) throw new NotFoundException('Payment not found');
-      if (payment.status !== 'pending') return payment.status;
-      const close = (
-        status: 'approved' | 'declined' | 'expired' | 'failed',
-        extra: { failureReason?: string; cardLast4?: string } = {},
-      ) =>
-        tx
-          .update(onlinePayments)
-          .set({ status, resolvedAt: new Date(), ...extra })
-          .where(eq(onlinePayments.id, payment.id));
+    const settled = await this.db.transaction((tx) =>
+      this.settle(tx, providerRef, outcome),
+    );
+    return settled.status;
+  }
 
-      if (payment.expiresAt < new Date()) {
-        await close('expired');
-        return 'expired';
-      }
-      if (!outcome.approved) {
-        const status = outcome.failed ? 'failed' : 'declined';
-        await close(status, { failureReason: outcome.reason });
-        return status;
-      }
+  /**
+   * The gateway's answer to an in-app payment, inside the webhook's
+   * transaction. Approved, each bill gets its payment, in the practice's
+   * books and CareConnect's; a visit whose doctor has finished and is now
+   * paid off ends, as at the desk. That holds for an approval that comes
+   * after the payment expired or was cancelled, as long as every bill still
+   * owes its part; otherwise none of it is applied and it all goes back
+   * (refund). Answering twice changes nothing. The money has moved, so it's
+   * recorded whatever the day.
+   */
+  async settle(
+    tx: Tx,
+    providerRef: string,
+    outcome: GatewayOutcome,
+  ): Promise<Settlement> {
+    const [payment] = await tx
+      .select()
+      .from(onlinePayments)
+      .where(eq(onlinePayments.providerRef, providerRef))
+      .for('update')
+      .limit(1);
+    if (!payment) throw new NotFoundException('Payment not found');
+    const now = new Date();
+    const open = payment.status === 'pending' && payment.expiresAt >= now;
+    const close = (set: Partial<typeof onlinePayments.$inferInsert>) =>
+      tx
+        .update(onlinePayments)
+        .set(set)
+        .where(eq(onlinePayments.id, payment.id));
 
-      const careconnect = await this.careconnectId(tx);
-      const items = await tx
-        .select()
-        .from(onlinePaymentItems)
-        .where(eq(onlinePaymentItems.onlinePaymentId, payment.id))
-        .orderBy(asc(onlinePaymentItems.invoiceId));
-      for (const item of items) {
-        const [invoice] = await tx
-          .select({
-            id: invoices.id,
-            organisationId: invoices.organisationId,
-            clinicId: invoices.clinicId,
-            appointmentId: invoices.appointmentId,
-            payer: invoices.payer,
-            status: appointments.status,
-            visitStage: appointments.visitStage,
-            sentToPatientAt: invoices.sentToPatientAt,
-          })
-          .from(invoices)
-          .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
-          .where(eq(invoices.id, item.invoiceId))
-          .for('update', { of: invoices })
-          .limit(1);
-        if (!invoice) continue;
-        const [row] = await tx
-          .insert(invoicePayments)
-          .values({
-            organisationId: invoice.organisationId,
-            invoiceId: invoice.id,
-            amount: item.amount,
-            method: payment.method,
-            reference: providerRef,
-            onlinePaymentId: payment.id,
-            receivedBy: null,
-          })
-          .returning({
-            id: invoicePayments.id,
-            receivedAt: invoicePayments.receivedAt,
-          });
-        const lines = onlinePaymentLines(item.amount, invoice.organisationId);
-        const posting = {
-          kind: 'online_payment' as const,
-          sourceId: row!.id,
-          occurredAt: row!.receivedAt,
-          createdBy: null,
+    if (!outcome.approved) {
+      if (payment.status !== 'pending') {
+        return {
+          status: payment.status,
+          result: 'ignored',
+          refund: false,
+          note: 'Already answered',
         };
-        await postToLedger(tx, {
-          ...posting,
+      }
+      if (!open) {
+        await close({ status: 'expired', resolvedAt: payment.expiresAt });
+        return {
+          status: 'expired',
+          result: 'ignored',
+          refund: false,
+          note: 'Came after the payment expired',
+        };
+      }
+      const status = outcome.failed ? 'failed' : 'declined';
+      await close({ status, resolvedAt: now, failureReason: outcome.reason });
+      return { status, result: 'applied', refund: false };
+    }
+    if (payment.status === 'approved' || payment.refundStatus !== null) {
+      return {
+        status: payment.status,
+        result: 'ignored',
+        refund: false,
+        note: 'Already approved',
+      };
+    }
+
+    const late = !open;
+    const items = await tx
+      .select()
+      .from(onlinePaymentItems)
+      .where(eq(onlinePaymentItems.onlinePaymentId, payment.id))
+      .orderBy(asc(onlinePaymentItems.invoiceId));
+    // Each bill, locked in the same order as everywhere else.
+    const bills: {
+      item: (typeof items)[number];
+      invoice: LockedInvoice;
+    }[] = [];
+    for (const item of items) {
+      const [invoice] = await tx
+        .select({
+          id: invoices.id,
+          organisationId: invoices.organisationId,
+          clinicId: invoices.clinicId,
+          appointmentId: invoices.appointmentId,
+          payer: invoices.payer,
+          status: appointments.status,
+          visitStage: appointments.visitStage,
+          sentToPatientAt: invoices.sentToPatientAt,
+        })
+        .from(invoices)
+        .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
+        .where(eq(invoices.id, item.invoiceId))
+        .for('update', { of: invoices })
+        .limit(1);
+      if (invoice) bills.push({ item, invoice });
+    }
+    const totals = await this.billing.totalsOf(
+      bills.map((b) => b.invoice.id),
+      tx,
+    );
+    const owesIt = ({ item, invoice }: (typeof bills)[number]) =>
+      (invoice.status === 'checked_in' ||
+        (invoice.status === 'completed' && invoice.sentToPatientAt !== null)) &&
+      totals.get(invoice.id)!.balance >= item.amount;
+    if (
+      items.length === 0 ||
+      bills.length !== items.length ||
+      !bills.every(owesIt)
+    ) {
+      const status =
+        payment.status === 'pending'
+          ? late
+            ? 'expired'
+            : 'failed'
+          : payment.status;
+      await close({
+        status,
+        resolvedAt: payment.resolvedAt ?? now,
+        failureReason:
+          payment.status === 'pending'
+            ? ALREADY_SETTLED
+            : payment.failureReason,
+        lateAt: late ? now : null,
+        refundStatus: 'due',
+      });
+      return {
+        status,
+        result: late ? 'late' : 'applied',
+        refund: true,
+        note: 'The bills no longer owed it: refunding',
+      };
+    }
+
+    const careconnect = await this.careconnectId(tx);
+    for (const { item, invoice } of bills) {
+      const [row] = await tx
+        .insert(invoicePayments)
+        .values({
           organisationId: invoice.organisationId,
-          clinicId: invoice.clinicId,
-          lines: lines.practice,
+          invoiceId: invoice.id,
+          amount: item.amount,
+          method: payment.method,
+          reference: providerRef,
+          onlinePaymentId: payment.id,
+          receivedBy: null,
+        })
+        .returning({
+          id: invoicePayments.id,
+          receivedAt: invoicePayments.receivedAt,
         });
-        await postToLedger(tx, {
-          ...posting,
-          organisationId: careconnect,
-          lines: lines.careconnect,
-        });
-        await tx
-          .update(onlinePaymentItems)
-          .set({ paymentId: row!.id })
-          .where(
-            and(
-              eq(onlinePaymentItems.onlinePaymentId, payment.id),
-              eq(onlinePaymentItems.invoiceId, invoice.id),
-            ),
-          );
-        await this.billing.touch(tx, invoice.id);
-        if (
-          invoice.status === 'checked_in' &&
-          invoice.visitStage === 'billing'
-        ) {
-          const { balance } = (
-            await this.billing.totalsOf([invoice.id], tx)
-          ).get(invoice.id)!;
-          if (balance === 0) {
-            await this.billing.finishVisit(tx, invoice, {
-              billToPayer: 0,
-              by: null,
-            });
-          }
+      const lines = onlinePaymentLines(item.amount, invoice.organisationId);
+      const posting = {
+        kind: 'online_payment' as const,
+        sourceId: row!.id,
+        occurredAt: row!.receivedAt,
+        createdBy: null,
+      };
+      await postToLedger(tx, {
+        ...posting,
+        organisationId: invoice.organisationId,
+        clinicId: invoice.clinicId,
+        lines: lines.practice,
+      });
+      await postToLedger(tx, {
+        ...posting,
+        organisationId: careconnect,
+        lines: lines.careconnect,
+      });
+      await tx
+        .update(onlinePaymentItems)
+        .set({ paymentId: row!.id })
+        .where(
+          and(
+            eq(onlinePaymentItems.onlinePaymentId, payment.id),
+            eq(onlinePaymentItems.invoiceId, invoice.id),
+          ),
+        );
+      await this.billing.touch(tx, invoice.id);
+      if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
+        const { balance } = (await this.billing.totalsOf([invoice.id], tx)).get(
+          invoice.id,
+        )!;
+        if (balance === 0) {
+          await this.billing.finishVisit(tx, invoice, {
+            billToPayer: 0,
+            by: null,
+          });
         }
       }
-      await close('approved', { cardLast4: outcome.cardLast4 });
-      return 'approved';
+    }
+    await close({
+      status: 'approved',
+      resolvedAt: now,
+      failureReason: null,
+      cardLast4: outcome.cardLast4 ?? null,
+      lateAt: late ? now : null,
     });
+    return {
+      status: 'approved',
+      result: late ? 'late' : 'applied',
+      refund: false,
+      note: late
+        ? 'Approved after the payment closed; the bills still owed it'
+        : undefined,
+    };
   }
 
   // ---- the sandbox's test pages ----
@@ -707,35 +811,41 @@ export class PatientBillsService {
     };
   }
 
-  /** The sandbox wallet phone's answer: any MPIN approves, 0000 is an empty wallet. */
-  async sandboxWallet(providerRef: string, answer: { mpin: string } | null) {
+  /**
+   * The sandbox wallet phone's answer: any MPIN approves, 0000 is an empty
+   * wallet. The sandbox gateway sends it as a webhook.
+   */
+  async sandboxWallet(
+    providerRef: string,
+    answer: { mpin: string } | null,
+  ): Promise<GatewayOutcome> {
     const shown = await this.sandboxPayment(providerRef);
     if (shown.method === 'card')
       throw new NotFoundException('Payment not found');
-    return this.resolve(
-      providerRef,
-      answer === null
-        ? { approved: false, reason: 'The patient declined' }
-        : answer.mpin === SANDBOX_DECLINE_MPIN
-          ? { approved: false, reason: 'Not enough balance in the wallet' }
-          : { approved: true },
-    );
+    return answer === null
+      ? { approved: false, reason: 'The patient declined' }
+      : answer.mpin === SANDBOX_DECLINE_MPIN
+        ? { approved: false, reason: 'Not enough balance in the wallet' }
+        : { approved: true };
   }
 
   /**
    * The sandbox card page: the provider's test cards only, and the bank's
    * test code. Refuses anything else without answering, as a real page lets
-   * you try again.
+   * you try again. The sandbox gateway sends the answer as a webhook.
    */
-  async sandboxCard(providerRef: string, card: SandboxCardInput | null) {
+  async sandboxCard(
+    providerRef: string,
+    card: SandboxCardInput | null,
+  ): Promise<GatewayOutcome> {
     const shown = await this.sandboxPayment(providerRef);
     if (shown.method !== 'card')
       throw new NotFoundException('Payment not found');
     if (card === null) {
-      return this.resolve(providerRef, {
+      return {
         approved: false,
         reason: 'The payment was cancelled on the card page',
-      });
+      };
     }
     const test = SANDBOX_CARDS[card.number];
     if (!test) {
@@ -750,12 +860,9 @@ export class PatientBillsService {
         message: 'That code is wrong',
       });
     }
-    return this.resolve(
-      providerRef,
-      test.approved
-        ? { approved: true, cardLast4: card.number.slice(-4) }
-        : { approved: false, reason: test.reason },
-    );
+    return test.approved
+      ? { approved: true, cardLast4: card.number.slice(-4) }
+      : { approved: false, reason: test.reason };
   }
 
   // ---- Sehat Card ----

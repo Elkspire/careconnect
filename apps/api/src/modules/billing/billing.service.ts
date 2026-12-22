@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import type {
   PatientPayer,
   PaymentMethod,
@@ -74,6 +75,13 @@ import {
   type InvoiceTotals,
 } from './invoice-totals';
 import { paymentLines, visitLines } from './ledger-postings';
+import {
+  ALREADY_SETTLED,
+  type GatewayOutcome,
+  type Settlement,
+  WAITING_WEBHOOKS,
+  type WaitingWebhooks,
+} from './settlement';
 import {
   newProviderRef,
   PAYMENT_REQUEST_TTL_MS,
@@ -185,6 +193,7 @@ export class BillingService {
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(WALLET_GATEWAY) private readonly gateway: WalletGateway,
+    private readonly moduleRef: ModuleRef,
   ) {}
 
   private async organisationOf(clinicId: string): Promise<string> {
@@ -1474,15 +1483,16 @@ export class BillingService {
       return { amount: balance, clinicName: clinic?.name ?? 'CareConnect' };
     });
     // Outside the transaction: a real provider can take a minute while the
-    // patient finds their phone. Its answer comes back through resolveRequest.
+    // patient finds their phone. Its answer comes back as a webhook.
+    let transactionId: string | null;
     try {
-      await this.gateway.requestPayment({
+      ({ transactionId } = await this.gateway.requestPayment({
         providerRef,
         method: input.method,
         mobile: input.mobile,
         amount,
         description: clinicName,
-      });
+      }));
     } catch {
       await this.resolveRequest(providerRef, {
         approved: false,
@@ -1494,6 +1504,14 @@ export class BillingService {
         message: 'The wallet provider could not be reached; try again',
       });
     }
+    await this.moduleRef
+      .get<WaitingWebhooks>(WAITING_WEBHOOKS, { strict: false })
+      .recordTransactionId(
+        'request',
+        providerRef,
+        this.gateway.name,
+        transactionId,
+      );
     return this.requestStatus(clinicId, { providerRef });
   }
 
@@ -1551,75 +1569,148 @@ export class BillingService {
     return this.requestStatus(clinicId, { id: requestId });
   }
 
-  /**
-   * The patient's answer, from the gateway: approved becomes a payment
-   * (and, if the doctor has finished, ends the visit); anything else just
-   * closes the request. Answering twice changes nothing.
-   */
-  async resolveRequest(
-    providerRef: string,
-    outcome:
-      | { approved: true }
-      | { approved: false; reason: string; failed?: boolean },
-  ) {
-    return this.db.transaction(async (tx) => {
-      const [request] = await tx
-        .select()
-        .from(paymentRequests)
-        .where(eq(paymentRequests.providerRef, providerRef))
-        .for('update')
-        .limit(1);
-      if (!request) throw new NotFoundException('Payment request not found');
-      if (request.status !== 'pending') return request.status;
-      const close = (
-        status: 'approved' | 'declined' | 'expired' | 'failed',
-        extra: { failureReason?: string; paymentId?: string } = {},
-      ) =>
-        tx
-          .update(paymentRequests)
-          .set({ status, resolvedAt: new Date(), ...extra })
-          .where(eq(paymentRequests.id, request.id));
+  /** An answer in its own transaction: the gateway couldn't be reached. */
+  async resolveRequest(providerRef: string, outcome: GatewayOutcome) {
+    const settled = await this.db.transaction((tx) =>
+      this.settleRequest(tx, providerRef, outcome),
+    );
+    return settled.status;
+  }
 
-      if (request.expiresAt < new Date()) {
-        await close('expired');
-        return 'expired' as const;
+  /**
+   * The gateway's answer to a desk request, inside the webhook's
+   * transaction. An approval goes on the bill if the bill still owes it,
+   * even after the request expired or was cancelled (the money has moved
+   * either way); if the bill doesn't any more, it's marked to go back
+   * (refund). A decline after the request closed changes nothing.
+   */
+  async settleRequest(
+    tx: Tx,
+    providerRef: string,
+    outcome: GatewayOutcome,
+  ): Promise<Settlement> {
+    const [request] = await tx
+      .select()
+      .from(paymentRequests)
+      .where(eq(paymentRequests.providerRef, providerRef))
+      .for('update')
+      .limit(1);
+    if (!request) throw new NotFoundException('Payment request not found');
+    const now = new Date();
+    const open = request.status === 'pending' && request.expiresAt >= now;
+    const close = (set: Partial<typeof paymentRequests.$inferInsert>) =>
+      tx
+        .update(paymentRequests)
+        .set(set)
+        .where(eq(paymentRequests.id, request.id));
+
+    if (!outcome.approved) {
+      if (request.status !== 'pending') {
+        return {
+          status: request.status,
+          result: 'ignored',
+          refund: false,
+          note: 'Already answered',
+        };
       }
-      if (!outcome.approved) {
-        const status = outcome.failed ? 'failed' : 'declined';
-        await close(status, { failureReason: outcome.reason });
-        return status;
+      if (!open) {
+        await close({ status: 'expired', resolvedAt: request.expiresAt });
+        return {
+          status: 'expired',
+          result: 'ignored',
+          refund: false,
+          note: 'Came after the request expired',
+        };
       }
-      let invoice: LockedInvoice;
-      try {
-        invoice = await this.lockOpenInvoice(
-          tx,
-          request.clinicId,
-          request.invoiceId,
-          { forRequest: true, allowSent: true },
-        );
-      } catch {
-        await close('failed', { failureReason: 'The visit had finished' });
-        return 'failed' as const;
-      }
-      // The money has moved, so it's recorded whatever the day. (A day
-      // can't be closed while one of these is still waiting.)
-      await lockDrawer(tx, invoice.clinicId);
-      const paymentId = await this.takePayment(tx, invoice, {
-        amount: request.amount,
-        method: request.method,
-        reference: providerRef,
-        receivedBy: request.createdBy,
+      const status = outcome.failed ? 'failed' : 'declined';
+      await close({ status, resolvedAt: now, failureReason: outcome.reason });
+      return { status, result: 'applied', refund: false };
+    }
+    if (request.status === 'approved' || request.refundStatus !== null) {
+      return {
+        status: request.status,
+        result: 'ignored',
+        refund: false,
+        note: 'Already approved',
+      };
+    }
+
+    const late = !open;
+    let invoice: LockedInvoice | null;
+    try {
+      invoice = await this.lockOpenInvoice(
+        tx,
+        request.clinicId,
+        request.invoiceId,
+        { forRequest: true, allowSent: true },
+      );
+      const { balance } = (await this.totalsOf([invoice.id], tx)).get(
+        invoice.id,
+      )!;
+      if (balance < request.amount) invoice = null;
+    } catch {
+      invoice = null; // finished, cancelled, or being paid in the app
+    }
+    if (!invoice) {
+      const status =
+        request.status === 'pending'
+          ? late
+            ? 'expired'
+            : 'failed'
+          : request.status;
+      await close({
+        status,
+        resolvedAt: request.resolvedAt ?? now,
+        failureReason:
+          request.status === 'pending'
+            ? ALREADY_SETTLED
+            : request.failureReason,
+        lateAt: late ? now : null,
+        refundStatus: 'due',
       });
-      await close('approved', { paymentId });
-      await this.touch(tx, invoice.id);
-      if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
+      return {
+        status,
+        result: late ? 'late' : 'applied',
+        refund: true,
+        note: 'The bill no longer owed it: refunding',
+      };
+    }
+
+    // The money has moved, so it's recorded whatever the day.
+    await lockDrawer(tx, invoice.clinicId);
+    const paymentId = await this.takePayment(tx, invoice, {
+      amount: request.amount,
+      method: request.method,
+      reference: providerRef,
+      receivedBy: request.createdBy,
+    });
+    await close({
+      status: 'approved',
+      resolvedAt: now,
+      paymentId,
+      failureReason: null,
+      lateAt: late ? now : null,
+    });
+    await this.touch(tx, invoice.id);
+    if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
+      const { balance } = (await this.totalsOf([invoice.id], tx)).get(
+        invoice.id,
+      )!;
+      if (balance === 0) {
         await this.finishVisit(tx, invoice, {
           billToPayer: 0,
           by: request.createdBy,
         });
       }
-      return 'approved' as const;
-    });
+    }
+    return {
+      status: 'approved',
+      result: late ? 'late' : 'applied',
+      refund: false,
+      note: late
+        ? 'Approved after the request closed; the bill still owed it'
+        : undefined,
+    };
   }
 
   /** The sandbox's test page: what the patient's phone would show. */

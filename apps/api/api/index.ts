@@ -19,9 +19,11 @@ let ready: Promise<void> | null = null;
 function bootstrap(): Promise<void> {
   if (!ready) {
     ready = (async () => {
+      // rawBody: payment webhooks are checked against the exact bytes signed.
       const app = await NestFactory.create(
         AppModule,
         new ExpressAdapter(server),
+        { rawBody: true },
       );
       app.useGlobalPipes(new ZodValidationPipe());
       app.useGlobalFilters(new AllExceptionsFilter());

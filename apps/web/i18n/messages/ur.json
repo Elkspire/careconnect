@@ -1982,7 +1982,8 @@
       "billing_receipt_sent": "رسید",
       "medicine_refill_due": "دوا ختم ہونے والی ہے",
       "lab_report_ready": "نئی لیب رپورٹ",
-      "billing_bill_sent": "نیا بل"
+      "billing_bill_sent": "نیا بل",
+      "billing_payment_refunded": "ادائیگی واپس"
     }
   },
   "vault": {
@@ -2145,9 +2146,66 @@
       "verified": "تصدیق شدہ"
     },
     "workspaceLabel": "پلیٹ فارم ایڈمن",
-    "workspaceDescription": "معالجین کی تصدیق اور ریویوز کی نگرانی",
+    "workspaceDescription": "ڈاکٹروں کی تصدیق، ریویوز کی نگرانی اور ادائیگیوں کی جانچ",
     "roleLabel": "پلیٹ فارم ایڈمن",
-    "emailLabel": "ای میل"
+    "emailLabel": "ای میل",
+    "navPayments": "ادائیگیاں",
+    "payments": {
+      "heading": "ادائیگی کے ویب ہُکس",
+      "scopeNote": "JazzCash، Easypaisa اور کارڈ کمپنی ادائیگیوں کے بارے میں CareConnect کو جو بتاتے ہیں، ان کے دستخط سے جانچ کر۔ زیادہ تر خود ہی اپنی ادائیگی سے مل جاتے ہیں؛ یہاں والے آپ کے منتظر ہیں۔",
+      "attentionHeading": "دیکھنا ضروری ہے",
+      "attentionEmpty": "ہر ویب ہُک کو اپنی ادائیگی مل گئی۔",
+      "from": "{provider}، موصول {when}",
+      "eventId": "ایونٹ",
+      "matchLabel": "اس ادائیگی کا ہمارا حوالہ",
+      "matchHint": "کاؤنٹر کی درخواست کے لیے JC- یا EP-، ایپ کی ادائیگی کے لیے OP-۔ یہ ایسے لاگو ہو گا جیسے خود مل گیا ہو۔",
+      "match": "ملائیں",
+      "matched": "{status, select, applied {مل گیا: ادائیگی کا جواب ہو گیا۔} late {مل گیا۔ یہ ادائیگی بند ہونے کے بعد آیا: لاگو ہو گیا، یا نیچے واپسی میں۔} mismatch {مل گیا، لیکن رقم یا ٹرانزیکشن آئی ڈی نہیں ملتی۔ کمپنی سے تصدیق کریں۔} other {مل گیا۔ ادائیگی کا جواب پہلے ہی ہو چکا تھا۔}}",
+      "referenceInvalid": "OP-1A2B3C4D5E6F7A8B جیسا حوالہ لکھیں۔",
+      "noSuchPayment": "اس کمپنی کی کسی ادائیگی کا حوالہ {reference} نہیں۔",
+      "alreadyMatched": "اسے کوئی پہلے ہی دیکھ چکا ہے۔",
+      "dismiss": "کچھ کرنا نہیں: ہٹا دیں",
+      "refundsHeading": "واپسیاں",
+      "refundsNote": "جو رقم بل کسی اور طرح ادا ہونے کے بعد آئی، وہ اسی کمپنی کے ذریعے واپس جاتی ہے جس نے لی تھی۔",
+      "refundsEmpty": "کوئی واپسی باقی نہیں۔",
+      "retry": "واپسی دوبارہ بھیجیں",
+      "refundedHeading": "حال ہی میں واپس کیے",
+      "recentHeading": "تازہ ترین ویب ہُکس",
+      "recentEmpty": "ابھی کوئی ویب ہُک نہیں۔",
+      "received": "موصول",
+      "provider": "کمپنی",
+      "what": "کیا کہا",
+      "ids": "حوالہ / ٹرانزیکشن",
+      "result": "کیا ہوا",
+      "outcome": {
+        "approved": "منظور",
+        "declined": "مسترد",
+        "failed": "ناکام",
+        "refunded": "واپسی ہو گئی"
+      },
+      "status": {
+        "applied": "لاگو",
+        "late": "دیر سے آیا",
+        "ignored": "پہلے ہی جواب ہو چکا",
+        "unmatched": "ادائیگی نہیں ملی",
+        "mismatch": "میل نہیں کھاتا"
+      },
+      "refundStatus": {
+        "due": "بھیجنی ہے",
+        "sending": "بھیجی جا رہی ہے",
+        "pending": "کمپنی کے پاس",
+        "refunded": "واپس ہو گئی",
+        "failed": "ناکام"
+      },
+      "method": {
+        "jazzcash": "JazzCash",
+        "easypaisa": "Easypaisa",
+        "card": "کارڈ"
+      },
+      "takenInApp": "ایپ میں {merchant} کو ادا کیا",
+      "takenAtDesk": "{merchant} کے کاؤنٹر سے درخواست",
+      "arrivedLate": "دیر سے آئی، {when}"
+    }
   },
   "onboarding": {
     "roleHeading": "آپ کیئر کنیکٹ کو کس طرح استعمال کرنا چاہیں گے؟",
@@ -2683,7 +2741,9 @@
       "expired": "اس درخواست کا وقت ختم ہو گیا۔",
       "cancelled": "کلینک نے یہ درخواست منسوخ کر دی۔",
       "failed": "یہ ادائیگی نہیں ہو سکی۔"
-    }
+    },
+    "approveLate": "سینڈ باکس: پھر بھی منظور کریں (دیر سے ادائیگی)",
+    "approveLateHint": "درخواست بند ہونے کے بعد آنے والے والیٹ کے جواب کو آزماتا ہے: اگر بل پر ابھی رقم باقی ہے تو اس میں لگتی ہے، ورنہ واپس ہو جاتی ہے۔"
   },
   "visitNote": {
     "historyHeading": "موجودہ بیماری کی تفصیل",

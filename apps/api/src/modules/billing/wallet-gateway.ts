@@ -21,11 +21,28 @@ export interface WalletRequest {
   description: string;
 }
 
+/** Money going back to the patient through the gateway that took it. */
+export interface GatewayRefund {
+  /** Ours: the payment's reference. */
+  providerRef: string;
+  /** The gateway's, when it gave one. */
+  transactionId: string | null;
+  /** Whole rupees: all of it. */
+  amount: number;
+}
+
+export interface GatewayRefundResult {
+  /** The gateway's reference for the refund. */
+  refundRef: string;
+  /** Done now; otherwise a "refunded" webhook confirms it later. */
+  settled: boolean;
+}
+
 /**
  * Sends a "request to pay" to a patient's mobile wallet. The answer comes
- * back later through BillingService.resolveRequest: from the provider's
- * callback, from the adapter itself once a blocking call returns, or (in
- * the sandbox) from the test page that plays the patient's phone.
+ * back later as a signed webhook (PaymentWebhooksService), matched by our
+ * reference or the transaction ID returned here; in the sandbox the test
+ * page that plays the patient's phone sends it.
  *
  * Real JazzCash (MWALLET) and Easypaisa (initiate-ma-transaction) adapters
  * implement this once the clinic has merchant credentials.
@@ -34,8 +51,15 @@ export interface WalletGateway {
   /** Stored on each request ('sandbox', 'jazzcash', ...). */
   readonly name: string;
   readonly enabled: boolean;
-  /** Throws if the provider can't be reached; the request is then marked failed. */
-  requestPayment(request: WalletRequest): Promise<void>;
+  /**
+   * Throws if the provider can't be reached; the request is then marked
+   * failed. Returns the provider's transaction ID when it gives one.
+   */
+  requestPayment(
+    request: WalletRequest,
+  ): Promise<{ transactionId: string | null }>;
+  /** Sends money back (an approval that came when the bill no longer owed it). */
+  refund(refund: GatewayRefund): Promise<GatewayRefundResult>;
 }
 
 export const WALLET_GATEWAY = Symbol('WALLET_GATEWAY');
@@ -48,14 +72,35 @@ export const WALLET_GATEWAY = Symbol('WALLET_GATEWAY');
 export class SandboxWalletGateway implements WalletGateway {
   readonly name = 'sandbox';
   readonly enabled = true;
-  async requestPayment(): Promise<void> {}
+  requestPayment(): Promise<{ transactionId: string | null }> {
+    return Promise.resolve({ transactionId: newSandboxTxnId() });
+  }
+  refund(): Promise<GatewayRefundResult> {
+    return Promise.resolve(sandboxRefund());
+  }
+}
+
+/** The sandbox's own transaction IDs, as a real gateway returns them. */
+export function newSandboxTxnId(): string {
+  return `SBX-${randomBytes(6).toString('hex').toUpperCase()}`;
+}
+
+/** The sandbox gives everything back at once. */
+export function sandboxRefund(): GatewayRefundResult {
+  return {
+    refundRef: `RF-${randomBytes(6).toString('hex').toUpperCase()}`,
+    settled: true,
+  };
 }
 
 /** No gateway set up: the desk can't send wallet requests. */
 export class DisabledWalletGateway implements WalletGateway {
   readonly name = 'none';
   readonly enabled = false;
-  requestPayment(): Promise<void> {
+  requestPayment(): Promise<{ transactionId: string | null }> {
+    return Promise.reject(new Error('No wallet gateway is set up'));
+  }
+  refund(): Promise<GatewayRefundResult> {
     return Promise.reject(new Error('No wallet gateway is set up'));
   }
 }
