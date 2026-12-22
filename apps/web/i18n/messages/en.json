@@ -3193,7 +3193,11 @@
     "otherResults": "Other results",
     "disclaimerTitle": "These notes explain the test, not your health",
     "disclaimer": "A value a little outside the range is common and often means nothing on its own. The range is the one printed by your lab. Ask your doctor what your results mean for you, and don't start or stop a medicine because of this page.",
-    "bookVisit": "Book a visit to discuss it"
+    "bookVisit": "Book a visit to discuss it",
+    "byDate": "By date",
+    "byTest": "By test",
+    "viewLabel": "Show lab reports",
+    "savePdf": "Save as PDF"
   },
   "emergency": {
     "button": "Emergency",
