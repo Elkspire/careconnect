@@ -1459,6 +1459,7 @@
       "added": "Medication added",
       "ongoing": "ongoing",
       "doses": "{taken} of {due} doses",
+      "lastTaken": "Last taken: {time}",
       "empty": "No medications on the list",
       "emptyHint": "Add the medicines this patient takes, so they can check off each dose on CareConnect.",
       "stop": "Stop",
