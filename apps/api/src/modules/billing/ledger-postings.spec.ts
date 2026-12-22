@@ -3,6 +3,8 @@ import { invoiceTotals } from './invoice-totals';
 import {
   claimLines,
   countedCashLines,
+  onlinePaymentLines,
+  payerChangeLines,
   paymentLines,
   refundLines,
   visitLines,
@@ -108,6 +110,38 @@ describe('what billing writes in the ledger', () => {
     expect(balances(countedCashLines(-500))).toEqual({
       cash: -500,
       cash_over_short: 500,
+    });
+  });
+
+  it('pays a bill sent to the app through CareConnect, which owes the practice', () => {
+    const visit = invoiceTotals([{ price: 2000, coverPercent: 0 }], 0, 0);
+    const { practice, careconnect } = onlinePaymentLines(2000, 'practice-1');
+    expect(sum(practice)).toBe(0);
+    expect(sum(careconnect)).toBe(0);
+    // The visit was owed by the patient; now CareConnect owes it, less 1.5%.
+    expect(balances(visitLines(visit, 'self_pay', 0), practice)).toEqual({
+      due_from_careconnect: 1970,
+      gateway_fees: 30,
+      service_income: -2000,
+    });
+    expect(careconnect).toEqual([
+      { account: 'gateway', amount: 1970 },
+      { account: 'owed_to_partners', amount: -1970, partnerId: 'practice-1' },
+    ]);
+  });
+
+  it('moves a finished bill to Sehat Card without touching income', () => {
+    // 2,000 consultation, 10% off, self-pay; then Sehat Card pays all of it.
+    const before = invoiceTotals([{ price: 2000, coverPercent: 0 }], 10, 0);
+    const after = invoiceTotals([{ price: 2000, coverPercent: 100 }], 10, 0);
+    const change = payerChangeLines(before, after, 'sehat_card');
+    expect(sum(change)).toBe(0);
+    expect(balances(visitLines(before, 'self_pay', 0), change)).toEqual(
+      balances(visitLines(after, 'sehat_card', 0)),
+    );
+    expect(balances(visitLines(before, 'self_pay', 0), change)).toEqual({
+      payers: 2000,
+      service_income: -2000,
     });
   });
 });

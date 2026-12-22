@@ -34,6 +34,7 @@ import {
 import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
 import { DayCloseService } from './day-close.service';
+import { PatientBillsService } from './patient-bills.service';
 import { ReceiptsService } from './receipts.service';
 import { RefundsService } from './refunds.service';
 
@@ -50,6 +51,7 @@ export class BillingController {
     private readonly dayClose: DayCloseService,
     private readonly receipts: ReceiptsService,
     private readonly refunds: RefundsService,
+    private readonly patientBills: PatientBillsService,
   ) {}
 
   @Get(':clinicId/billing/settings')
@@ -212,17 +214,29 @@ export class BillingController {
     return this.billing.removeItem(clinicId, invoiceId, itemId);
   }
 
-  /** Takes the balance; once the doctor has finished, ends the visit. */
+  /**
+   * Takes the balance; once the doctor has finished, ends the visit. "app"
+   * ends it and leaves the balance for the patient to pay in the app.
+   */
   @Post(':clinicId/invoices/:invoiceId/settle')
   @RequireStaffPermission('billingPayments')
   @HttpCode(200)
-  settle(
+  async settle(
     @CurrentUser() user: AuthenticatedUser,
     @Param('clinicId') clinicId: string,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
     @Body() body: SettleInvoiceDto,
   ) {
-    return this.billing.settle(clinicId, invoiceId, body, user.id);
+    const result = await this.billing.settle(
+      clinicId,
+      invoiceId,
+      body,
+      user.id,
+    );
+    if (result.sentToPatient) {
+      await this.patientBills.tellBillSent(clinicId, invoiceId);
+    }
+    return result;
   }
 
   /** Emails the patient their receipt. */

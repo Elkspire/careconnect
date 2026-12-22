@@ -343,11 +343,16 @@ export const WALLET_METHOD = ["jazzcash", "easypaisa"] as const;
 export type WalletMethod = (typeof WALLET_METHOD)[number];
 
 /**
- * How the desk settles a bill on the spot: cash, the card machine, or
- * billing what's left to the payer as a claim. Wallets go by request.
+ * How the desk settles a bill on the spot: cash, the card machine, billing
+ * what's left to the payer as a claim, or (0070) sending it to the patient's
+ * app to pay later. Wallets go by request.
  */
-export const SETTLE_METHOD = ["cash", "card", "claim"] as const;
+export const SETTLE_METHOD = ["cash", "card", "claim", "app"] as const;
 export type SettleMethod = (typeof SETTLE_METHOD)[number];
+
+/** How a patient pays a bill in the app (0070), through CareConnect's payment account. */
+export const ONLINE_PAYMENT_METHOD = ["jazzcash", "easypaisa", "card"] as const;
+export type OnlinePaymentMethod = (typeof ONLINE_PAYMENT_METHOD)[number];
 
 export const PAYMENT_REQUEST_STATUS = ["pending", "approved", "declined", "expired", "cancelled", "failed"] as const;
 export type PaymentRequestStatus = (typeof PAYMENT_REQUEST_STATUS)[number];

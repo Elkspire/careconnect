@@ -4,21 +4,32 @@ import { BillingController } from './billing.controller';
 import { BillingService } from './billing.service';
 import { ClaimsService } from './claims.service';
 import { DayCloseService } from './day-close.service';
+import { onlineGatewayProvider } from './online-gateway';
+import { PatientBillsController } from './patient-bills.controller';
+import { PatientBillsService } from './patient-bills.service';
 import { ReceiptsService } from './receipts.service';
 import { RefundsService } from './refunds.service';
 import { SandboxWalletController } from './sandbox-wallet.controller';
+import { sehatCardGatewayProvider } from './sehat-card';
 import { walletGatewayProvider } from './wallet-gateway';
 
 @Module({
   imports: [NotificationsModule],
-  controllers: [BillingController, SandboxWalletController],
+  controllers: [
+    BillingController,
+    PatientBillsController,
+    SandboxWalletController,
+  ],
   providers: [
     BillingService,
     ClaimsService,
     DayCloseService,
+    PatientBillsService,
     ReceiptsService,
     RefundsService,
     walletGatewayProvider,
+    onlineGatewayProvider,
+    sehatCardGatewayProvider,
   ],
   // The queue asks it what a visit still owes before finishing it.
   exports: [BillingService],

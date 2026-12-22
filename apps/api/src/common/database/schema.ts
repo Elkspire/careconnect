@@ -1652,6 +1652,13 @@ export const invoices = pgTable('invoices', {
   payer: patientPayerEnum('payer').notNull().default('self_pay'),
   discountName: text('discount_name'),
   discountPercent: smallint('discount_percent').notNull().default(0),
+  /** 0070: the desk finished the visit and left the balance to pay in the app. */
+  sentToPatientAt: timestamp('sent_to_patient_at', { withTimezone: true }),
+  sentToPatientBy: uuid('sent_to_patient_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  /** The payer's reference for the cover (a Sehat Card check); copied to the claim. */
+  payerReference: text('payer_reference'),
   createdBy: uuid('created_by').references(() => authUsers.id, {
     onDelete: 'set null',
   }),
@@ -1705,6 +1712,11 @@ export const invoicePayments = pgTable(
     cashReceived: integer('cash_received'),
     // 0054: the POS slip's approval code, or the wallet's transaction id.
     reference: text('reference'),
+    /** 0070: paid by the patient in the app, not at the desk. */
+    onlinePaymentId: uuid('online_payment_id').references(
+      (): AnyPgColumn => onlinePayments.id,
+      { onDelete: 'set null' },
+    ),
     receivedBy: uuid('received_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -2131,6 +2143,55 @@ export const paymentRequests = pgTable(
   (t) => [index('payment_requests_invoice_idx').on(t.invoiceId)],
 );
 
+/**
+ * A patient paying one bill or several in the app (0070), through
+ * CareConnect's payment account. Answered like a desk's wallet request.
+ */
+export const onlinePayments = pgTable(
+  'online_payments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    accountId: uuid('account_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    method: paymentMethodEnum('method').notNull(),
+    /** The wallet's mobile account; none for a card. */
+    mobile: text('mobile'),
+    amount: integer('amount').notNull(),
+    status: paymentRequestStatusEnum('status').notNull().default('pending'),
+    gateway: text('gateway').notNull(),
+    providerRef: text('provider_ref').notNull().unique(),
+    failureReason: text('failure_reason'),
+    cardLast4: text('card_last4'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [index('online_payments_account_idx').on(t.accountId, t.createdAt)],
+);
+
+export const onlinePaymentItems = pgTable(
+  'online_payment_items',
+  {
+    onlinePaymentId: uuid('online_payment_id')
+      .notNull()
+      .references(() => onlinePayments.id, { onDelete: 'cascade' }),
+    invoiceId: uuid('invoice_id')
+      .notNull()
+      .references(() => invoices.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    paymentId: uuid('payment_id').references(() => invoicePayments.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.onlinePaymentId, t.invoiceId] }),
+    index('online_payment_items_invoice_idx').on(t.invoiceId),
+  ],
+);
+
 /** What a payer owes for a visit. `number` is issued by a trigger (CL-<number>). */
 export const insuranceClaims = pgTable(
   'insurance_claims',
@@ -2322,6 +2383,7 @@ export const ledgerTransactionKindEnum = pgEnum('ledger_transaction_kind', [
   'gateway_settlement',
   'payout',
   'refund',
+  'payer_change',
 ]);
 export type LedgerTransactionKind =
   (typeof ledgerTransactionKindEnum.enumValues)[number];

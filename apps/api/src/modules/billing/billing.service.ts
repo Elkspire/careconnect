@@ -34,6 +34,7 @@ import {
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
+  authUsers,
   billableServices,
   branchCashDrawers,
   clinics,
@@ -45,6 +46,8 @@ import {
   invoicePayments,
   invoiceRefunds,
   invoices,
+  onlinePaymentItems,
+  onlinePayments,
   patients,
   payerCoverRules,
   paymentRequests,
@@ -91,14 +94,36 @@ export interface RequestState {
   failureReason: string | null;
 }
 
-/** An open invoice, locked by lockOpenInvoice. */
-interface LockedInvoice {
+/** An invoice, locked by lockOpenInvoice. */
+export interface LockedInvoice {
   id: string;
   organisationId: string;
   clinicId: string;
   appointmentId: string;
   payer: PatientPayer;
+  status: string;
   visitStage: string | null;
+  sentToPatientAt: Date | null;
+}
+
+/** Whether the patient is paying this invoice in the app right now. */
+export async function paidInAppNow(db: Database | Tx, invoiceId: string) {
+  const [row] = await db
+    .select({ expiresAt: onlinePayments.expiresAt })
+    .from(onlinePaymentItems)
+    .innerJoin(
+      onlinePayments,
+      eq(onlinePayments.id, onlinePaymentItems.onlinePaymentId),
+    )
+    .where(
+      and(
+        eq(onlinePaymentItems.invoiceId, invoiceId),
+        eq(onlinePayments.status, 'pending'),
+        gte(onlinePayments.expiresAt, new Date()),
+      ),
+    )
+    .limit(1);
+  return row ?? null;
 }
 
 /** A second service or preset with the same name (any case) in the practice. */
@@ -172,7 +197,7 @@ export class BillingService {
     return branch.organisationId;
   }
 
-  private coverRules(organisationId: string, db: Database | Tx = this.db) {
+  coverRules(organisationId: string, db: Database | Tx = this.db) {
     return db
       .select({
         payer: payerCoverRules.payer,
@@ -445,7 +470,7 @@ export class BillingService {
 
     const payments = (which: SQL | undefined) =>
       this.paymentsTaken(and(eq(invoices.clinicId, clinicId), which));
-    const [paidToday, toRefund] = await Promise.all([
+    const [paidToday, toRefund, inApp] = await Promise.all([
       payments(
         and(
           gte(invoicePayments.receivedAt, dayStart),
@@ -463,6 +488,7 @@ export class BillingService {
           sql`${invoicePayments.amount} > ${refundedOfPayment}`,
         ),
       ),
+      this.sentAndOwing(clinicId),
     ]);
 
     return {
@@ -475,7 +501,52 @@ export class BillingService {
       toCollect,
       paidToday,
       toRefund,
+      /** Sent to the patient's app and not paid yet; the desk can still take it. */
+      inApp,
     };
+  }
+
+  /** Bills this branch sent to patients' apps that are still owed, oldest first. */
+  private async sentAndOwing(clinicId: string) {
+    const rows = await this.db
+      .select({
+        ...visitColumns,
+        invoiceId: invoices.id,
+        sentToPatientAt: invoices.sentToPatientAt,
+      })
+      .from(invoices)
+      .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .leftJoin(
+        practitionerClinic,
+        and(
+          eq(practitionerClinic.practitionerId, appointments.practitionerId),
+          eq(practitionerClinic.clinicId, appointments.clinicId),
+        ),
+      )
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .where(
+        and(
+          eq(invoices.clinicId, clinicId),
+          sql`${invoices.sentToPatientAt} is not null`,
+        ),
+      )
+      .orderBy(asc(invoices.sentToPatientAt));
+    const totals = await this.totalsOf(rows.map((r) => r.invoiceId));
+    return rows
+      .map(({ tokenPrefix, ...r }) => ({
+        ...r,
+        token: formatVisitToken(tokenPrefix, r.tokenNumber),
+        totals: totals.get(r.invoiceId)!,
+      }))
+      .filter((r) => r.totals.balance > 0);
   }
 
   /** Payments with whose visit each was for, newest first. */
@@ -489,6 +560,8 @@ export class BillingService {
         method: invoicePayments.method,
         receivedAt: invoicePayments.receivedAt,
         refunded: refundedOfPayment,
+        /** Paid by the patient in the app: not in the drawer. */
+        online: sql<boolean>`${invoicePayments.onlinePaymentId} is not null`,
         ...visitColumns,
       })
       .from(invoicePayments)
@@ -523,7 +596,7 @@ export class BillingService {
    * opened one, the consultation at the payer's cover. All 0 for a free
    * visit.
    */
-  private async owed(appointmentId: string) {
+  async owed(appointmentId: string) {
     const [visit] = await this.db
       .select({
         organisationId: clinics.organisationId,
@@ -615,7 +688,7 @@ export class BillingService {
   }
 
   /** Totals of several invoices, by id. */
-  private async totalsOf(
+  async totalsOf(
     invoiceIds: string[],
     db: Database | Tx = this.db,
   ): Promise<Map<string, InvoiceTotals>> {
@@ -753,6 +826,7 @@ export class BillingService {
         payer: invoices.payer,
         discountName: invoices.discountName,
         discountPercent: invoices.discountPercent,
+        sentToPatientAt: invoices.sentToPatientAt,
         // Who the receipt is from.
         issuerName: clinics.name,
         issuerAddress: clinics.address,
@@ -809,6 +883,7 @@ export class BillingService {
           cashReceived: invoicePayments.cashReceived,
           reference: invoicePayments.reference,
           receivedAt: invoicePayments.receivedAt,
+          online: sql<boolean>`${invoicePayments.onlinePaymentId} is not null`,
         })
         .from(invoicePayments)
         .where(eq(invoicePayments.invoiceId, invoiceId))
@@ -828,7 +903,7 @@ export class BillingService {
         .orderBy(asc(invoiceRefunds.refundedAt)),
     ]);
     await this.expireStaleRequests(this.db, invoiceId);
-    const [[pendingRequest], [claim]] = await Promise.all([
+    const [[pendingRequest], [claim], payingInApp] = await Promise.all([
       this.db
         .select({
           id: paymentRequests.id,
@@ -858,6 +933,7 @@ export class BillingService {
         .from(insuranceClaims)
         .where(eq(insuranceClaims.invoiceId, invoiceId))
         .limit(1),
+      paidInAppNow(this.db, invoiceId),
     ]);
 
     const {
@@ -908,6 +984,8 @@ export class BillingService {
           }
         : null,
       claim: claim ?? null,
+      /** The patient is paying it in the app now: until when. */
+      payingInApp: payingInApp?.expiresAt ?? null,
       billedToPayer,
       totals: { ...totals, balance: totals.balance - billedToPayer },
     };
@@ -1053,15 +1131,16 @@ export class BillingService {
   /**
    * The invoice's row, locked for the rest of the transaction so two desks
    * (or a desk and a wallet approval) take turns. Only while the patient is
-   * in the clinic, and not while a wallet request waits on the patient
-   * unless that request is what's being settled.
+   * in the clinic (or, with allowSent, a bill sent to their app, to be
+   * paid), and not while a wallet request waits on the patient unless that
+   * request is what's being settled, nor while they pay it in the app.
    */
-  private async lockOpenInvoice(
+  async lockOpenInvoice(
     tx: Tx,
     clinicId: string,
     invoiceId: string,
-    { forRequest = false } = {},
-  ) {
+    { forRequest = false, allowSent = false } = {},
+  ): Promise<LockedInvoice> {
     await this.expireStaleRequests(tx, invoiceId);
     const [invoice] = await tx
       .select({
@@ -1072,6 +1151,7 @@ export class BillingService {
         payer: invoices.payer,
         status: appointments.status,
         visitStage: appointments.visitStage,
+        sentToPatientAt: invoices.sentToPatientAt,
       })
       .from(invoices)
       .innerJoin(appointments, eq(appointments.id, invoices.appointmentId))
@@ -1079,7 +1159,11 @@ export class BillingService {
       .for('update', { of: invoices })
       .limit(1);
     if (!invoice) throw notFound();
-    if (invoice.status !== 'checked_in') {
+    const sent =
+      allowSent &&
+      invoice.status === 'completed' &&
+      invoice.sentToPatientAt !== null;
+    if (invoice.status !== 'checked_in' && !sent) {
       throw new ConflictException({
         code: 'invoice_closed',
         message: 'The visit has finished; its invoice can no longer change',
@@ -1103,6 +1187,12 @@ export class BillingService {
             'A wallet payment is waiting on the patient; cancel it first',
         });
       }
+    }
+    if (await paidInAppNow(tx, invoiceId)) {
+      throw new ConflictException({
+        code: 'paying_in_app',
+        message: 'The patient is paying this in the app; try again shortly',
+      });
     }
     return invoice;
   }
@@ -1183,6 +1273,7 @@ export class BillingService {
           invoiceId: invoice.id,
           payer: invoice.payer,
           amount: claimed,
+          payerReference: sql`(select ${invoices.payerReference} from ${invoices} where ${invoices.id} = ${invoice.id})`,
           createdBy: by,
         })
         .onConflictDoNothing({ target: insuranceClaims.invoiceId })
@@ -1207,7 +1298,7 @@ export class BillingService {
    * The visit is paid off and the doctor has finished: it's recorded, and
    * the patient leaves the queue.
    */
-  private async finishVisit(
+  async finishVisit(
     tx: Tx,
     invoice: LockedInvoice,
     finish: { billToPayer: number; by: string | null },
@@ -1224,7 +1315,7 @@ export class BillingService {
       );
   }
 
-  private touch(tx: Tx, invoiceId: string) {
+  touch(tx: Tx, invoiceId: string) {
     return tx
       .update(invoices)
       .set({ updatedAt: new Date() })
@@ -1244,7 +1335,10 @@ export class BillingService {
     callerId: string,
   ) {
     const result = await this.db.transaction(async (tx) => {
-      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
+      // A bill sent to the app can still be paid here, by cash or card.
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId, {
+        allowSent: true,
+      });
       const { balance } = (await this.totalsOf([invoiceId], tx)).get(
         invoiceId,
       )!;
@@ -1254,18 +1348,54 @@ export class BillingService {
           message: 'The invoice has changed; check the amount and try again',
         });
       }
-      const finished = invoice.visitStage === 'billing';
+      const alreadyFinished = invoice.status === 'completed';
+      const finished = alreadyFinished || invoice.visitStage === 'billing';
       const billToPayer = input.method === 'claim' && balance > 0;
-      if (billToPayer && (invoice.payer === 'self_pay' || !finished)) {
+      if (
+        billToPayer &&
+        (invoice.payer === 'self_pay' || !finished || alreadyFinished)
+      ) {
         throw new ConflictException({
           code: 'cannot_claim',
           message:
             'Only a visit with a payer, once the doctor has finished, can be billed to the payer',
         });
       }
+      const sendToApp = input.method === 'app' && balance > 0;
+      if (sendToApp) {
+        if (!finished || alreadyFinished) {
+          throw new ConflictException({
+            code: 'cannot_send',
+            message:
+              'A bill is sent to the app once the doctor has finished the visit',
+          });
+        }
+        const [account] = await tx
+          .select({ id: authUsers.id })
+          .from(appointments)
+          .innerJoin(patients, eq(patients.id, appointments.patientId))
+          .innerJoin(authUsers, eq(authUsers.id, patients.id))
+          .where(
+            and(
+              eq(appointments.id, invoice.appointmentId),
+              sql`${patients.deletedAt} is null`,
+            ),
+          )
+          .limit(1);
+        if (!account) {
+          throw new ConflictException({
+            code: 'no_account',
+            message: 'This patient has no CareConnect account',
+          });
+        }
+        await tx
+          .update(invoices)
+          .set({ sentToPatientAt: new Date(), sentToPatientBy: callerId })
+          .where(eq(invoices.id, invoiceId));
+      }
 
       let paymentId: string | null = null;
-      if (balance > 0 && !billToPayer) {
+      if (balance > 0 && !billToPayer && !sendToApp) {
         await assertDayOpen(tx, clinicId);
         paymentId = await this.takePayment(tx, invoice, {
           amount: balance,
@@ -1277,13 +1407,13 @@ export class BillingService {
         });
       }
       await this.touch(tx, invoiceId);
-      if (finished) {
+      if (finished && !alreadyFinished) {
         await this.finishVisit(tx, invoice, {
           billToPayer: billToPayer ? balance : 0,
           by: callerId,
         });
       }
-      return { paymentId, completed: finished };
+      return { paymentId, completed: finished, sentToPatient: sendToApp };
     });
     return { ...result, invoice: await this.invoice(clinicId, invoiceId) };
   }
@@ -1310,7 +1440,9 @@ export class BillingService {
     // Ours, sent to the provider as its transaction reference.
     const providerRef = newProviderRef(input.method);
     const { amount, clinicName } = await this.db.transaction(async (tx) => {
-      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId);
+      const invoice = await this.lockOpenInvoice(tx, clinicId, invoiceId, {
+        allowSent: true,
+      });
       const { balance } = (await this.totalsOf([invoiceId], tx)).get(
         invoiceId,
       )!;
@@ -1463,7 +1595,7 @@ export class BillingService {
           tx,
           request.clinicId,
           request.invoiceId,
-          { forRequest: true },
+          { forRequest: true, allowSent: true },
         );
       } catch {
         await close('failed', { failureReason: 'The visit had finished' });
@@ -1480,7 +1612,7 @@ export class BillingService {
       });
       await close('approved', { paymentId });
       await this.touch(tx, invoice.id);
-      if (invoice.visitStage === 'billing') {
+      if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
         await this.finishVisit(tx, invoice, {
           billToPayer: 0,
           by: request.createdBy,

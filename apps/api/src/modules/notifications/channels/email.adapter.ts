@@ -71,6 +71,11 @@ const SUBJECTS: Partial<
         ? 'Ek dawa khatam hone wali hai'
         : `${p.count} dawaein khatam hone wali hain`,
   },
+  bill_sent: {
+    en: (p) => `A bill from ${p.clinicName}`,
+    ur: (p) => `${p.clinicName} کی طرف سے بل`,
+    'ur-Latn': (p) => `${p.clinicName} ki taraf se bill`,
+  },
   lab_report_ready: {
     en: (p) => `Your lab report from ${p.clinicName} is ready`,
     ur: (p) => `${p.clinicName} سے آپ کی لیب رپورٹ تیار ہے`,

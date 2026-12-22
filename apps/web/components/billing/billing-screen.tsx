@@ -106,7 +106,9 @@ export function BillingScreen({
   }, [watched, checkRequest, loadInvoice, router, t]);
 
   const showSettled = (result: SettleActionResult) => {
-    if (result.invoice) setReceipt({ invoice: result.invoice, paymentId: result.paymentId ?? null });
+    if (result.invoice && !result.sentToPatient) {
+      setReceipt({ invoice: result.invoice, paymentId: result.paymentId ?? null });
+    }
   };
   const reprint = (invoiceId: string, paymentId: string) =>
     startLoading(async () => {
@@ -162,6 +164,44 @@ export function BillingScreen({
           )}
         </section>
 
+        {desk.inApp.length > 0 && (
+          <section aria-labelledby="in-app" className={card}>
+            <div className="flex items-center justify-between gap-2">
+              <h2 id="in-app" className="text-base font-bold text-text">
+                {t("inApp")}
+              </h2>
+              <Badge tone="blue">{desk.inApp.length}</Badge>
+            </div>
+            <p className="text-xs text-text-muted">{t("inAppHint")}</p>
+            <ul className="flex flex-col gap-2">
+              {desk.inApp.map((v) => {
+                const on = v.appointmentId === selectedId;
+                return (
+                  <li key={v.invoiceId}>
+                    <Link
+                      href={`${basePath}?visit=${v.appointmentId}`}
+                      aria-current={on ? "true" : undefined}
+                      className={`tap-target flex items-center gap-3 rounded-lg border px-3 py-2.5 no-underline transition ${
+                        on ? "border-primary-700 bg-primary-50" : "border-border bg-surface hover:bg-surface-muted"
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <b dir="auto" className="block truncate text-sm text-text rtl:text-right">
+                          {v.patientFullName}
+                        </b>
+                        <span className="block truncate text-xs text-text-muted">
+                          {t("sentOn", { date: formatClinicDay(v.sentToPatientAt, locale) })}
+                        </span>
+                      </span>
+                      <b className="shrink-0 text-sm text-text">{rs(v.totals.balance)}</b>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
         {desk.toRefund.length > 0 && (
           <section aria-labelledby="to-refund" className={card}>
             <div className="flex items-center justify-between gap-2">
@@ -207,7 +247,10 @@ export function BillingScreen({
                   <span dir="auto" className="min-w-0 flex-1 truncate text-sm rtl:text-right">
                     {p.patientFullName}
                   </span>
-                  <Badge tone="gray">{tMethod(p.method)}</Badge>
+                  <Badge tone={p.online ? "teal" : "gray"}>
+                    {tMethod(p.method)}
+                    {p.online ? ` · ${t("inAppShort")}` : ""}
+                  </Badge>
                   <span className="shrink-0 text-end text-sm">
                     <b className="block">{rs(p.amount)}</b>
                     {p.refunded > 0 && (

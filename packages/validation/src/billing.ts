@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CLAIM_STATUS,
+  ONLINE_PAYMENT_METHOD,
   PATIENT_PAYER,
   PAYMENT_METHOD,
   SERVICE_CATEGORY,
@@ -114,6 +115,54 @@ export const sandboxApproveSchema = z.object({
   mpin: z.string().regex(/^\d{4,5}$/),
 });
 export type SandboxApproveInput = z.infer<typeof sandboxApproveSchema>;
+
+/** The most bills one payment in the app can cover. */
+export const MAX_BILLS_AT_ONCE = 20;
+
+/**
+ * A patient paying bills in the app: one, a family member's, or all of
+ * them. Each amount is the balance they saw; if a bill has changed since,
+ * nothing is taken. A wallet needs its mobile account; a card goes to the
+ * payment provider's own page.
+ */
+export const payBillsSchema = z
+  .object({
+    method: z.enum(ONLINE_PAYMENT_METHOD),
+    mobile: walletMobileSchema.optional(),
+    bills: z
+      .array(
+        z.object({
+          appointmentId: z.string().uuid(),
+          amount: rupees.refine((n) => n > 0),
+        }),
+      )
+      .min(1)
+      .max(MAX_BILLS_AT_ONCE)
+      .refine((bills) => new Set(bills.map((b) => b.appointmentId)).size === bills.length, {
+        message: "A bill is listed twice",
+      }),
+  })
+  .refine((v) => (v.method === "card") === (v.mobile === undefined), {
+    message: "A wallet needs its mobile number; a card doesn't",
+    path: ["mobile"],
+  });
+export type PayBillsInput = z.infer<typeof payBillsSchema>;
+
+/**
+ * The sandbox card page: stands in for the payment provider's own page, so
+ * only its test cards are taken (see SANDBOX_CARDS in the API).
+ */
+export const sandboxCardSchema = z.object({
+  number: z
+    .string()
+    .transform((v) => v.replace(/[\s-]/g, ""))
+    .pipe(z.string().regex(/^\d{12,19}$/, "A card number")),
+  expiry: z.string().trim().regex(/^(0[1-9]|1[0-2])\/\d{2}$/, "MM/YY"),
+  cvc: z.string().trim().regex(/^\d{3,4}$/, "3 or 4 digits"),
+  /** The bank's one-time code (3-D Secure). */
+  otp: z.string().trim().regex(/^\d{6}$/, "6 digits"),
+});
+export type SandboxCardInput = z.infer<typeof sandboxCardSchema>;
 
 /**
  * Moving a claim along. Approved and paid say how much the payer agreed

@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, CreditCard, ExternalLink, Loader2, ShieldCheck, Smartphone, X } from "lucide-react";
+import { Banknote, CreditCard, ExternalLink, Loader2, Send, ShieldCheck, Smartphone, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState, useTransition, type ChangeEvent } from "react";
 import { PATIENT_PAYER, PAYMENT_METHOD, type PaymentMethod } from "@careconnect/shared-types";
@@ -8,6 +8,7 @@ import type { FormResult } from "@/lib/form-result";
 import type { BillableService, DiscountPreset, Invoice } from "@/lib/api/billing";
 import { billingNumber } from "@/lib/billing-number";
 import { formatFee } from "@/lib/format-fee";
+import { formatClinicDay } from "@/lib/format-time";
 import type { SettleActionResult } from "@/app/[locale]/(clinic)/billing-actions";
 import { Badge } from "@/components/ui/badge";
 
@@ -21,8 +22,8 @@ export interface InvoiceActions {
   cancelRequest: (requestId: string) => Promise<FormResult>;
 }
 
-/** How the desk can take what's due: the four ways to pay, or the payer's bill. */
-type DeskMethod = PaymentMethod | "claim";
+/** How the desk can take what's due: the four ways to pay, the payer's bill, or the patient's app. */
+type DeskMethod = PaymentMethod | "claim" | "app";
 
 const METHOD_ICON = {
   cash: Banknote,
@@ -30,6 +31,7 @@ const METHOD_ICON = {
   easypaisa: Smartphone,
   card: CreditCard,
   claim: ShieldCheck,
+  app: Send,
 } as const;
 const isWallet = (m: DeskMethod): m is "jazzcash" | "easypaisa" => m === "jazzcash" || m === "easypaisa";
 
@@ -88,12 +90,21 @@ export function InvoicePanel({
   const due = totals.balance;
   const cash = Number(cashIn.replace(/\D/g, "")) || 0;
   const short = method === "cash" && due > 0 && cash < due;
-  const inAdvance = invoice.visitStage !== "billing";
-  const locked = pending || waiting !== null;
+  // Sent to the patient's app at the end of the visit: only the balance can be taken now.
+  const sent = !invoice.open && invoice.sentToPatientAt !== null;
+  const inAdvance = !sent && invoice.visitStage !== "billing";
+  const payingInApp = invoice.payingInApp !== null;
+  const locked = pending || waiting !== null || payingInApp || sent;
   const expiresIn = useCountdown(waiting?.expiresAt ?? null);
-  // The payer's bill: a payer, and the doctor has finished.
-  const methods: DeskMethod[] =
-    invoice.payer !== "self_pay" && !inAdvance ? [...PAYMENT_METHOD, "claim"] : [...PAYMENT_METHOD];
+  // The payer's bill: a payer, and the doctor has finished. The patient's
+  // app: the doctor has finished too.
+  const methods: DeskMethod[] = sent
+    ? [...PAYMENT_METHOD]
+    : [
+        ...PAYMENT_METHOD,
+        ...(invoice.payer !== "self_pay" && !inAdvance ? (["claim"] as const) : []),
+        ...(!inAdvance ? (["app"] as const) : []),
+      ];
   const chosen: DeskMethod = methods.includes(method) ? method : "cash";
   const currentDiscount =
     discounts.find((d) => d.name === invoice.discountName && d.percent === invoice.discountPercent)?.id ?? "";
@@ -132,6 +143,8 @@ export function InvoicePanel({
         ? t("completeCash", { amount: rs(due) })
         : chosen === "claim"
           ? t("billPayer", { payer: tPayer(invoice.payer), amount: rs(due) })
+          : chosen === "app"
+            ? t("sendToApp", { amount: rs(due) })
           : isWallet(chosen)
             ? t("sendRequest", { amount: rs(due) })
             : t("record", { amount: rs(due) });
@@ -163,6 +176,11 @@ export function InvoicePanel({
       </div>
 
       {inAdvance && <p className="rounded-md bg-info-bg px-3 py-2 text-sm text-info-fg">{t("advanceNote")}</p>}
+      {sent && (
+        <p className="rounded-md bg-info-bg px-3 py-2 text-sm text-info-fg">
+          {t("sentNote", { date: formatClinicDay(invoice.sentToPatientAt!, locale) })}
+        </p>
+      )}
 
       <div className="overflow-hidden rounded-lg border border-border">
         <ul>
@@ -195,7 +213,7 @@ export function InvoicePanel({
             </li>
           ))}
         </ul>
-        <div className="bg-surface-muted px-4 py-3">
+        <div className={sent ? "hidden" : "bg-surface-muted px-4 py-3"}>
           <p className={label}>{t("addService")}</p>
           {services.length === 0 ? (
             <p className="text-xs text-text-muted">{t("noServices")}</p>
@@ -298,7 +316,12 @@ export function InvoicePanel({
         </p>
       )}
 
-      {waiting ? (
+      {payingInApp && !waiting ? (
+        <p role="status" className="flex items-center gap-2 rounded-lg border border-primary-100 bg-primary-50 p-4 text-sm text-text">
+          <Loader2 aria-hidden className="size-5 animate-spin text-primary-700 motion-reduce:animate-none" />
+          {t("payingInApp")}
+        </p>
+      ) : waiting ? (
         <div
           role="status"
           data-testid="wallet-waiting"
@@ -368,7 +391,11 @@ export function InvoicePanel({
                           className={`${chosen === m ? pillOn : pill} cursor-pointer peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary-600`}
                         >
                           <Icon aria-hidden className="size-4" />
-                          {m === "claim" ? t("billTo", { payer: tPayer(invoice.payer) }) : tMethod(m)}
+                          {m === "claim"
+                            ? t("billTo", { payer: tPayer(invoice.payer) })
+                            : m === "app"
+                              ? t("toApp")
+                              : tMethod(m)}
                         </span>
                       </label>
                     );
@@ -457,6 +484,11 @@ export function InvoicePanel({
               {chosen === "claim" && (
                 <p className="rounded-md bg-surface-muted px-3 py-2 text-sm text-text">
                   {t("claimHint", { amount: rs(due), payer: tPayer(invoice.payer) })}
+                </p>
+              )}
+              {chosen === "app" && (
+                <p className="rounded-md bg-surface-muted px-3 py-2 text-sm text-text">
+                  {t("appHint", { amount: rs(due) })}
                 </p>
               )}
             </>

@@ -3,6 +3,9 @@ import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { WalletMethod } from '@careconnect/shared-types';
 
+/** The sandbox MPIN that fails, so the "not enough balance" path can be tried. */
+export const SANDBOX_DECLINE_MPIN = '0000';
+
 /** How long the patient has to answer a request before it lapses. */
 export const PAYMENT_REQUEST_TTL_MS = 5 * 60 * 1000;
 

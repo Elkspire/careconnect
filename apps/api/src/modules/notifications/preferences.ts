@@ -22,6 +22,7 @@ const PATIENT_TEMPLATES: Partial<Record<TemplateKey, Category | null>> = {
   appointment_cancelled_by_patient: null,
   appointment_no_show: null,
   waitlist_slot_available: null,
+  bill_sent: null,
   appointment_reminder_24h: 'appointmentReminders',
   appointment_reminder_2h: 'appointmentReminders',
   refill_due: 'medicineReminders',

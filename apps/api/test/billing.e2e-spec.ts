@@ -1708,12 +1708,16 @@ describe('Billing (e2e)', () => {
             ).filter(([, v]) => v !== 0),
           );
         };
-        const owed = async () =>
+        // What CareConnect owes the practice, beyond what it already did
+        // (bills patients paid in the app).
+        const owedTo = async () =>
           (
             await ledgerBalances(tx, careconnect, {
               partnerId: organisationId,
             })
-          ).owed_to_partners;
+          ).owed_to_partners ?? 0;
+        const owedAtStart = await owedTo();
+        const owed = async () => (await owedTo()) - owedAtStart;
 
         const paid = {
           kind: 'online_payment' as const,

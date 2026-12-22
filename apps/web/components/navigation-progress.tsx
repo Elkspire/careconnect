@@ -71,8 +71,11 @@ function ProgressBar() {
     function onSubmit(e: SubmitEvent) {
       const form = e.target as HTMLFormElement;
       // Server-action forms show their own pending state (SubmitButton).
-      if (e.defaultPrevented || form.method.toLowerCase() !== "get") return;
-      const url = new URL(form.action || window.location.href);
+      // Attributes, not form.method / form.action: a field named "method"
+      // or "action" shadows those properties.
+      const method = (form.getAttribute("method") ?? "get").toLowerCase();
+      if (e.defaultPrevented || method !== "get") return;
+      const url = new URL(form.getAttribute("action") ?? "", window.location.href);
       url.search = new URLSearchParams(
         new FormData(form, e.submitter) as unknown as Record<string, string>,
       ).toString();

@@ -26,7 +26,8 @@ export type TemplateKey =
   | 'red_flag_reported'
   | 'visit_summary'
   | 'refill_due'
-  | 'lab_report_ready';
+  | 'lab_report_ready'
+  | 'bill_sent';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -289,6 +290,15 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName} نے آپ یا آپ کے گھر کے کسی فرد کی لیب رپورٹ شامل کی ہے۔ پڑھنے کے لیے CareConnect میں سائن ان کریں۔${p.url ? `\n${p.url}` : ''}`,
     'ur-Latn': (p) =>
       `${p.clinicName} ne aap ya aap ke ghar ke kisi fard ki lab report shamil ki hai. Parhne ke liye CareConnect mein sign in karein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  // The amount only: no services, as a phone's lock screen is not private.
+  bill_sent: {
+    en: (p) =>
+      `${p.clinicName} has sent you a bill for ${rupees(p.amount)}. Pay it in CareConnect by JazzCash, Easypaisa or card.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName} نے آپ کو ${rupees(p.amount)} کا بل بھیجا ہے۔ اسے CareConnect میں JazzCash، Easypaisa یا کارڈ سے ادا کریں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} ne aap ko ${rupees(p.amount)} ka bill bheja hai. Ise CareConnect mein JazzCash, Easypaisa ya card se ada karein.${p.url ? `\n${p.url}` : ''}`,
   },
   // No diagnosis or medicines in it: a phone's lock screen is not private.
   visit_summary: {

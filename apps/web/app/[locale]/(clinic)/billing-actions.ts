@@ -52,6 +52,9 @@ const KNOWN_CODES = [
   "not_checked_in",
   "payment_pending",
   "cannot_claim",
+  "cannot_send",
+  "no_account",
+  "paying_in_app",
   "wallets_not_set_up",
   "gateway_unreachable",
   "request_finished",
@@ -241,6 +244,8 @@ export type SettleActionResult = FormResult & {
   /** The receipt to show: the invoice as it now stands, and the payment just taken. */
   invoice?: Invoice;
   paymentId?: string | null;
+  /** Left for the patient to pay in the app: no receipt yet. */
+  sentToPatient?: boolean;
 };
 
 export async function settleInvoiceAction(
@@ -270,9 +275,16 @@ export async function settleInvoiceAction(
   revalidateDesk(locale, clinicSlug);
   return {
     status: "success",
-    message: settled.paymentId ? t("paid") : method === "claim" ? t("billedToPayer") : t("closed"),
+    message: settled.paymentId
+      ? t("paid")
+      : method === "claim"
+        ? t("billedToPayer")
+        : settled.sentToPatient
+          ? t("sentToApp")
+          : t("closed"),
     invoice: settled.invoice,
     paymentId: settled.paymentId,
+    sentToPatient: settled.sentToPatient,
   };
 }
 
