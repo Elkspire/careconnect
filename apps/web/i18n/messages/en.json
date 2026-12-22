@@ -1983,7 +1983,8 @@
       "billing_receipt_sent": "Receipt",
       "medicine_refill_due": "Medicine running low",
       "lab_report_ready": "New lab report",
-      "billing_bill_sent": "New bill"
+      "billing_bill_sent": "New bill",
+      "billing_payment_refunded": "Payment refunded"
     }
   },
   "vault": {
@@ -2146,9 +2147,66 @@
       "verified": "Verified"
     },
     "workspaceLabel": "Platform admin",
-    "workspaceDescription": "Verify practitioners and moderate reviews",
+    "workspaceDescription": "Verify practitioners, moderate reviews and check payments",
     "roleLabel": "Platform admin",
-    "emailLabel": "Email"
+    "emailLabel": "Email",
+    "navPayments": "Payments",
+    "payments": {
+      "heading": "Payment webhooks",
+      "scopeNote": "What JazzCash, Easypaisa and the card provider tell CareConnect about payments, checked against their signature. Most match a payment by themselves; the ones here need you.",
+      "attentionHeading": "Needs a look",
+      "attentionEmpty": "Every webhook found its payment.",
+      "from": "{provider}, received {when}",
+      "eventId": "Event",
+      "matchLabel": "Our reference for this payment",
+      "matchHint": "JC- or EP- for a request from a desk, OP- for a payment in the app. It's applied as if it had matched by itself.",
+      "match": "Match",
+      "matched": "{status, select, applied {Matched: the payment is answered.} late {Matched. It came after the payment closed: applied, or refunded below.} mismatch {Matched, but the amount or transaction ID disagrees. Check it with the provider.} other {Matched. The payment had already been answered.}}",
+      "referenceInvalid": "Enter a reference like OP-1A2B3C4D5E6F7A8B.",
+      "noSuchPayment": "No payment from this provider has the reference {reference}.",
+      "alreadyMatched": "Someone has already dealt with this one.",
+      "dismiss": "Nothing to do: dismiss",
+      "refundsHeading": "Refunds",
+      "refundsNote": "Money that came after its bill was settled another way goes back through the provider that took it.",
+      "refundsEmpty": "No refunds waiting.",
+      "retry": "Send the refund again",
+      "refundedHeading": "Refunded lately",
+      "recentHeading": "Latest webhooks",
+      "recentEmpty": "No webhooks yet.",
+      "received": "Received",
+      "provider": "Provider",
+      "what": "What it said",
+      "ids": "Reference / transaction",
+      "result": "What it did",
+      "outcome": {
+        "approved": "Approved",
+        "declined": "Declined",
+        "failed": "Failed",
+        "refunded": "Refund done"
+      },
+      "status": {
+        "applied": "Applied",
+        "late": "Came late",
+        "ignored": "Already answered",
+        "unmatched": "No payment found",
+        "mismatch": "Doesn't agree"
+      },
+      "refundStatus": {
+        "due": "To send",
+        "sending": "Sending",
+        "pending": "With the provider",
+        "refunded": "Refunded",
+        "failed": "Failed"
+      },
+      "method": {
+        "jazzcash": "JazzCash",
+        "easypaisa": "Easypaisa",
+        "card": "Card"
+      },
+      "takenInApp": "Paid in the app to {merchant}",
+      "takenAtDesk": "Requested at {merchant}'s desk",
+      "arrivedLate": "came late, {when}"
+    }
   },
   "onboarding": {
     "roleHeading": "How would you like to use CareConnect?",
@@ -2684,7 +2742,9 @@
       "expired": "This request has expired.",
       "cancelled": "The clinic cancelled this request.",
       "failed": "This payment didn't go through."
-    }
+    },
+    "approveLate": "Sandbox: approve it anyway (a late payment)",
+    "approveLateHint": "Tries a wallet's answer that comes after the request closed: it goes on the bill if the bill still owes it, otherwise it's refunded."
   },
   "visitNote": {
     "historyHeading": "History of present illness",

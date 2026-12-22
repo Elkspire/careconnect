@@ -246,3 +246,16 @@ export type RefundPaymentInput = z.infer<typeof refundPaymentSchema>;
 
 export const reopenDaySchema = z.object({ date: businessDateSchema });
 export type ReopenDayInput = z.infer<typeof reopenDaySchema>;
+
+/**
+ * A CareConnect admin putting an unmatched payment webhook on its payment,
+ * by our reference: JC-/EP- (a desk's wallet request) or OP- (paid in the app).
+ */
+export const matchWebhookSchema = z.object({
+  reference: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^(JC|EP|OP)-[0-9A-F]{16}$/, "A reference like OP-1A2B3C4D5E6F7A8B"),
+});
+export type MatchWebhookInput = z.infer<typeof matchWebhookSchema>;

@@ -1983,7 +1983,8 @@
       "billing_receipt_sent": "Raseed",
       "medicine_refill_due": "Dawa khatam hone wali hai",
       "lab_report_ready": "Nayi lab report",
-      "billing_bill_sent": "Naya bill"
+      "billing_bill_sent": "Naya bill",
+      "billing_payment_refunded": "Adaigi wapas"
     }
   },
   "vault": {
@@ -2146,9 +2147,66 @@
       "verified": "Tasdeeq shuda"
     },
     "workspaceLabel": "Platform admin",
-    "workspaceDescription": "Muaalijeen ki tasdeeq aur reviews ki nigrani",
+    "workspaceDescription": "Doctors ki tasdeeq, reviews ki nigrani aur adaigiyon ki jaanch",
     "roleLabel": "Platform admin",
-    "emailLabel": "Email"
+    "emailLabel": "Email",
+    "navPayments": "Adaigiyan",
+    "payments": {
+      "heading": "Payment webhooks",
+      "scopeNote": "JazzCash, Easypaisa aur card company adaigiyon ke baare mein CareConnect ko jo batate hain, un ke dastakhat se jaanch kar. Zyada tar khud hi apni adaigi se mil jate hain; yahan wale aap ke muntazir hain.",
+      "attentionHeading": "Dekhna zaroori hai",
+      "attentionEmpty": "Har webhook ko apni adaigi mil gayi.",
+      "from": "{provider}, mausool {when}",
+      "eventId": "Event",
+      "matchLabel": "Is adaigi ka hamara hawala",
+      "matchHint": "Counter ki darkhwast ke liye JC- ya EP-, app ki adaigi ke liye OP-. Yeh aise laagu hoga jaise khud mil gaya ho.",
+      "match": "Milayein",
+      "matched": "{status, select, applied {Mil gaya: adaigi ka jawab ho gaya.} late {Mil gaya. Yeh adaigi band hone ke baad aaya: laagu ho gaya, ya neeche wapsi mein.} mismatch {Mil gaya, lekin raqam ya transaction ID nahin milti. Company se tasdeeq karein.} other {Mil gaya. Adaigi ka jawab pehle hi ho chuka tha.}}",
+      "referenceInvalid": "OP-1A2B3C4D5E6F7A8B jaisa hawala likhein.",
+      "noSuchPayment": "Is company ki kisi adaigi ka hawala {reference} nahin.",
+      "alreadyMatched": "Ise koi pehle hi dekh chuka hai.",
+      "dismiss": "Kuch karna nahin: hata dein",
+      "refundsHeading": "Wapsiyan",
+      "refundsNote": "Jo raqam bill kisi aur tarah ada hone ke baad aayi, woh usi company ke zariye wapas jati hai jis ne li thi.",
+      "refundsEmpty": "Koi wapsi baqi nahin.",
+      "retry": "Wapsi dobara bhejein",
+      "refundedHeading": "Haal hi mein wapas kiye",
+      "recentHeading": "Taza tareen webhooks",
+      "recentEmpty": "Abhi koi webhook nahin.",
+      "received": "Mausool",
+      "provider": "Company",
+      "what": "Kya kaha",
+      "ids": "Hawala / transaction",
+      "result": "Kya hua",
+      "outcome": {
+        "approved": "Manzoor",
+        "declined": "Mustarad",
+        "failed": "Nakaam",
+        "refunded": "Wapsi ho gayi"
+      },
+      "status": {
+        "applied": "Laagu",
+        "late": "Der se aaya",
+        "ignored": "Pehle hi jawab ho chuka",
+        "unmatched": "Adaigi nahin mili",
+        "mismatch": "Mel nahin khata"
+      },
+      "refundStatus": {
+        "due": "Bhejni hai",
+        "sending": "Bheji ja rahi hai",
+        "pending": "Company ke paas",
+        "refunded": "Wapas ho gayi",
+        "failed": "Nakaam"
+      },
+      "method": {
+        "jazzcash": "JazzCash",
+        "easypaisa": "Easypaisa",
+        "card": "Card"
+      },
+      "takenInApp": "App mein {merchant} ko ada kiya",
+      "takenAtDesk": "{merchant} ke counter se darkhwast",
+      "arrivedLate": "der se aayi, {when}"
+    }
   },
   "onboarding": {
     "roleHeading": "Aap CareConnect kaise istemal karna chahenge?",
@@ -2684,7 +2742,9 @@
       "expired": "Is darkhwast ka waqt khatam ho gaya.",
       "cancelled": "Clinic ne yeh darkhwast mansookh kar di.",
       "failed": "Yeh adaigi nahin ho saki."
-    }
+    },
+    "approveLate": "Sandbox: phir bhi manzoor karein (der se adaigi)",
+    "approveLateHint": "Darkhwast band hone ke baad aane wale wallet ke jawab ko aazmata hai: agar bill par abhi raqam baqi hai to us mein lagti hai, warna wapas ho jati hai."
   },
   "visitNote": {
     "historyHeading": "Maujooda beemari ki tafseel",

@@ -581,31 +581,39 @@ describe('Billing (e2e)', () => {
             expect((body as RequestState).status).toBe('cancelled'),
           );
         await call('post', `/payment-requests/${state.id}/cancel`).expect(409);
-        // Too late to approve a cancelled request.
-        await phone(`/${ref}/approve`)
-          .send({ mpin: '1234' })
-          .expect(200)
-          .expect(({ body }) => expect(body).toEqual({ status: 'cancelled' }));
-
-        const now = (await call('get', `/invoices/${invoice.id}`).expect(200))
+        let now = (await call('get', `/invoices/${invoice.id}`).expect(200))
           .body as Invoice;
         expect(now.payments).toEqual([]);
         expect(now.open).toBe(true);
         expect(await status(id)).toBe('checked_in');
+
+        // The patient approves it anyway: the money has moved and the bill
+        // still owes it, so it goes on the bill, late.
+        await phone(`/${ref}/approve`)
+          .send({ mpin: '1234' })
+          .expect(200)
+          .expect(({ body }) => expect(body).toEqual({ status: 'approved' }));
+        now = (await call('get', `/invoices/${invoice.id}`).expect(200))
+          .body as Invoice;
+        expect(now.payments.map((p) => [p.method, p.amount])).toEqual([
+          ['jazzcash', invoice.totals.balance],
+        ]);
+        const [late] = await t.db
+          .select({ lateAt: paymentRequests.lateAt })
+          .from(paymentRequests)
+          .where(eq(paymentRequests.id, state.id));
+        expect(late!.lateAt).not.toBeNull();
       });
 
       it('lets an unanswered request run out', async () => {
         const id = await checkedIn();
         const invoice = await open(id);
-        const { state, ref } = await requested(invoice);
+        // The phone never answers (a late answer: payment-webhooks e2e).
+        const { state } = await requested(invoice);
         await t.db
           .update(paymentRequests)
           .set({ expiresAt: new Date(Date.now() - 1000) })
           .where(eq(paymentRequests.id, state.id));
-        await phone(`/${ref}/approve`)
-          .send({ mpin: '1234' })
-          .expect(200)
-          .expect(({ body }) => expect(body).toEqual({ status: 'expired' }));
         await call('get', `/payment-requests/${state.id}`)
           .expect(200)
           .expect(({ body }) =>

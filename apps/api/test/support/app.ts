@@ -43,6 +43,10 @@ export interface TestApp {
   audit: AuditLogService;
   db: TestDb;
   http: () => ReturnType<typeof request>;
+  /** A provider from the running app, for what HTTP can't reach. */
+  get: <T>(
+    token: string | symbol | (abstract new (...args: never[]) => T),
+  ) => T;
   close: () => Promise<void>;
 }
 
@@ -62,7 +66,9 @@ export async function createTestApp(): Promise<TestApp> {
     }
   }
 
-  const app = module.createNestApplication<INestApplication<App>>();
+  const app = module.createNestApplication<INestApplication<App>>({
+    rawBody: true,
+  });
   // Same as main.ts.
   app.useGlobalPipes(new ZodValidationPipe());
   app.useGlobalFilters(new AllExceptionsFilter());
@@ -73,6 +79,7 @@ export async function createTestApp(): Promise<TestApp> {
     audit: app.get(AuditLogService),
     db,
     http: () => request(app.getHttpServer()),
+    get: (token) => app.get(token, { strict: false }),
     close: async () => {
       await app.close();
       await db.$client.end();

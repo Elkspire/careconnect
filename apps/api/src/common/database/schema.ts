@@ -2139,6 +2139,15 @@ export const paymentRequests = pgTable(
       .defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** The gateway's own ID for the transaction (0071), once it gives one. */
+    gatewayTxnId: text('gateway_txn_id'),
+    /** The gateway's approval came after this had expired or been cancelled. */
+    lateAt: timestamp('late_at', { withTimezone: true }),
+    /** Money that came in but couldn't go on the bill, going back (0071). */
+    refundStatus: text('refund_status').$type<RefundStatus>(),
+    refundRef: text('refund_ref'),
+    refundError: text('refund_error'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
   },
   (t) => [index('payment_requests_invoice_idx').on(t.invoiceId)],
 );
@@ -2168,6 +2177,15 @@ export const onlinePayments = pgTable(
       .defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    /** The gateway's own ID for the transaction (0071), once it gives one. */
+    gatewayTxnId: text('gateway_txn_id'),
+    /** The gateway's approval came after this had expired or been cancelled. */
+    lateAt: timestamp('late_at', { withTimezone: true }),
+    /** Money that came in but couldn't go on the bill, going back (0071). */
+    refundStatus: text('refund_status').$type<RefundStatus>(),
+    refundRef: text('refund_ref'),
+    refundError: text('refund_error'),
+    refundedAt: timestamp('refunded_at', { withTimezone: true }),
   },
   (t) => [index('online_payments_account_idx').on(t.accountId, t.createdAt)],
 );
@@ -2191,6 +2209,57 @@ export const onlinePaymentItems = pgTable(
     index('online_payment_items_invoice_idx').on(t.invoiceId),
   ],
 );
+
+/** due → sending → pending (the gateway is on it) or refunded; failed is retried. */
+export type RefundStatus =
+  'due' | 'sending' | 'pending' | 'refunded' | 'failed';
+
+export const paymentWebhookStatusEnum = pgEnum('payment_webhook_status', [
+  'applied',
+  'late',
+  'ignored',
+  'unmatched',
+  'mismatch',
+]);
+
+/**
+ * Each verified webhook a payment gateway sent (0071), once per provider
+ * and event id, and what it did.
+ */
+export const paymentWebhookEvents = pgTable(
+  'payment_webhook_events',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    reference: text('reference'),
+    transactionId: text('transaction_id'),
+    outcome: text('outcome').notNull().$type<WebhookOutcome>(),
+    amount: integer('amount'),
+    reason: text('reason'),
+    cardLast4: text('card_last4'),
+    status: paymentWebhookStatusEnum('status').notNull(),
+    note: text('note'),
+    payload: jsonb('payload').notNull(),
+    paymentRequestId: uuid('payment_request_id').references(
+      () => paymentRequests.id,
+      { onDelete: 'set null' },
+    ),
+    onlinePaymentId: uuid('online_payment_id').references(
+      () => onlinePayments.id,
+      { onDelete: 'set null' },
+    ),
+    receivedAt: timestamp('received_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    resolvedBy: uuid('resolved_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+  },
+  (t) => [unique().on(t.provider, t.eventId)],
+);
+export type WebhookOutcome = 'approved' | 'declined' | 'failed' | 'refunded';
 
 /** What a payer owes for a visit. `number` is issued by a trigger (CL-<number>). */
 export const insuranceClaims = pgTable(

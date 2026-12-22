@@ -7,10 +7,17 @@ import { DayCloseService } from './day-close.service';
 import { onlineGatewayProvider } from './online-gateway';
 import { PatientBillsController } from './patient-bills.controller';
 import { PatientBillsService } from './patient-bills.service';
+import { webhookVerifiersProvider } from './payment-webhooks';
+import {
+  AdminPaymentsController,
+  PaymentWebhooksController,
+} from './payment-webhooks.controller';
+import { PaymentWebhooksService } from './payment-webhooks.service';
 import { ReceiptsService } from './receipts.service';
 import { RefundsService } from './refunds.service';
 import { SandboxWalletController } from './sandbox-wallet.controller';
 import { sehatCardGatewayProvider } from './sehat-card';
+import { WAITING_WEBHOOKS } from './settlement';
 import { walletGatewayProvider } from './wallet-gateway';
 
 @Module({
@@ -18,6 +25,8 @@ import { walletGatewayProvider } from './wallet-gateway';
   controllers: [
     BillingController,
     PatientBillsController,
+    PaymentWebhooksController,
+    AdminPaymentsController,
     SandboxWalletController,
   ],
   providers: [
@@ -25,6 +34,10 @@ import { walletGatewayProvider } from './wallet-gateway';
     ClaimsService,
     DayCloseService,
     PatientBillsService,
+    PaymentWebhooksService,
+    // The billing services reach it at call time, by this token.
+    { provide: WAITING_WEBHOOKS, useExisting: PaymentWebhooksService },
+    webhookVerifiersProvider,
     ReceiptsService,
     RefundsService,
     walletGatewayProvider,

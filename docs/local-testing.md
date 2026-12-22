@@ -242,6 +242,13 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 **Admin** (admin@example.com)
 - Verification and Reported reviews in the sidebar, with how many are waiting
 - The patient opening /admin/practitioners gets the normal site header and an access message
+- **Payments** (needs migration 0071; see docs/payment-webhooks.md): every wallet and card answer on the sandbox pages now arrives as a signed webhook. A late approval: send a JazzCash request from the desk, cancel it (or let it expire), then on the test phone press "approve it anyway". If the bill still owes it, it's paid, marked late. If the desk took cash first, it's refunded through the sandbox, the patient (with a sign-in) gets a "refunded" message, and it's listed under Refunds here. Needs a look lists webhooks that matched nothing or didn't add up: match one by reference (JC-, EP- or OP- and 16 hex digits) or dismiss it. A webhook by hand, with the local secret:
+  ```sh
+  body='{"id":"evt_test1","type":"payment.approved","reference":"JC-0000000000000000","amount":100}'
+  t=$(date +%s); sig=$(printf '%s.%s' "$t" "$body" | openssl dgst -sha256 -hmac careconnect-sandbox-webhook-secret | sed 's/.* //')
+  curl -s http://127.0.0.1:3001/payments/webhooks/sandbox -H 'content-type: application/json' -H "CareConnect-Signature: t=$t,v1=$sig" -d "$body"
+  ```
+  An unknown reference shows under Needs a look; sending the same id again answers `"duplicate":true`
 
 **Patient** (bilal.ahmed@example.com)
 - Same navy sidebar: Home, Find a doctor, appointments, medicines, lab reports, family, records, notifications

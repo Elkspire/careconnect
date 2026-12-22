@@ -5,6 +5,7 @@ import {
   businessDateSchema,
   closeDaySchema,
   discountPresetSchema,
+  matchWebhookSchema,
   payerCoverRulesSchema,
   payBillsSchema,
   paymentRequestSchema,
@@ -37,3 +38,4 @@ export class DayCloseQueryDto extends createZodDto(
 export class CloseDayDto extends createZodDto(closeDaySchema) {}
 export class RefundPaymentDto extends createZodDto(refundPaymentSchema) {}
 export class ReopenDayDto extends createZodDto(reopenDaySchema) {}
+export class MatchWebhookDto extends createZodDto(matchWebhookSchema) {}

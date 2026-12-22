@@ -128,6 +128,8 @@ const PUBLIC_ROUTES = [
   // The sandbox's stand-in for the card provider's page, for paying in the app.
   'POST /payments/sandbox/:ref/card',
   'POST /payments/sandbox/:ref/decline',
+  // Payment gateways' answers: signed by the gateway instead.
+  'POST /payments/webhooks/:provider',
   // The link in a visit summary's SMS, with the patient's year of birth.
   'POST /visit-summaries/open',
 ];
