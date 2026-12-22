@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 
 const KINDS = ["appointmentReminders", "medicineReminders", "labResults"] as const;
-const CHANNELS = ["sms", "whatsapp", "email"] as const;
 /** What switching quiet hours on starts with. */
 const NIGHT = { quietStart: "23:00", quietEnd: "07:00" };
 
@@ -19,22 +18,19 @@ const timeInput =
  */
 export function NotificationPreferencesForm({
   initial,
-  hasPhone,
   save,
 }: {
   initial: NotificationPreferences;
-  hasPhone: boolean;
   save: (prefs: NotificationPreferences) => Promise<boolean>;
 }) {
   const t = useTranslations("notifications.preferences");
   const [prefs, setPrefs] = useState(initial);
-  const [status, setStatus] = useState<"saved" | "failed" | "lastChannel">();
+  const [status, setStatus] = useState<"saved" | "failed">();
   // One save at a time, each with everything chosen so far, so an early one can't land last.
   const saved = useRef(initial);
   const queue = useRef(Promise.resolve());
 
   const change = (next: NotificationPreferences) => {
-    if (!next.sms && !next.whatsapp && !next.email) return setStatus("lastChannel");
     setPrefs(next);
     setStatus(undefined);
     // Half-typed or no length: wait for the rest.
@@ -47,7 +43,7 @@ export function NotificationPreferencesForm({
     });
   };
 
-  const toggle = (key: (typeof KINDS)[number] | (typeof CHANNELS)[number], hint?: string) => (
+  const toggle = (key: (typeof KINDS)[number], hint?: string) => (
     <div key={key} data-preference={key} className="flex min-h-12 items-center gap-3 py-1.5">
       <span className="text-sm text-text">
         {t(key)}
@@ -69,8 +65,7 @@ export function NotificationPreferencesForm({
       </section>
       <section>
         <h3 className={heading}>{t("how")}</h3>
-        {CHANNELS.map((key) => toggle(key))}
-        {!hasPhone && <p className="mt-1 text-xs text-warning-fg">{t("noPhone")}</p>}
+        <p className="text-sm text-text-muted rtl:leading-loose">{t("byEmail")}</p>
       </section>
       <section>
         <h3 className={heading}>{t("quietHours")}</h3>

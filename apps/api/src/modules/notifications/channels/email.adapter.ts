@@ -57,6 +57,25 @@ const SUBJECTS: Partial<
     ur: (p) => `فوری: ${p.clinicName} میں خطرے کی علامت کی اطلاع`,
     'ur-Latn': (p) => `Fori: ${p.clinicName} mein khatre ki alamat ki ittila`,
   },
+  refill_due: {
+    en: (p) =>
+      p.count === '1'
+        ? 'A medicine is running low'
+        : `${p.count} medicines are running low`,
+    ur: (p) =>
+      p.count === '1'
+        ? 'ایک دوا ختم ہونے والی ہے'
+        : `${p.count} دوائیں ختم ہونے والی ہیں`,
+    'ur-Latn': (p) =>
+      p.count === '1'
+        ? 'Ek dawa khatam hone wali hai'
+        : `${p.count} dawaein khatam hone wali hain`,
+  },
+  lab_report_ready: {
+    en: (p) => `Your lab report from ${p.clinicName} is ready`,
+    ur: (p) => `${p.clinicName} سے آپ کی لیب رپورٹ تیار ہے`,
+    'ur-Latn': (p) => `${p.clinicName} se aap ki lab report tayyar hai`,
+  },
   appointment_no_show: {
     en: (p) => `Sorry we missed you at ${p.clinicName}. Book again?`,
     ur: (p) => `${p.clinicName} میں دوبارہ اپائنٹمنٹ بک کریں`,

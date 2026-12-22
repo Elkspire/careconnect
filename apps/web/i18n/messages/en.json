@@ -1877,10 +1877,6 @@
         "labResults": "When a clinic adds one. Results are never in the message."
       },
       "always": "Bookings, changes and cancellations always reach you. Anything switched off is still listed on this page.",
-      "sms": "SMS",
-      "whatsapp": "WhatsApp",
-      "email": "Email",
-      "noPhone": "There's no mobile number on your profile, so we'll use email for now. Add one on Home.",
       "quietHours": "Quiet hours",
       "quiet": "Hold messages at night",
       "quietHint": "They're sent when quiet hours end. 2-hour reminders, and a clinic moving or cancelling your visit, still come through.",
@@ -1888,9 +1884,9 @@
       "quietEnd": "To",
       "status": {
         "saved": "Saved",
-        "failed": "Couldn't save that change, so it's been put back. Try again.",
-        "lastChannel": "Keep at least one of SMS, WhatsApp and email on, so a clinic can reach you."
-      }
+        "failed": "Couldn't save that change, so it's been put back. Try again."
+      },
+      "byEmail": "By email, and listed on this page. You can also switch on notifications on this device below."
     },
     "events": {
       "appointment_booked": "Appointment booked",

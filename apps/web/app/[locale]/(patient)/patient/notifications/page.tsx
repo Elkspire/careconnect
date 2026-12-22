@@ -1,7 +1,6 @@
 import { Bell, SlidersHorizontal } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { getNotificationPreferences, listMyNotifications } from "@/lib/api/notifications";
-import { getMyProfile } from "@/lib/api/patients";
 import { NotificationPreferencesForm } from "@/components/notification-preferences";
 import { PushNotifications } from "@/components/push-notifications";
 import { saveNotificationPreferencesAction } from "../../actions";
@@ -67,11 +66,10 @@ export default async function PatientNotificationsPage(
   props: PageProps<"/[locale]/patient/notifications">,
 ) {
   const { locale } = await props.params;
-  const [t, notifications, preferences, profile] = await Promise.all([
+  const [t, notifications, preferences] = await Promise.all([
     getTranslations("notifications"),
     listMyNotifications(),
     getNotificationPreferences(),
-    getMyProfile(),
   ]);
   // "appointment.reminder.24h" is the key appointment_reminder_24h; one without words yet shows as it is.
   const title = (eventType: string) => {
@@ -116,7 +114,6 @@ export default async function PatientNotificationsPage(
           </h2>
           <NotificationPreferencesForm
             initial={preferences}
-            hasPhone={!!profile?.phone}
             save={saveNotificationPreferencesAction.bind(null, locale)}
           />
           <div className="mt-2 border-t border-border pt-3">

@@ -1877,10 +1877,6 @@
         "labResults": "Jab clinic shamil kare. Natija kabhi paigham mein nahin hota."
       },
       "always": "Booking, tabdeeli aur mansookhi ke paigham hamesha aate hain. Jo band karein woh bhi is safhe par nazar aata hai.",
-      "sms": "SMS",
-      "whatsapp": "WhatsApp",
-      "email": "Email",
-      "noPhone": "Aap ke profile mein mobile number nahin, is liye abhi hum email istemal karenge. Home par number shamil karein.",
       "quietHours": "Khamoshi ke auqaat",
       "quiet": "Raat ko paigham rokein",
       "quietHint": "Khamoshi ke auqaat khatam hone par bheje jate hain. 2 ghante pehle ki yaad dehani, aur clinic ki taraf se tabdeeli ya mansookhi ke paigham phir bhi aate hain.",
@@ -1888,9 +1884,9 @@
       "quietEnd": "Tak",
       "status": {
         "saved": "Mehfooz ho gaya",
-        "failed": "Yeh tabdeeli mehfooz nahin hui, is liye pehle jaisa kar diya gaya. Dobara koshish karein.",
-        "lastChannel": "SMS, WhatsApp aur email mein se kam az kam ek khula rakhein taake clinic aap se rabta kar sake."
-      }
+        "failed": "Yeh tabdeeli mehfooz nahin hui, is liye pehle jaisa kar diya gaya. Dobara koshish karein."
+      },
+      "byEmail": "Email par, aur isi page par bhi. Neeche se is device par notifications bhi on kar sakte hain."
     },
     "events": {
       "appointment_booked": "Appointment book ho gayi",
