@@ -25,6 +25,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { SharesModule } from './modules/shares/shares.module';
 import { VaultModule } from './modules/vault/vault.module';
 import { VerificationModule } from './modules/verification/verification.module';
+import { VideoModule } from './modules/video/video.module';
 
 @Module({
   imports: [
@@ -44,6 +45,7 @@ import { VerificationModule } from './modules/verification/verification.module';
     ClinicModule,
     ClinicalModule,
     VaultModule,
+    VideoModule,
     SharesModule,
     VerificationModule,
     NotificationsModule,

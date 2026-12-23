@@ -1,4 +1,5 @@
-import { CalendarCheck, CalendarClock, ClipboardList, FolderHeart, House, MapPin, Pill, Search, UserX, Users } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, FolderHeart, House, MapPin, Pill, Search, UserX, Users, Video } from "lucide-react";
+import { CALL_VISIT_TYPES } from "@careconnect/shared-types";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { intlLocale, type AppLocale } from "@/i18n/routing";
@@ -111,6 +112,16 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                     {t("payNow")}
                   </Link>
                 )}
+                {(CALL_VISIT_TYPES as readonly string[]).includes(next.visitType) &&
+                  (next.status === "booked" || next.status === "checked_in") && (
+                    <Link
+                      href={`/patient/appointments/${next.id}/call`}
+                      className="tap-target mt-1 inline-flex w-fit items-center gap-2 rounded-md bg-primary-700 px-3 py-1.5 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                    >
+                      <Video aria-hidden className="size-4" />
+                      {t("joinCall")}
+                    </Link>
+                  )}
                 <Link
                   href={`/patient/appointments/${next.id}/form`}
                   className="tap-target mt-1 inline-flex w-fit items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-primary-700 no-underline transition hover:border-primary-500"

@@ -122,6 +122,9 @@ const PUBLIC_ROUTES = [
   'GET /payments/sandbox/:ref',
   'GET /practitioners/:practitionerId/reviews',
   'GET /shares/view/:token',
+  // The video sandbox's signalling: the call token is the permission, and
+  // it's gone unless the sandbox is the provider.
+  'GET /video/sandbox/signals',
   // The key in the link is the permission: tokens only, no patient details.
   'GET /waiting-room/:key',
   'POST /payments/sandbox/:ref/approve',
@@ -130,6 +133,7 @@ const PUBLIC_ROUTES = [
   'POST /payments/sandbox/:ref/decline',
   // Payment gateways' answers: signed by the gateway instead.
   'POST /payments/webhooks/:provider',
+  'POST /video/sandbox/signals',
   // The link in a visit summary's SMS, with the patient's year of birth.
   'POST /visit-summaries/open',
 ];

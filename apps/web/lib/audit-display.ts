@@ -7,6 +7,7 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
   tone: BadgeTone;
 } {
   const { action, resourceType } = entry;
+  if (action === "view" && resourceType === "video_call") return { key: "joinedCall", tone: "blue" };
   if (action === "view") return { key: "viewed", tone: "gray" };
   if (action === "export") return { key: "exported", tone: "orange" };
   switch (`${action}:${resourceType}`) {

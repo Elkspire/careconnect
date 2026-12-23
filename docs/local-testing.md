@@ -275,6 +275,13 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Book again and don't pay: Appointments shows "Pay now" and the time it's held until. After it lapses it's cancelled "Not paid in time" and the slot is free again
 - Cancel a paid visit before the cancellation window: it says it goes back in full, and the list shows the refund. Inside the window the app refuses; the clinic cancelling it refunds it too
 
+**Video and audio calls** (needs migration 0074; see docs/video-calls.md)
+- A video or audio visit that's booked or checked in shows **Join call** on the patient's Appointments and Home, and on the doctor's own row in the dashboard's queue. The call opens 15 minutes before the visit and closes an hour after it ends; earlier, the page says when it opens
+- Try it in two browsers (or a normal and a private window) on one computer: Bilal on Appointments → Join call, Dr. Ayesha on Dashboard → Join call. Allow the camera and microphone. Either can join first; the other sees "Waiting for …" until then
+- In the call: mute, camera off (not for audio visits), leave; leaving shows "… left the call" on the other side, and Join again reconnects. Reloading the page and joining again reconnects too. The doctor has Open record (new tab)
+- Owner → Audit trail: each join is listed as "Joined call" with the patient
+- Someone else's visit, an in-person visit or a cancelled one: the page explains and there's no call
+
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 
 **UI kit:** /ui-kit has every shared component. Use Light / Dark at the top;

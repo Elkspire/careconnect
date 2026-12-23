@@ -186,7 +186,7 @@ export default async function ClinicDashboardPage(props: PageProps<"/[locale]/cl
         className="h-full"
       />
     ),
-    queue: () => <QueueWidget appointments={today ?? []} clinicSlug={clinicSlug} />,
+    queue: () => <QueueWidget appointments={today ?? []} clinicSlug={clinicSlug} meId={me.id} />,
     tasks: () =>
       tasks ? (
         <TasksWidget

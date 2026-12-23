@@ -1,6 +1,7 @@
 "use client";
 
-import type { VisitStage } from "@careconnect/shared-types";
+import { CALL_VISIT_TYPES, type VisitStage } from "@careconnect/shared-types";
+import { Video } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
@@ -30,7 +31,16 @@ const STAGE_TONE: Record<VisitStage, BadgeTone> = {
 };
 
 /** Today's visits at a glance, by time. Moving patients along is the Today page's job. */
-export function QueueWidget({ appointments, clinicSlug }: { appointments: TodayAppointment[]; clinicSlug: string }) {
+export function QueueWidget({
+  appointments,
+  clinicSlug,
+  meId,
+}: {
+  appointments: TodayAppointment[];
+  clinicSlug: string;
+  /** The signed-in user: their own video and audio visits get a Join button. */
+  meId: string;
+}) {
   const t = useTranslations("clinic");
   const tVisit = useTranslations("visitTypes");
   const locale = useLocale();
@@ -106,6 +116,17 @@ export function QueueWidget({ appointments, clinicSlug }: { appointments: TodayA
                     {label}
                   </Badge>
                 </span>
+                {a.practitionerId === meId &&
+                  (CALL_VISIT_TYPES as readonly string[]).includes(a.visitType) &&
+                  (a.status === "booked" || a.status === "checked_in") && (
+                    <Link
+                      href={`/clinic/${clinicSlug}/call/${a.appointmentId}`}
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-primary-700 px-3 text-xs font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                    >
+                      <Video aria-hidden className="size-3.5" />
+                      {t("dashboard.joinCall")}
+                    </Link>
+                  )}
               </li>
             );
           })}

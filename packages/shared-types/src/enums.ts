@@ -559,3 +559,23 @@ export const LAB_PANELS = {
   vitamins: ["vitamin_d", "vitamin_b12", "ferritin"],
 } as const satisfies Record<string, readonly LabAnalyte[]>;
 export type LabPanel = keyof typeof LAB_PANELS;
+
+/** Visits held as a call (camera off for audio) rather than in person. */
+export const CALL_VISIT_TYPES = ["video", "audio"] as const satisfies readonly VisitType[];
+/** A call opens this long before the visit's start... */
+export const CALL_OPENS_BEFORE_MS = 15 * 60 * 1000;
+/** ...and stays open this long after its scheduled end. */
+export const CALL_CLOSES_AFTER_MS = 60 * 60 * 1000;
+/**
+ * How long a call session token lasts. The call page asks for a new one
+ * before it runs out, and the API checks again who may join.
+ */
+export const CALL_TOKEN_TTL_SECONDS = 10 * 60;
+
+/**
+ * The video sandbox's setup messages: "hello" on joining (and "here" in
+ * answer to the doctor's), the doctor's offer, the patient's answer, network
+ * candidates both ways, "bye" on leaving.
+ */
+export const VIDEO_SIGNAL_KIND = ["hello", "here", "offer", "answer", "ice", "bye"] as const;
+export type VideoSignalKind = (typeof VIDEO_SIGNAL_KIND)[number];
