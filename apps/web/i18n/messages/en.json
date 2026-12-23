@@ -403,7 +403,9 @@
       "notHeld": "This slot is no longer held. Book again to pick a time.",
       "paidLateRefund": "Your payment of {amount} came after the slot was let go, so it goes back to you in full.",
       "toAppointments": "My appointments"
-    }
+    },
+    "joinCall": "Join call",
+    "joinCallHint": "Opens 15 minutes before"
   },
   "clinic": {
     "todayHeading": "Today",
@@ -806,7 +808,8 @@
         "acknowledged": "Acknowledged",
         "taskDone": "Ticked off or reopened",
         "refunded": "Refunded",
-        "refundRefused": "Refund refused"
+        "refundRefused": "Refund refused",
+        "joinedCall": "Joined call"
       },
       "records": {
         "session": "Email and password",
@@ -851,8 +854,10 @@
         "patient_search": "patient search",
         "pre_visit_form": "pre-visit form",
         "lab_reports": "lab reports",
-        "lab_report": "lab report"
-      }
+        "lab_report": "lab report",
+        "video_call": "Video or audio call"
+      },
+      "patientRole": "Patient"
     },
     "resetSecondStep": "Reset authenticator",
     "resetSecondStepTitle": "Reset {name}'s authenticator?",
@@ -1780,7 +1785,8 @@
       "riskNone": "Not set",
       "riskPatients": "{count, plural, one {patient} other {patients}}",
       "riskEmpty": "No active patients yet",
-      "saveFailed": "Your dashboard could not be saved. Try again."
+      "saveFailed": "Your dashboard could not be saved. Try again.",
+      "joinCall": "Join call"
     },
     "tasks": {
       "heading": "Tasks",
@@ -3368,6 +3374,40 @@
       "expired": "This payment has expired.",
       "cancelled": "This payment was cancelled.",
       "failed": "This payment didn't go through."
+    }
+  },
+  "call": {
+    "heading": "Video call",
+    "prejoin": "Your camera and microphone are used only for this call, between you and the other side. Nothing is recorded.",
+    "sandboxNote": "Demo calls connect the two browsers directly. Two tabs, or two devices on one network, work best.",
+    "join": "Join call",
+    "joining": "Joining…",
+    "joinAgain": "Join again",
+    "tryAgain": "Try again",
+    "youLeft": "You left the call.",
+    "waitingFor": "Waiting for {name} to join",
+    "connecting": "Connecting…",
+    "connected": "With {name}",
+    "reconnecting": "Connection lost. Waiting for {name}…",
+    "otherLeft": "{name} left the call",
+    "closedToNew": "This call no longer takes anyone new. You can carry on.",
+    "you": "You",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "cameraOff": "Turn camera off",
+    "cameraOn": "Turn camera on",
+    "leave": "Leave call",
+    "openRecord": "Open record",
+    "backToDashboard": "Dashboard",
+    "errors": {
+      "call_not_open": "The call opens at {time}, 15 minutes before the visit.",
+      "call_closed": "This call is over.",
+      "not_a_call": "This visit is in person, not a call.",
+      "video_not_set_up": "Video calls aren't available right now.",
+      "gone": "This visit wasn't found.",
+      "expired": "This call session ran out. Join again.",
+      "media": "Allow camera and microphone access in your browser, then try again.",
+      "generic": "Something went wrong. Try again."
     }
   }
 }

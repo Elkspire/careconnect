@@ -43,7 +43,11 @@ import type {
   VitalMeasure,
   VitalTargets,
 } from '@careconnect/validation';
-import type { LabAnalyte, PreVisitSymptom } from '@careconnect/shared-types';
+import type {
+  LabAnalyte,
+  PreVisitSymptom,
+  VideoSignalKind,
+} from '@careconnect/shared-types';
 
 // ---- auth schema (Supabase-managed; only the columns we FK against) ----
 
@@ -2527,4 +2531,25 @@ export const ledgerLines = pgTable(
       .on(t.partnerId)
       .where(sql`partner_id is not null`),
   ],
+);
+
+/**
+ * The video sandbox's setup messages between a visit's two browsers
+ * (offer, answer, network candidates). A real provider does this itself.
+ */
+export const videoSignals = pgTable(
+  'video_signals',
+  {
+    id: bigint('id', { mode: 'number' })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    room: text('room').notNull(),
+    sender: text('sender').notNull(),
+    kind: text('kind').$type<VideoSignalKind>().notNull(),
+    payload: jsonb('payload'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('video_signals_room_idx').on(t.room, t.id)],
 );

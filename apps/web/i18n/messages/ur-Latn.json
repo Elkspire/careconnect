@@ -403,7 +403,9 @@
       "notHeld": "Yeh waqt ab mehfooz nahin. Waqt chunne ke liye dobara book karein.",
       "paidLateRefund": "Aap ki {amount} ki payment waqt chhore jane ke baad aayi, is liye poori raqam wapas hogi.",
       "toAppointments": "Meri appointments"
-    }
+    },
+    "joinCall": "Call mein shamil hon",
+    "joinCallHint": "15 minute pehle khulti hai"
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -806,7 +808,8 @@
         "acknowledged": "Tasleem kiya",
         "taskDone": "Mukammal ya dobara khola",
         "refunded": "Refund kiya",
-        "refundRefused": "Refund mana"
+        "refundRefused": "Refund mana",
+        "joinedCall": "Call mein shamil hue"
       },
       "records": {
         "session": "Email aur password",
@@ -851,8 +854,10 @@
         "patient_search": "mareezon ki talaash",
         "pre_visit_form": "visit se pehle ka form",
         "lab_reports": "lab reports",
-        "lab_report": "lab report"
-      }
+        "lab_report": "lab report",
+        "video_call": "Video ya audio call"
+      },
+      "patientRole": "Mareez"
     },
     "resetSecondStep": "Authenticator reset karein",
     "resetSecondStepTitle": "{name} ka authenticator reset karein?",
@@ -1780,7 +1785,8 @@
       "riskNone": "Tay nahin",
       "riskPatients": "mareez",
       "riskEmpty": "Abhi koi faal mareez nahin",
-      "saveFailed": "Aap ka dashboard mehfooz nahin ho saka. Dobara koshish karein."
+      "saveFailed": "Aap ka dashboard mehfooz nahin ho saka. Dobara koshish karein.",
+      "joinCall": "Call mein shamil hon"
     },
     "tasks": {
       "heading": "Kaam",
@@ -3368,6 +3374,40 @@
       "expired": "Is adaigi ka waqt khatam ho gaya.",
       "cancelled": "Yeh adaigi mansookh ho gayi.",
       "failed": "Yeh adaigi nahin ho saki."
+    }
+  },
+  "call": {
+    "heading": "Video call",
+    "prejoin": "Aap ka camera aur microphone sirf is call ke liye, aap aur doosri taraf ke darmiyan istemal hote hain. Kuch record nahin hota.",
+    "sandboxNote": "Demo calls dono browsers ko seedha jorti hain. Do tabs, ya aik hi network par do devices behtareen chalti hain.",
+    "join": "Call mein shamil hon",
+    "joining": "Shamil ho rahe hain…",
+    "joinAgain": "Dobara shamil hon",
+    "tryAgain": "Dobara koshish karein",
+    "youLeft": "Aap ne call chhor di.",
+    "waitingFor": "{name} ke shamil hone ka intezar",
+    "connecting": "Jur rahe hain…",
+    "connected": "{name} ke sath",
+    "reconnecting": "Rabta toot gaya. {name} ka intezar…",
+    "otherLeft": "{name} ne call chhor di",
+    "closedToNew": "Yeh call ab kisi naye ko shamil nahin karti. Aap jari rakh sakte hain.",
+    "you": "Aap",
+    "mute": "Awaz band karein",
+    "unmute": "Awaz kholein",
+    "cameraOff": "Camera band karein",
+    "cameraOn": "Camera kholein",
+    "leave": "Call chhorein",
+    "openRecord": "Record kholein",
+    "backToDashboard": "Dashboard",
+    "errors": {
+      "call_not_open": "Call {time} par khulay gi, visit se 15 minute pehle.",
+      "call_closed": "Yeh call khatam ho chuki hai.",
+      "not_a_call": "Yeh visit call nahin, rubaru hai.",
+      "video_not_set_up": "Video calls abhi dastiyab nahin.",
+      "gone": "Yeh visit nahin mila.",
+      "expired": "Call ka session khatam ho gaya. Dobara shamil hon.",
+      "media": "Browser mein camera aur microphone ki ijazat dein, phir dobara koshish karein.",
+      "generic": "Kuch ghalat ho gaya. Dobara koshish karein."
     }
   }
 }

@@ -1,6 +1,7 @@
-import { CalendarCheck, CalendarClock, ClipboardList, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, Video, Wallet } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import { CALL_VISIT_TYPES } from "@careconnect/shared-types";
 import { listMyAppointments, listMyWaitlist } from "@/lib/api/booking";
 import { listFamilyMembers } from "@/lib/api/patients";
 import { formatClinicDate, formatClinicDateTime, formatClinicTime } from "@/lib/format-time";
@@ -25,6 +26,8 @@ const REVIEWABLE_STATUSES = ["checked_in", "completed"];
 const UPCOMING_STATUSES = ["awaiting_payment", "requested", "booked", "checked_in"];
 /** The API's reason when a held slot wasn't paid for in time. */
 const NOT_PAID_IN_TIME = "Not paid in time";
+/** A video or audio visit's call can be joined from the app while it's on. */
+const CALL_STATUSES = ["booked", "checked_in"];
 const ACTIVE_WAITLIST_STATUSES = ["waiting", "offered"];
 const TABS = ["upcoming", "past", "waitlist"] as const;
 
@@ -188,6 +191,20 @@ export default async function AppointmentsPage(
                       </div>
                     </div>
                   )}
+
+                  {(CALL_VISIT_TYPES as readonly string[]).includes(appt.visitType) &&
+                    CALL_STATUSES.includes(appt.status) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <Link
+                          href={`/patient/appointments/${appt.id}/call`}
+                          className="tap-target inline-flex items-center gap-2 rounded-md bg-primary-700 px-3 py-1.5 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                        >
+                          <Video aria-hidden className="size-4" />
+                          {t("joinCall")}
+                        </Link>
+                        <span className="text-xs text-text-muted">{t("joinCallHint")}</span>
+                      </div>
+                    )}
 
                   {PRE_VISIT_STATUSES.includes(appt.status) && (
                     <Link

@@ -83,7 +83,9 @@ export default async function ClinicAuditPage(
   const roleLabel = (role: unknown) =>
     typeof role === "string" && ["owner", "doctor", "junior_doctor", "nurse", "receptionist", "billing"].includes(role)
       ? t(`roles.${role}` as "roles.owner")
-      : t("audit.otherRole");
+      : role === "patient"
+        ? t("audit.patientRole")
+        : t("audit.otherRole");
 
   const recordOf = (entry: AuditTrailEntry): string => {
     const m = entry.metadata;
