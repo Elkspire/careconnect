@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { ConfigService } from '@nestjs/config';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   appointments,
   invoicePayments,
+  ledgerLines,
+  ledgerTransactions,
   notificationLog,
   onlinePayments,
   paymentRequests,
@@ -336,6 +338,72 @@ describe('Payment webhooks (e2e)', () => {
     expect(after.lateAt).not.toBeNull();
     expect(after.refundStatus).toBeNull();
     expect(await paymentsOn(payment.id)).toEqual([{ amount: 700 }]);
+  });
+
+  it('matches an approval six minutes late once, and the books balance', async () => {
+    const visit = await checkedIn(800);
+    const payment = await paying(visit, 800);
+    // Started six minutes ago: the 5-minute wallet window has closed.
+    const started = new Date(Date.now() - 6 * 60_000);
+    await t.db
+      .update(onlinePayments)
+      .set({
+        createdAt: started,
+        expiresAt: new Date(started.getTime() + 5 * 60_000),
+      })
+      .where(eq(onlinePayments.id, payment.id));
+
+    const event = approval({
+      reference: payment.providerRef,
+      transactionId: payment.gatewayTxnId,
+      amount: 800,
+    });
+    // Delivered twice at once, then again under a new event id.
+    const answers = (await Promise.all([deliver(event), deliver(event)])).map(
+      (res) => res.body as Delivered,
+    );
+    expect(answers.filter((a) => !a.duplicate)).toEqual([
+      { received: true, duplicate: false, status: 'late' },
+    ]);
+    expect(
+      (await deliver({ ...event, id: `evt_${randomUUID()}` }).expect(200)).body,
+    ).toMatchObject({ status: 'ignored' });
+
+    // On the bill once.
+    const paid = await t.db
+      .select({ id: invoicePayments.id, amount: invoicePayments.amount })
+      .from(invoicePayments)
+      .where(eq(invoicePayments.onlinePaymentId, payment.id));
+    expect(paid).toEqual([{ id: expect.any(String) as string, amount: 800 }]);
+
+    // Posted once in the practice's books and once in CareConnect's, each balanced.
+    const posted = await t.db
+      .select({
+        id: ledgerTransactions.id,
+        total: sql<number>`sum(${ledgerLines.amount})`.mapWith(Number),
+      })
+      .from(ledgerTransactions)
+      .innerJoin(
+        ledgerLines,
+        eq(ledgerLines.transactionId, ledgerTransactions.id),
+      )
+      .where(
+        and(
+          eq(ledgerTransactions.kind, 'online_payment'),
+          eq(ledgerTransactions.sourceId, paid[0]!.id),
+        ),
+      )
+      .groupBy(ledgerTransactions.id);
+    expect(posted).toHaveLength(2);
+    expect(posted.map((p) => p.total)).toEqual([0, 0]);
+
+    // And debits equal credits across the whole ledger.
+    const unbalanced = await t.db
+      .select({ id: ledgerLines.transactionId })
+      .from(ledgerLines)
+      .groupBy(ledgerLines.transactionId)
+      .having(sql`sum(${ledgerLines.amount}) <> 0`);
+    expect(unbalanced).toEqual([]);
   });
 
   it('refunds a late approval the bill no longer owes, and tells the patient', async () => {
