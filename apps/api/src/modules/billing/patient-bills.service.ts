@@ -13,7 +13,11 @@ import type {
   PatientPayer,
   PaymentRequestStatus,
 } from '@careconnect/shared-types';
-import type { PayBillsInput, SandboxCardInput } from '@careconnect/validation';
+import type {
+  PayBillsInput,
+  PrepayVisitInput,
+  SandboxCardInput,
+} from '@careconnect/validation';
 import { and, asc, desc, eq, gte, inArray, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
@@ -31,6 +35,7 @@ import {
   onlinePayments,
   organisations,
   patients,
+  practitionerClinic,
   practitioners,
 } from '../../common/database/schema';
 import { DAY_MS } from '../booking/availability';
@@ -80,9 +85,17 @@ export interface OnlinePaymentState {
   /** In the sandbox: the test page's reference (/sandbox/wallet or /sandbox/card). */
   sandboxRef: string | null;
   bills: { appointmentId: string; amount: number }[];
+  /** A visit paid for as it's booked (its bill opens when the money comes). */
+  appointmentId: string | null;
+  /** The money is going back (or has): see payment_webhooks. */
+  refundStatus: string | null;
 }
 
 const billNotFound = () => new NotFoundException('Bill not found');
+
+/** Said to the patient when a payment at booking comes after its visit was let go. */
+export const VISIT_GONE =
+  'The visit was no longer held for this payment, so it is being refunded';
 const changed = () =>
   new ConflictException({
     code: 'amount_changed',
@@ -404,55 +417,210 @@ export class PatientBillsService {
    * saw. Until it's answered (or runs out) the desk can't change them.
    */
   async pay(accountId: string, input: PayBillsInput) {
+    this.assertOnline();
+    const wanted = new Map(input.bills.map((b) => [b.appointmentId, b.amount]));
+    const bills = await this.invoicesFor(accountId, [...wanted.keys()]);
+    const amount = [...wanted.values()].reduce((sum, a) => sum + a, 0);
+    return this.begin(accountId, input, amount, null, {
+      before: async (tx) => {
+        for (const bill of bills) {
+          await this.billing.lockOpenInvoice(
+            tx,
+            bill.clinicId,
+            bill.invoiceId,
+            { allowSent: true },
+          );
+        }
+        const totals = await this.billing.totalsOf(
+          bills.map((b) => b.invoiceId),
+          tx,
+        );
+        for (const bill of bills) {
+          const balance = totals.get(bill.invoiceId)!.balance;
+          if (balance <= 0 || balance !== wanted.get(bill.appointmentId)) {
+            throw changed();
+          }
+        }
+      },
+      after: async (tx, paymentId) => {
+        await tx.insert(onlinePaymentItems).values(
+          bills.map((b) => ({
+            onlinePaymentId: paymentId,
+            invoiceId: b.invoiceId,
+            amount: wanted.get(b.appointmentId)!,
+          })),
+        );
+        for (const bill of bills) await this.billing.touch(tx, bill.invoiceId);
+      },
+    });
+  }
+
+  /**
+   * Paying for a visit as it's booked (its doctor asks for that): the
+   * visit's fee, while it's still held for the payment. The hold lasts at
+   * least as long as the payment can be answered. Approved, the visit is
+   * booked (PatientBillsService.settle).
+   */
+  async prepay(
+    accountId: string,
+    appointmentId: string,
+    input: PrepayVisitInput,
+  ) {
+    this.assertOnline();
+    const [visit] = await this.db
+      .select({ fee: appointments.fee })
+      .from(appointments)
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.patientId, accountId),
+        ),
+      )
+      .limit(1);
+    if (!visit) throw new NotFoundException('Appointment not found');
+    const amount = Math.round(Number(visit.fee ?? 0));
+    return this.begin(accountId, input, amount, appointmentId, {
+      before: async (tx, expiresAt) => {
+        const now = new Date();
+        const [held] = await tx
+          .select({
+            status: appointments.status,
+            paymentDueAt: appointments.paymentDueAt,
+          })
+          .from(appointments)
+          .where(eq(appointments.id, appointmentId))
+          .for('update')
+          .limit(1);
+        if (
+          held?.status !== 'awaiting_payment' ||
+          !held.paymentDueAt ||
+          held.paymentDueAt < now
+        ) {
+          throw new ConflictException({
+            code: 'not_awaiting_payment',
+            message: 'This visit is no longer waiting for its payment',
+          });
+        }
+        const [open] = await tx
+          .select({ id: onlinePayments.id })
+          .from(onlinePayments)
+          .where(
+            and(
+              eq(onlinePayments.appointmentId, appointmentId),
+              eq(onlinePayments.status, 'pending'),
+              gte(onlinePayments.expiresAt, now),
+            ),
+          )
+          .limit(1);
+        if (open) {
+          throw new ConflictException({
+            code: 'payment_pending',
+            message:
+              'A payment for this visit is already waiting for an answer',
+          });
+        }
+        if (expiresAt > held.paymentDueAt) {
+          await tx
+            .update(appointments)
+            .set({ paymentDueAt: expiresAt })
+            .where(eq(appointments.id, appointmentId));
+        }
+      },
+    });
+  }
+
+  /** A visit waiting for its payment at booking, and the payment on it now, for the pay page. */
+  async prepayment(accountId: string, appointmentId: string) {
+    const [visit] = await this.db
+      .select({
+        id: appointments.id,
+        status: appointments.status,
+        paymentDueAt: appointments.paymentDueAt,
+        fee: appointments.fee,
+        visitType: appointments.visitType,
+        scheduledStart: appointments.scheduledStart,
+        practitionerFullName: practitioners.fullName,
+        clinicName: clinics.name,
+        personName: sql<string>`coalesce(${familyMembers.fullName}, ${patients.fullName})`,
+      })
+      .from(appointments)
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .innerJoin(patients, eq(patients.id, appointments.patientId))
+      .leftJoin(
+        familyMembers,
+        eq(familyMembers.id, appointments.familyMemberId),
+      )
+      .where(
+        and(
+          eq(appointments.id, appointmentId),
+          eq(appointments.patientId, accountId),
+        ),
+      )
+      .limit(1);
+    if (!visit) throw new NotFoundException('Appointment not found');
+    const [latest] = await this.db
+      .select({ id: onlinePayments.id })
+      .from(onlinePayments)
+      .where(eq(onlinePayments.appointmentId, appointmentId))
+      .orderBy(desc(onlinePayments.createdAt))
+      .limit(1);
+    return {
+      ...visit,
+      fee: Math.round(Number(visit.fee ?? 0)),
+      onlineAvailable: this.gateway.enabled,
+      payment: latest ? await this.state(accountId, latest.id) : null,
+    };
+  }
+
+  private assertOnline() {
     if (!this.gateway.enabled) {
       throw new ServiceUnavailableException({
         code: 'online_not_set_up',
         message: 'Paying in the app is not set up yet',
       });
     }
-    const wanted = new Map(input.bills.map((b) => [b.appointmentId, b.amount]));
-    const bills = await this.invoicesFor(accountId, [...wanted.keys()]);
-    const providerRef = newOnlineRef();
-    const amount = [...wanted.values()].reduce((sum, a) => sum + a, 0);
+  }
 
+  /**
+   * Starts an in-app payment: `before` checks and locks what it pays for
+   * (in the transaction that records it), `after` links it; then the
+   * gateway is asked to collect it.
+   */
+  private async begin(
+    accountId: string,
+    input: { method: OnlinePaymentMethod; mobile?: string },
+    amount: number,
+    appointmentId: string | null,
+    write: {
+      before: (tx: Tx, expiresAt: Date) => Promise<void>;
+      after?: (tx: Tx, paymentId: string) => Promise<void>;
+    },
+  ) {
+    const providerRef = newOnlineRef();
+    const mobile = input.method === 'card' ? null : input.mobile!;
     const paymentId = await this.db.transaction(async (tx) => {
-      for (const bill of bills) {
-        await this.billing.lockOpenInvoice(tx, bill.clinicId, bill.invoiceId, {
-          allowSent: true,
-        });
-      }
-      const totals = await this.billing.totalsOf(
-        bills.map((b) => b.invoiceId),
-        tx,
-      );
-      for (const bill of bills) {
-        const balance = totals.get(bill.invoiceId)!.balance;
-        if (balance <= 0 || balance !== wanted.get(bill.appointmentId)) {
-          throw changed();
-        }
-      }
       const ttl =
         input.method === 'card' ? ONLINE_CARD_TTL_MS : ONLINE_WALLET_TTL_MS;
+      const expiresAt = new Date(Date.now() + ttl);
+      await write.before(tx, expiresAt);
       const [row] = await tx
         .insert(onlinePayments)
         .values({
           accountId,
           method: input.method,
-          mobile: input.method === 'card' ? null : input.mobile!,
+          mobile,
           amount,
           gateway: this.gateway.name,
           providerRef,
-          expiresAt: new Date(Date.now() + ttl),
+          expiresAt,
+          appointmentId,
         })
         .returning({ id: onlinePayments.id });
-      await tx.insert(onlinePaymentItems).values(
-        bills.map((b) => ({
-          onlinePaymentId: row!.id,
-          invoiceId: b.invoiceId,
-          amount: wanted.get(b.appointmentId)!,
-        })),
-      );
-      for (const bill of bills) await this.billing.touch(tx, bill.invoiceId);
+      await write.after?.(tx, row!.id);
       return row!.id;
     });
 
@@ -462,7 +630,7 @@ export class PatientBillsService {
       ({ redirectUrl, transactionId } = await this.gateway.start({
         providerRef,
         method: input.method,
-        mobile: input.method === 'card' ? null : input.mobile!,
+        mobile,
         amount,
         description: 'CareConnect',
       }));
@@ -534,6 +702,8 @@ export class PatientBillsService {
       cardLast4: row.cardLast4,
       sandboxRef: row.gateway === 'sandbox' ? row.providerRef : null,
       bills: items,
+      appointmentId: row.appointmentId,
+      refundStatus: row.refundStatus,
     };
   }
 
@@ -646,6 +816,9 @@ export class PatientBillsService {
     }
 
     const late = !open;
+    if (payment.appointmentId) {
+      return this.settlePrepayment(tx, payment, outcome, late, close);
+    }
     const items = await tx
       .select()
       .from(onlinePaymentItems)
@@ -712,62 +885,8 @@ export class PatientBillsService {
       };
     }
 
-    const careconnect = await this.careconnectId(tx);
     for (const { item, invoice } of bills) {
-      const [row] = await tx
-        .insert(invoicePayments)
-        .values({
-          organisationId: invoice.organisationId,
-          invoiceId: invoice.id,
-          amount: item.amount,
-          method: payment.method,
-          reference: providerRef,
-          onlinePaymentId: payment.id,
-          receivedBy: null,
-        })
-        .returning({
-          id: invoicePayments.id,
-          receivedAt: invoicePayments.receivedAt,
-        });
-      const lines = onlinePaymentLines(item.amount, invoice.organisationId);
-      const posting = {
-        kind: 'online_payment' as const,
-        sourceId: row!.id,
-        occurredAt: row!.receivedAt,
-        createdBy: null,
-      };
-      await postToLedger(tx, {
-        ...posting,
-        organisationId: invoice.organisationId,
-        clinicId: invoice.clinicId,
-        lines: lines.practice,
-      });
-      await postToLedger(tx, {
-        ...posting,
-        organisationId: careconnect,
-        lines: lines.careconnect,
-      });
-      await tx
-        .update(onlinePaymentItems)
-        .set({ paymentId: row!.id })
-        .where(
-          and(
-            eq(onlinePaymentItems.onlinePaymentId, payment.id),
-            eq(onlinePaymentItems.invoiceId, invoice.id),
-          ),
-        );
-      await this.billing.touch(tx, invoice.id);
-      if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
-        const { balance } = (await this.billing.totalsOf([invoice.id], tx)).get(
-          invoice.id,
-        )!;
-        if (balance === 0) {
-          await this.billing.finishVisit(tx, invoice, {
-            billToPayer: 0,
-            by: null,
-          });
-        }
-      }
+      await this.applyBill(tx, payment, item, invoice);
     }
     await close({
       status: 'approved',
@@ -782,6 +901,163 @@ export class PatientBillsService {
       refund: false,
       note: late
         ? 'Approved after the payment closed; the bills still owed it'
+        : undefined,
+    };
+  }
+
+  /**
+   * One bill's share of an approved in-app payment: its payment, in the
+   * practice's books and CareConnect's. A visit whose doctor has finished
+   * and is now paid off ends, as at the desk.
+   */
+  private async applyBill(
+    tx: Tx,
+    payment: typeof onlinePayments.$inferSelect,
+    item: { invoiceId: string; amount: number },
+    invoice: LockedInvoice,
+  ) {
+    const careconnect = await this.careconnectId(tx);
+    const [row] = await tx
+      .insert(invoicePayments)
+      .values({
+        organisationId: invoice.organisationId,
+        invoiceId: invoice.id,
+        amount: item.amount,
+        method: payment.method,
+        reference: payment.providerRef,
+        onlinePaymentId: payment.id,
+        receivedBy: null,
+      })
+      .returning({
+        id: invoicePayments.id,
+        receivedAt: invoicePayments.receivedAt,
+      });
+    const lines = onlinePaymentLines(item.amount, invoice.organisationId);
+    const posting = {
+      kind: 'online_payment' as const,
+      sourceId: row!.id,
+      occurredAt: row!.receivedAt,
+      createdBy: null,
+    };
+    await postToLedger(tx, {
+      ...posting,
+      organisationId: invoice.organisationId,
+      clinicId: invoice.clinicId,
+      lines: lines.practice,
+    });
+    await postToLedger(tx, {
+      ...posting,
+      organisationId: careconnect,
+      lines: lines.careconnect,
+    });
+    await tx
+      .update(onlinePaymentItems)
+      .set({ paymentId: row!.id })
+      .where(
+        and(
+          eq(onlinePaymentItems.onlinePaymentId, payment.id),
+          eq(onlinePaymentItems.invoiceId, invoice.id),
+        ),
+      );
+    await this.billing.touch(tx, invoice.id);
+    if (invoice.status === 'checked_in' && invoice.visitStage === 'billing') {
+      const { balance } = (await this.billing.totalsOf([invoice.id], tx)).get(
+        invoice.id,
+      )!;
+      if (balance === 0) {
+        await this.billing.finishVisit(tx, invoice, {
+          billToPayer: 0,
+          by: null,
+        });
+      }
+    }
+  }
+
+  /**
+   * An approval of a visit's payment at booking. While the visit is still
+   * held for it (even if the payment itself had expired: nobody else could
+   * take the slot), its bill opens, paid, and the visit is booked, or
+   * requested when the clinic accepts bookings first. A visit that's gone
+   * (not paid in time, cancelled) gets its money back.
+   */
+  private async settlePrepayment(
+    tx: Tx,
+    payment: typeof onlinePayments.$inferSelect,
+    outcome: Extract<GatewayOutcome, { approved: true }>,
+    late: boolean,
+    close: (
+      set: Partial<typeof onlinePayments.$inferInsert>,
+    ) => Promise<unknown>,
+  ): Promise<Settlement> {
+    const now = new Date();
+    const appointmentId = payment.appointmentId!;
+    const [visit] = await tx
+      .select({
+        status: appointments.status,
+        requiresApproval: practitionerClinic.requiresApproval,
+      })
+      .from(appointments)
+      .leftJoin(
+        practitionerClinic,
+        and(
+          eq(practitionerClinic.practitionerId, appointments.practitionerId),
+          eq(practitionerClinic.clinicId, appointments.clinicId),
+        ),
+      )
+      .where(eq(appointments.id, appointmentId))
+      .for('update', { of: appointments })
+      .limit(1);
+    if (visit?.status !== 'awaiting_payment') {
+      const status =
+        payment.status === 'pending'
+          ? late
+            ? 'expired'
+            : 'failed'
+          : payment.status;
+      await close({
+        status,
+        resolvedAt: payment.resolvedAt ?? now,
+        failureReason:
+          payment.status === 'pending' ? VISIT_GONE : payment.failureReason,
+        lateAt: late ? now : null,
+        refundStatus: 'due',
+      });
+      return {
+        status,
+        result: late ? 'late' : 'applied',
+        refund: true,
+        note: 'The visit was no longer waiting for this payment: refunding',
+      };
+    }
+
+    const invoice = await this.billing.openPrepaidInvoice(tx, appointmentId);
+    const item = { invoiceId: invoice.id, amount: payment.amount };
+    await tx
+      .insert(onlinePaymentItems)
+      .values({ onlinePaymentId: payment.id, ...item })
+      .onConflictDoNothing();
+    await this.applyBill(tx, payment, item, invoice);
+    await tx
+      .update(appointments)
+      .set({
+        status: visit.requiresApproval ? 'requested' : 'booked',
+        paymentDueAt: null,
+      })
+      .where(eq(appointments.id, appointmentId));
+    await close({
+      status: 'approved',
+      resolvedAt: now,
+      failureReason: null,
+      cardLast4: outcome.cardLast4 ?? null,
+      lateAt: late ? now : null,
+    });
+    return {
+      status: 'approved',
+      result: late ? 'late' : 'applied',
+      refund: false,
+      visit: appointmentId,
+      note: late
+        ? 'Approved after the payment closed; the visit was still held for it'
         : undefined,
     };
   }

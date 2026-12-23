@@ -69,6 +69,9 @@ const KNOWN_CODES = [
   "refund_method",
   "over_refund",
   "drawer_short",
+  "refund_not_allowed",
+  "refund_whole",
+  "refund_gateway",
 ] as const;
 
 async function failure(err: unknown): Promise<FormResult> {

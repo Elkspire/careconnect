@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
@@ -23,6 +24,10 @@ import {
   type RefundStatus,
 } from '../../common/database/schema';
 import { NotificationDispatcher } from '../notifications/notification-dispatcher.service';
+import {
+  EVENT_PREPAID_VISIT_CONFIRMED,
+  PrepaidVisitConfirmedEvent,
+} from '../notifications/events';
 import { toNotificationLocale } from '../notifications/templates';
 import { BillingService } from './billing.service';
 import { ONLINE_GATEWAY, type OnlinePaymentGateway } from './online-gateway';
@@ -52,7 +57,7 @@ interface Target {
   amount: number;
   gatewayTxnId: string | null;
 }
-interface RefundJob {
+export interface RefundJob {
   kind: PaymentKind;
   id: string;
 }
@@ -61,6 +66,8 @@ interface Applied {
   status: WebhookStatus;
   refunds: RefundJob[];
   confirmed: RefundJob[];
+  /** Visits paid for as they were booked, booked now. */
+  visits?: string[];
 }
 
 /**
@@ -89,6 +96,7 @@ export class PaymentWebhooksService implements WaitingWebhooks {
     private readonly bills: PatientBillsService,
     private readonly notifications: NotificationDispatcher,
     private readonly config: ConfigService,
+    private readonly events: EventEmitter2,
   ) {}
 
   // ---- receiving ----
@@ -385,6 +393,7 @@ export class PaymentWebhooksService implements WaitingWebhooks {
       status: settled.result,
       refunds: settled.refund ? [target] : [],
       confirmed: [],
+      visits: settled.visit ? [settled.visit] : [],
     };
   }
 
@@ -445,6 +454,13 @@ export class PaymentWebhooksService implements WaitingWebhooks {
   private async afterCommit(applied: Applied) {
     for (const job of applied.refunds) await this.sendRefund(job);
     for (const job of applied.confirmed) await this.tellRefunded(job);
+    // Awaited: Vercel can freeze the function once the response is sent.
+    for (const id of applied.visits ?? []) {
+      await this.events.emitAsync(
+        EVENT_PREPAID_VISIT_CONFIRMED,
+        new PrepaidVisitConfirmedEvent(id),
+      );
+    }
   }
 
   // ---- refunds ----
@@ -456,10 +472,7 @@ export class PaymentWebhooksService implements WaitingWebhooks {
    * admin can also take back one stuck in sending (the API stopped
    * mid-call), having checked with the gateway that it didn't go.
    */
-  private async sendRefund(
-    job: RefundJob,
-    { stuckToo = false } = {},
-  ): Promise<void> {
+  async sendRefund(job: RefundJob, { stuckToo = false } = {}): Promise<void> {
     const from: RefundStatus[] = stuckToo
       ? ['due', 'failed', 'sending']
       : ['due', 'failed'];

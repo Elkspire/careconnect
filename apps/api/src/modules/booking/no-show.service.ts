@@ -9,7 +9,11 @@ import {
   AppointmentRequestDeclinedEvent,
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REQUEST_DECLINED,
+  EVENT_PREPAYMENT_SWEEP,
+  EVENT_VISITS_CANCELLED,
+  VisitsCancelledEvent,
 } from '../notifications/events';
+import { releaseLapsedHolds } from './booking.service';
 import { clinicDateTime, toClinicDateString } from './availability';
 
 /** Recorded on a booking request nobody accepted before its time came. */
@@ -114,6 +118,13 @@ export class NoShowService {
       this.logger.log(`Marked ${overdue.length} appointment(s) as no-show`);
     }
     await this.expireRequests(now);
+    // Visits held for a payment at booking that never came.
+    const released = await releaseLapsedHolds(this.db);
+    if (released > 0) {
+      this.logger.log(`Released ${released} visit(s) not paid in time`);
+    }
+    // And any cancelled visit whose in-app payment hasn't gone back yet.
+    await this.eventEmitter.emitAsync(EVENT_PREPAYMENT_SWEEP);
     return overdue.length;
   }
 
@@ -164,6 +175,15 @@ export class NoShowService {
     );
     if (expired.length > 0) {
       this.logger.log(`Closed ${expired.length} unanswered booking request(s)`);
+      // Paid at booking: the clinic never confirmed, so it goes back.
+      await this.eventEmitter.emitAsync(
+        EVENT_VISITS_CANCELLED,
+        new VisitsCancelledEvent(
+          expired.map((a) => a.id),
+          null,
+          'system',
+        ),
+      );
     }
   }
 }

@@ -13,6 +13,8 @@ import {
   PaymentWebhooksController,
 } from './payment-webhooks.controller';
 import { PaymentWebhooksService } from './payment-webhooks.service';
+import { PrepaymentsController } from './prepayments.controller';
+import { PrepaymentsService } from './prepayments.service';
 import { ReceiptsService } from './receipts.service';
 import { RefundsService } from './refunds.service';
 import { SandboxWalletController } from './sandbox-wallet.controller';
@@ -25,6 +27,7 @@ import { walletGatewayProvider } from './wallet-gateway';
   controllers: [
     BillingController,
     PatientBillsController,
+    PrepaymentsController,
     PaymentWebhooksController,
     AdminPaymentsController,
     SandboxWalletController,
@@ -35,6 +38,7 @@ import { walletGatewayProvider } from './wallet-gateway';
     DayCloseService,
     PatientBillsService,
     PaymentWebhooksService,
+    PrepaymentsService,
     // The billing services reach it at call time, by this token.
     { provide: WAITING_WEBHOOKS, useExisting: PaymentWebhooksService },
     webhookVerifiersProvider,

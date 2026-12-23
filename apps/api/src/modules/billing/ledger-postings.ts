@@ -86,6 +86,30 @@ export function refundLines(
 }
 
 /**
+ * Money paid in the app sent back through the provider that took it.
+ * CareConnect pays it out of what it holds, so the practice is owed that
+ * much less; the provider's fee on the payment isn't returned, so it stays
+ * a cost. Like a desk refund, an advance comes off what the patient is in
+ * credit and a finished visit's comes off income.
+ */
+export function gatewayRefundLines(
+  amount: number,
+  visitFinished: boolean,
+  practiceId: string,
+): { practice: LedgerLine[]; careconnect: LedgerLine[] } {
+  return {
+    practice: [
+      { account: visitFinished ? 'refunds' : 'patients', amount },
+      { account: 'due_from_careconnect', amount: -amount },
+    ],
+    careconnect: [
+      { account: 'owed_to_partners', amount, partnerId: practiceId },
+      { account: 'gateway', amount: -amount },
+    ],
+  };
+}
+
+/**
  * A finished visit: earned at full price, owed by the patient and the
  * payer, less the discount. `billToPayer` is the patient's share put on
  * the payer's claim.

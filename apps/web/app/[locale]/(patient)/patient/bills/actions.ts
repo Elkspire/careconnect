@@ -2,13 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
-import { payBillsSchema } from "@careconnect/validation";
+import { payBillsSchema, prepayVisitSchema } from "@careconnect/validation";
 import { ApiError } from "@/lib/api/authedFetch";
 import {
   applySehatCard,
   cancelBillPayment,
   getBillPayment,
   payBills,
+  prepayVisit,
   type OnlinePaymentState,
 } from "@/lib/api/bills";
 
@@ -36,6 +37,7 @@ async function explain(err: unknown): Promise<string> {
       "sehat_unreachable",
       "sehat_not_set_up",
       "invoice_closed",
+      "not_awaiting_payment",
     ] as const;
     const match = known.find((k) => k === code);
     if (match) return t(match);
@@ -66,6 +68,27 @@ export async function payBillsAction(
     return { status: "started", payment };
   } catch (err) {
     refresh(locale);
+    return { status: "error", message: await explain(err) };
+  }
+}
+
+/** Pays for a visit whose doctor asks for payment as it's booked. */
+export async function prepayVisitAction(
+  locale: string,
+  appointmentId: string,
+  input: { method: string; mobile?: string },
+): Promise<PayResult> {
+  const parsed = prepayVisitSchema.safeParse(input);
+  if (!parsed.success) {
+    const t = await getTranslations("patient.bills.errors");
+    return { status: "error", message: parsed.error.issues.some((i) => i.path[0] === "mobile") ? t("mobile") : t("generic") };
+  }
+  try {
+    const payment = await prepayVisit(appointmentId, parsed.data);
+    revalidatePath(`/${locale}/patient/appointments`);
+    return { status: "started", payment };
+  } catch (err) {
+    revalidatePath(`/${locale}/patient/appointments`);
     return { status: "error", message: await explain(err) };
   }
 }

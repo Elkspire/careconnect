@@ -89,17 +89,25 @@ export function newOnlineRef(): string {
 }
 
 /** As the desk's wallets: PAYMENT_GATEWAY, else the sandbox everywhere but production. */
+function chosenOnlineGateway(config: ConfigService): string {
+  return (
+    config.get<string>('PAYMENT_GATEWAY') ??
+    (config.get<string>('NODE_ENV') === 'production' ? 'none' : 'sandbox')
+  );
+}
+
+/** Whether patients can pay in the app at all (booking asks before holding a slot for it). */
+export function onlinePaymentsEnabled(config: ConfigService): boolean {
+  return chosenOnlineGateway(config) === 'sandbox';
+}
+
 export const onlineGatewayProvider: Provider = {
   provide: ONLINE_GATEWAY,
   inject: [ConfigService],
-  useFactory: (config: ConfigService): OnlinePaymentGateway => {
-    const chosen =
-      config.get<string>('PAYMENT_GATEWAY') ??
-      (config.get<string>('NODE_ENV') === 'production' ? 'none' : 'sandbox');
-    return chosen === 'sandbox'
+  useFactory: (config: ConfigService): OnlinePaymentGateway =>
+    onlinePaymentsEnabled(config)
       ? new SandboxOnlineGateway()
-      : new DisabledOnlineGateway();
-  },
+      : new DisabledOnlineGateway(),
 };
 
 /**

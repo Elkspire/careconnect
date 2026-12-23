@@ -44,6 +44,13 @@ export interface MyAppointment extends Appointment {
   clinicCity: string;
   /** When the pre-visit form was last sent; null if it hasn't been. */
   preVisitSentAt: string | null;
+  /** "awaiting_payment": how long the slot is held for its payment. */
+  paymentDueAt: string | null;
+  /** Paid in the app as it was booked. */
+  prepaidAmount: number | null;
+  prepaidMethod: string | null;
+  /** "due" or "refunded" once the payment goes back. */
+  prepaidRefund: string | null;
 }
 
 /** What the patient told the doctor before the visit. */

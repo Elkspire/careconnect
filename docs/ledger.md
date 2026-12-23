@@ -95,13 +95,21 @@ An example, Rs 2,000 paid in the app:
   one is `ledgerBalances(db, careconnectId, { partnerId })`.
 - In-app payments aren't in the drawer or Day close's collections by
   method; Day close shows them on their own line. The desk refunds them in
-  cash only (the refund posts as a desk `refund`).
+  cash (posts as a desk `refund`) or, whole, back through the provider:
+
+  | Kind | Practice's books | CareConnect's books |
+  | --- | --- | --- |
+  | `refund` (through the provider) | `refunds` (or `patients` if the visit isn't finished) +amount, `due_from_careconnect` -amount | `owed_to_partners` +amount, `gateway` -amount |
+
+- A visit paid at booking posts as an ordinary `online_payment` on the
+  invoice opened when the payment is approved (a credit until the visit is
+  finished).
 - A late approval (the provider took the money after the request expired or
   was cancelled) that the bill still owes posts like any other payment. One
   the bill no longer owes is refunded through the provider and posts
   nothing. See [payment-webhooks.md](payment-webhooks.md).
-- The commission accounts (`commission`, `commission_income`) stay for
-  bookings paid in advance, which aren't built.
+- The commission accounts (`commission`, `commission_income`) aren't used
+  yet: CareConnect takes no commission on visits paid at booking either.
 
 ## Deploying
 

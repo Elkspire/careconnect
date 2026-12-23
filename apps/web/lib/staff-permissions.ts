@@ -25,7 +25,6 @@ export type { AssignableStaffRole, StaffPermissionKey };
 export const NOT_LIVE_YET: ReadonlySet<StaffPermissionKey> = new Set([
   "acceptAppointmentRequests",
   "messagePatients",
-  "billingPayments",
   "runCampaigns",
 ]);
 

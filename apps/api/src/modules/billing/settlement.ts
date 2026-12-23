@@ -18,6 +18,8 @@ export interface Settlement {
   refund: boolean;
   /** Why, for the webhook's record. */
   note?: string;
+  /** A visit paid for as it was booked is now booked: tell everyone after commit. */
+  visit?: string;
 }
 
 /** Said to the desk or the patient when the money goes back. */

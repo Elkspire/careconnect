@@ -9,13 +9,16 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import {
   RequireClinicRole,
   RequireStaffPermission,
 } from '../../common/decorators/require-clinic-role.decorator';
 import type { AuthenticatedUser } from '../../common/guards/supabase-auth.guard';
+import { requestOrigin } from '../../common/util/request-origin';
 import {
   AddInvoiceItemDto,
   BillableServiceDto,
@@ -251,17 +254,26 @@ export class BillingController {
     return this.receipts.send(clinicId, invoiceId, paymentId);
   }
 
-  /** Gives back all or part of a payment, once the visit is over. */
+  /**
+   * Gives back all or part of a payment, once the visit is over. The route
+   * lets the Billing screen in; giving money back also needs issueRefunds,
+   * checked (and a refusal recorded in the audit trail) by RefundsService.
+   */
   @Post(':clinicId/invoices/:invoiceId/payments/:paymentId/refund')
   @RequireStaffPermission('billingPayments')
   refundPayment(
     @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request & { clinicRole?: string },
     @Param('clinicId') clinicId: string,
     @Param('invoiceId', ParseUUIDPipe) invoiceId: string,
     @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() body: RefundPaymentDto,
   ) {
-    return this.refunds.refund(clinicId, invoiceId, paymentId, body, user.id);
+    return this.refunds.refund(clinicId, invoiceId, paymentId, body, {
+      userId: user.id,
+      role: req.clinicRole ?? 'unknown',
+      ...requestOrigin(req),
+    });
   }
 
   /** Sends the balance to the patient's JazzCash or Easypaisa to approve. */

@@ -686,20 +686,35 @@ export class ClinicService {
         })
         .returning();
       if (!row) throw new Error('Upsert did not return the practice');
-      await tx
+      // A caller that doesn't say whether a type is paid at booking keeps
+      // what was set.
+      const before = await tx
         .delete(practiceVisitTypes)
-        .where(eq(practiceVisitTypes.practitionerClinicId, row.id));
+        .where(eq(practiceVisitTypes.practitionerClinicId, row.id))
+        .returning({
+          visitType: practiceVisitTypes.visitType,
+          prepay: practiceVisitTypes.prepay,
+        });
+      const saved = offered.map((o) => ({
+        visitType: o.visitType,
+        fee: o.fee,
+        prepay:
+          ('prepay' in o ? o.prepay : undefined) ??
+          before.find((b) => b.visitType === o.visitType)?.prepay ??
+          false,
+      }));
       await tx.insert(practiceVisitTypes).values(
-        offered.map((o) => ({
+        saved.map((o) => ({
           practitionerClinicId: row.id,
           visitType: o.visitType,
           fee: String(o.fee),
+          prepay: o.prepay,
         })),
       );
       return {
         ...row,
         consultationFee: Number(row.consultationFee),
-        visitTypes: offered,
+        visitTypes: saved,
       };
     });
   }

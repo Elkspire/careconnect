@@ -4,7 +4,7 @@ import type {
   PaymentMethod,
   PaymentRequestStatus,
 } from "@careconnect/shared-types";
-import type { PayBillsInput } from "@careconnect/validation";
+import type { PayBillsInput, PrepayVisitInput } from "@careconnect/validation";
 import { authedFetch, parseJsonOrThrow } from "./authedFetch";
 
 export interface BillTotals {
@@ -69,6 +69,41 @@ export interface OnlinePaymentState {
   bills: { appointmentId: string; amount: number }[];
   /** A real provider's card page; the sandbox's is ours. */
   redirectUrl?: string | null;
+  /** Set when it pays for a visit as it's booked. */
+  appointmentId?: string | null;
+  /** "due" or "refunded" when it goes back to the patient. */
+  refundStatus?: string | null;
+}
+
+/** The pay page for a visit whose doctor asks for payment at booking. */
+export interface Prepayment {
+  id: string;
+  status: string;
+  paymentDueAt: string | null;
+  fee: number;
+  visitType: string;
+  scheduledStart: string;
+  practitionerFullName: string;
+  clinicName: string;
+  personName: string;
+  onlineAvailable: boolean;
+  /** The latest attempt, if any. */
+  payment: OnlinePaymentState | null;
+}
+
+/** Null if it isn't theirs. */
+export async function getPrepayment(appointmentId: string): Promise<Prepayment | null> {
+  const res = await authedFetch(`/patients/me/appointments/${encodeURIComponent(appointmentId)}/prepayment`);
+  if (res.status === 404 || res.status === 400) return null;
+  return parseJsonOrThrow(res, "Get prepayment");
+}
+
+export async function prepayVisit(appointmentId: string, input: PrepayVisitInput): Promise<OnlinePaymentState> {
+  const res = await authedFetch(`/patients/me/appointments/${encodeURIComponent(appointmentId)}/prepayment`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+  return parseJsonOrThrow(res, "Pay for visit");
 }
 
 export interface MyBills {

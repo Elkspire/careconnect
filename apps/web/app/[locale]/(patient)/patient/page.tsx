@@ -20,7 +20,7 @@ import { saveProfileAction } from "../actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { LanguageSelectField } from "@/components/language-select-field";
 
-const UPCOMING_STATUSES = ["requested", "booked", "checked_in"];
+const UPCOMING_STATUSES = ["awaiting_payment", "requested", "booked", "checked_in"];
 
 export default async function PatientDashboardPage(props: PageProps<"/[locale]/patient">) {
   const { locale } = await props.params;
@@ -103,6 +103,14 @@ export default async function PatientDashboardPage(props: PageProps<"/[locale]/p
                   {(selection === "all" || selection !== "me") && <span>{t("home.forWhom", { name: whose(next) })}</span>}
                 </p>
                 {next.status === "requested" && <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>}
+                {next.status === "awaiting_payment" && (
+                  <Link
+                    href={`/patient/appointments/${next.id}/pay`}
+                    className="tap-target mt-1 inline-flex w-fit items-center gap-2 rounded-md bg-primary-700 px-3 py-1.5 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                  >
+                    {t("payNow")}
+                  </Link>
+                )}
                 <Link
                   href={`/patient/appointments/${next.id}/form`}
                   className="tap-target mt-1 inline-flex w-fit items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm font-semibold text-primary-700 no-underline transition hover:border-primary-500"

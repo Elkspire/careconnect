@@ -60,6 +60,10 @@ export function auditAction(entry: Pick<AuditTrailEntry, "action" | "resourceTyp
       return { key: "patientUnassigned", tone: "orange" };
     case "create:failed_sign_in":
       return { key: "failedSignIn", tone: "red" };
+    case "create:refund":
+      return { key: "refunded", tone: "orange" };
+    case "create:refund_refused":
+      return { key: "refundRefused", tone: "red" };
   }
   if (action === "delete") return { key: "deleted", tone: "red" };
   if (action === "create") return { key: "added", tone: "teal" };

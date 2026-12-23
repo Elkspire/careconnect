@@ -52,7 +52,8 @@ export function BillingScreen({
   loadInvoice: (invoiceId: string) => Promise<Invoice | null>;
   checkRequest: (requestId: string) => Promise<PaymentRequestState | null>;
   sendReceipt: (invoiceId: string, paymentId: string) => Promise<FormResult>;
-  refund: (invoiceId: string, paymentId: string, formData: FormData) => Promise<FormResult>;
+  /** Null without the Refunds permission (issueRefunds): no refund buttons. */
+  refund: ((invoiceId: string, paymentId: string, formData: FormData) => Promise<FormResult>) | null;
 }) {
   const t = useTranslations("billing.desk");
   const tMethod = useTranslations("billing.methods");
@@ -210,7 +211,7 @@ export function BillingScreen({
               </h2>
               <Badge tone="orange">{desk.toRefund.length}</Badge>
             </div>
-            <p className="text-xs text-text-muted">{t("toRefundHint")}</p>
+            <p className="text-xs text-text-muted">{refund ? t("toRefundHint") : t("refundNeedsPermission")}</p>
             <ul>
               {desk.toRefund.map((p) => (
                 <li key={p.paymentId} className="flex items-center gap-2 border-b border-border py-1.5 last:border-0">
@@ -221,7 +222,14 @@ export function BillingScreen({
                     <span className="block text-xs text-text-muted">{formatClinicDay(p.receivedAt, locale)}</span>
                   </span>
                   <b className="shrink-0 text-sm">{rs(refundable(p))}</b>
-                  <RefundButton payment={p} disabled={desk.dayClosed} onClick={() => setRefunding(p)} />
+                  {refund && (
+                    <RefundButton
+                      payment={p}
+                      // Paid in the app, it can go back that way on a closed day.
+                      disabled={desk.dayClosed && !p.online}
+                      onClick={() => setRefunding(p)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -258,8 +266,8 @@ export function BillingScreen({
                     )}
                   </span>
                   {/* One that's cancelled is under To refund. */}
-                  {p.status === "completed" && refundable(p) > 0 && (
-                    <RefundButton payment={p} disabled={desk.dayClosed} onClick={() => setRefunding(p)} />
+                  {refund && p.status === "completed" && refundable(p) > 0 && (
+                    <RefundButton payment={p} disabled={desk.dayClosed && !p.online} onClick={() => setRefunding(p)} />
                   )}
                   <button
                     type="button"
@@ -299,7 +307,7 @@ export function BillingScreen({
         send={sendReceipt}
         onClose={() => setReceipt(null)}
       />
-      {refunding && (
+      {refunding && refund && (
         <RefundDialog
           key={refunding.paymentId}
           payment={refunding}

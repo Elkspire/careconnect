@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import {
   appointments,
+  auditLog,
   authUsers,
   invoicePayments,
   notificationLog,
@@ -126,6 +127,21 @@ describe('Billing (e2e)', () => {
     path: string,
     token = desk(),
   ) => t.http()[method](`${CLINIC}${path}`).auth(token, { type: 'bearer' });
+  /** The owner turning the receptionist's Refunds permission on or off (0073). */
+  const deskRefunds = (on: boolean) =>
+    t.db
+      .update(clinicStaff)
+      .set({
+        revokedPermissions: on
+          ? sql`array_remove(${clinicStaff.revokedPermissions}, 'issueRefunds')`
+          : sql`array_append(array_remove(${clinicStaff.revokedPermissions}, 'issueRefunds'), 'issueRefunds')`,
+      })
+      .where(
+        and(
+          eq(clinicStaff.clinicId, SEED.clinicId),
+          eq(clinicStaff.userId, SEED.receptionistId),
+        ),
+      );
 
   beforeAll(async () => {
     t = await createTestApp();
@@ -139,9 +155,11 @@ describe('Billing (e2e)', () => {
       .from(clinics)
       .where(eq(clinics.id, SEED.clinicId));
     organisationId = clinic!.organisationId;
+    await deskRefunds(true);
   });
   afterEach(() => releaseAppointments(t, [patient.id]));
   afterAll(async () => {
+    await deskRefunds(false);
     await call('put', '/billing/cover-rules', owner()).send({
       rules: savedRules,
     });
@@ -1265,6 +1283,34 @@ describe('Billing (e2e)', () => {
       const before = await day();
       const books = await ledgerBalances(t.db, organisationId);
 
+      // Refunds need their own permission, which the owner gives; a refusal
+      // is on the audit trail too.
+      await deskRefunds(false);
+      await refund(invoice, { amount: 100, method: 'cash' })
+        .expect(403)
+        .expect(code('refund_not_allowed'));
+      const [refused] = await t.db
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.resourceType, 'refund_refused'),
+            eq(auditLog.resourceId, invoice.payments[0]!.id),
+          ),
+        );
+      expect(refused).toMatchObject({
+        actorUserId: SEED.receptionistId,
+        actorRole: 'receptionist',
+        clinicId: SEED.clinicId,
+        patientId: patient.id,
+      });
+      expect(refused!.metadata).toMatchObject({
+        amount: 100,
+        method: 'cash',
+        code: 'refund_not_allowed',
+      });
+      await deskRefunds(true);
+
       await refund(invoice, { amount: 1500, method: 'cash' })
         .expect(409)
         .expect(code('visit_open'));
@@ -1285,7 +1331,35 @@ describe('Billing (e2e)', () => {
         reason: ' ',
       }).expect(400);
 
-      await refund(invoice, { amount: 500, method: 'cash' }).expect(201);
+      const given = await refund(invoice, {
+        amount: 500,
+        method: 'cash',
+      }).expect(201);
+      const [entry] = await t.db
+        .select()
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.resourceType, 'refund'),
+            eq(auditLog.resourceId, (given.body as { id: string }).id),
+          ),
+        );
+      expect(entry).toMatchObject({
+        action: 'create',
+        actorUserId: SEED.receptionistId,
+        actorRole: 'receptionist',
+        clinicId: SEED.clinicId,
+        patientId: patient.id,
+      });
+      expect(entry!.metadata).toMatchObject({
+        amount: 500,
+        method: 'cash',
+        viaGateway: false,
+        automatic: false,
+        reason: 'Visit cancelled',
+        receiptNumber: invoice.payments[0]!.number,
+        invoiceNumber: invoice.number,
+      });
       expect(
         (await toRefund()).find((p) => p.invoiceId === invoiceId),
       ).toMatchObject({ refunded: 500 });

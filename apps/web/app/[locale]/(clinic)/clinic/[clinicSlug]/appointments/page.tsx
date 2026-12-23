@@ -56,6 +56,8 @@ const inputClasses =
 
 /** How each status looks on the grid. */
 const CARD_TONE: Record<AppointmentStatus, string> = {
+  // Held while the patient pays for it in the app.
+  awaiting_payment: "border border-dashed border-border-strong bg-surface-muted text-text-muted",
   requested: "border border-dashed border-warning-fg bg-warning-bg",
   booked: "border border-primary-100 border-s-[3px] border-s-primary-600 bg-primary-50",
   checked_in: "border border-success-fg/30 border-s-[3px] border-s-success-fg bg-success-bg",
@@ -393,7 +395,7 @@ function DayGrid({
         <div className="grid border-b border-border" style={{ gridTemplateColumns: columns }}>
           <div className="px-2 py-3 text-xs font-semibold text-text-faint">PKT</div>
           {doctors.map((d) => {
-            const count = appointments.filter((a) => a.practitionerId === d.practitionerId && a.status !== "requested").length;
+            const count = appointments.filter((a) => a.practitionerId === d.practitionerId && a.status !== "requested" && a.status !== "awaiting_payment").length;
             return (
               <div key={d.practitionerId} className="border-s border-border px-3 py-2.5">
                 <p className="flex items-center gap-1.5 truncate text-sm font-bold text-text">

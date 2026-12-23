@@ -1186,7 +1186,12 @@ export async function saveWorkingHoursAction(
     if (!fee || !Number.isFinite(Number(fee)) || Number(fee) < 0) {
       fail(t("errorFee", { type: tVisit(visitType) }));
     }
-    visitTypes.push({ visitType, fee: Number(fee) });
+    visitTypes.push({
+      visitType,
+      fee: Number(fee),
+      // Patients pay for it as they book it in the app.
+      prepay: formData.get(`visit.${visitType}.prepay`) === "on",
+    });
   }
   if (visitTypes.length === 0) {
     fail(t("errorNoVisitType"));

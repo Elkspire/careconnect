@@ -371,13 +371,16 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
     });
 
     it('records inviting someone already on the team as an access change, from and to', async () => {
-      const email = `e2e-nadia-change-${Date.now()}@example.com`;
+      const runId = Date.now();
+      const email = `e2e-nadia-change-${runId}@example.com`;
+      // Audit entries are never deleted: a name of its own keeps reruns apart.
+      const fullName = `Nadia Change ${runId}`;
       const invite = (role: string, deniedPermissions: string[]) =>
         owner()
           .post(`${CLINIC}/staff`, {
             clinicId: SEED.clinicId,
             email,
-            fullName: 'Nadia Change',
+            fullName,
             role,
             deniedPermissions,
           })
@@ -389,9 +392,7 @@ describe('Audit trail and the second sign-in step (e2e)', () => {
         await invite('billing', []);
 
         const changes = (await trail('?category=security')).entries.filter(
-          (e) =>
-            e.resourceType === 'staff' &&
-            e.metadata.fullName === 'Nadia Change',
+          (e) => e.resourceType === 'staff' && e.metadata.fullName === fullName,
         );
         expect(changes.map((e) => e.action)).toEqual([
           'update',

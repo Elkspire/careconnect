@@ -180,3 +180,27 @@ export class TaskAssignedEvent {
     public readonly dueOn: string,
   ) {}
 }
+
+/**
+ * Visits were just cancelled (by the patient, the clinic, an unanswered
+ * request or a deleted account). Money paid for them in the app goes back
+ * through the provider (PrepaymentsService). actorUserId is null when
+ * nobody did it (a request's time passed).
+ */
+export const EVENT_VISITS_CANCELLED = 'appointments.cancelled_for_refund';
+export class VisitsCancelledEvent {
+  constructor(
+    public readonly appointmentIds: string[],
+    public readonly actorUserId: string | null,
+    public readonly actorRole: string,
+  ) {}
+}
+
+/** The 5-minute sweep: anything cancelled whose in-app money hasn't gone back yet. */
+export const EVENT_PREPAYMENT_SWEEP = 'prepayments.sweep';
+
+/** A visit's payment at booking came in: it's booked (or requested) now. */
+export const EVENT_PREPAID_VISIT_CONFIRMED = 'prepayments.visit_confirmed';
+export class PrepaidVisitConfirmedEvent {
+  constructor(public readonly appointmentId: string) {}
+}
