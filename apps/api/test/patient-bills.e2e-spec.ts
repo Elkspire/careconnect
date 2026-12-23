@@ -567,7 +567,7 @@ describe('Patient bills (e2e)', () => {
     expect(claim!.payerReference).toMatch(/^SSP-/);
   });
 
-  it('refunds a payment made in the app only in cash', async () => {
+  it('sends a payment made in the app back through the provider, whole, or in cash', async () => {
     const id = await checkedIn(700);
     const started = (
       await me('post', '/payments')
@@ -581,7 +581,7 @@ describe('Patient bills (e2e)', () => {
     await sandbox(started.sandboxRef!, 'approve')
       .send({ mpin: '1234' })
       .expect(200);
-    // Cancelled after paying in advance: the desk owes it back.
+    // Cancelled after paying in advance: the practice owes it back.
     await t.db
       .update(appointments)
       .set({ status: 'cancelled' })
@@ -590,17 +590,84 @@ describe('Patient bills (e2e)', () => {
       .select({ id: invoicePayments.id, invoiceId: invoicePayments.invoiceId })
       .from(invoicePayments)
       .where(eq(invoicePayments.onlinePaymentId, started.id));
-    await desk(
-      'post',
-      `/invoices/${payment!.invoiceId}/payments/${payment!.id}/refund`,
-    )
-      .send({
-        amount: 700,
-        method: 'jazzcash',
-        reason: 'Visit cancelled',
-        reference: 'X1',
+    // The owner has the Refunds permission; the receptionist doesn't yet.
+    const refund = (body: object, token = tokens.doctor()) =>
+      t
+        .http()
+        .post(
+          `${CLINIC}/invoices/${payment!.invoiceId}/payments/${payment!.id}/refund`,
+        )
+        .auth(token, { type: 'bearer' })
+        .send({ reason: 'Visit cancelled', ...body });
+    await refund({ amount: 700, method: 'jazzcash' }, tokens.receptionist())
+      .expect(403)
+      .expect((res) =>
+        expect(res.body).toMatchObject({ code: 'refund_not_allowed' }),
+      );
+    // Back through the app it goes whole; part of it goes back in cash.
+    await refund({ amount: 300, method: 'jazzcash' })
+      .expect(409)
+      .expect((res) =>
+        expect(res.body).toMatchObject({ code: 'refund_whole' }),
+      );
+    await refund({ amount: 700, method: 'card', reference: 'X1' })
+      .expect(409)
+      .expect((res) =>
+        expect(res.body).toMatchObject({ code: 'refund_method' }),
+      );
+    const given = (
+      await refund({ amount: 700, method: 'jazzcash' }).expect(201)
+    ).body as { id: string };
+
+    const [online] = await t.db
+      .select()
+      .from(onlinePayments)
+      .where(eq(onlinePayments.id, started.id));
+    expect(online).toMatchObject({ refundStatus: 'refunded' });
+    expect(online!.refundRef).toMatch(/^RF-/);
+    // In both sets of books: the practice is owed that much less.
+    const lines = await t.db
+      .select({
+        organisationId: ledgerTransactions.organisationId,
+        account: ledgerLines.account,
+        amount: ledgerLines.amount,
       })
-      .expect(409);
+      .from(ledgerTransactions)
+      .innerJoin(
+        ledgerLines,
+        eq(ledgerLines.transactionId, ledgerTransactions.id),
+      )
+      .where(
+        and(
+          eq(ledgerTransactions.kind, 'refund'),
+          eq(ledgerTransactions.sourceId, given.id),
+        ),
+      );
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        { organisationId, account: 'patients', amount: 700 },
+        { organisationId, account: 'due_from_careconnect', amount: -700 },
+        {
+          organisationId: careconnectId,
+          account: 'owed_to_partners',
+          amount: 700,
+        },
+        { organisationId: careconnectId, account: 'gateway', amount: -700 },
+      ]),
+    );
+    expect(lines).toHaveLength(4);
+    const told = await t.db
+      .select({ message: notificationLog.message })
+      .from(notificationLog)
+      .where(
+        and(
+          eq(notificationLog.recipientUserId, patient.id),
+          eq(notificationLog.eventType, 'billing.payment_refunded'),
+        ),
+      );
+    expect(told.length).toBeGreaterThan(0);
+    // Once.
+    await refund({ amount: 700, method: 'cash' }).expect(409);
   });
 
   it('keeps the sandbox pages for references that exist', () =>

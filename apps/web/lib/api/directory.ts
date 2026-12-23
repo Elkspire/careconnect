@@ -53,7 +53,7 @@ export interface PractitionerProfile {
     consultationFee: string;
     slotLengthMinutes: number;
     /** What can be booked here, each at its own fee. */
-    visitTypes: Array<{ visitType: VisitType; fee: number }>;
+    visitTypes: Array<{ visitType: VisitType; fee: number; prepay?: boolean }>;
   }>;
 }
 

@@ -98,6 +98,7 @@ export default async function ClinicSchedulePage(
   const blocks: ScheduleBlock[] = config ? await listScheduleBlocks(staffCtx.clinicId) : [];
   const timings = config?.timings ?? DEFAULT_TIMINGS;
   const offered = new Map(config?.visitTypes.map((v) => [v.visitType, v.fee]));
+  const prepaid = new Set(config?.visitTypes.filter((v) => v.prepay).map((v) => v.visitType));
   const breaks = config?.breaks ?? [];
   // A few blank rows to add breaks into; saved ones come first.
   const breakRows: Array<ScheduleBreak | undefined> = Array.from(
@@ -135,6 +136,7 @@ export default async function ClinicSchedulePage(
         <Card padding="lg">
           <h2 className="text-base font-bold text-text">{t("visitTypesHeading")}</h2>
           <p className="mt-1 text-xs text-text-muted">{t("visitTypesHint")}</p>
+          <p className="mt-1 text-xs text-text-muted">{t("prepayHint")}</p>
           <div className="mt-4 flex flex-col divide-y divide-border">
             {VISIT_TYPE.map((type) => {
               // Never saved: in-clinic is ticked to start with.
@@ -160,6 +162,15 @@ export default async function ClinicSchedulePage(
                     aria-label={t("feeFor", { type: visitName(type) })}
                     className={`${inputClasses} sm:max-w-[12rem]`}
                   />
+                  <label className="flex items-center gap-2 text-sm text-text sm:ms-4">
+                    <input
+                      type="checkbox"
+                      name={`visit.${type}.prepay`}
+                      defaultChecked={prepaid.has(type)}
+                      className="size-4 accent-primary-600"
+                    />
+                    {t("prepayLabel")}
+                  </label>
                 </div>
               );
             })}

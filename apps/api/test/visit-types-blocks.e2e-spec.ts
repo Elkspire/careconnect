@@ -242,9 +242,9 @@ describe('Visit types, breaks and blocks (e2e)', () => {
         res.body as { clinics: Array<{ id: string; visitTypes: unknown[] }> }
       ).clinics.find((c) => c.id === clinicId);
       expect(clinic?.visitTypes).toEqual([
-        { visitType: 'in_clinic', fee: 2500 },
-        { visitType: 'video', fee: 1500 },
-        { visitType: 'home', fee: 5000 },
+        { visitType: 'in_clinic', fee: 2500, prepay: false },
+        { visitType: 'video', fee: 1500, prepay: false },
+        { visitType: 'home', fee: 5000, prepay: false },
       ]);
     });
   });

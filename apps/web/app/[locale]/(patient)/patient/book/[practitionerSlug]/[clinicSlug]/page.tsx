@@ -111,6 +111,9 @@ export default async function BookAppointmentPage(
                 >
                   <span className="font-semibold">{tVisit(v.visitType)}</span>
                   <span className="text-xs text-text-muted">{formatFee(v.fee, locale)}</span>
+                  {v.prepay && v.fee > 0 && (
+                    <span className="text-xs font-medium text-warning-fg">{t("paidAtBooking")}</span>
+                  )}
                 </Link>
               );
             })}

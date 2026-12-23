@@ -14,6 +14,7 @@ import type {
   RescheduleAppointmentInput,
 } from '@careconnect/validation';
 import { staffPermissions, type VisitType } from '@careconnect/shared-types';
+import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import {
   and,
@@ -23,9 +24,11 @@ import {
   gte,
   inArray,
   isNull,
+  lt,
   lte,
   ne,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
@@ -37,6 +40,7 @@ import {
   appointments,
   clinicStaff,
   clinics,
+  onlinePayments,
   practitionerClinic,
   practitionerLeave,
   practitioners,
@@ -53,9 +57,12 @@ import {
   EVENT_APPOINTMENT_CANCELLED,
   EVENT_APPOINTMENT_REQUESTED,
   EVENT_APPOINTMENT_RESCHEDULED,
+  EVENT_VISITS_CANCELLED,
   EVENT_WAITLIST_OFFERED,
+  VisitsCancelledEvent,
   WaitlistOfferedEvent,
 } from '../notifications/events';
+import { onlinePaymentsEnabled } from '../billing/online-gateway';
 import { PatientsService } from '../patients/patients.service';
 import {
   computeAvailableSlots,
@@ -64,13 +71,15 @@ import {
   type WeeklyBreak,
   type WeeklyTimings,
 } from './availability';
-import { offeredVisitTypes } from './visit-types';
+import { type OfferedVisitType, offeredVisitTypes } from './visit-types';
 
 /**
  * Statuses that occupy a slot and therefore block new bookings. A request
- * waiting for the clinic to accept it holds its slot too.
+ * waiting for the clinic to accept it holds its slot too, and so does a
+ * visit waiting for its payment at booking, until payment_due_at.
  */
 export const ACTIVE_APPOINTMENT_STATUSES = [
+  'awaiting_payment',
   'requested',
   'booked',
   'checked_in',
@@ -80,7 +89,43 @@ export function isActiveStatus(status: string): boolean {
   return (ACTIVE_APPOINTMENT_STATUSES as readonly string[]).includes(status);
 }
 
+/** How long a visit that's paid at booking holds its slot while the patient pays. */
+export const PREPAY_HOLD_MS = 10 * 60_000;
+
+/** cancellation_reason on a visit whose payment at booking never came. */
+export const NOT_PAID_IN_TIME = 'Not paid in time';
+
 export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
+
+/**
+ * Visits held for a payment at booking that didn't come in time: cancelled,
+ * so their slots are free. Run before anything reads or takes slots (and
+ * every 5 minutes by the no-show sweep). A payment that comes afterwards
+ * is refunded (PatientBillsService.settle).
+ */
+export async function releaseLapsedHolds(
+  db: Database | Transaction,
+  where?: SQL,
+): Promise<number> {
+  const now = new Date();
+  const released = await db
+    .update(appointments)
+    .set({
+      status: 'cancelled',
+      paymentDueAt: null,
+      cancellationReason: NOT_PAID_IN_TIME,
+      cancelledAt: now,
+    })
+    .where(
+      and(
+        eq(appointments.status, 'awaiting_payment'),
+        lt(appointments.paymentDueAt, now),
+        where,
+      ),
+    )
+    .returning({ id: appointments.id });
+  return released.length;
+}
 export type PracticeConfig = typeof practitionerClinic.$inferSelect;
 
 export interface SlotParams {
@@ -98,6 +143,7 @@ export class BookingService {
     @Inject(DRIZZLE) private readonly db: Database,
     private readonly patientsService: PatientsService,
     private readonly eventEmitter: EventEmitter2,
+    private readonly config: ConfigService,
   ) {}
 
   async getAvailability(query: AvailabilityQuery) {
@@ -162,6 +208,11 @@ export class BookingService {
             eq(appointments.practitionerId, practice.practitionerId),
             eq(appointments.clinicId, practice.clinicId),
             inArray(appointments.status, ACTIVE_APPOINTMENT_STATUSES),
+            // A hold whose payment didn't come is free, released or not.
+            or(
+              ne(appointments.status, 'awaiting_payment'),
+              gte(appointments.paymentDueAt, new Date()),
+            ),
             gte(appointments.scheduledStart, fromStart),
             lte(appointments.scheduledStart, toEnd),
             excludeAppointmentId
@@ -235,7 +286,13 @@ export class BookingService {
         scheduledStart,
         visitType,
       },
-      async (tx, scheduledEnd, fee, practice) => {
+      async (tx, scheduledEnd, fee, practice, offer) => {
+        // The doctor wants this visit type paid as it's booked: it holds
+        // the slot while the patient pays, and is booked (or requested)
+        // once the money comes. Not when there's nothing to pay, or paying
+        // in the app isn't set up.
+        const prepay =
+          offer.prepay && fee > 0 && onlinePaymentsEnabled(this.config);
         const [inserted] = await tx
           .insert(appointments)
           .values({
@@ -253,7 +310,12 @@ export class BookingService {
             fee: String(fee),
             visitAddress: visitType === 'home' ? input.visitAddress : null,
             // The doctor has the front desk accept app bookings first.
-            status: practice.requiresApproval ? 'requested' : 'booked',
+            status: prepay
+              ? 'awaiting_payment'
+              : practice.requiresApproval
+                ? 'requested'
+                : 'booked',
+            paymentDueAt: prepay ? new Date(Date.now() + PREPAY_HOLD_MS) : null,
             reason: input.reason || null,
             bookedByUserId: callerId,
           })
@@ -272,6 +334,8 @@ export class BookingService {
       clinicId: row.clinicId,
       scheduledStart: row.scheduledStart,
     };
+    // Nobody hears of it until it's paid (PrepaymentsService announces it).
+    if (row.status === 'awaiting_payment') return row;
     // Awaited: Vercel can freeze the function once the response is sent.
     await (row.status === 'requested'
       ? this.eventEmitter.emitAsync(
@@ -357,8 +421,13 @@ export class BookingService {
     if (!isActiveStatus(appointment.status)) {
       throw this.wrongStatus('cancel', appointment.status);
     }
-    // A request the clinic hasn't confirmed can be withdrawn any time.
-    if (!isStaff && appointment.status !== 'requested') {
+    // A request the clinic hasn't confirmed, or a visit not paid for yet,
+    // can be withdrawn any time.
+    if (
+      !isStaff &&
+      appointment.status !== 'requested' &&
+      appointment.status !== 'awaiting_payment'
+    ) {
       await this.assertOutsideCancellationWindow(appointment);
     }
 
@@ -366,6 +435,7 @@ export class BookingService {
       .update(appointments)
       .set({
         status: 'cancelled',
+        paymentDueAt: null,
         cancellationReason: input.reason,
         cancelledByUserId: callerId,
         cancelledAt: new Date(),
@@ -382,6 +452,18 @@ export class BookingService {
       throw new ConflictException('This appointment can no longer be changed');
     }
 
+    // Paid for in the app: it goes back. Patients can only get here
+    // outside the cancellation window (checked above).
+    await this.eventEmitter.emitAsync(
+      EVENT_VISITS_CANCELLED,
+      new VisitsCancelledEvent(
+        [row.id],
+        callerId,
+        isStaff ? 'staff' : 'patient',
+      ),
+    );
+    // A hold nobody else heard of: no cancellation message either.
+    if (appointment.status === 'awaiting_payment') return row;
     // Awaited: Vercel can freeze the function once the response is sent.
     await this.eventEmitter.emitAsync(
       EVENT_APPOINTMENT_CANCELLED,
@@ -409,7 +491,14 @@ export class BookingService {
    * appointment is with, and a "leave a review" link needs the slug — and
    * the clinic's name and area, for where (the home screen's next visit).
    */
-  listMyAppointments(callerId: string) {
+  async listMyAppointments(callerId: string) {
+    await releaseLapsedHolds(this.db, eq(appointments.patientId, callerId));
+    // What was paid for it in the app at booking, and whether it went back.
+    const prepaid = <T>(column: string) =>
+      sql<T | null>`(
+        select ${sql.raw(`op.${column}`)} from ${onlinePayments} op
+        where op.appointment_id = ${appointments.id} and op.status = 'approved'
+        order by op.resolved_at desc limit 1)`;
     return this.db
       .select({
         id: appointments.id,
@@ -433,6 +522,11 @@ export class BookingService {
         visitAddress: appointments.visitAddress,
         /** Null until the patient sends the pre-visit form. */
         preVisitSentAt: preVisitForms.submittedAt,
+        /** awaiting_payment: the slot is held until then. */
+        paymentDueAt: appointments.paymentDueAt,
+        prepaidAmount: prepaid<number>('amount').mapWith(Number),
+        prepaidMethod: prepaid<string>('method'),
+        prepaidRefund: prepaid<string>('refund_status'),
       })
       .from(appointments)
       .innerJoin(
@@ -678,6 +772,7 @@ export class BookingService {
       scheduledEnd: Date,
       fee: number,
       practice: PracticeConfig,
+      offer: OfferedVisitType,
     ) => Promise<T>,
   ): Promise<T> {
     const lockKey = `${params.practitionerId}:${params.clinicId}`;
@@ -689,6 +784,14 @@ export class BookingService {
         sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`,
       );
       const practice = await this.getPracticeOrThrow(tx, params);
+      // Holds whose payment never came give their slots back first.
+      await releaseLapsedHolds(
+        tx,
+        and(
+          eq(appointments.practitionerId, params.practitionerId),
+          eq(appointments.clinicId, params.clinicId),
+        ),
+      );
       const offer = (await offeredVisitTypes(tx, practice)).find(
         (o) => o.visitType === params.visitType,
       );
@@ -709,7 +812,7 @@ export class BookingService {
       if (!slot) {
         throw new ConflictException('This slot is not available');
       }
-      return write(tx, new Date(slot.end), offer.fee, practice);
+      return write(tx, new Date(slot.end), offer.fee, practice, offer);
     });
     return run.catch((err: unknown) => {
       if (violatesConstraint(err, NO_DOUBLE_BOOKING)) {

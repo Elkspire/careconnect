@@ -148,6 +148,18 @@ export const payBillsSchema = z
   });
 export type PayBillsInput = z.infer<typeof payBillsSchema>;
 
+/** Paying for a visit as it's booked (its doctor asks for it first): the visit's fee. */
+export const prepayVisitSchema = z
+  .object({
+    method: z.enum(ONLINE_PAYMENT_METHOD),
+    mobile: walletMobileSchema.optional(),
+  })
+  .refine((v) => (v.method === "card") === (v.mobile === undefined), {
+    message: "A wallet needs its mobile number; a card doesn't",
+    path: ["mobile"],
+  });
+export type PrepayVisitInput = z.infer<typeof prepayVisitSchema>;
+
 /**
  * The sandbox card page: stands in for the payment provider's own page, so
  * only its test cards are taken (see SANDBOX_CARDS in the API).

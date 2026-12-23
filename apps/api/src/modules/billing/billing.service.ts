@@ -826,6 +826,89 @@ export class BillingService {
     return this.invoice(clinicId, theirs.id);
   }
 
+  /**
+   * A visit paid for as it was booked, inside that payment's transaction:
+   * its invoice opened now (before check-in), the consultation at the fee
+   * quoted at booking, the patient paying all of it. The desk finds it at
+   * check-in already paid. One there already (a retry) is returned as is.
+   */
+  async openPrepaidInvoice(
+    tx: Tx,
+    appointmentId: string,
+  ): Promise<LockedInvoice> {
+    const [visit] = await tx
+      .select({
+        clinicId: appointments.clinicId,
+        organisationId: clinics.organisationId,
+        status: appointments.status,
+        visitStage: appointments.visitStage,
+        fee: visitFee,
+        practitionerFullName: practitioners.fullName,
+      })
+      .from(appointments)
+      .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
+      .innerJoin(
+        practitioners,
+        eq(practitioners.id, appointments.practitionerId),
+      )
+      .leftJoin(
+        practitionerClinic,
+        and(
+          eq(practitionerClinic.practitionerId, appointments.practitionerId),
+          eq(practitionerClinic.clinicId, appointments.clinicId),
+        ),
+      )
+      .leftJoin(practiceVisitTypes, visitTypeOfAppointment)
+      .where(eq(appointments.id, appointmentId))
+      .limit(1);
+    if (!visit) throw new NotFoundException('Appointment not found');
+    await tx
+      .insert(invoices)
+      .values({
+        organisationId: visit.organisationId,
+        clinicId: visit.clinicId,
+        appointmentId,
+        payer: 'self_pay',
+        createdBy: null,
+      })
+      .onConflictDoNothing({ target: invoices.appointmentId });
+    const [invoice] = await tx
+      .select({
+        id: invoices.id,
+        organisationId: invoices.organisationId,
+        clinicId: invoices.clinicId,
+        appointmentId: invoices.appointmentId,
+        payer: invoices.payer,
+        sentToPatientAt: invoices.sentToPatientAt,
+      })
+      .from(invoices)
+      .where(eq(invoices.appointmentId, appointmentId))
+      .for('update')
+      .limit(1);
+    if (!invoice) throw new Error('The prepaid invoice was not saved');
+    const [line] = await tx
+      .select({ id: invoiceItems.id })
+      .from(invoiceItems)
+      .where(eq(invoiceItems.invoiceId, invoice.id))
+      .limit(1);
+    if (!line) {
+      await tx.insert(invoiceItems).values({
+        invoiceId: invoice.id,
+        isVisitFee: true,
+        description: visit.practitionerFullName,
+        category: 'consultation',
+        price: Math.round(Number(visit.fee ?? 0)),
+        coverPercent: 0,
+        addedBy: null,
+      });
+    }
+    return {
+      ...invoice,
+      status: visit.status,
+      visitStage: visit.visitStage,
+    };
+  }
+
   /** An invoice with its lines, payments and sums, as the desk and the receipt show it. */
   async invoice(clinicId: string, invoiceId: string) {
     const [head] = await this.db

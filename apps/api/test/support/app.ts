@@ -179,11 +179,16 @@ export async function releaseAppointments(
 ): Promise<void> {
   await t.db
     .update(appointments)
-    .set({ status: 'cancelled' })
+    .set({ status: 'cancelled', paymentDueAt: null })
     .where(
       and(
         inArray(appointments.patientId, patientIds),
-        inArray(appointments.status, ['requested', 'booked', 'checked_in']),
+        inArray(appointments.status, [
+          'awaiting_payment',
+          'requested',
+          'booked',
+          'checked_in',
+        ]),
       ),
     );
 }

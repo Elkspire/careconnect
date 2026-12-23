@@ -6,6 +6,8 @@ import { practiceVisitTypes } from '../../common/database/schema';
 export interface OfferedVisitType {
   visitType: VisitType;
   fee: number;
+  /** Paid in the app when it's booked there (0073). */
+  prepay: boolean;
 }
 
 /**
@@ -20,14 +22,21 @@ export async function offeredVisitTypes(
     .select({
       visitType: practiceVisitTypes.visitType,
       fee: practiceVisitTypes.fee,
+      prepay: practiceVisitTypes.prepay,
     })
     .from(practiceVisitTypes)
     .where(eq(practiceVisitTypes.practitionerClinicId, practice.id));
   if (rows.length === 0) {
-    return [{ visitType: 'in_clinic', fee: Number(practice.consultationFee) }];
+    return [
+      {
+        visitType: 'in_clinic',
+        fee: Number(practice.consultationFee),
+        prepay: false,
+      },
+    ];
   }
   return VISIT_TYPE.flatMap((visitType) => {
     const row = rows.find((r) => r.visitType === visitType);
-    return row ? [{ visitType, fee: Number(row.fee) }] : [];
+    return row ? [{ visitType, fee: Number(row.fee), prepay: row.prepay }] : [];
   });
 }

@@ -66,7 +66,11 @@ describe('NoShowService', () => {
   it('closes only booked visits whose slot has ended', async () => {
     const { noShows, queries } = setup([[]]);
     await expect(noShows.markNoShows()).resolves.toBe(0);
-    expect(queries).toHaveLength(2);
+    // No-shows, unanswered requests, then visits not paid in time.
+    expect(queries).toHaveLength(3);
+    expect(queries[2]!.params).toEqual(
+      expect.arrayContaining(['Not paid in time', 'awaiting_payment']),
+    );
     expect(queries[0]!.sql).toMatch(
       /^update "appointments" set "status" = \$1.* where \("appointments"\."status" = \$\d and "appointments"\."scheduled_end" < \$\d and /,
     );

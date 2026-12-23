@@ -108,6 +108,8 @@ export const appointmentSubjectTypeEnum = pgEnum('appointment_subject_type', [
   'family_member',
 ]);
 export const appointmentStatusEnum = pgEnum('appointment_status', [
+  // 0072: booked in the app, holding its slot while the patient pays.
+  'awaiting_payment',
   // Added in 0041_appointment_requests.sql: waiting for the clinic to accept.
   'requested',
   'booked',
@@ -852,6 +854,8 @@ export const practiceVisitTypes = pgTable(
       .references(() => practitionerClinic.id, { onDelete: 'cascade' }),
     visitType: visitTypeEnum('visit_type').notNull(),
     fee: numeric('fee', { precision: 10, scale: 2 }).notNull(),
+    /** 0073: paid in the app when it's booked there. */
+    prepay: boolean('prepay').notNull().default(false),
   },
   (t) => [primaryKey({ columns: [t.practitionerClinicId, t.visitType] })],
 );
@@ -983,6 +987,8 @@ export const appointments = pgTable(
       },
     ),
     cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    /** 0073: awaiting_payment holds the slot until then. */
+    paymentDueAt: timestamp('payment_due_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -1746,6 +1752,10 @@ export const invoiceRefunds = pgTable(
     method: paymentMethodEnum('method').notNull(),
     reason: text('reason').notNull(),
     reference: text('reference'),
+    /** 0073: sent back through the provider that took it in the app. */
+    viaGateway: boolean('via_gateway').notNull().default(false),
+    /** 0073: the visit was cancelled, so it went back by itself. */
+    automatic: boolean('automatic').notNull().default(false),
     refundedBy: uuid('refunded_by').references(() => authUsers.id, {
       onDelete: 'set null',
     }),
@@ -2186,6 +2196,11 @@ export const onlinePayments = pgTable(
     refundRef: text('refund_ref'),
     refundError: text('refund_error'),
     refundedAt: timestamp('refunded_at', { withTimezone: true }),
+    /** 0073: the visit this pays for as it's booked; its bill opens when the money comes. */
+    appointmentId: uuid('appointment_id').references(
+      (): AnyPgColumn => appointments.id,
+      { onDelete: 'set null' },
+    ),
   },
   (t) => [index('online_payments_account_idx').on(t.accountId, t.createdAt)],
 );

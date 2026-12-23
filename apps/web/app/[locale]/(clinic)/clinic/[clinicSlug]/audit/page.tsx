@@ -6,6 +6,8 @@ import { listAuditTrail, type AuditTrailEntry } from "@/lib/api/audit-trail";
 import { listStaff } from "@/lib/api/clinic";
 import { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { auditAction, describeDevice } from "@/lib/audit-display";
+import { billingNumber } from "@/lib/billing-number";
+import { formatFee } from "@/lib/format-fee";
 import { formatClinicDateTime } from "@/lib/format-time";
 import { Link } from "@/i18n/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -40,8 +42,10 @@ export default async function ClinicAuditPage(
     before: UUID.test(one("before") ?? "") ? one("before") : undefined,
   };
 
-  const [t, staffCtx] = await Promise.all([
+  const [t, tMethod, tErrors, staffCtx] = await Promise.all([
     getTranslations("clinic"),
+    getTranslations("billing.methods"),
+    getTranslations("billing.errors"),
     resolveClinicStaffBySlug(clinicSlug),
   ]);
   if (!staffCtx) {
@@ -130,6 +134,24 @@ export default async function ClinicAuditPage(
             }),
           )
           .join("; ");
+      }
+      case "refund":
+      case "refund_refused": {
+        const amount = typeof m.amount === "number" ? formatFee(m.amount, locale) : "—";
+        const method = typeof m.method === "string" ? tMethod(m.method as "cash") : "—";
+        const reason = typeof m.reason === "string" ? m.reason : "";
+        const who = entry.patientName ? `${entry.patientName} · ` : "";
+        if (entry.resourceType === "refund_refused") {
+          const known = typeof m.code === "string" && tErrors.has(m.code as "visit_open");
+          return `${who}${t("audit.records.refundRefused", {
+            amount,
+            method,
+            why: known ? tErrors(m.code as "visit_open") : typeof m.message === "string" ? m.message : "—",
+          })}`;
+        }
+        const receipt = typeof m.receiptNumber === "number" ? billingNumber("RCP", m.receiptNumber) : "—";
+        const key = m.automatic ? "refundAutomatic" : m.viaGateway ? "refundInApp" : "refund";
+        return `${who}${t(`audit.records.${key}`, { amount, method, receipt, reason })}`;
       }
       case "failed_sign_in":
         return t("audit.records.codeLockout", {

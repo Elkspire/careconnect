@@ -51,10 +51,10 @@ const input =
   "tap-target w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-2 focus:outline-offset-1 focus:outline-primary-600";
 
 /** +923001234567 as it's usually written: 0300 1234567. */
-const localMobile = (e164: string | null) => (e164?.startsWith("+92") ? `0${e164.slice(3, 6)} ${e164.slice(6)}` : (e164 ?? ""));
+export const localMobile = (e164: string | null) => (e164?.startsWith("+92") ? `0${e164.slice(3, 6)} ${e164.slice(6)}` : (e164 ?? ""));
 
 /** mm:ss until a time, ticking. */
-function useCountdown(until: string | null) {
+export function useCountdown(until: string | null) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!until) return;

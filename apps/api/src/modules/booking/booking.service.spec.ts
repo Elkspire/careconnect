@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { availabilityQuerySchema } from '@careconnect/validation';
 import { getTableColumns, type Table } from 'drizzle-orm';
@@ -158,9 +159,15 @@ function setup(world: World = {}) {
         await world.sending?.(name);
       },
     } as unknown as EventEmitter2,
+    { get: () => undefined } as unknown as ConfigService,
   );
+  // Letting go of holds whose payment never came isn't a booking.
   const wrote = () =>
-    queries.some((q) => /^(insert into|update) "appointments"/.test(q.sql));
+    queries.some(
+      (q) =>
+        /^(insert into|update) "appointments"/.test(q.sql) &&
+        !q.params.includes('Not paid in time'),
+    );
 
   return {
     queries,
@@ -200,7 +207,11 @@ describe('BookingService', () => {
       [
         'cancelling',
         (t) => t.cancel(STAFF),
-        ['appointment.cancelled', 'waitlist.offered'],
+        [
+          'appointments.cancelled_for_refund',
+          'appointment.cancelled',
+          'waitlist.offered',
+        ],
       ],
     ];
     // Every send along the way, held open in turn.
@@ -405,7 +416,11 @@ describe('BookingService', () => {
       async (status) => {
         const t = setup({ status });
         await t.cancel(PATIENT);
-        expect(t.events).toEqual(['appointment.cancelled']);
+        // Money paid in the app goes back first (PrepaymentsService).
+        expect(t.events).toEqual([
+          'appointments.cancelled_for_refund',
+          'appointment.cancelled',
+        ]);
       },
     );
 

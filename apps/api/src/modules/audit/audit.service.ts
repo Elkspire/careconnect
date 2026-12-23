@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   type AuditAction,
   type AuditCategory,
+  REFUND_AUDIT_RESOURCES,
   SECURITY_AUDIT_RESOURCES,
 } from '@careconnect/shared-types';
 import {
@@ -30,7 +31,8 @@ import {
 import type { RequestOrigin } from '../../common/util/request-origin';
 
 export interface AuditEntry extends RequestOrigin {
-  actorUserId: string;
+  /** Null for something nobody did (an automatic refund after a request expired). */
+  actorUserId: string | null;
   actorRole: string;
   action: AuditAction;
   resourceType: string;
@@ -68,13 +70,17 @@ export function maskIp(ip: string | null): string | null {
 export class AuditLogService {
   constructor(@Inject(DRIZZLE) private readonly db: Database) {}
 
-  async record(entry: AuditEntry): Promise<void> {
-    await this.recordMany([entry]);
+  /** `db`: a transaction, so the entry stands or falls with what it records. */
+  async record(
+    entry: AuditEntry,
+    db: Pick<Database, 'insert'> = this.db,
+  ): Promise<void> {
+    await this.recordMany([entry], db);
   }
 
   /** Whether this person's same change to the same thing is on record from the last few minutes. */
   async recordedWithin(entry: AuditEntry, minutes: number): Promise<boolean> {
-    if (!entry.resourceId) return false;
+    if (!entry.resourceId || !entry.actorUserId) return false;
     const [row] = await this.db
       .select({ id: auditLog.id })
       .from(auditLog)
@@ -92,9 +98,12 @@ export class AuditLogService {
   }
 
   /** Several entries in one insert: one event seen from each of a user's branches. */
-  async recordMany(entries: AuditEntry[]): Promise<void> {
+  async recordMany(
+    entries: AuditEntry[],
+    db: Pick<Database, 'insert'> = this.db,
+  ): Promise<void> {
     if (entries.length === 0) return;
-    await this.db.insert(auditLog).values(
+    await db.insert(auditLog).values(
       entries.map((entry) => ({
         actorUserId: entry.actorUserId,
         actorRole: entry.actorRole,
@@ -145,7 +154,8 @@ export class AuditLogService {
       case 'edits':
         conditions.push(
           inArray(auditLog.action, ['create', 'update', 'delete']),
-          notInArray(auditLog.resourceType, security),
+          // A refused refund changed nothing.
+          notInArray(auditLog.resourceType, [...security, 'refund_refused']),
         );
         break;
       case 'exports':
@@ -153,6 +163,11 @@ export class AuditLogService {
         break;
       case 'security':
         conditions.push(inArray(auditLog.resourceType, security));
+        break;
+      case 'refunds':
+        conditions.push(
+          inArray(auditLog.resourceType, [...REFUND_AUDIT_RESOURCES]),
+        );
         break;
     }
     if (filters.actorUserId) {

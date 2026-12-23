@@ -406,8 +406,10 @@ export interface DayClose {
   collected: number;
   /** Paid by patients in the app: CareConnect pays it out; not in `collected`. */
   paidOnline: number;
-  /** Given back, by any method; not taken off `collected`. */
+  /** Given back at the desk, by any method; not taken off `collected`. */
   refunded: number;
+  /** Given back through the app that day (0073): not from the drawer. */
+  refundedOnline: number;
   /** Put on payers' claims: owed, not collected. */
   claimed: number;
   openingFloat: number;

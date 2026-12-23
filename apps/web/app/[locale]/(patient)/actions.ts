@@ -198,6 +198,7 @@ export async function createAppointmentAction(
 
   let refusal: string | undefined;
   let requested = false;
+  let awaitingPayment = false;
   let bookedId = "";
   if (visitType === "home" && !visitAddress) {
     refusal = "address";
@@ -223,6 +224,8 @@ export async function createAppointmentAction(
         });
       // The doctor has the clinic accept bookings first.
       requested = booked.status === "requested";
+      // The doctor asks for payment as it's booked: the slot is held meanwhile.
+      awaitingPayment = booked.status === "awaiting_payment";
       bookedId = booked.id;
     } catch (err) {
       refusal = bookingRefusal(err);
@@ -241,6 +244,7 @@ export async function createAppointmentAction(
   }
 
   revalidatePath(`/${locale}/patient/appointments`);
+  if (awaitingPayment) redirect(`/patient/appointments/${bookedId}/pay`);
   // The page thanks them and offers the pre-visit form for this one.
   const query = new URLSearchParams({ booked: bookedId, ...(requested ? { requested: "1" } : {}) });
   redirect(`/patient/appointments?${query}`);

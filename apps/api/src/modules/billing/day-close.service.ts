@@ -133,7 +133,11 @@ export class DayCloseService {
     };
   }
 
-  /** What was given back that day, by how: whenever it had been paid. */
+  /**
+   * What was given back that day, by how: whenever it had been paid. What
+   * went back through the app (CareConnect's provider) isn't the desk's,
+   * like what came in that way; it's counted on its own.
+   */
   private async refunds(
     db: Database | Tx,
     clinicId: string,
@@ -142,6 +146,7 @@ export class DayCloseService {
     const rows = await db
       .select({
         method: invoiceRefunds.method,
+        online: invoiceRefunds.viaGateway,
         amount: sum(invoiceRefunds.amount).mapWith(Number),
       })
       .from(invoiceRefunds)
@@ -153,10 +158,14 @@ export class DayCloseService {
           lt(invoiceRefunds.refundedAt, end),
         ),
       )
-      .groupBy(invoiceRefunds.method);
+      .groupBy(invoiceRefunds.method, invoiceRefunds.viaGateway);
+    const atDesk = rows.filter((r) => !r.online);
     return {
-      cash: rows.find((r) => r.method === 'cash')?.amount ?? 0,
-      total: rows.reduce((total, r) => total + r.amount, 0),
+      cash: atDesk.find((r) => r.method === 'cash')?.amount ?? 0,
+      total: atDesk.reduce((total, r) => total + r.amount, 0),
+      online: rows
+        .filter((r) => r.online)
+        .reduce((total, r) => total + r.amount, 0),
     };
   }
 
@@ -302,6 +311,8 @@ export class DayCloseService {
             eq(invoices.clinicId, clinicId),
             gte(invoiceRefunds.refundedAt, since),
             lt(invoiceRefunds.refundedAt, today),
+            // Nor for what went back through the app.
+            eq(invoiceRefunds.viaGateway, false),
           ),
         ),
       isToday ? this.billing.desk(clinicId) : null,
@@ -323,6 +334,8 @@ export class DayCloseService {
       paidOnline: byMethod.online,
       /** Given back, by any method; not taken off `collected`. */
       refunded: refunds.total,
+      /** Given back through the app that day: not from the drawer. */
+      refundedOnline: refunds.online,
       /** Put on payers' claims: owed, not collected. */
       claimed: claims!.amount,
       openingFloat,

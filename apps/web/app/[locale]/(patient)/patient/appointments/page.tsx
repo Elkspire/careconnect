@@ -1,9 +1,9 @@
-import { CalendarCheck, CalendarClock, ClipboardList } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, Wallet } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { listMyAppointments, listMyWaitlist } from "@/lib/api/booking";
 import { listFamilyMembers } from "@/lib/api/patients";
-import { formatClinicDate, formatClinicDateTime } from "@/lib/format-time";
+import { formatClinicDate, formatClinicDateTime, formatClinicTime } from "@/lib/format-time";
 import { PRE_VISIT_STATUSES } from "@/lib/pre-visit";
 import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
@@ -22,7 +22,9 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 
 const REVIEWABLE_STATUSES = ["checked_in", "completed"];
-const UPCOMING_STATUSES = ["requested", "booked", "checked_in"];
+const UPCOMING_STATUSES = ["awaiting_payment", "requested", "booked", "checked_in"];
+/** The API's reason when a held slot wasn't paid for in time. */
+const NOT_PAID_IN_TIME = "Not paid in time";
 const ACTIVE_WAITLIST_STATUSES = ["waiting", "offered"];
 const TABS = ["upcoming", "past", "waitlist"] as const;
 
@@ -35,10 +37,11 @@ export default async function AppointmentsPage(
   const { locale } = await props.params;
   const { tab: tabParam, requested, booked } = await props.searchParams;
   const tab = TABS.find((x) => x === tabParam) ?? "upcoming";
-  const [t, tPre, tVisit, appointments, waitlistEntries, familyMembers] = await Promise.all([
+  const [t, tPre, tVisit, tMethod, appointments, waitlistEntries, familyMembers] = await Promise.all([
     getTranslations("patient"),
     getTranslations("preVisit"),
     getTranslations("visitTypes"),
+    getTranslations("billing.methods"),
     listMyAppointments(),
     listMyWaitlist(),
     listFamilyMembers(),
@@ -142,6 +145,49 @@ export default async function AppointmentsPage(
                   {appt.status === "requested" && (
                     <p className="text-xs text-warning-fg">{t("awaitingConfirmation")}</p>
                   )}
+                  {appt.status === "cancelled" && appt.cancellationReason === NOT_PAID_IN_TIME && (
+                    <p className="text-xs text-warning-fg">{t("notPaidInTime")}</p>
+                  )}
+                  {appt.prepaidAmount !== null && appt.prepaidMethod && (
+                    <p className="text-xs text-text-muted" data-testid="prepaid">
+                      {appt.prepaidRefund === "refunded"
+                        ? t("prepaidRefunded", { amount: formatFee(appt.prepaidAmount, locale), method: tMethod(appt.prepaidMethod) })
+                        : appt.prepaidRefund === "due"
+                          ? t("prepaidRefunding", { amount: formatFee(appt.prepaidAmount, locale), method: tMethod(appt.prepaidMethod) })
+                          : t("prepaid", { amount: formatFee(appt.prepaidAmount, locale), method: tMethod(appt.prepaidMethod) })}
+                    </p>
+                  )}
+
+                  {appt.status === "awaiting_payment" && appt.paymentDueAt && (
+                    <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
+                      <p className="text-xs text-warning-fg">
+                        {t("payToBook", { time: formatClinicTime(appt.paymentDueAt, locale) })}
+                      </p>
+                      <div className="flex flex-wrap items-start gap-3">
+                        <Link
+                          href={`/patient/appointments/${appt.id}/pay`}
+                          className="tap-target inline-flex items-center gap-2 rounded-md bg-primary-700 px-4 py-2 text-sm font-semibold text-text-on-primary no-underline transition hover:bg-primary-800"
+                        >
+                          <Wallet aria-hidden className="size-4" />
+                          {t("payNow")}
+                        </Link>
+                        <div>
+                          <Modal
+                            trigger={t("releaseSlot")}
+                            triggerVariant="danger"
+                            title={t("releaseSlotTitle")}
+                            description={`${appt.practitionerFullName} · ${formatClinicDateTime(appt.scheduledStart, locale)}`}
+                            formAction={cancelAction}
+                            submitLabel={t("releaseSlot")}
+                            submitTone="danger"
+                          >
+                            <input type="hidden" name="appointmentId" value={appt.id} />
+                            <p className="text-sm text-text-muted">{t("releaseSlotBody")}</p>
+                          </Modal>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {PRE_VISIT_STATUSES.includes(appt.status) && (
                     <Link
@@ -212,6 +258,11 @@ export default async function AppointmentsPage(
                         >
                           <input type="hidden" name="appointmentId" value={appt.id} />
                           <p className="text-sm text-text-muted">{t("cancelConfirmBody")}</p>
+                          {appt.prepaidAmount !== null && appt.prepaidMethod && (
+                            <p className="mt-2 text-sm text-text-muted">
+                              {t("cancelRefundNote", { amount: formatFee(appt.prepaidAmount, locale), method: tMethod(appt.prepaidMethod) })}
+                            </p>
+                          )}
                         </Modal>
                       </div>
                     </div>

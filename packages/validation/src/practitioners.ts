@@ -72,6 +72,8 @@ export type WeeklyTimings = z.infer<typeof weeklyTimings>;
 export const visitTypeFeeSchema = z.object({
   visitType: z.enum(VISIT_TYPE),
   fee: z.number().nonnegative().max(1_000_000),
+  /** Paid in the app when it's booked there (0073); off when left out. */
+  prepay: z.boolean().optional(),
 });
 export type VisitTypeFee = z.infer<typeof visitTypeFeeSchema>;
 

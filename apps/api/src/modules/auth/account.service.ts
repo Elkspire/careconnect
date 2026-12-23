@@ -28,6 +28,8 @@ import { SUPABASE_ADMIN } from '../../common/supabase/supabase-admin.module';
 import {
   AppointmentCancelledEvent,
   EVENT_APPOINTMENT_CANCELLED,
+  EVENT_VISITS_CANCELLED,
+  VisitsCancelledEvent,
 } from '../notifications/events';
 import { VaultService } from '../vault/vault.service';
 
@@ -120,7 +122,11 @@ export class AccountService {
       .limit(1);
     const ownedClinics = await this.ownedBranches(userId);
 
-    const upcoming = inArray(appointments.status, ['requested', 'booked']);
+    const upcoming = inArray(appointments.status, [
+      'awaiting_payment',
+      'requested',
+      'booked',
+    ]);
     const future = gt(appointments.scheduledStart, now);
     const upcomingAtOwnedClinics = ownedClinics.length
       ? await this.db.$count(
@@ -175,6 +181,7 @@ export class AccountService {
         .update(appointments)
         .set({
           status: 'cancelled',
+          paymentDueAt: null,
           cancellationReason: 'Clinic closed: the doctor deleted their account',
           cancelledAt: now,
         })
@@ -184,11 +191,24 @@ export class AccountService {
               appointments.clinicId,
               owned.map((c) => c.id),
             ),
-            inArray(appointments.status, ['requested', 'booked']),
+            inArray(appointments.status, [
+              'awaiting_payment',
+              'requested',
+              'booked',
+            ]),
             gt(appointments.scheduledStart, now),
           ),
         )
         .returning();
+      // Paid for in the app: it goes back.
+      await this.eventEmitter.emitAsync(
+        EVENT_VISITS_CANCELLED,
+        new VisitsCancelledEvent(
+          cancelled.map((a) => a.id),
+          userId,
+          'owner',
+        ),
+      );
       for (const a of cancelled) {
         await this.eventEmitter.emitAsync(
           EVENT_APPOINTMENT_CANCELLED,
@@ -239,21 +259,27 @@ export class AccountService {
         await this.vaultService.deleteRecord(userId, r.id);
       }
 
-      await this.db.transaction(async (tx) => {
-        await tx
+      const cancelledIds = await this.db.transaction(async (tx) => {
+        const cancelled = await tx
           .update(appointments)
           .set({
             status: 'cancelled',
+            paymentDueAt: null,
             cancellationReason: 'Patient deleted their account',
             cancelledAt: now,
           })
           .where(
             and(
               eq(appointments.patientId, userId),
-              inArray(appointments.status, ['requested', 'booked']),
+              inArray(appointments.status, [
+                'awaiting_payment',
+                'requested',
+                'booked',
+              ]),
               gt(appointments.scheduledStart, now),
             ),
-          );
+          )
+          .returning({ id: appointments.id });
         await tx
           .delete(waitlistEntries)
           .where(eq(waitlistEntries.patientId, userId));
@@ -286,7 +312,13 @@ export class AccountService {
             deletedAt: now,
           })
           .where(eq(patients.id, userId));
+        return cancelled.map((a) => a.id);
       });
+      // Paid for in the app: it goes back before the account goes.
+      await this.eventEmitter.emitAsync(
+        EVENT_VISITS_CANCELLED,
+        new VisitsCancelledEvent(cancelledIds, userId, 'patient'),
+      );
     }
 
     // 4. The login itself. Cascades: practitioner profile -> owned clinics

@@ -46,6 +46,8 @@ export const APPOINTMENT_SUBJECT_TYPE = ["self", "family_member"] as const;
 export type AppointmentSubjectType = (typeof APPOINTMENT_SUBJECT_TYPE)[number];
 
 export const APPOINTMENT_STATUS = [
+  /** Booked in the app, holding its slot while the patient pays (0072). */
+  "awaiting_payment",
   "requested",
   "booked",
   "checked_in",
@@ -158,8 +160,10 @@ export const STAFF_PERMISSION_KEY = [
   "acceptAppointmentRequests",
   /** Secure chat and calls. */
   "messagePatients",
-  /** Invoices, refunds, Sehat Card claims. */
+  /** Invoices, payments, Sehat Card claims. */
   "billingPayments",
+  /** Give money back (0073). Off until the owner turns it on. */
+  "issueRefunds",
   /** Bulk SMS / WhatsApp outreach. */
   "runCampaigns",
   /** Download patient lists and reports. */
@@ -199,8 +203,9 @@ export const ROLE_PERMISSION_CEILING: Record<AssignableStaffRole, StaffPermissio
     "acceptAppointmentRequests",
     "messagePatients",
     "billingPayments",
+    "issueRefunds",
   ],
-  billing: ["billingPayments"],
+  billing: ["billingPayments", "issueRefunds"],
 };
 
 /**
@@ -208,7 +213,8 @@ export const ROLE_PERMISSION_CEILING: Record<AssignableStaffRole, StaffPermissio
  * person. A receptionist reading clinical records is the owner's call.
  */
 export const ROLE_PERMISSION_OFF_BY_DEFAULT: Partial<Record<AssignableStaffRole, StaffPermissionKey[]>> = {
-  receptionist: ["viewRecords"],
+  receptionist: ["viewRecords", "issueRefunds"],
+  billing: ["issueRefunds"],
 };
 
 /** What a staff member can do right now: their role's ceiling minus what's revoked. */
@@ -267,7 +273,7 @@ export const AUDIT_FAILURE = ["audit_view_refused", "audit_change_saved"] as con
 export type AuditFailure = (typeof AUDIT_FAILURE)[number];
 
 /** The audit trail screen's filters (All is no filter). */
-export const AUDIT_CATEGORY = ["views", "edits", "exports", "security"] as const;
+export const AUDIT_CATEGORY = ["views", "edits", "exports", "security", "refunds"] as const;
 export type AuditCategory = (typeof AUDIT_CATEGORY)[number];
 
 /**
@@ -285,6 +291,12 @@ export const SECURITY_AUDIT_RESOURCES = [
   "patient_assignment",
   "failed_sign_in",
 ] as const;
+
+/**
+ * Money given back, and attempts that were refused (no permission, or a
+ * rule said no). The Refunds filter; refused attempts aren't edits.
+ */
+export const REFUND_AUDIT_RESOURCES = ["refund", "refund_refused"] as const;
 
 /** `code` on the API's 423 when this sign-in session's screen is locked (the web shows the PIN pad). */
 export const SCREEN_LOCKED = "screen_locked";

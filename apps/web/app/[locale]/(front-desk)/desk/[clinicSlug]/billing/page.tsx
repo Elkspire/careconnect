@@ -90,7 +90,7 @@ export default async function FrontDeskBillingPage(props: PageProps<"/[locale]/d
         loadInvoice={loadInvoiceAction.bind(null, clinicId)}
         checkRequest={paymentRequestStatusAction.bind(null, clinicId)}
         sendReceipt={sendReceiptAction.bind(null, clinicId)}
-        refund={refundPaymentAction.bind(null, locale, clinicSlug, clinicId)}
+        refund={can(staffCtx, "issueRefunds") ? refundPaymentAction.bind(null, locale, clinicSlug, clinicId) : null}
       />
       <LiveQueue branchId={clinicId} />
     </>

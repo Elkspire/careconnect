@@ -115,6 +115,57 @@ will confirm with `refund.succeeded`), or `failed` (an admin can retry).
 - A refund stuck in `sending` (the API stopped mid-call) is only taken back
   by an admin's Retry. No job sweeps them.
 
+### Refunds from the desk
+
+A payment the patient made in the app can be refunded from Front desk →
+Billing back through the provider, not just in cash (migration 0073):
+
+- Only someone with the **Refunds** permission (`issueRefunds`). The owner
+  always has it; receptionists and billing staff only once the owner turns
+  it on. Without it the API answers 403 `refund_not_allowed`.
+- Whole, single-bill payments only: a part refund is 409 `refund_whole`; a
+  payment that paid several bills is 409 `refund_gateway` (give those back
+  in cash).
+- The `invoice_refunds` row has `via_gateway = true`. It skips the cash
+  drawer and closed-day checks; Day close lists it as "refunded through the
+  app". The payment's `refund_status` goes to `due` and is sent after
+  commit, as above.
+- Every refund, and every refused attempt, is in the audit trail (Refunds
+  filter): `refund` with amount, method, receipt and reason, or
+  `refund_refused` with the reason it was refused.
+
+## Paying at booking
+
+A doctor can ask for payment when a visit type is booked (Working hours →
+"Paid when booked"; off by default). It only applies when the fee is above
+0 and online payments are set up.
+
+- Booking such a visit makes it `awaiting_payment` with `payment_due_at`
+  10 minutes ahead (`PREPAY_HOLD_MS`). The slot is held meanwhile. Starting
+  a payment stretches the hold to the payment's own expiry.
+- The patient pays on `/patient/appointments/:id/pay`
+  (`GET`/`POST /patients/me/appointments/:id/prepayment`). The payment is an
+  `online_payments` row with `appointment_id` set.
+- When it's approved and the visit is still held (even a little late), the
+  invoice is opened, the payment is applied and the visit becomes `booked`,
+  or `requested` if the doctor accepts bookings first.
+- If the hold had already lapsed, or the visit was cancelled meanwhile, the
+  payment is refunded through the provider instead.
+- Holds that lapse are cancelled as "Not paid in time". They are tidied up
+  when the patient's list loads, when a slot is booked, and by the no-show
+  cron. Availability ignores lapsed holds anyway.
+
+Cancelling a paid visit refunds it in full, automatically, to the wallet or
+card (`automatic = true` on the refund):
+
+- the patient cancels outside the clinic's cancellation window (inside it
+  the app refuses, as before), or
+- the clinic cancels or declines it, a request expires, or an account is
+  deleted.
+
+The cron's 5-minute sweep picks up any cancelled prepaid visit that has no
+refund yet. The audit entry names whoever cancelled, or `system`.
+
 ## Admin → Payments
 
 `/admin/payments`. The nav badge counts what needs a look plus refunds to

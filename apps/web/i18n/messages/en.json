@@ -188,7 +188,8 @@
       "completed": "Completed",
       "cancelled": "Cancelled",
       "no_show": "No-show",
-      "requested": "Awaiting confirmation"
+      "requested": "Awaiting confirmation",
+      "awaiting_payment": "Waiting for payment"
     },
     "appointmentCancelled": "Appointment cancelled.",
     "appointmentMoved": "Appointment moved.",
@@ -378,8 +379,30 @@
         "invoice_closed": "This bill can't be paid here any more. Ask the clinic.",
         "gone": "This bill isn't there any more.",
         "mobile": "Enter a Pakistani mobile number, e.g. 0300 1234567.",
-        "generic": "Something went wrong. Nothing was taken. Try again."
+        "generic": "Something went wrong. Nothing was taken. Try again.",
+        "not_awaiting_payment": "This visit is no longer waiting for its payment."
       }
+    },
+    "paidAtBooking": "Paid when you book",
+    "payNow": "Pay now",
+    "payToBook": "Pay by {time} to keep this slot.",
+    "releaseSlot": "Let it go",
+    "releaseSlotTitle": "Let this slot go?",
+    "releaseSlotBody": "Nothing has been paid, so nothing is charged.",
+    "notPaidInTime": "Not paid in time, so the slot was let go.",
+    "prepaid": "Paid {amount} by {method}",
+    "prepaidRefunding": "{amount} going back to your {method}",
+    "prepaidRefunded": "{amount} refunded to your {method}",
+    "cancelRefundNote": "You paid {amount} by {method}. Cancelled now, it goes back to you in full.",
+    "prepay": {
+      "pageHeading": "Pay to book",
+      "toPay": "To pay now",
+      "heldFor": "Slot held for {time}",
+      "refundNote": "If you cancel outside the clinic's cancellation window, or the clinic cancels, it all comes back to you.",
+      "onlineOff": "Paying in the app isn't available right now. Try again in a little while.",
+      "notHeld": "This slot is no longer held. Book again to pick a time.",
+      "paidLateRefund": "Your payment of {amount} came after the slot was let go, so it goes back to you in full.",
+      "toAppointments": "My appointments"
     }
   },
   "clinic": {
@@ -445,7 +468,8 @@
       "billingPayments": "Billing & payments",
       "runCampaigns": "Run campaigns",
       "exportData": "Export data",
-      "manageTeam": "Manage team"
+      "manageTeam": "Manage team",
+      "issueRefunds": "Refunds"
     },
     "invite": "Invite",
     "revoke": "Revoke access",
@@ -597,7 +621,9 @@
         "sun": "Sun"
       },
       "approvalLabel": "Approve app bookings first",
-      "approvalHint": "Patients' own bookings wait in Schedule's Pending requests until someone at the front desk accepts them. Bookings staff make are confirmed straight away."
+      "approvalHint": "Patients' own bookings wait in Schedule's Pending requests until someone at the front desk accepts them. Bookings staff make are confirmed straight away.",
+      "prepayLabel": "Paid when booked",
+      "prepayHint": "Patients pay in the app to book that visit type. If they cancel outside your cancellation window, or you cancel, it goes back automatically."
     },
     "dayLabel": "Day",
     "patientLabel": "Patient",
@@ -629,10 +655,11 @@
       "manageSchedule": "Book, reschedule, check in",
       "acceptAppointmentRequests": "Approve app bookings",
       "messagePatients": "Secure chat and calls",
-      "billingPayments": "Invoices, refunds, Sehat Card claims",
+      "billingPayments": "Invoices, payments, Sehat Card claims",
       "runCampaigns": "Bulk SMS / WhatsApp outreach",
       "exportData": "Download patient lists and reports",
-      "manageTeam": "Invite staff and change roles"
+      "manageTeam": "Invite staff and change roles",
+      "issueRefunds": "Give money back to patients; every refund is in the audit trail"
     },
     "rolePermissionsHeading": "Role permissions",
     "rolePermissionsPrompt": "What each role starts with. The owner always has everything. Change what one person can do when you invite them.",
@@ -724,7 +751,8 @@
         "views": "Views",
         "edits": "Edits",
         "exports": "Exports",
-        "security": "Security"
+        "security": "Security",
+        "refunds": "Refunds"
       },
       "personLabel": "Person",
       "everyone": "Everyone",
@@ -776,7 +804,9 @@
         "sentBack": "Sent back",
         "sentToPatient": "Sent to patient",
         "acknowledged": "Acknowledged",
-        "taskDone": "Ticked off or reopened"
+        "taskDone": "Ticked off or reopened",
+        "refunded": "Refunded",
+        "refundRefused": "Refund refused"
       },
       "records": {
         "session": "Email and password",
@@ -788,7 +818,11 @@
         "staffPin": "Lock-screen PIN",
         "pinAttempts": "Too many wrong PINs",
         "permissionsChanged": "permissions changed",
-        "codeLockout": "Locked for {minutes} min - {count} wrong authenticator codes"
+        "codeLockout": "Locked for {minutes} min - {count} wrong authenticator codes",
+        "refund": "{amount} back by {method} · {receipt} · {reason}",
+        "refundInApp": "{amount} back through {method} in the app · {receipt} · {reason}",
+        "refundAutomatic": "{amount} back through {method} automatically, visit cancelled · {receipt}",
+        "refundRefused": "Tried to refund {amount} by {method}: {why}"
       },
       "resources": {
         "patient_record": "records",
@@ -1076,7 +1110,8 @@
         "checked_in": "Checked in",
         "completed": "Completed",
         "cancelled": "Cancelled",
-        "no_show": "No-show"
+        "no_show": "No-show",
+        "awaiting_payment": "Waiting for payment"
       },
       "gender": {
         "male": "M",
@@ -2461,7 +2496,10 @@
       "drawer_short": "There isn't that much cash in the drawer. Check the opening float, or refund it another way.",
       "cannot_send": "A bill goes to the app once the doctor has finished the visit.",
       "no_account": "This patient has no CareConnect account, so the bill can't go to an app.",
-      "paying_in_app": "The patient is paying this in the app. Try again in a few minutes."
+      "paying_in_app": "The patient is paying this in the app. Try again in a few minutes.",
+      "refund_not_allowed": "You don't have the Refunds permission. Ask the clinic owner to turn it on for you.",
+      "refund_whole": "A payment made in the app goes back whole. Refund the full amount, or give it back in cash.",
+      "refund_gateway": "This payment paid several bills, so it can't go back through the app. Give it back in cash."
     },
     "desk": {
       "heading": "Billing",
@@ -2533,7 +2571,8 @@
       "appHint": "The visit ends and {amount} goes to the patient's Bills page in CareConnect, with a message. They pay there by JazzCash, Easypaisa or card, or here later.",
       "sentNote": "Sent to the patient's app on {date}. They can pay there, or you can take it here.",
       "payingInApp": "The patient is paying this in the app. It unlocks when they finish, or after a few minutes.",
-      "sentToApp": "Sent to the patient's app"
+      "sentToApp": "Sent to the patient's app",
+      "refundNeedsPermission": "Paid in advance, then cancelled. Someone with the Refunds permission can give it back."
     },
     "receipt": {
       "title": "Payment received",
@@ -2671,7 +2710,9 @@
       "reasonPlaceholder": "e.g. Visit cancelled",
       "submit": "Record refund",
       "invalid": "Check the amount and the reason.",
-      "done": "Refund recorded."
+      "done": "Refund recorded.",
+      "backInApp": "Back to their {method}",
+      "inAppHint": "Goes back to the patient's {method} through CareConnect, in full. It doesn't touch the cash drawer."
     },
     "dayClose": {
       "heading": "Day close",
@@ -2720,7 +2761,8 @@
       "day": "Day",
       "difference": "Difference",
       "closedByColumn": "Closed by",
-      "paidOnline": "Paid by patients in the app: {amount}. CareConnect pays it to the practice; it isn't in the drawer."
+      "paidOnline": "Paid by patients in the app: {amount}. CareConnect pays it to the practice; it isn't in the drawer.",
+      "refundedOnline": "{amount} refunded through the app (not from the drawer)"
     }
   },
   "sandboxWallet": {

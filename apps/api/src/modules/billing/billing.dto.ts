@@ -8,6 +8,7 @@ import {
   matchWebhookSchema,
   payerCoverRulesSchema,
   payBillsSchema,
+  prepayVisitSchema,
   paymentRequestSchema,
   refundPaymentSchema,
   reopenDaySchema,
@@ -30,6 +31,7 @@ export class PaymentRequestDto extends createZodDto(paymentRequestSchema) {}
 export class SandboxApproveDto extends createZodDto(sandboxApproveSchema) {}
 export class SandboxCardDto extends createZodDto(sandboxCardSchema) {}
 export class PayBillsDto extends createZodDto(payBillsSchema) {}
+export class PrepayVisitDto extends createZodDto(prepayVisitSchema) {}
 export class UpdateClaimDto extends createZodDto(updateClaimSchema) {}
 export class BillingDetailsDto extends createZodDto(billingDetailsSchema) {}
 export class DayCloseQueryDto extends createZodDto(

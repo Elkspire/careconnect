@@ -266,6 +266,15 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Notification preferences** (on Notifications): appointment reminders, medicines running low, new lab reports; SMS, WhatsApp or email (one has to stay on); own quiet hours. Bookings, changes and cancellations always go out
 - **Bills** (needs migration 0070): sign in as Bilal. A visit he's checked in to, his own or his family's, shows with the balance so far; so does one the desk sent to the app (Front desk → Billing → Patient's app). Bills are grouped by person, with Pay all, a pay button per person with more than one, and one per bill. JazzCash or Easypaisa: the mobile is filled in from the profile; Open the test phone and approve with any MPIN but 0000 (declines). Card goes to the sandbox card page: 4242 4242 4242 4242 or 5555 5555 5555 4444 pay, 4000 0000 0000 0002 is declined, 4000 0000 0000 9995 has no money; any future expiry and CVC, then the code 123456. Sehat Card checks the household's CNIC (in the sandbox every CNIC is enrolled except one ending in 0; Bilal has no CNIC in the demo, so add one on Home under his details) and, where the practice's cover rules include Sehat Card, puts the covered part on a claim. Paid recently lists the last 90 days. The fee (1.5%, borne by the practice) and both sandboxes are placeholders; `PAYMENT_GATEWAY=none` and `SEHAT_CARD_GATEWAY=none` turn them off
 
+**Refunds and paying at booking** (needs migrations 0072 then 0073, applied separately)
+- Owner → Team: each receptionist and billing person has a new **Refunds** permission, off. Without it Front desk → Billing shows no refund buttons and says someone with the Refunds permission can give it back; turn it on for Imran Ali and the buttons appear
+- A bill Bilal paid in the app: Refund offers "Back to their JazzCash" (whole amount, no drawer) or cash. Day close shows "refunded through the app" on its own line
+- Owner → Audit trail → Refunds: every refund (amount, method, receipt, reason) and every refused one
+- Owner → Working hours: tick "Paid when booked" for Video and save
+- As Bilal, book that doctor's Video visit: the visit type says "Paid when you book", and booking goes to a pay page with a 10-minute countdown. Pay with JazzCash (test phone) or a card; once approved it moves on to Appointments, booked and "Paid Rs … by JazzCash"
+- Book again and don't pay: Appointments shows "Pay now" and the time it's held until. After it lapses it's cancelled "Not paid in time" and the slot is free again
+- Cancel a paid visit before the cancellation window: it says it goes back in full, and the list shows the refund. Inside the window the app refuses; the clinic cancelling it refunds it too
+
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 
 **UI kit:** /ui-kit has every shared component. Use Light / Dark at the top;

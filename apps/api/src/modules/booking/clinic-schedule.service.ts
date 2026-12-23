@@ -45,7 +45,9 @@ import {
   EVENT_APPOINTMENT_BOOKED,
   EVENT_APPOINTMENT_NO_SHOW,
   EVENT_APPOINTMENT_REQUEST_DECLINED,
+  EVENT_VISITS_CANCELLED,
   type NoShowMessage,
+  VisitsCancelledEvent,
 } from '../notifications/events';
 import {
   clinicDateTime,
@@ -474,6 +476,11 @@ export class ClinicScheduleService {
       throw await this.requestGone(clinicId, appointmentId);
     }
 
+    // Paid at booking: declined, so it goes back.
+    await this.eventEmitter.emitAsync(
+      EVENT_VISITS_CANCELLED,
+      new VisitsCancelledEvent([row.id], callerId, 'staff'),
+    );
     // Awaited: Vercel can freeze the function once the response is sent.
     await this.eventEmitter.emitAsync(
       EVENT_APPOINTMENT_REQUEST_DECLINED,
