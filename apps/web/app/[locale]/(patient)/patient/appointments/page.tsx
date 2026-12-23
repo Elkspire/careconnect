@@ -176,7 +176,7 @@ export default async function AppointmentsPage(
                             trigger={t("releaseSlot")}
                             triggerVariant="danger"
                             title={t("releaseSlotTitle")}
-                            description={`${appt.practitionerFullName} · ${formatClinicDateTime(appt.scheduledStart, locale)}`}
+                            description={`${appt.practitionerFullName} Â· ${formatClinicDateTime(appt.scheduledStart, locale)}`}
                             formAction={cancelAction}
                             submitLabel={t("releaseSlot")}
                             submitTone="danger"
