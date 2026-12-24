@@ -189,7 +189,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
   - The right PIN (numpad or keyboard) returns you to the page you were on.
   - With a PIN set, 10 idle minutes lock to the PIN screen instead of signing out.
   - Locks, unlocks, PIN changes and PIN sign-outs appear in the audit trail.
-- Recording consent is saved, marked "Not live yet" until video consults exist
+- "Record video consults, with consent" turns on the record button in video calls (see Video and audio calls below)
 
 **Second sign-in step** (owner, Security → "Second sign-in step on new devices")
 - Off by default. Switch it on and save: you go straight to setting up an authenticator app (Google or Microsoft Authenticator: scan the QR code, enter the 6-digit code)
@@ -275,7 +275,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Book again and don't pay: Appointments shows "Pay now" and the time it's held until. After it lapses it's cancelled "Not paid in time" and the slot is free again
 - Cancel a paid visit before the cancellation window: it says it goes back in full, and the list shows the refund. Inside the window the app refuses; the clinic cancelling it refunds it too
 
-**Video and audio calls** (needs migration 0074; see docs/video-calls.md)
+**Video and audio calls** (needs migrations 0074 and 0075; see docs/video-calls.md)
 - A video or audio visit that's booked or checked in shows **Join call** on the patient's Appointments and Home, and on the doctor's own row in the dashboard's queue. The call opens 15 minutes before the visit and closes an hour after it ends; earlier, the page says when it opens
 - Try it in two browsers (or a normal and a private window) on one computer: Bilal on Appointments → Join call, Dr. Ayesha on Dashboard → Join call. Allow the camera and microphone. Either can join first; the other sees "Waiting for …" until then
 - In the call: mute, camera off (not for audio visits), leave; leaving shows "… left the call" on the other side, and Join again reconnects. Reloading the page and joining again reconnects too. The doctor has Open record (new tab)
@@ -285,6 +285,10 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - Signal bars at the top right say Good, Fair or Weak connection (hover for the numbers). Two windows on one computer always show Good (DevTools throttling doesn't slow calls). To see Weak, join from a phone and walk away from the Wi-Fi: the other side is told, and after a few seconds the phone is offered audio only
 - Owner → Audit trail: each join is listed as "Joined call" with the patient
 - Someone else's visit, an in-person visit or a cancelled one: the page explains and there's no call
+- **Caregiver**: in the call, the person-plus button → a name and mobile → Send link. Locally no SMS goes out: the panel shows the link, Copy it into a third (private) window. It joins without signing in, and everyone sees a tile for them. A third invite is refused. The trash button removes them: their window says they were taken out and the link stops working
+- **Doctor's tabs**: Patient, Notes, Prescription and Summary sit beside the call. Write and sign the note in Notes without leaving; Summary then offers Send summary
+- **Recording** (owner → Security → "Record video consults, with consent" on first): the doctor's red record button, once the patient is in. Everyone else is asked; one Don't allow and nothing records. When all allow, everyone sees REC; anyone can stop it. The doctor sees "The recording is saved with the visit", and Summary (and the clinical notes page) lists it with who agreed and a Play button. Switched off: no record button
+- **End call** (doctor): asks first, then ends it for everyone and opens Summary. The patient sees "Dr … ended the call" with Your visit; joining again is refused until the doctor opens the call again
 
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 

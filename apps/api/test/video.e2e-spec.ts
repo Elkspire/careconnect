@@ -1,6 +1,11 @@
 import { and, eq } from 'drizzle-orm';
 import { CALL_TOKEN_TTL_SECONDS } from '@careconnect/shared-types';
-import { appointments, auditLog } from '../src/common/database/schema';
+import {
+  appointments,
+  auditLog,
+  callGuests,
+} from '../src/common/database/schema';
+import { NoShowService } from '../src/modules/booking/no-show.service';
 import {
   DEV_SANDBOX_VIDEO_SECRET,
   signCallToken,
@@ -25,6 +30,9 @@ const MINUTE = 60_000;
 interface Call {
   provider: string;
   token: string;
+  identity: string;
+  name: string;
+  recordingAllowed: boolean;
   expiresAt: string;
   url: string | null;
   room: string;
@@ -307,5 +315,375 @@ describe('Video calls (e2e)', () => {
       kind: 'offer',
       payload: { sdp: 'x'.repeat(40 * 1024) },
     }).expect(400);
+  });
+  // ---- caregivers, recording, ending the call (0075) ----
+
+  const invite = (id: string, who: TestUser, fullName: string) =>
+    t
+      .http()
+      .post(`/video/appointments/${id}/guests`)
+      .auth(who.token, { type: 'bearer' })
+      .send({ fullName, phone: '0300 1234567' });
+  const linkOf = async (guestId: string) =>
+    (
+      await t.db
+        .select({ token: callGuests.token })
+        .from(callGuests)
+        .where(eq(callGuests.id, guestId))
+    )[0]!.token;
+  const joinAsGuest = (token: string, body: object = {}) =>
+    t
+      .http()
+      .post('/video/guests/session')
+      .send({ token, ...body });
+  const signals = async (token: string, after: number) =>
+    (
+      (await poll(token, after).expect(200)).body as {
+        signals: { kind: string; from: string; payload: unknown }[];
+      }
+    ).signals;
+  /** A video visit going on now, with a caregiver the patient invited in it. */
+  const callWithCaregiver = async (time: string) => {
+    const id = await book(time);
+    await startIn(id, 0);
+    const { guest } = (await invite(id, patient, 'Shazia Imran').expect(201))
+      .body as { guest: { id: string; identity: string } };
+    const g = (await joinAsGuest(await linkOf(guest.id)).expect(200))
+      .body as Call;
+    const p = (await join(id, patient).expect(200)).body as Call;
+    const d = (await join(id, owner).expect(200)).body as Call;
+    return { id, guest, g, p, d };
+  };
+
+  it('lets the patient or the doctor text up to two caregivers a link to join', async () => {
+    const id = await book('15:00');
+    await startIn(id, 0);
+
+    const first = (await invite(id, patient, 'Shazia Imran').expect(201))
+      .body as {
+      guest: {
+        id: string;
+        identity: string;
+        fullName: string;
+        phone: string;
+        invitedByRole: string;
+        delivery: { status: string };
+        joinedAt: string | null;
+      };
+      link: string | null;
+    };
+    expect(first.guest).toMatchObject({
+      identity: `guest:${first.guest.id}`,
+      fullName: 'Shazia Imran',
+      invitedByRole: 'patient',
+      joinedAt: null,
+    });
+    // Masked, and no SMS service in the tests: the sandbox hands the link back.
+    expect(first.guest.phone).not.toContain('1234567');
+    expect(first.guest.delivery.status).toBe('failed');
+    const token = await linkOf(first.guest.id);
+    if (first.link) expect(first.link).toMatch(new RegExp(`/c/${token}$`));
+
+    await invite(id, owner, 'Imran Qureshi').expect(201);
+    expect(
+      (await invite(id, patient, 'Third Person').expect(409)).body,
+    ).toMatchObject({ code: 'too_many_guests' });
+    await invite(id, other, 'Not Theirs').expect(404);
+    await t
+      .http()
+      .post(`/video/appointments/${id}/guests`)
+      .auth(patient.token, { type: 'bearer' })
+      .send({ fullName: 'Bad Number', phone: '12' })
+      .expect(400);
+
+    // The caregiver joins by the link: no sign-in.
+    const call = (await joinAsGuest(token).expect(200)).body as Call & {
+      record: unknown;
+    };
+    expect(call).toMatchObject({
+      role: 'caregiver',
+      identity: `guest:${first.guest.id}`,
+      name: 'Shazia Imran',
+      room: `visit-${id}`,
+      recordingAllowed: false,
+      record: null,
+    });
+    expect(verifyCallToken(call.token, DEV_SANDBOX_VIDEO_SECRET)).toMatchObject(
+      { sub: `guest:${first.guest.id}`, role: 'caregiver' },
+    );
+    await joinAsGuest(token, { renew: true }).expect(200);
+    const caregiverJoins = (await joins(id)).filter(
+      (e) => e.actorRole === 'caregiver',
+    );
+    expect(caregiverJoins).toHaveLength(1);
+    expect(caregiverJoins[0]).toMatchObject({ actorUserId: null, clinicId });
+    expect(caregiverJoins[0]!.metadata).toMatchObject({
+      caregiver: 'Shazia Imran',
+    });
+
+    const listed = (
+      await t
+        .http()
+        .get(`/video/appointments/${id}/guests`)
+        .auth(owner.token, { type: 'bearer' })
+        .expect(200)
+    ).body as { guests: { fullName: string; joinedAt: string | null }[] };
+    expect(listed.guests.map((g) => [g.fullName, g.joinedAt !== null])).toEqual(
+      [
+        ['Shazia Imran', true],
+        ['Imran Qureshi', false],
+      ],
+    );
+    await joinAsGuest('x'.repeat(24)).expect(404);
+    await joinAsGuest('short').expect(400);
+  });
+
+  it('sends a message to one person, and cuts a removed caregiver off', async () => {
+    const { id, guest, g, p, d } = await callWithCaregiver('15:30');
+    const gHello = (
+      (await send(g.token, { kind: 'hello' }).expect(201)).body as {
+        id: number;
+      }
+    ).id;
+    const pHello = (
+      (await send(p.token, { kind: 'hello' }).expect(201)).body as {
+        id: number;
+      }
+    ).id;
+    await send(d.token, { kind: 'here', to: guest.identity }).expect(201);
+
+    // The caregiver sees the doctor's "here", from the doctor; the patient doesn't.
+    expect(await signals(g.token, gHello)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'here', from: owner.id }),
+      ]),
+    );
+    expect((await signals(p.token, pHello)).map((s) => s.kind)).toEqual([]);
+
+    // Only the patient or the doctor can take them out.
+    await t
+      .http()
+      .delete(`/video/appointments/${id}/guests/${guest.id}`)
+      .auth(other.token, { type: 'bearer' })
+      .expect(404);
+    await t
+      .http()
+      .delete(`/video/appointments/${id}/guests/${guest.id}`)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+    // Their token stops working at once, and so does their link.
+    expect((await poll(g.token, gHello).expect(403)).body).toMatchObject({
+      code: 'call_guest_removed',
+    });
+    await joinAsGuest(await linkOf(guest.id)).expect(404);
+    // Everyone else sees them leave.
+    expect(await signals(p.token, pHello)).toEqual([
+      expect.objectContaining({ kind: 'bye', from: guest.identity }),
+    ]);
+  });
+
+  it('records only once the patient and every caregiver asked have agreed', async () => {
+    const { id, guest, g, p } = await callWithCaregiver('16:00');
+    const ask = (participants: string[], who = owner) =>
+      t
+        .http()
+        .post(`/video/appointments/${id}/recordings`)
+        .auth(who.token, { type: 'bearer' })
+        .send({ participants });
+    const answer = (token: string, recordingId: string, allow: boolean) =>
+      t
+        .http()
+        .post(`/video/call/recordings/${recordingId}/consent`)
+        .set('authorization', `Bearer ${token}`)
+        .send({ allow });
+    const start = (recordingId: string, who = owner) =>
+      t
+        .http()
+        .post(`/video/recordings/${recordingId}/start`)
+        .auth(who.token, { type: 'bearer' });
+
+    await ask([patient.id], patient).expect(404);
+    expect((await ask([guest.identity]).expect(409)).body).toMatchObject({
+      code: 'patient_not_here',
+    });
+    await ask([patient.id, other.id]).expect(400);
+
+    // A no ends it.
+    const first = (await ask([patient.id, guest.identity]).expect(201))
+      .body as { id: string; asked: { name: string }[] };
+    expect(first.asked.map((a) => a.name)).toEqual([
+      'Call Patient',
+      'Shazia Imran',
+    ]);
+    expect((await start(first.id).expect(409)).body).toMatchObject({
+      code: 'no_consent',
+    });
+    await answer(p.token, first.id, true).expect(200);
+    await start(first.id).expect(409);
+    await answer(g.token, first.id, false).expect(200);
+    await start(first.id).expect(409);
+    // Nobody can change their answer once it's over.
+    expect(
+      (await answer(g.token, first.id, true).expect(409)).body,
+    ).toMatchObject({ code: 'not_asking' });
+
+    // Everyone says yes: it starts, uploads straight to storage and is saved.
+    const second = (await ask([patient.id, guest.identity]).expect(201))
+      .body as { id: string };
+    await answer(p.token, second.id, true).expect(200);
+    await answer(g.token, second.id, true).expect(200);
+    await start(second.id, patient).expect(404);
+    await start(second.id).expect(200);
+    const { url } = (
+      await t
+        .http()
+        .post(`/video/recordings/${second.id}/upload`)
+        .auth(owner.token, { type: 'bearer' })
+        .send({ mimeType: 'audio/webm' })
+        .expect(200)
+    ).body as { url: string };
+    const finish = () =>
+      t
+        .http()
+        .post(`/video/recordings/${second.id}/finish`)
+        .auth(owner.token, { type: 'bearer' })
+        .send({ durationSeconds: 42 });
+    expect((await finish().expect(409)).body).toMatchObject({
+      code: 'not_uploaded',
+    });
+    const uploaded = await fetch(url, {
+      method: 'PUT',
+      headers: { 'content-type': 'audio/webm' },
+      body: new Uint8Array(2048),
+    });
+    expect(uploaded.ok).toBe(true);
+    await finish().expect(200);
+
+    // The clinic sees who agreed, and can play it (each on the audit trail).
+    const listed = (
+      await t
+        .http()
+        .get(`/clinics/${clinicId}/appointments/${id}/recordings`)
+        .auth(owner.token, { type: 'bearer' })
+        .expect(200)
+    ).body as {
+      recordings: {
+        id: string;
+        status: string;
+        durationSeconds: number;
+        sizeBytes: number;
+        consents: { personName: string; role: string }[];
+      }[];
+    };
+    expect(listed.recordings).toHaveLength(1);
+    expect(listed.recordings[0]).toMatchObject({
+      id: second.id,
+      status: 'saved',
+      durationSeconds: 42,
+      sizeBytes: 2048,
+    });
+    expect(
+      listed.recordings[0]!.consents.map((c) => [c.personName, c.role]).sort(),
+    ).toEqual([
+      ['Call Patient', 'patient'],
+      ['Shazia Imran', 'caregiver'],
+    ]);
+    const play = (
+      await t
+        .http()
+        .get(
+          `/clinics/${clinicId}/appointments/${id}/recordings/${second.id}/url`,
+        )
+        .auth(owner.token, { type: 'bearer' })
+        .expect(200)
+    ).body as { url: string };
+    expect((await fetch(play.url)).ok).toBe(true);
+    const plays = await t.db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.resourceType, 'call_recording'),
+          eq(auditLog.resourceId, id),
+        ),
+      );
+    expect(plays).toHaveLength(2);
+
+    // A practice that doesn't record: no asking.
+    await t
+      .http()
+      .put(`/clinics/${clinicId}/security-settings`)
+      .auth(owner.token, { type: 'bearer' })
+      .send({
+        maskPatientIdentifiers: true,
+        autoLockIdle: true,
+        recordingConsentPrompt: false,
+        requireSecondStep: false,
+      })
+      .expect(200);
+    try {
+      expect((await ask([patient.id]).expect(409)).body).toMatchObject({
+        code: 'recording_off',
+      });
+      expect(
+        ((await join(id, owner).expect(200)).body as Call).recordingAllowed,
+      ).toBe(false);
+    } finally {
+      await t
+        .http()
+        .put(`/clinics/${clinicId}/security-settings`)
+        .auth(owner.token, { type: 'bearer' })
+        .send({
+          maskPatientIdentifiers: true,
+          autoLockIdle: true,
+          recordingConsentPrompt: true,
+          requireSecondStep: false,
+        })
+        .expect(200);
+    }
+  });
+
+  it('lets the doctor end the call for everyone; a call that connected is no no-show', async () => {
+    const { id, guest, p } = await callWithCaregiver('16:30');
+    const pHello = (
+      (await send(p.token, { kind: 'hello' }).expect(201)).body as {
+        id: number;
+      }
+    ).id;
+    const end = (who: TestUser) =>
+      t
+        .http()
+        .post(`/video/appointments/${id}/end`)
+        .auth(who.token, { type: 'bearer' });
+
+    await t
+      .http()
+      .post(`/video/appointments/${id}/connected`)
+      .auth(patient.token, { type: 'bearer' })
+      .expect(200);
+    await end(patient).expect(403);
+    await end(owner).expect(200);
+    expect(await signals(p.token, pHello)).toEqual([
+      expect.objectContaining({ kind: 'end', from: 'server' }),
+    ]);
+
+    // Only the doctor can open it again.
+    expect((await join(id, patient).expect(409)).body).toMatchObject({
+      code: 'call_ended',
+    });
+    expect(
+      (await joinAsGuest(await linkOf(guest.id)).expect(409)).body,
+    ).toMatchObject({ code: 'call_ended' });
+    await join(id, owner).expect(200);
+    await join(id, patient).expect(200);
+
+    // Ended (and past its end) without a desk check-in: still not a no-show.
+    await startIn(id, -40 * MINUTE);
+    await t.get(NoShowService).markNoShows();
+    const [visit] = await t.db
+      .select({ status: appointments.status })
+      .from(appointments)
+      .where(eq(appointments.id, id));
+    expect(visit!.status).toBe('booked');
   });
 });

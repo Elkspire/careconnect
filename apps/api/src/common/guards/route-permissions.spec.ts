@@ -133,6 +133,12 @@ const PUBLIC_ROUTES = [
   'POST /payments/sandbox/:ref/decline',
   // Payment gateways' answers: signed by the gateway instead.
   'POST /payments/webhooks/:provider',
+  // A caregiver's answer to a request to record, or stopping it: their call
+  // token is the permission, as for the signalling.
+  'POST /video/call/recordings/:recordingId/consent',
+  'POST /video/call/recordings/:recordingId/withdraw',
+  // The link texted to a caregiver is the permission to join the call.
+  'POST /video/guests/session',
   'POST /video/sandbox/signals',
   // The link in a visit summary's SMS, with the patient's year of birth.
   'POST /visit-summaries/open',
@@ -324,6 +330,8 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/clinical-notes/cosign-queue`]: 'writePrescriptions',
   [`GET ${NOTE}/summary`]: VIEW,
   [`POST ${NOTE}/summary`]: EDIT,
+  [`GET ${C}/appointments/:appointmentId/recordings`]: VIEW,
+  [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]: VIEW,
 
   [`GET ${C}/quiet-hours`]: OWNER_ONLY,
   [`PUT ${C}/quiet-hours`]: OWNER_ONLY,
@@ -405,6 +413,9 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${C}/clinical-notes/cosign-queue`]: 'view cosign_queue',
   [`GET ${NOTE}/summary`]: 'view visit_summary',
   [`POST ${NOTE}/summary`]: 'update visit_summary',
+  [`GET ${C}/appointments/:appointmentId/recordings`]: 'view call_recording',
+  [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]:
+    'view call_recording',
 
   'POST /vault/records': 'create patient_record',
   'GET /vault/records/:id/signed-url': 'view patient_record',

@@ -44,6 +44,7 @@ import type {
   VitalTargets,
 } from '@careconnect/validation';
 import type {
+  CallRecordingStatus,
   LabAnalyte,
   PreVisitSymptom,
   VideoSignalKind,
@@ -2545,6 +2546,8 @@ export const videoSignals = pgTable(
       .generatedAlwaysAsIdentity(),
     room: text('room').notNull(),
     sender: text('sender').notNull(),
+    /** One person in the room (0075); null for everyone. */
+    recipient: text('recipient'),
     kind: text('kind').$type<VideoSignalKind>().notNull(),
     payload: jsonb('payload'),
     createdAt: timestamp('created_at', { withTimezone: true })
@@ -2552,4 +2555,99 @@ export const videoSignals = pgTable(
       .defaultNow(),
   },
   (t) => [index('video_signals_room_idx').on(t.room, t.id)],
+);
+
+/** How a caregiver's invitation text went. */
+export interface CallGuestDelivery {
+  status: 'sent' | 'failed';
+  error?: string;
+  at: string;
+}
+
+/** A caregiver invited into a visit's call by SMS (0075). */
+export const callGuests = pgTable(
+  'call_guests',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appointmentId: uuid('appointment_id')
+      .notNull()
+      .references(() => appointments.id, { onDelete: 'cascade' }),
+    fullName: text('full_name').notNull(),
+    phone: text('phone').notNull(),
+    token: text('token').notNull().unique(),
+    invitedBy: uuid('invited_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    invitedByRole: text('invited_by_role')
+      .$type<'doctor' | 'patient'>()
+      .notNull(),
+    delivery: jsonb('delivery').$type<CallGuestDelivery>(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    joinedAt: timestamp('joined_at', { withTimezone: true }),
+    removedAt: timestamp('removed_at', { withTimezone: true }),
+  },
+  (t) => [index('call_guests_appointment_idx').on(t.appointmentId)],
+);
+
+/** A visit's call: when it connected, and when the doctor ended it (0075). */
+export const videoCalls = pgTable('video_calls', {
+  appointmentId: uuid('appointment_id')
+    .primaryKey()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  connectedAt: timestamp('connected_at', { withTimezone: true }),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+  endedBy: uuid('ended_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+});
+
+/** A recording of a call's sound, only once everyone in it agreed (0075). */
+export const callRecordings = pgTable(
+  'call_recordings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appointmentId: uuid('appointment_id')
+      .notNull()
+      .references(() => appointments.id, { onDelete: 'cascade' }),
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    askedBy: uuid('asked_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status')
+      .$type<CallRecordingStatus>()
+      .notNull()
+      .default('asking'),
+    askedAt: timestamp('asked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    filePath: text('file_path'),
+    mimeType: text('mime_type'),
+    sizeBytes: bigint('size_bytes', { mode: 'number' }),
+    durationSeconds: integer('duration_seconds'),
+  },
+  (t) => [index('call_recordings_appointment_idx').on(t.appointmentId)],
+);
+
+/** Each person's answer to a recording request (0075). */
+export const callRecordingConsents = pgTable(
+  'call_recording_consents',
+  {
+    recordingId: uuid('recording_id')
+      .notNull()
+      .references(() => callRecordings.id, { onDelete: 'cascade' }),
+    /** The patient's user id, or guest:<call_guests.id>. */
+    identity: text('identity').notNull(),
+    personName: text('person_name').notNull(),
+    role: text('role').$type<'patient' | 'caregiver'>().notNull(),
+    allowed: boolean('allowed'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.recordingId, t.identity] })],
 );

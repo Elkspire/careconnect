@@ -1,17 +1,20 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Provider } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { CALL_TOKEN_TTL_SECONDS } from '@careconnect/shared-types';
+import {
+  CALL_TOKEN_TTL_SECONDS,
+  type CallRole,
+} from '@careconnect/shared-types';
 
 /** Who is joining a visit's call, and as what. */
 export interface CallJoin {
   /** The visit's room: one per appointment. */
   room: string;
-  /** Their user id: unique in the room. */
+  /** Their user id (guest:<id> for a caregiver): unique in the room. */
   identity: string;
-  /** Shown to the other side. */
+  /** Shown to the others. */
   name: string;
-  role: 'patient' | 'doctor';
+  role: CallRole;
   /** An audio visit: no camera. */
   audioOnly: boolean;
 }
@@ -45,7 +48,7 @@ export interface SandboxCallClaims {
   sub: string;
   room: string;
   name: string;
-  role: 'patient' | 'doctor';
+  role: CallRole;
   audioOnly: boolean;
   iat: number;
   exp: number;
@@ -109,7 +112,8 @@ export function verifyCallToken(
  * other directly, and our API passes their setup messages along
  * (SandboxVideoController), checking this token each time. Media never
  * touches our servers. Fine for a demo; a real provider adds TURN relays
- * for networks that block direct connections, and group calls.
+ * for networks that block direct connections, and sends each person's
+ * media once rather than to every other browser.
  */
 export class SandboxVideoProvider implements VideoProvider {
   readonly name = 'sandbox';
