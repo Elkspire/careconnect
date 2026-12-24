@@ -3407,7 +3407,33 @@
       "gone": "This visit wasn't found.",
       "expired": "This call session ran out. Join again.",
       "media": "Allow camera and microphone access in your browser, then try again.",
-      "generic": "Something went wrong. Try again."
-    }
+      "generic": "Something went wrong. Try again.",
+      "camera": "The camera couldn't be turned on. Check that no other app is using it."
+    },
+    "shareScreen": "Share screen",
+    "stopSharing": "Stop sharing",
+    "youAreSharing": "You're sharing your screen",
+    "theyAreSharing": "{name} is sharing their screen",
+    "audioOnly": "Audio only",
+    "backToVideo": "Back to video",
+    "audioOnlyOn": "Audio only: video is off both ways to save data.",
+    "theyAudioOnly": "{name} switched to audio only",
+    "theyMuted": "{name} is muted",
+    "settings": "Settings",
+    "close": "Close",
+    "microphone": "Microphone",
+    "camera": "Camera",
+    "speaker": "Speaker",
+    "defaultDevice": "Device",
+    "quality": {
+      "good": "Good connection",
+      "fair": "Fair connection",
+      "poor": "Weak connection"
+    },
+    "qualityDetails": "Round trip {rtt} ms · loss {loss}% · {kbps} kbps in",
+    "theirQualityPoor": "{name}'s connection is weak",
+    "weakSuggest": "Your connection is weak. Switch to audio only for a steadier call?",
+    "switchAudioOnly": "Switch to audio only",
+    "notNow": "Not now"
   }
 }

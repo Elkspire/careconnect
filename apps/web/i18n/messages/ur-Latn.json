@@ -3407,7 +3407,33 @@
       "gone": "Yeh visit nahin mila.",
       "expired": "Call ka session khatam ho gaya. Dobara shamil hon.",
       "media": "Browser mein camera aur microphone ki ijazat dein, phir dobara koshish karein.",
-      "generic": "Kuch ghalat ho gaya. Dobara koshish karein."
-    }
+      "generic": "Kuch ghalat ho gaya. Dobara koshish karein.",
+      "camera": "Camera on nahin ho saka. Dekhein ke koi aur app isay istemal to nahin kar rahi."
+    },
+    "shareScreen": "Screen dikhayein",
+    "stopSharing": "Screen dikhana band karein",
+    "youAreSharing": "Aap apni screen dikha rahe hain",
+    "theyAreSharing": "{name} apni screen dikha rahe hain",
+    "audioOnly": "Sirf awaz",
+    "backToVideo": "Video par wapas",
+    "audioOnlyOn": "Sirf awaz: data bachane ke liye dono taraf video band hai.",
+    "theyAudioOnly": "{name} ne sirf awaz chun li",
+    "theyMuted": "{name} ki awaz band hai",
+    "settings": "Settings",
+    "close": "Band karein",
+    "microphone": "Microphone",
+    "camera": "Camera",
+    "speaker": "Speaker",
+    "defaultDevice": "Device",
+    "quality": {
+      "good": "Achha connection",
+      "fair": "Darmiyana connection",
+      "poor": "Kamzor connection"
+    },
+    "qualityDetails": "Aane jane ka waqt {rtt} ms · zaya {loss}% · {kbps} kbps mosool",
+    "theirQualityPoor": "{name} ka connection kamzor hai",
+    "weakSuggest": "Aap ka connection kamzor hai. Behtar call ke liye sirf awaz par jayein?",
+    "switchAudioOnly": "Sirf awaz par jayein",
+    "notNow": "Abhi nahin"
   }
 }

@@ -279,6 +279,10 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - A video or audio visit that's booked or checked in shows **Join call** on the patient's Appointments and Home, and on the doctor's own row in the dashboard's queue. The call opens 15 minutes before the visit and closes an hour after it ends; earlier, the page says when it opens
 - Try it in two browsers (or a normal and a private window) on one computer: Bilal on Appointments → Join call, Dr. Ayesha on Dashboard → Join call. Allow the camera and microphone. Either can join first; the other sees "Waiting for …" until then
 - In the call: mute, camera off (not for audio visits), leave; leaving shows "… left the call" on the other side, and Join again reconnects. Reloading the page and joining again reconnects too. The doctor has Open record (new tab)
+- Mute: the ring on the mic button stops moving and the other side shows "Muted". Settings (gear) lists microphones, cameras and speakers; switching one keeps the call going
+- Share screen (pick a window or tab): the other side sees it with "… is sharing their screen"; Stop sharing, or the browser's own bar, brings the camera back. It works in an audio visit too
+- Audio only (video visits): both pictures go, the other side sees "… switched to audio only", and Back to video brings them back
+- Signal bars at the top right say Good, Fair or Weak connection (hover for the numbers). Two windows on one computer always show Good (DevTools throttling doesn't slow calls). To see Weak, join from a phone and walk away from the Wi-Fi: the other side is told, and after a few seconds the phone is offered audio only
 - Owner → Audit trail: each join is listed as "Joined call" with the patient
 - Someone else's visit, an in-person visit or a cancelled one: the page explains and there's no call
 
