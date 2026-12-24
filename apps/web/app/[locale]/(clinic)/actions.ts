@@ -932,6 +932,12 @@ export async function saveNoteDraftAction(
 }
 
 /** The note can't be changed after this, and the patient can see it. */
+/** A visit's note shows on its own page and beside the doctor's call: both need the change. */
+function revalidateNote(locale: string, clinicSlug: string, appointmentId: string) {
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
+  revalidatePath(`/${locale}/clinic/${clinicSlug}/call/${appointmentId}`);
+}
+
 export async function signNoteAction(
   locale: string,
   clinicSlug: string,
@@ -942,7 +948,7 @@ export async function signNoteAction(
   const t = await getTranslations("visitNote");
   try {
     const result = await changeResult(signClinicalNote(clinicId, appointmentId, revision), t("sign.done"));
-    revalidatePath(`/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`);
+    revalidateNote(locale, clinicSlug, appointmentId);
     return result;
   } catch (err) {
     if (err instanceof ApiError && err.code === "note_signed") {
@@ -1021,10 +1027,9 @@ export async function saveClinicalPrescriptionAction(
   repeatsSeen: SavePrescriptionInput["repeatsSeen"],
 ): Promise<PrescriptionResult> {
   const t = await getTranslations("prescription");
-  const path = `/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
   try {
     const { allergyWarnings, recorded } = await savePrescription(clinicId, appointmentId, items, repeatsSeen);
-    revalidatePath(path);
+    revalidateNote(locale, clinicSlug, appointmentId);
     const query = new URLSearchParams();
     if (!recorded) query.set("audit", "saved");
     if (allergyWarnings.length > 0) query.set("warned", allergyWarnings.join(","));
@@ -1032,7 +1037,7 @@ export async function saveClinicalPrescriptionAction(
   } catch (err) {
     // Something the form didn't know of, e.g. added to their list since: it comes with the reload.
     if (err instanceof ApiError && err.code === "repeated_medicine") {
-      revalidatePath(path);
+      revalidateNote(locale, clinicSlug, appointmentId);
       return { status: "error", message: t("repeat.refused") };
     }
     if (err instanceof ApiError) return { status: "error", message: t("failed") };
@@ -1059,6 +1064,7 @@ export async function decidePrescriptionAction(
     `/clinic/${clinicSlug}/co-sign`,
     `/clinic/${clinicSlug}/today`,
     `/clinic/${clinicSlug}/clinical-notes/${appointmentId}`,
+    `/clinic/${clinicSlug}/call/${appointmentId}`,
   ];
   const reload = () => paths.forEach((path) => revalidatePath(`/${locale}${path}`));
   let recorded: object | null;
@@ -1097,10 +1103,9 @@ export async function sendVisitSummaryAction(
   if (!parsed.success) {
     return { status: "error", message: t(input.channels.length === 0 ? "errors.noChannel" : "errors.invalid") };
   }
-  const path = `/${locale}/clinic/${clinicSlug}/clinical-notes/${appointmentId}`;
   try {
     const result = await orSavedUnrecorded(sendVisitSummary(clinicId, appointmentId, parsed.data));
-    revalidatePath(path);
+    revalidateNote(locale, clinicSlug, appointmentId);
     if (!result) {
       const tAudit = await getTranslations("audit");
       return { status: "warning", message: tAudit("saved.body") };
@@ -1110,7 +1115,7 @@ export async function sendVisitSummaryAction(
     return { status: statuses.includes("sent") ? "warning" : "error", message: t(statuses.includes("sent") ? "partlySent" : "notSent") };
   } catch (err) {
     if (err instanceof ApiError && (err.status === 409 || err.status === 400)) {
-      revalidatePath(path);
+      revalidateNote(locale, clinicSlug, appointmentId);
       const known = { note_not_signed: "errors.notSigned", awaiting_cosign: "errors.awaitingCosign", no_email: "errors.noEmail", no_phone: "errors.noPhone", no_account: "errors.noAccount" } as const;
       return { status: "error", message: t(known[err.code as keyof typeof known] ?? "errors.invalid") };
     }

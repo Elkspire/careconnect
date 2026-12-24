@@ -28,7 +28,8 @@ export type TemplateKey =
   | 'refill_due'
   | 'lab_report_ready'
   | 'bill_sent'
-  | 'payment_refunded';
+  | 'payment_refunded'
+  | 'call_guest_invite';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -326,6 +327,15 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.clinicName}: ${p.when} کو ${p.practitionerName} کے ساتھ آپ کے معائنے کا خلاصہ تیار ہے۔${p.summaryUrl ? `\n${p.summaryUrl}` : ''}`,
     'ur-Latn': (p) =>
       `${p.clinicName}: ${p.when} ko ${p.practitionerName} ke saath aap ke muaine ka khulasa tayyar hai.${p.summaryUrl ? `\n${p.summaryUrl}` : ''}`,
+  },
+  // A caregiver asked into a video visit. Who it's for and with whom, nothing medical.
+  call_guest_invite: {
+    en: (p) =>
+      `${p.inviterName} has invited you to join ${p.personName}'s video visit with ${p.practitionerName} on CareConnect. Open this link to join now:\n${p.url}`,
+    ur: (p) =>
+      `${p.inviterName} نے آپ کو CareConnect پر ${p.practitionerName} کے ساتھ ${p.personName} کی ویڈیو ملاقات میں شامل ہونے کی دعوت دی ہے۔ ابھی شامل ہونے کے لیے یہ لنک کھولیں:\n${p.url}`,
+    'ur-Latn': (p) =>
+      `${p.inviterName} ne aap ko CareConnect par ${p.practitionerName} ke saath ${p.personName} ki video mulaqat mein shamil hone ki dawat di hai. Abhi shamil hone ke liye yeh link kholein:\n${p.url}`,
   },
 };
 

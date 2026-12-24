@@ -573,9 +573,27 @@ export const CALL_CLOSES_AFTER_MS = 60 * 60 * 1000;
 export const CALL_TOKEN_TTL_SECONDS = 10 * 60;
 
 /**
- * The video sandbox's setup messages: "hello" on joining (and "here" in
- * answer to the doctor's), the doctor's offer, the patient's answer, network
- * candidates both ways, "bye" on leaving.
+ * The video sandbox's setup messages, sent by the browsers: "hello" on
+ * joining (to everyone) and "here" in answer (to whoever said hello); then
+ * an offer from whoever ranks higher (doctor, patient, caregiver), its
+ * answer, network candidates both ways, "bye" on leaving.
  */
-export const VIDEO_SIGNAL_KIND = ["hello", "here", "offer", "answer", "ice", "bye"] as const;
+export const VIDEO_CLIENT_SIGNAL_KIND = ["hello", "here", "offer", "answer", "ice", "bye"] as const;
+/** ...and from the API: the doctor ended the call, or a caregiver was taken out of it. */
+export const VIDEO_SIGNAL_KIND = [...VIDEO_CLIENT_SIGNAL_KIND, "end", "removed"] as const;
 export type VideoSignalKind = (typeof VIDEO_SIGNAL_KIND)[number];
+
+/** Who is in a visit's call. Caregivers join by a link the patient or doctor texted them. */
+export const CALL_ROLE = ["doctor", "patient", "caregiver"] as const;
+export type CallRole = (typeof CALL_ROLE)[number];
+/** At most this many caregivers in one call (each browser connects to every other). */
+export const CALL_MAX_GUESTS = 2;
+
+/** A call recording: asked for, then started only once everyone in the call said yes. */
+export const CALL_RECORDING_STATUS = ["asking", "declined", "cancelled", "recording", "saved"] as const;
+export type CallRecordingStatus = (typeof CALL_RECORDING_STATUS)[number];
+/** What a browser records sound as: Chrome and Firefox WebM, Safari MP4. */
+export const CALL_RECORDING_MIME = ["audio/webm", "audio/ogg", "audio/mp4"] as const;
+export type CallRecordingMime = (typeof CALL_RECORDING_MIME)[number];
+/** Longest recording kept: well past any visit. */
+export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;

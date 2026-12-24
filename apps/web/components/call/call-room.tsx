@@ -1,7 +1,9 @@
 "use client";
 
+import type { CallRecordingMime, CallRole } from "@careconnect/shared-types";
 import {
   AudioLines,
+  Circle,
   ExternalLink,
   Loader2,
   Mic,
@@ -11,17 +13,20 @@ import {
   Phone,
   PhoneOff,
   Settings,
+  Square,
+  UserPlus,
   Video,
   VideoOff,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@/i18n/navigation";
-import type { CallSession, VideoSignal } from "@/lib/api/video";
+import type { CallGuest, CallSession, VideoSignal } from "@/lib/api/video";
 import {
   rateConnection,
   readStats,
   steadyQuality,
+  worstQuality,
   type CallQuality,
   type QualityReading,
   type StatsSample,
@@ -29,55 +34,152 @@ import {
 import { formatClinicTime } from "@/lib/format-time";
 import { recordPath } from "@/lib/record-path";
 import {
-  callSessionAction,
+  answerRecordingAction,
+  askToRecordAction,
+  callConnectedAction,
+  cancelRecordingAction,
+  endCallAction,
+  finishRecordingAction,
+  inviteGuestAction,
+  listGuestsAction,
   pollSignalsAction,
+  recordingUploadUrlAction,
+  removeGuestAction,
   sendSignalAction,
+  startRecordingAction,
+  withdrawRecordingAction,
   type CallRefusal,
+  type CallSessionResult,
 } from "@/app/[locale]/call-actions";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import {
   DeviceSettings,
+  InvitePanel,
   pill,
   QualityBadge,
+  RecordingBadge,
+  RecordingPrompt,
   RemoteNotes,
   type DeviceLists,
   type PeerState,
 } from "./call-parts";
 
-/** How often to look for the other side's messages: quickly while connecting. */
+/** How often to look for messages: quickly while anyone is connecting. */
 const POLL_CONNECTING_MS = 1000;
 const POLL_CONNECTED_MS = 2500;
 /** Renew the call token this long before it runs out. */
 const RENEW_BEFORE_MS = 60_000;
-/** How often to read the connection's stats, and how many reads the bars smooth over. */
+/** How often to read the connections' stats, and how many reads the bars smooth over. */
 const STATS_MS = 2000;
 const STEADY_READS = 2;
 /** Weak this many reads in a row: suggest audio only. */
 const WEAK_READS_TO_SUGGEST = 3;
 /** The mic meter's refresh. */
 const LEVEL_MS = 100;
+/** Recordings: sound only, at a rate that keeps an hour near 14 MB. */
+const RECORD_BITS_PER_SECOND = 32_000;
+const RECORD_SLICE_MS = 5000;
 
 /** How long to wait before renewing a token that runs out at `expiresAt`. */
 function msUntilRenew(expiresAt: string): number {
   return Math.max(5_000, Date.parse(expiresAt) - Date.now() - RENEW_BEFORE_MS);
 }
 
-/** A clock for the stats' rates (not shown). */
+/** A clock for rates and durations (not shown as a time of day). */
 function nowMs(): number {
   return performance.now();
 }
 
-type Phase = "ready" | "joining" | "in" | "left" | "error";
-type Peer = "waiting" | "connecting" | "connected" | "reconnecting" | "left";
+/** Whole minutes (at least one) since `start`, a Date.now() reading. */
+function minutesSince(start: number): number {
+  return Math.max(1, Math.round((Date.now() - start) / 60_000));
+}
+function epochMs(): number {
+  return Date.now();
+}
+
+/** What this browser can record sound as, and the plain type to store it under. */
+function recordingFormat(): { mimeType: string; stored: CallRecordingMime } | null {
+  if (typeof MediaRecorder === "undefined") return null;
+  const options: [string, CallRecordingMime][] = [
+    ["audio/webm;codecs=opus", "audio/webm"],
+    ["audio/webm", "audio/webm"],
+    ["audio/ogg;codecs=opus", "audio/ogg"],
+    ["audio/mp4", "audio/mp4"],
+  ];
+  const found = options.find(([type]) => MediaRecorder.isTypeSupported(type));
+  return found ? { mimeType: found[0], stored: found[1] } : null;
+}
+
+type Phase = "ready" | "joining" | "in" | "left" | "ended" | "removed" | "error";
+type LinkState = "connecting" | "connected" | "reconnecting";
 type Refusal = CallRefusal | "media";
+
+/** Who offers to whom: the doctor to everyone, the patient to caregivers. */
+const RANK: Record<CallRole, number> = { doctor: 3, patient: 2, caregiver: 1 };
+
+interface Who {
+  id: string;
+  name: string;
+  role: CallRole;
+}
+const outranks = (a: Who | { id: string; role: CallRole }, b: { id: string; role: CallRole }) =>
+  RANK[a.role] > RANK[b.role] || (RANK[a.role] === RANK[b.role] && a.id > b.id);
+
+/** One other person in the call, and this browser's connection to them. */
+interface Conn extends Who {
+  pc: RTCPeerConnection;
+  dc: RTCDataChannel;
+  /** The negotiation's round: answers and candidates from an older one are ignored. */
+  round: number;
+  pendingIce: RTCIceCandidateInit[];
+  audioSender: RTCRtpSender | null;
+  videoSender: RTCRtpSender | null;
+  stream: MediaStream;
+  state: PeerState | null;
+  link: LinkState;
+  statsPrev: StatsSample | null;
+  recent: CallQuality[];
+  reading: QualityReading | null;
+}
+
+/** What the page shows of someone. */
+export interface PeerView extends Who {
+  link: LinkState;
+  state: PeerState | null;
+  reading: QualityReading | null;
+  stream: MediaStream;
+}
+
+/** Between browsers in the call, on each connection's data channel. */
+type DcMessage =
+  | { type: "state"; state: PeerState }
+  | { type: "rec-ask"; id: string }
+  | { type: "rec-answer"; id: string; allow: boolean }
+  | { type: "rec-on"; id: string }
+  | { type: "rec-off"; id: string }
+  | { type: "rec-stop"; id: string };
+
+/** Where a recording is, from this browser's side. */
+type Rec =
+  | { phase: "idle" }
+  /** The doctor asked; these haven't answered yet. */
+  | { phase: "asking"; id: string; waiting: string[] }
+  /** The doctor asked this person. */
+  | { phase: "asked"; id: string; by: string; busy: boolean }
+  /** This person said yes; others still to answer. */
+  | { phase: "agreed"; id: string }
+  | { phase: "on"; id: string }
+  | { phase: "saving" };
 
 const button =
   "tap-target inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50";
 const primary = `${button} bg-primary-700 text-text-on-primary hover:bg-primary-800`;
 const secondary = `${button} border border-border-strong bg-surface text-text hover:bg-surface-muted`;
+const danger = `${button} bg-danger-fg text-white hover:opacity-90`;
 const control =
-  "tap-target relative inline-flex size-12 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600";
+  "tap-target relative inline-flex size-12 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-50";
 const controlOff = "bg-surface-muted text-text hover:bg-border";
 const controlOn = "bg-primary-700 text-text-on-primary hover:bg-primary-800";
 const controlWarn = "bg-danger-bg text-danger-fg";
@@ -91,105 +193,184 @@ const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-/** The negotiation's round: answers and candidates from an older round are ignored. */
-interface Round {
-  n: number;
-}
-
 type SinkElement = HTMLVideoElement & { setSinkId?: (id: string) => Promise<void> };
 
+/** Someone's sound and pictures, on whichever speaker was picked. */
+function PeerMedia({
+  stream,
+  speaker,
+  className,
+  ...data
+}: {
+  stream: MediaStream;
+  speaker: string;
+  className: string;
+} & Record<`data-${string}`, string>) {
+  const ref = useRef<SinkElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && el.srcObject !== stream) el.srcObject = stream;
+  }, [stream]);
+  useEffect(() => {
+    if (speaker) void ref.current?.setSinkId?.(speaker).catch(() => undefined);
+  }, [speaker]);
+  return <video ref={ref} autoPlay playsInline className={className} {...data} />;
+}
+
+/** Their screen always shows; their camera unless either side is on audio only. */
+const showsVideo = (p: PeerView, audioOnly: boolean) =>
+  p.link === "connected" &&
+  p.state !== null &&
+  (p.state.screen || (p.state.cam && !audioOnly && !p.state.audioOnly));
+
+/** Who fills the big picture: someone sharing, else whoever was picked, else the visit's other side. */
+function pickFocus(peers: PeerView[], pinned: string | null, me: CallRole): PeerView | null {
+  return (
+    peers.find((p) => p.state?.screen) ??
+    peers.find((p) => p.id === pinned) ??
+    peers.find((p) => (me === "doctor" ? p.role === "patient" : p.role === "doctor")) ??
+    peers[0] ??
+    null
+  );
+}
+
 /**
- * The consult room: a video or audio visit's call, for its patient or its
- * doctor.
+ * The consult room: a video or audio visit's call, for its patient, its
+ * doctor and any caregivers they texted a link to.
  *
- * Joining asks the API for the visit's short-lived token (the API decides
- * who may join, and when). With the sandbox provider the two browsers then
- * connect to each other directly: the doctor offers, the patient answers,
- * and the setup messages pass through the API. The token is renewed in the
- * call before it runs out. Nothing is recorded.
+ * Joining asks the API for a short-lived token (the API decides who may
+ * join, and when). With the sandbox provider each browser then connects to
+ * every other directly: whoever ranks higher in each pair (doctor, patient,
+ * caregiver) offers, and the setup messages pass through the API. The token
+ * is renewed in the call before it runs out.
  *
- * Each side always has one audio and one video sender, so the camera, a
- * shared screen or nothing can be swapped in without setting the call up
- * again. Each side tells the other what it's doing (muted, sharing, audio
- * only, how its connection is) over a data channel.
+ * Each connection always has one audio and one video sender, so the camera,
+ * a shared screen or nothing can be swapped in without setting the call up
+ * again. What each person is doing (muted, sharing, audio only, how their
+ * connection is), and the questions about recording, go over a data channel
+ * on each connection.
+ *
+ * Recording is the doctor's to ask for and is sound only. It starts only
+ * once the patient and every caregiver in the call said yes (each answer is
+ * kept by the API), stops if anyone asks or someone new joins, and goes from
+ * the doctor's browser straight to storage.
  */
 export function CallRoom({
-  appointmentId,
+  join: getSession,
   backHref,
   backLabel,
+  endedHref,
+  endedLabel,
   clinicSlug,
+  guest = false,
+  onEnded,
+  onRecordingSaved,
 }: {
-  appointmentId: string;
-  backHref: string;
-  backLabel: string;
+  /** Joins (or, with `renew`, stays in) the call: a bound server action. */
+  join: (renew?: boolean) => Promise<CallSessionResult>;
+  backHref?: string;
+  backLabel?: string;
+  /** Where the patient goes once the doctor ends the call (their visit). */
+  endedHref?: string;
+  endedLabel?: string;
   /** The doctor's clinic: for the "Open record" link. */
   clinicSlug?: string;
+  /** A caregiver, by a texted link. */
+  guest?: boolean;
+  /** The doctor ended the call. */
+  onEnded?: () => void;
+  onRecordingSaved?: () => void;
 }) {
   const t = useTranslations("call");
   const locale = useLocale();
   const [phase, setPhase] = useState<Phase>("ready");
   const [refusal, setRefusal] = useState<{ reason: Refusal; opensAt?: string } | null>(null);
   const [call, setCall] = useState<CallSession | null>(null);
-  const [peer, setPeer] = useState<Peer>("waiting");
+  const [peers, setPeers] = useState<PeerView[]>([]);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [lastLeft, setLastLeft] = useState<string | null>(null);
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [audioOnly, setAudioOnly] = useState(false);
-  const [remoteState, setRemoteState] = useState<PeerState | null>(null);
   const [quality, setQuality] = useState<QualityReading | null>(null);
   const [suggestAudioOnly, setSuggestAudioOnly] = useState(false);
   const [canShare, setCanShare] = useState(false);
   const [canPickSpeaker, setCanPickSpeaker] = useState(false);
   const [devices, setDevices] = useState<DeviceLists>({ mics: [], cams: [], speakers: [] });
   const [chosen, setChosen] = useState({ mic: "", cam: "", speaker: "" });
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [panel, setPanel] = useState<"settings" | "invite" | null>(null);
+  const [guests, setGuests] = useState<CallGuest[]>([]);
+  const [rec, setRec] = useState<Rec>({ phase: "idle" });
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [ended, setEnded] = useState<{ byMe: boolean; minutes: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
   const callRef = useRef<CallSession | null>(null);
   const tokenRef = useRef<string>("");
-  const pcRef = useRef<RTCPeerConnection | null>(null);
-  const dcRef = useRef<RTCDataChannel | null>(null);
-  const audioSender = useRef<RTCRtpSender | null>(null);
-  const videoSender = useRef<RTCRtpSender | null>(null);
+  const conns = useRef(new Map<string, Conn>());
   const micTrack = useRef<MediaStreamTrack | null>(null);
   const camTrack = useRef<MediaStreamTrack | null>(null);
   const screenTrack = useRef<MediaStreamTrack | null>(null);
-  const remoteStream = useRef<MediaStream | null>(null);
   // What the handlers need now, not as it was when they were made.
   const micOnRef = useRef(true);
   const camOnRef = useRef(true);
   const audioOnlyRef = useRef(false);
-  const remoteRef = useRef<PeerState | null>(null);
   const qualityRef = useRef<CallQuality | null>(null);
   const chosenRef = useRef({ mic: "", cam: "", speaker: "" });
-  const roundRef = useRef(0);
-  const pendingIce = useRef<RTCIceCandidateInit[]>([]);
+  const recRef = useRef<Rec>({ phase: "idle" });
   const cursorRef = useRef(0);
-  const peerRef = useRef<Peer>("waiting");
   const stoppedRef = useRef(true);
+  const connectedSent = useRef(false);
+  const firstConnected = useRef<number | null>(null);
   const pollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const renewTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const statsTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const levelTimer = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const statsPrev = useRef<StatsSample | null>(null);
-  const recentQuality = useRef<CallQuality[]>([]);
   const weakReads = useRef(0);
   const suggestDismissed = useRef(false);
   const audioCtx = useRef<AudioContext | null>(null);
   const analyser = useRef<{ node: AnalyserNode; source: MediaStreamAudioSourceNode } | null>(null);
+  const recorder = useRef<{
+    media: MediaRecorder;
+    chunks: Blob[];
+    startedAt: number;
+    stored: CallRecordingMime;
+    dest: MediaStreamAudioDestinationNode;
+    sources: MediaStreamAudioSourceNode[];
+  } | null>(null);
   const localVideo = useRef<HTMLVideoElement>(null);
-  const remoteVideo = useRef<SinkElement>(null);
   const levelRing = useRef<HTMLSpanElement>(null);
-  const settingsPanel = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  const other = call ? (call.role === "doctor" ? call.visit.personName : call.visit.practitionerFullName) : "";
+  const isDoctor = call?.role === "doctor";
+  const expected = call
+    ? call.role === "doctor"
+      ? call.visit.personName
+      : call.visit.practitionerFullName
+    : "";
 
-  const showPeer = (next: Peer) => {
-    peerRef.current = next;
-    setPeer(next);
+  /** The page's picture of everyone, from the connections. */
+  const publish = () => {
+    setPeers(
+      [...conns.current.values()].map((c) => ({
+        id: c.id,
+        name: c.name,
+        role: c.role,
+        link: c.link,
+        state: c.state,
+        reading: c.reading,
+        stream: c.stream,
+      })),
+    );
+  };
+  const showRec = (next: Rec) => {
+    recRef.current = next;
+    setRec(next);
   };
 
-  /** The camera or the shared screen in the small preview; the other side in the big one. */
+  /** The camera or the shared screen in the small preview. */
   const showLocal = () => {
     const el = localVideo.current;
     if (!el) return;
@@ -200,40 +381,38 @@ export function CallRoom({
   };
   useEffect(() => {
     showLocal();
-    if (remoteVideo.current && remoteVideo.current.srcObject !== remoteStream.current) {
-      remoteVideo.current.srcObject = remoteStream.current;
-      if (chosenRef.current.speaker) void remoteVideo.current.setSinkId?.(chosenRef.current.speaker).catch(() => undefined);
-    }
   });
 
-  const send = (kind: VideoSignal["kind"], payload?: unknown) =>
-    sendSignalAction(tokenRef.current, payload === undefined ? { kind } : { kind, payload });
+  const send = (kind: VideoSignal["kind"], payload?: unknown, to?: string) =>
+    sendSignalAction(tokenRef.current, { kind, ...(to && { to }), ...(payload !== undefined && { payload }) });
 
-  /** This side's state, for the other side. */
-  const sendState = () => {
-    const dc = dcRef.current;
-    if (dc?.readyState !== "open") return;
-    const state: PeerState = {
-      mic: micOnRef.current,
-      cam: camTrack.current !== null && camOnRef.current && !audioOnlyRef.current,
-      screen: screenTrack.current !== null,
-      audioOnly: audioOnlyRef.current,
-      quality: qualityRef.current,
-    };
-    dc.send(JSON.stringify(state));
+  const tell = (conn: Conn, message: DcMessage) => {
+    if (conn.dc.readyState === "open") conn.dc.send(JSON.stringify(message));
   };
+  const tellAll = (message: DcMessage) => conns.current.forEach((c) => tell(c, message));
+
+  /** This side's state, for everyone else. */
+  const myState = (): PeerState => ({
+    mic: micOnRef.current,
+    cam: camTrack.current !== null && camOnRef.current && !audioOnlyRef.current,
+    screen: screenTrack.current !== null,
+    audioOnly: audioOnlyRef.current,
+    quality: qualityRef.current,
+  });
+  const sendState = () => tellAll({ type: "state", state: myState() });
 
   /**
-   * What goes out on the video sender: a shared screen always; the camera
-   * unless it's off or either side asked for audio only; else nothing.
+   * What goes out on a connection's video sender: a shared screen always;
+   * the camera unless it's off or either side asked for audio only; else nothing.
    */
-  const applyVideo = async () => {
+  const applyVideo = async (conn: Conn) => {
     const wanted =
       screenTrack.current ??
-      (camOnRef.current && !audioOnlyRef.current && !remoteRef.current?.audioOnly ? camTrack.current : null);
-    const sender = videoSender.current;
+      (camOnRef.current && !audioOnlyRef.current && !conn.state?.audioOnly ? camTrack.current : null);
+    const sender = conn.videoSender;
     if (sender && sender.track !== wanted) await sender.replaceTrack(wanted).catch(() => undefined);
   };
+  const applyVideoAll = () => Promise.all([...conns.current.values()].map(applyVideo));
 
   /** Turns the camera on or off to match what's wanted (off frees it, and its light). */
   const syncCamera = async () => {
@@ -257,7 +436,7 @@ export function CallRoom({
       camTrack.current.stop();
       camTrack.current = null;
     }
-    await applyVideo();
+    await applyVideoAll();
     showLocal();
     sendState();
   };
@@ -290,23 +469,29 @@ export function CallRoom({
     }, LEVEL_MS);
   };
 
-  // ---- connection quality ----
+  // ---- connection quality: each connection's, and the worst as this side's ----
 
   const startStats = () => {
     clearInterval(statsTimer.current);
-    statsPrev.current = null;
-    recentQuality.current = [];
     weakReads.current = 0;
     statsTimer.current = setInterval(async () => {
-      const pc = pcRef.current;
-      if (!pc || peerRef.current !== "connected") return;
-      const sample = readStats(await pc.getStats(), nowMs());
-      const reading = rateConnection(statsPrev.current, sample);
-      statsPrev.current = sample;
-      recentQuality.current = [...recentQuality.current, reading.quality].slice(-STEADY_READS);
-      const steady = steadyQuality(recentQuality.current);
-      setQuality({ ...reading, quality: steady });
-      weakReads.current = reading.quality === "poor" ? weakReads.current + 1 : 0;
+      const live = [...conns.current.values()].filter((c) => c.link === "connected");
+      if (live.length === 0) return;
+      for (const c of live) {
+        const sample = readStats(await c.pc.getStats(), nowMs());
+        const reading = rateConnection(c.statsPrev, sample);
+        c.statsPrev = sample;
+        c.recent = [...c.recent, reading.quality].slice(-STEADY_READS);
+        c.reading = { ...reading, quality: steadyQuality(c.recent) };
+      }
+      const worst = live.reduce<Conn>(
+        (a, b) => (worstQuality([a.reading!.quality, b.reading!.quality]) === b.reading!.quality ? b : a),
+        live[0]!,
+      );
+      setQuality(worst.reading);
+      publish();
+      const rawWorst = worstQuality(live.map((c) => c.recent.at(-1) ?? "good"));
+      weakReads.current = rawWorst === "poor" ? weakReads.current + 1 : 0;
       if (
         weakReads.current >= WEAK_READS_TO_SUGGEST &&
         !callRef.current?.audioOnly &&
@@ -315,6 +500,7 @@ export function CallRoom({
       ) {
         setSuggestAudioOnly(true);
       }
+      const steady = worst.reading!.quality;
       if (steady !== qualityRef.current) {
         qualityRef.current = steady;
         sendState();
@@ -339,10 +525,8 @@ export function CallRoom({
 
   const pickDevice = async (kind: "mic" | "cam" | "speaker", deviceId: string) => {
     choose({ ...chosenRef.current, [kind]: deviceId });
-    if (kind === "speaker") {
-      await remoteVideo.current?.setSinkId?.(deviceId).catch(() => undefined);
-      return;
-    }
+    // Each person's element follows the chosen speaker itself (PeerMedia).
+    if (kind === "speaker") return;
     if (kind === "cam") {
       camTrack.current?.stop();
       camTrack.current = null;
@@ -354,16 +538,396 @@ export function CallRoom({
       const track = stream.getAudioTracks()[0];
       if (!track) return;
       track.enabled = micOnRef.current;
-      await audioSender.current?.replaceTrack(track);
+      await Promise.all([...conns.current.values()].map((c) => c.audioSender?.replaceTrack(track)));
       micTrack.current?.stop();
       micTrack.current = track;
       watchMic(track);
+      // A recording going on hears the new microphone too.
+      const r = recorder.current;
+      if (r && audioCtx.current) {
+        const source = audioCtx.current.createMediaStreamSource(new MediaStream([track]));
+        source.connect(r.dest);
+        r.sources.push(source);
+      }
     } catch {
       setNotice(t("errors.media"));
     }
   };
 
-  /** Stops everything this page started (media, connection, timers). */
+  // ---- recording (the doctor's browser records; everyone else is asked) ----
+
+  const startRecorder = (id: string): boolean => {
+    const ctx = audioCtx.current;
+    const format = recordingFormat();
+    if (!ctx || !format) return false;
+    const dest = ctx.createMediaStreamDestination();
+    const sources: MediaStreamAudioSourceNode[] = [];
+    const tracks = [
+      ...(micTrack.current ? [micTrack.current] : []),
+      ...[...conns.current.values()].flatMap((c) => c.stream.getAudioTracks()),
+    ];
+    for (const track of tracks) {
+      const source = ctx.createMediaStreamSource(new MediaStream([track]));
+      source.connect(dest);
+      sources.push(source);
+    }
+    const media = new MediaRecorder(dest.stream, {
+      mimeType: format.mimeType,
+      audioBitsPerSecond: RECORD_BITS_PER_SECOND,
+    });
+    const chunks: Blob[] = [];
+    media.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    media.start(RECORD_SLICE_MS);
+    recorder.current = { media, chunks, startedAt: nowMs(), stored: format.stored, dest, sources };
+    showRec({ phase: "on", id });
+    tellAll({ type: "rec-on", id });
+    return true;
+  };
+
+  /** Stops the recording and saves it: straight to storage, then the API checks it arrived. */
+  const saveRecording = async (id: string, why?: string) => {
+    const r = recorder.current;
+    recorder.current = null;
+    tellAll({ type: "rec-off", id });
+    if (!r) {
+      showRec({ phase: "idle" });
+      return;
+    }
+    showRec({ phase: "saving" });
+    const blob = await new Promise<Blob>((resolve) => {
+      const done = () => resolve(new Blob(r.chunks, { type: r.stored }));
+      if (r.media.state === "inactive") done();
+      else {
+        r.media.onstop = done;
+        r.media.stop();
+      }
+    });
+    const seconds = (nowMs() - r.startedAt) / 1000;
+    r.sources.forEach((s) => s.disconnect());
+    let saved = false;
+    const url = await recordingUploadUrlAction(id, r.stored);
+    if (url) {
+      try {
+        const res = await fetch(url, { method: "PUT", headers: { "content-type": r.stored }, body: blob });
+        saved = res.ok && (await finishRecordingAction(id, seconds));
+      } catch {
+        saved = false;
+      }
+    }
+    showRec({ phase: "idle" });
+    if (saved) {
+      setInfo(why ? `${why} ${t("recordSaved")}` : t("recordSaved"));
+      onRecordingSaved?.();
+    } else {
+      setNotice(t("recordFailed"));
+    }
+  };
+
+  /** The doctor asks everyone else in the call. */
+  const askToRecord = async () => {
+    const call = callRef.current;
+    if (!call) return;
+    const present = [...conns.current.values()].filter((c) => c.link === "connected");
+    setInfo(null);
+    setNotice(null);
+    const result = await askToRecordAction(
+      call.visit.id,
+      present.map((c) => c.id),
+    );
+    if (result.status === "error") {
+      setNotice(t(`recordErrors.${result.reason}`));
+      return;
+    }
+    showRec({ phase: "asking", id: result.id, waiting: result.asked.map((a) => a.identity) });
+    present.forEach((c) => tell(c, { type: "rec-ask", id: result.id }));
+  };
+
+  const stopAsking = async (why?: string) => {
+    const r = recRef.current;
+    if (r.phase !== "asking") return;
+    showRec({ phase: "idle" });
+    tellAll({ type: "rec-off", id: r.id });
+    await cancelRecordingAction(r.id);
+    if (why) setInfo(why);
+  };
+
+  /** The patient or a caregiver answers the doctor. */
+  const answer = async (allow: boolean) => {
+    const r = recRef.current;
+    if (r.phase !== "asked") return;
+    showRec({ ...r, busy: true });
+    await answerRecordingAction(tokenRef.current, r.id, allow);
+    const doctor = [...conns.current.values()].find((c) => c.role === "doctor");
+    if (doctor) tell(doctor, { type: "rec-answer", id: r.id, allow });
+    showRec(allow ? { phase: "agreed", id: r.id } : { phase: "idle" });
+  };
+
+  /** The patient or a caregiver stops a recording they agreed to. */
+  const withdraw = async () => {
+    const r = recRef.current;
+    if (r.phase !== "on" || isDoctorNow()) return;
+    await withdrawRecordingAction(tokenRef.current, r.id);
+    const doctor = [...conns.current.values()].find((c) => c.role === "doctor");
+    if (doctor) tell(doctor, { type: "rec-stop", id: r.id });
+    showRec({ phase: "idle" });
+    setInfo(t("recordYouStopped"));
+  };
+
+  const isDoctorNow = () => callRef.current?.role === "doctor";
+
+  /** Someone new is in the call: they haven't agreed to anything. */
+  const someoneJoined = (name: string) => {
+    if (!isDoctorNow()) return;
+    const r = recRef.current;
+    if (r.phase === "asking") void stopAsking(t("recordCancelledJoined", { name }));
+    else if (r.phase === "on") void saveRecording(r.id, t("recordStoppedJoined", { name }));
+  };
+
+  const onMessage = (conn: Conn, message: DcMessage) => {
+    const r = recRef.current;
+    switch (message.type) {
+      case "state":
+        conn.state = message.state;
+        void applyVideo(conn);
+        publish();
+        return;
+      case "rec-ask":
+        if (conn.role !== "doctor") return;
+        setInfo(null);
+        showRec({ phase: "asked", id: message.id, by: conn.name, busy: false });
+        return;
+      case "rec-answer": {
+        if (r.phase !== "asking" || r.id !== message.id) return;
+        if (!message.allow) {
+          showRec({ phase: "idle" });
+          tellAll({ type: "rec-off", id: r.id });
+          setInfo(t("recordDeclined", { name: conn.name }));
+          return;
+        }
+        const waiting = r.waiting.filter((w) => w !== conn.id);
+        if (waiting.length > 0) {
+          showRec({ ...r, waiting });
+          return;
+        }
+        showRec({ ...r, waiting: [] });
+        void startRecordingAction(r.id).then((ok) => {
+          if (recRef.current.phase !== "asking") return;
+          if (!ok || !startRecorder(r.id)) {
+            showRec({ phase: "idle" });
+            tellAll({ type: "rec-off", id: r.id });
+            setNotice(t("recordFailed"));
+          }
+        });
+        return;
+      }
+      case "rec-on":
+        if (conn.role !== "doctor") return;
+        showRec({ phase: "on", id: message.id });
+        return;
+      case "rec-off":
+        if (conn.role !== "doctor") return;
+        if (r.phase === "on") setInfo(t("recordStopped"));
+        if (r.phase !== "idle") showRec({ phase: "idle" });
+        return;
+      case "rec-stop":
+        if (r.phase === "on" && r.id === message.id && isDoctorNow()) {
+          void saveRecording(r.id, t("recordWithdrawn", { name: conn.name }));
+        }
+        return;
+    }
+  };
+
+  // ---- the connections ----
+
+  /** Closes the connection to someone; `left` says so on the page. */
+  const drop = (id: string, left: boolean) => {
+    const conn = conns.current.get(id);
+    if (!conn) return;
+    conn.dc.close();
+    conn.pc.close();
+    conns.current.delete(id);
+    if (pinned === id) setPinned(null);
+    publish();
+    if (left) {
+      setLastLeft(conn.name);
+      if (conns.current.size > 0) setInfo(t("someoneLeft", { name: conn.name }));
+      const r = recRef.current;
+      // They can't answer now.
+      if (r.phase === "asking" && r.waiting.includes(id)) void stopAsking(t("recordCancelledLeft", { name: conn.name }));
+    }
+  };
+
+  /**
+   * A fresh connection to someone. The offering side makes the audio and
+   * video senders; the other takes the ones the offer brings (see "offer").
+   */
+  const newConn = (who: Who, offering: boolean, round: number): Conn => {
+    drop(who.id, false);
+    const pc = new RTCPeerConnection({ iceServers: callRef.current?.iceServers ?? [] });
+    // Made the same way on both sides, so it needs no setting up of its own.
+    const dc = pc.createDataChannel("state", { negotiated: true, id: 0 });
+    const conn: Conn = {
+      ...who,
+      pc,
+      dc,
+      round,
+      pendingIce: [],
+      audioSender: null,
+      videoSender: null,
+      stream: new MediaStream(),
+      state: null,
+      link: "connecting",
+      statsPrev: null,
+      recent: [],
+      reading: null,
+    };
+    if (offering) {
+      conn.audioSender = pc.addTransceiver(micTrack.current ?? "audio", { direction: "sendrecv" }).sender;
+      conn.videoSender = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
+      void applyVideo(conn);
+    }
+    dc.onopen = () => tell(conn, { type: "state", state: myState() });
+    dc.onmessage = (e) => {
+      try {
+        onMessage(conn, JSON.parse(String(e.data)) as DcMessage);
+      } catch {
+        // Not ours.
+      }
+    };
+    pc.onicecandidate = (e) => {
+      if (e.candidate) void send("ice", { n: conn.round, candidate: e.candidate.toJSON() }, conn.id);
+    };
+    pc.ontrack = (e) => {
+      conn.stream.addTrack(e.track);
+    };
+    pc.onconnectionstatechange = () => {
+      if (conns.current.get(conn.id) !== conn) return;
+      const state = pc.connectionState;
+      if (state === "connected") {
+        conn.link = "connected";
+        firstConnected.current ??= epochMs();
+        const call = callRef.current;
+        if (call && call.role !== "caregiver" && !connectedSent.current) {
+          connectedSent.current = true;
+          void callConnectedAction(call.visit.id);
+        }
+      } else if (state === "disconnected") {
+        conn.link = "reconnecting";
+      } else if (state === "failed") {
+        conn.link = "reconnecting";
+        // The higher-ranked side starts again; the other waits for its offer.
+        const me = callRef.current;
+        if (me && outranks({ id: me.identity, role: me.role }, conn)) void offer(conn);
+      }
+      publish();
+    };
+    conns.current.set(who.id, conn);
+    publish();
+    return conn;
+  };
+
+  const flushIce = async (conn: Conn) => {
+    for (const candidate of conn.pendingIce.splice(0)) {
+      await conn.pc.addIceCandidate(candidate).catch(() => undefined);
+    }
+  };
+
+  /** This side offers to someone it outranks: a fresh connection and its offer. */
+  const offer = async (who: Who) => {
+    const round = (conns.current.get(who.id)?.round ?? 0) + 1;
+    const conn = newConn(who, true, round);
+    const description = await conn.pc.createOffer();
+    await conn.pc.setLocalDescription(description);
+    const me = callRef.current!;
+    await send(
+      "offer",
+      { n: round, name: me.name, role: me.role, sdp: { type: description.type, sdp: description.sdp } },
+      who.id,
+    );
+  };
+
+  const handle = async (signal: VideoSignal) => {
+    const me = callRef.current;
+    if (!me) return;
+    const payload = (signal.payload ?? {}) as {
+      n?: number;
+      name?: string;
+      role?: CallRole;
+      sdp?: RTCSessionDescriptionInit;
+      candidate?: RTCIceCandidateInit;
+    };
+    const them: Who | null =
+      payload.role && payload.name ? { id: signal.from, name: payload.name, role: payload.role } : null;
+    const meWho = { id: me.identity, role: me.role };
+    switch (signal.kind) {
+      case "hello":
+        // Someone (re)joined: say who this is, and offer if this side ranks higher.
+        if (!them) return;
+        drop(them.id, false);
+        await send("here", { name: me.name, role: me.role }, them.id);
+        someoneJoined(them.name);
+        if (outranks(meWho, them)) await offer(them);
+        return;
+      case "here":
+        if (them && outranks(meWho, them)) await offer(them);
+        return;
+      case "offer": {
+        if (!them || !payload.sdp || typeof payload.n !== "number" || outranks(meWho, them)) return;
+        const conn = newConn(them, false, payload.n);
+        await conn.pc.setRemoteDescription(payload.sdp);
+        // Send on the offer's own audio and video lines.
+        for (const transceiver of conn.pc.getTransceivers()) {
+          transceiver.direction = "sendrecv";
+          if (transceiver.receiver.track.kind === "audio") {
+            conn.audioSender = transceiver.sender;
+            await transceiver.sender.replaceTrack(micTrack.current);
+          } else {
+            conn.videoSender = transceiver.sender;
+          }
+        }
+        await applyVideo(conn);
+        await flushIce(conn);
+        const answer = await conn.pc.createAnswer();
+        await conn.pc.setLocalDescription(answer);
+        await send("answer", { n: payload.n, sdp: { type: answer.type, sdp: answer.sdp } }, them.id);
+        return;
+      }
+      case "answer": {
+        const conn = conns.current.get(signal.from);
+        if (!conn || !payload.sdp || payload.n !== conn.round) return;
+        if (conn.pc.signalingState !== "have-local-offer") return;
+        await conn.pc.setRemoteDescription(payload.sdp);
+        await flushIce(conn);
+        return;
+      }
+      case "ice": {
+        const conn = conns.current.get(signal.from);
+        if (!conn || !payload.candidate || payload.n !== conn.round) return;
+        if (conn.pc.remoteDescription) await conn.pc.addIceCandidate(payload.candidate).catch(() => undefined);
+        else conn.pendingIce.push(payload.candidate);
+        return;
+      }
+      case "bye":
+        drop(signal.from, true);
+        return;
+      case "end":
+        if (me.role === "doctor") return;
+        stop();
+        clearMessages();
+        setEnded({ byMe: false, minutes: 0 });
+        setPhase("ended");
+        return;
+      case "removed":
+        stop();
+        clearMessages();
+        setPhase("removed");
+        return;
+    }
+  };
+
+  /** Stops everything this page started (media, connections, timers). */
   const stop = () => {
     stoppedRef.current = true;
     clearTimeout(pollTimer.current);
@@ -371,10 +935,14 @@ export function CallRoom({
     clearInterval(statsTimer.current);
     clearInterval(levelTimer.current);
     navigator.mediaDevices?.removeEventListener?.("devicechange", refreshDevices);
-    dcRef.current?.close();
-    dcRef.current = null;
-    pcRef.current?.close();
-    pcRef.current = null;
+    if (recorder.current?.media.state === "recording") recorder.current.media.stop();
+    recorder.current = null;
+    conns.current.forEach((c) => {
+      c.dc.close();
+      c.pc.close();
+    });
+    conns.current.clear();
+    setPeers([]);
     for (const track of [micTrack, camTrack, screenTrack]) {
       track.current?.stop();
       track.current = null;
@@ -383,6 +951,8 @@ export function CallRoom({
     analyser.current = null;
     void audioCtx.current?.close().catch(() => undefined);
     audioCtx.current = null;
+    recRef.current = { phase: "idle" };
+    setRec({ phase: "idle" });
   };
   useEffect(
     () => () => {
@@ -394,154 +964,20 @@ export function CallRoom({
     [],
   );
 
-  // ---- the connection ----
-
-  /**
-   * A fresh connection. The doctor (offering) makes the audio and video
-   * senders; the patient takes the ones the offer brings (see "offer").
-   */
-  const newPeer = (offering: boolean): RTCPeerConnection => {
-    dcRef.current?.close();
-    pcRef.current?.close();
-    const pc = new RTCPeerConnection({ iceServers: callRef.current?.iceServers ?? [] });
-    pendingIce.current = [];
-    remoteStream.current = new MediaStream();
-    if (remoteVideo.current) remoteVideo.current.srcObject = remoteStream.current;
-    remoteRef.current = null;
-    setRemoteState(null);
-    audioSender.current = null;
-    videoSender.current = null;
-    if (offering) {
-      audioSender.current = pc.addTransceiver(micTrack.current ?? "audio", { direction: "sendrecv" }).sender;
-      videoSender.current = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
-      void applyVideo();
-    }
-    // Made the same way on both sides, so it needs no setting up of its own.
-    const dc = pc.createDataChannel("state", { negotiated: true, id: 0 });
-    dc.onopen = sendState;
-    dc.onmessage = (e) => {
-      try {
-        const state = JSON.parse(String(e.data)) as PeerState;
-        remoteRef.current = state;
-        setRemoteState(state);
-        void applyVideo();
-      } catch {
-        // Not ours.
-      }
-    };
-    dcRef.current = dc;
-    const n = roundRef.current;
-    pc.onicecandidate = (e) => {
-      if (e.candidate) void send("ice", { n, candidate: e.candidate.toJSON() });
-    };
-    pc.ontrack = (e) => {
-      remoteStream.current?.addTrack(e.track);
-    };
-    pc.onconnectionstatechange = () => {
-      if (pc !== pcRef.current) return;
-      const state = pc.connectionState;
-      if (state === "connected") showPeer("connected");
-      else if (state === "disconnected") showPeer("reconnecting");
-      else if (state === "failed") {
-        showPeer("reconnecting");
-        // The doctor starts again; the patient waits for the new offer.
-        if (callRef.current?.role === "doctor") void offer();
-      }
-    };
-    pcRef.current = pc;
-    return pc;
-  };
-
-  const flushIce = async (pc: RTCPeerConnection) => {
-    for (const candidate of pendingIce.current.splice(0)) {
-      await pc.addIceCandidate(candidate).catch(() => undefined);
-    }
-  };
-
-  /** The doctor's side: a fresh connection and its offer. */
-  const offer = async () => {
-    roundRef.current += 1;
-    const n = roundRef.current;
-    const pc = newPeer(true);
-    showPeer("connecting");
-    const description = await pc.createOffer();
-    await pc.setLocalDescription(description);
-    await send("offer", { n, sdp: { type: description.type, sdp: description.sdp } });
-  };
-
-  const handle = async (signal: VideoSignal) => {
-    const role = callRef.current?.role;
-    const payload = (signal.payload ?? {}) as Partial<Round> & {
-      sdp?: RTCSessionDescriptionInit;
-      candidate?: RTCIceCandidateInit;
-    };
-    switch (signal.kind) {
-      case "hello":
-        // Someone (re)joined: the doctor offers; the patient says it's here.
-        if (role === "doctor") await offer();
-        else await send("here");
-        return;
-      case "here":
-        if (role === "doctor") await offer();
-        return;
-      case "offer": {
-        if (role !== "patient" || !payload.sdp || typeof payload.n !== "number") return;
-        roundRef.current = payload.n;
-        const pc = newPeer(false);
-        showPeer("connecting");
-        await pc.setRemoteDescription(payload.sdp);
-        // Send on the offer's own audio and video lines.
-        for (const transceiver of pc.getTransceivers()) {
-          transceiver.direction = "sendrecv";
-          if (transceiver.receiver.track.kind === "audio") {
-            audioSender.current = transceiver.sender;
-            await transceiver.sender.replaceTrack(micTrack.current);
-          } else {
-            videoSender.current = transceiver.sender;
-          }
-        }
-        await applyVideo();
-        await flushIce(pc);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await send("answer", { n: payload.n, sdp: { type: answer.type, sdp: answer.sdp } });
-        return;
-      }
-      case "answer": {
-        const pc = pcRef.current;
-        if (role !== "doctor" || !pc || !payload.sdp || payload.n !== roundRef.current) return;
-        if (pc.signalingState !== "have-local-offer") return;
-        await pc.setRemoteDescription(payload.sdp);
-        await flushIce(pc);
-        return;
-      }
-      case "ice": {
-        if (!payload.candidate || payload.n !== roundRef.current) return;
-        const pc = pcRef.current;
-        if (pc?.remoteDescription) await pc.addIceCandidate(payload.candidate).catch(() => undefined);
-        else pendingIce.current.push(payload.candidate);
-        return;
-      }
-      case "bye":
-        dcRef.current?.close();
-        dcRef.current = null;
-        pcRef.current?.close();
-        pcRef.current = null;
-        remoteRef.current = null;
-        setRemoteState(null);
-        setQuality(null);
-        showPeer("left");
-        return;
-    }
-  };
-
   const poll = async () => {
     if (stoppedRef.current) return;
     const signals = await pollSignalsAction(tokenRef.current, cursorRef.current);
     if (stoppedRef.current) return;
+    if (signals === "removed") {
+      // Taken out before the "removed" message arrived: same ending.
+      stop();
+      clearMessages();
+      setPhase("removed");
+      return;
+    }
     if (signals === null) {
-      // The token ran out and couldn't be renewed: the call carries on, but
-      // nobody new can join it.
+      // The token ran out and couldn't be renewed: the call carries on,
+      // but nobody new can join it.
       setNotice(t("closedToNew"));
       return;
     }
@@ -552,33 +988,32 @@ export function CallRoom({
       } catch {
         // A message that no longer fits (an old round): the next round fixes it.
       }
+      if (stoppedRef.current) return;
     }
-    pollTimer.current = setTimeout(
-      () => void poll(),
-      peerRef.current === "connected" ? POLL_CONNECTED_MS : POLL_CONNECTING_MS,
-    );
+    const settling = [...conns.current.values()].some((c) => c.link !== "connected");
+    pollTimer.current = setTimeout(() => void poll(), settling ? POLL_CONNECTING_MS : POLL_CONNECTED_MS);
   };
 
   const scheduleRenew = (expiresAt: string) => {
     clearTimeout(renewTimer.current);
-    const wait = msUntilRenew(expiresAt);
     renewTimer.current = setTimeout(async () => {
       if (stoppedRef.current) return;
-      const result = await callSessionAction(appointmentId, true);
+      const result = await getSession(true);
       if (result.status === "ok") {
         tokenRef.current = result.call.token;
         scheduleRenew(result.call.expiresAt);
       } else {
         setNotice(t("closedToNew"));
       }
-    }, wait);
+    }, msUntilRenew(expiresAt));
   };
 
   const join = async () => {
     setPhase("joining");
     setRefusal(null);
     setNotice(null);
-    const result = await callSessionAction(appointmentId);
+    setInfo(null);
+    const result = await getSession();
     if (result.status === "error") {
       setRefusal({ reason: result.reason, opensAt: result.opensAt });
       setPhase("error");
@@ -612,12 +1047,13 @@ export function CallRoom({
     camTrack.current = stream.getVideoTracks()[0] ?? null;
     callRef.current = session;
     tokenRef.current = session.token;
-    roundRef.current = 0;
     micOnRef.current = true;
     camOnRef.current = !session.audioOnly;
     audioOnlyRef.current = session.audioOnly;
     qualityRef.current = null;
     suggestDismissed.current = false;
+    connectedSent.current = false;
+    firstConnected.current = null;
     setCall(session);
     setMicOn(true);
     setCamOn(!session.audioOnly);
@@ -625,7 +1061,11 @@ export function CallRoom({
     setSharing(false);
     setQuality(null);
     setSuggestAudioOnly(false);
-    setSettingsOpen(false);
+    setPanel(null);
+    setConfirmEnd(false);
+    setEnded(null);
+    setLastLeft(null);
+    setPinned(null);
     setCanShare(typeof navigator.mediaDevices.getDisplayMedia === "function");
     setCanPickSpeaker(typeof (HTMLMediaElement.prototype as Partial<SinkElement>).setSinkId === "function");
     choose({
@@ -635,7 +1075,7 @@ export function CallRoom({
     });
     void refreshDevices();
     navigator.mediaDevices.addEventListener?.("devicechange", refreshDevices);
-    // The mic meter: started from the Join press, as browsers ask.
+    // The mic meter (and the doctor's recordings): started from the Join press, as browsers ask.
     try {
       audioCtx.current = new AudioContext();
       if (micTrack.current) watchMic(micTrack.current);
@@ -643,8 +1083,7 @@ export function CallRoom({
     } catch {
       // No meter; the call works without it.
     }
-    showPeer("waiting");
-    const hello = await send("hello");
+    const hello = await send("hello", { name: session.name, role: session.role });
     if (!hello) {
       stop();
       setRefusal({ reason: "expired" });
@@ -660,12 +1099,34 @@ export function CallRoom({
     void poll();
   };
 
+  /** Notes from during the call ("X left") mean nothing on the ended card. */
+  const clearMessages = () => {
+    setInfo(null);
+    setNotice(null);
+  };
+
   const leave = () => {
     if (!stoppedRef.current) void send("bye");
     stop();
-    remoteRef.current = null;
-    setRemoteState(null);
     setPhase("left");
+  };
+
+  /** The doctor ends the call for everyone (saving a recording first). */
+  const endForEveryone = async () => {
+    setConfirmEnd(false);
+    const call = callRef.current;
+    if (!call) return;
+    // What happened during the call is over; only the recording's fate is news.
+    clearMessages();
+    const r = recRef.current;
+    if (r.phase === "on") await saveRecording(r.id);
+    else if (r.phase === "asking") await stopAsking();
+    await endCallAction(call.visit.id);
+    const minutes = firstConnected.current ? minutesSince(firstConnected.current) : 0;
+    stop();
+    setEnded({ byMe: true, minutes });
+    setPhase("ended");
+    onEnded?.();
   };
 
   // ---- the controls ----
@@ -694,7 +1155,7 @@ export function CallRoom({
     screenTrack.current?.stop();
     screenTrack.current = null;
     setSharing(false);
-    await applyVideo();
+    await applyVideoAll();
     showLocal();
     sendState();
   };
@@ -714,23 +1175,34 @@ export function CallRoom({
     };
     screenTrack.current = track;
     setSharing(true);
-    await applyVideo();
+    await applyVideoAll();
     showLocal();
     sendState();
   };
 
-  // Escape closes the device settings.
+  const refreshGuests = async () => {
+    const call = callRef.current;
+    if (!call || call.role === "caregiver") return;
+    const list = await listGuestsAction(call.visit.id);
+    if (list) setGuests(list);
+  };
+  const openPanel = (which: "settings" | "invite") => {
+    setPanel((open) => (open === which ? null : which));
+    if (which === "invite") void refreshGuests();
+  };
+
+  // Escape closes a panel.
   useEffect(() => {
-    if (!settingsOpen) return;
+    if (!panel) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSettingsOpen(false);
+      if (e.key === "Escape") setPanel(null);
     };
     window.addEventListener("keydown", onKey);
-    settingsPanel.current?.querySelector("select")?.focus();
+    panelRef.current?.querySelector<HTMLElement>("select, input")?.focus();
     return () => window.removeEventListener("keydown", onKey);
-  }, [settingsOpen]);
+  }, [panel]);
 
-  const back = (
+  const back = backHref && backLabel && (
     <Link href={backHref} className={`${secondary} no-underline`}>
       {backLabel}
     </Link>
@@ -739,7 +1211,7 @@ export function CallRoom({
   if (phase === "ready" || phase === "joining") {
     return (
       <Card className="flex max-w-xl flex-col gap-4">
-        <p className="text-sm text-text">{t("prejoin")}</p>
+        <p className="text-sm text-text">{guest ? t("guestPrejoin") : t("prejoin")}</p>
         <p className="text-xs text-text-muted">{t("sandboxNote")}</p>
         <div className="flex flex-wrap gap-3">
           <button type="button" className={primary} disabled={phase === "joining"} onClick={() => void join()}>
@@ -757,7 +1229,11 @@ export function CallRoom({
   }
 
   if (phase === "error" && refusal) {
-    const retry = refusal.reason !== "call_closed" && refusal.reason !== "not_a_call" && refusal.reason !== "gone";
+    const retry =
+      refusal.reason !== "call_closed" &&
+      refusal.reason !== "call_ended" &&
+      refusal.reason !== "not_a_call" &&
+      refusal.reason !== "gone";
     return (
       <div className="flex max-w-xl flex-col gap-4" data-call-refusal={refusal.reason}>
         <Alert
@@ -774,8 +1250,50 @@ export function CallRoom({
               {t("tryAgain")}
             </button>
           )}
+          {refusal.reason === "call_ended" && endedHref && endedLabel && (
+            <Link href={endedHref} className={`${primary} no-underline`}>
+              {endedLabel}
+            </Link>
+          )}
           {back}
         </div>
+      </div>
+    );
+  }
+
+  if (phase === "ended" || phase === "removed") {
+    const doctorName = call?.visit.practitionerFullName ?? "";
+    return (
+      <div className="max-w-xl" data-call-ended={phase === "removed" ? "removed" : ended?.byMe ? "by-me" : "by-doctor"}>
+        <Card className="flex flex-col gap-4">
+          <p role="status" className="text-sm font-semibold text-text">
+            {phase === "removed"
+              ? t("removedFromCall")
+              : ended?.byMe
+                ? ended.minutes > 0
+                  ? t("youEndedAfter", { minutes: ended.minutes })
+                  : t("youEnded")
+                : t("theyEnded", { name: doctorName })}
+          </p>
+          {phase === "ended" && !ended?.byMe && call?.role === "patient" && (
+            <p className="text-sm text-text-muted">{t("summaryNext")}</p>
+          )}
+          {info && <Alert tone="info" title={info} />}
+          {notice && <Alert tone="warning" title={notice} />}
+          <div className="flex flex-wrap gap-3">
+            {ended?.byMe && (
+              <button type="button" className={secondary} onClick={() => void join()}>
+                {t("reopen")}
+              </button>
+            )}
+            {phase === "ended" && !ended?.byMe && endedHref && endedLabel && (
+              <Link href={endedHref} className={`${primary} no-underline`}>
+                {endedLabel}
+              </Link>
+            )}
+            {back}
+          </div>
+        </Card>
       </div>
     );
   }
@@ -796,58 +1314,117 @@ export function CallRoom({
     );
   }
 
+  const focus = pickFocus(peers, pinned, call.role);
+  const others = peers.filter((p) => p.id !== focus?.id);
+  const callState = focus ? focus.link : lastLeft ? "left" : "waiting";
+  const focusName = focus?.name ?? lastLeft ?? expected;
   const status =
-    peer === "connected"
-      ? t("connected", { name: other })
-      : peer === "connecting"
+    callState === "connected"
+      ? t("connected", { name: focusName })
+      : callState === "connecting"
         ? t("connecting")
-        : peer === "reconnecting"
-          ? t("reconnecting", { name: other })
-          : peer === "left"
-            ? t("otherLeft", { name: other })
-            : t("waitingFor", { name: other });
-  // Their screen always shows; their camera unless this side is on audio only.
-  const showRemoteVideo =
-    peer === "connected" &&
-    remoteState !== null &&
-    (remoteState.screen || (remoteState.cam && !audioOnly && !remoteState.audioOnly));
+        : callState === "reconnecting"
+          ? t("reconnecting", { name: focusName })
+          : callState === "left"
+            ? t("otherLeft", { name: focusName })
+            : t("waitingFor", { name: expected });
+  const focusVideo = focus !== null && showsVideo(focus, audioOnly);
   const showPreview = sharing || (!audioOnly && camOn && !call.audioOnly);
+  const connectedPeers = peers.filter((p) => p.link === "connected");
+  const patientHere = connectedPeers.some((p) => p.role === "patient");
+  const canInvite = call.role !== "caregiver";
+  const canRecord = isDoctor && call.recordingAllowed && recordingFormat() !== null;
+  const recordingOn = rec.phase === "on" || rec.phase === "saving";
+  const caregiverNames = (ids: string[]) =>
+    ids
+      .map((id) => peers.find((p) => p.id === id)?.name ?? "")
+      .filter(Boolean)
+      .join(", ");
 
   return (
-    <div className="flex flex-col gap-3" data-call-state={peer} data-audio-only={audioOnly ? "on" : "off"}>
+    <div
+      className="flex flex-col gap-3"
+      data-call-state={callState}
+      data-audio-only={audioOnly ? "on" : "off"}
+      data-peers={peers.length}
+    >
       <div className="relative flex aspect-[4/3] max-h-[70vh] w-full items-center justify-center overflow-hidden rounded-xl bg-navy sm:aspect-video">
-        {/* The other side's sound and pictures: always playing, shown when there's something to see. */}
-        <video
-          ref={remoteVideo}
-          autoPlay
-          playsInline
-          data-remote-video={showRemoteVideo ? "shown" : "hidden"}
-          className={`size-full object-contain ${showRemoteVideo ? "" : "hidden"}`}
-        />
-        {!showRemoteVideo && (
+        {/* The focused person's sound and pictures: always playing, shown when there's something to see. */}
+        {focus && (
+          <PeerMedia
+            key={focus.id}
+            stream={focus.stream}
+            speaker={chosen.speaker}
+            data-remote-video={focusVideo ? "shown" : "hidden"}
+            data-peer={focus.name}
+            className={`size-full object-contain ${focusVideo ? "" : "hidden"}`}
+          />
+        )}
+        {!focusVideo && (
           <div className="flex flex-col items-center gap-3 px-4 text-center text-navy-fg">
             <span
               aria-hidden
               className="flex size-24 items-center justify-center rounded-full bg-primary-700 text-3xl font-bold text-text-on-primary"
             >
-              {initials(other)}
+              {initials(focusName)}
             </span>
-            <bdi className="text-lg font-semibold">{other}</bdi>
+            <bdi className="text-lg font-semibold">{focusName}</bdi>
+            {focus?.role === "caregiver" && <span className="text-sm text-navy-fg/80">{t("caregiverTag")}</span>}
             {audioOnly && !call.audioOnly && <span className="text-sm text-navy-fg/80">{t("audioOnlyOn")}</span>}
           </div>
         )}
         <div className="absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             <p role="status" aria-live="polite" className={pill}>
-              {peer !== "connected" && peer !== "left" && (
+              {callState !== "connected" && callState !== "left" && (
                 <Loader2 aria-hidden className="size-3.5 animate-spin motion-reduce:animate-none" />
               )}
               {status}
             </p>
-            {peer === "connected" && <RemoteNotes name={other} state={remoteState} />}
+            {recordingOn && <RecordingBadge />}
+            {focus?.link === "connected" && <RemoteNotes name={focus.name} state={focus.state} />}
           </div>
-          {peer === "connected" && quality && <QualityBadge reading={quality} />}
+          {connectedPeers.length > 0 && quality && <QualityBadge reading={quality} />}
         </div>
+
+        {/* Everyone else: small, each with their own sound. Pick one to see them big. */}
+        {others.length > 0 && (
+          <div className="absolute bottom-3 start-3 flex max-w-[60%] flex-wrap gap-2">
+            {others.map((p) => {
+              const video = showsVideo(p, audioOnly);
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPinned(p.id)}
+                  title={t("showBig", { name: p.name })}
+                  aria-label={t("showBig", { name: p.name })}
+                  data-peer-tile={p.name}
+                  data-peer-role={p.role}
+                  data-peer-video={video ? "shown" : "hidden"}
+                  className="relative flex aspect-video w-28 items-center justify-center overflow-hidden rounded-lg border border-white/30 bg-black/60 text-white shadow-lg sm:w-40"
+                >
+                  <PeerMedia
+                    stream={p.stream}
+                    speaker={chosen.speaker}
+                    className={`size-full object-cover ${video ? "" : "hidden"}`}
+                  />
+                  {!video && (
+                    <span aria-hidden className="text-lg font-bold">
+                      {initials(p.name)}
+                    </span>
+                  )}
+                  <span className="absolute inset-x-1 bottom-1 flex items-center gap-1 truncate rounded bg-black/60 px-1.5 py-0.5 text-[11px] font-semibold">
+                    {p.state && !p.state.mic && <MicOff aria-hidden className="size-3 shrink-0" />}
+                    <bdi className="truncate">{p.name}</bdi>
+                    {p.link !== "connected" && <Loader2 aria-hidden className="size-3 shrink-0 animate-spin motion-reduce:animate-none" />}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <video
           ref={localVideo}
           autoPlay
@@ -870,6 +1447,39 @@ export function CallRoom({
           </button>
         </p>
       )}
+
+      {/* Recording: the question, and where it stands. */}
+      {rec.phase === "asked" && <RecordingPrompt by={rec.by} busy={rec.busy} onAnswer={(allow) => void answer(allow)} />}
+      {rec.phase === "agreed" && <Alert tone="info" title={t("recordWaiting")} />}
+      {rec.phase === "asking" && (
+        <div role="status" className="flex flex-wrap items-center justify-center gap-3 text-sm text-text" data-record-asking>
+          <Loader2 aria-hidden className="size-4 animate-spin text-primary-700 motion-reduce:animate-none" />
+          {t("recordAsking", { names: caregiverNames(rec.waiting) || expected })}
+          <button type="button" onClick={() => void stopAsking()} className="font-semibold text-primary-700 underline">
+            {t("recordCancel")}
+          </button>
+        </div>
+      )}
+      {rec.phase === "on" && (
+        <p role="status" className="flex flex-wrap items-center justify-center gap-3 text-sm text-text">
+          <span aria-hidden className="size-2.5 rounded-full bg-red-500" />
+          {isDoctor ? t("recordOnDoctor") : t("recordOnOthers")}
+          <button
+            type="button"
+            onClick={() => void (isDoctor ? saveRecording(rec.id) : withdraw())}
+            className="font-semibold text-primary-700 underline"
+          >
+            {t("recordStop")}
+          </button>
+        </p>
+      )}
+      {rec.phase === "saving" && isDoctor && (
+        <p role="status" className="flex items-center justify-center gap-2 text-sm text-text-muted">
+          <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+          {t("recordSaving")}
+        </p>
+      )}
+
       {suggestAudioOnly && (
         <Alert
           tone="warning"
@@ -893,6 +1503,7 @@ export function CallRoom({
           }
         />
       )}
+      {info && <Alert tone="info" title={info} />}
       {notice && <Alert tone="warning" title={notice} />}
 
       <div className="flex flex-wrap items-center justify-center gap-3">
@@ -921,7 +1532,7 @@ export function CallRoom({
             aria-pressed={!camOn}
             aria-label={camOn ? t("cameraOff") : t("cameraOn")}
             title={camOn ? t("cameraOff") : t("cameraOn")}
-            className={`${control} ${camOn && !audioOnly ? controlOff : controlWarn} disabled:opacity-50`}
+            className={`${control} ${camOn && !audioOnly ? controlOff : controlWarn}`}
           >
             {camOn && !audioOnly ? <Video aria-hidden className="size-5" /> : <VideoOff aria-hidden className="size-5" />}
           </button>
@@ -950,25 +1561,78 @@ export function CallRoom({
             <AudioLines aria-hidden className="size-5" />
           </button>
         )}
+        {canInvite && (
+          <button
+            type="button"
+            onClick={() => openPanel("invite")}
+            aria-expanded={panel === "invite"}
+            aria-label={t("addCaregiver")}
+            title={t("addCaregiver")}
+            className={`${control} ${panel === "invite" ? controlOn : controlOff}`}
+          >
+            <UserPlus aria-hidden className="size-5" />
+          </button>
+        )}
+        {canRecord && (
+          <button
+            type="button"
+            onClick={() =>
+              void (rec.phase === "on"
+                ? saveRecording(rec.id)
+                : rec.phase === "asking"
+                  ? stopAsking()
+                  : askToRecord())
+            }
+            disabled={rec.phase === "saving" || (rec.phase === "idle" && !patientHere)}
+            aria-pressed={rec.phase === "on"}
+            aria-label={rec.phase === "on" ? t("recordStop") : rec.phase === "asking" ? t("recordCancel") : t("recordStart")}
+            title={
+              rec.phase === "idle" && !patientHere
+                ? t("recordErrors.patient_not_here")
+                : rec.phase === "on"
+                  ? t("recordStop")
+                  : rec.phase === "asking"
+                    ? t("recordCancel")
+                    : t("recordStart")
+            }
+            data-record-button={rec.phase}
+            className={`${control} ${rec.phase === "on" ? "bg-red-600 text-white hover:bg-red-700" : controlOff}`}
+          >
+            {rec.phase === "on" ? (
+              <Square aria-hidden className="size-4 fill-current" />
+            ) : rec.phase === "asking" ? (
+              <Loader2 aria-hidden className="size-5 animate-spin motion-reduce:animate-none" />
+            ) : (
+              <Circle aria-hidden className="size-5 fill-red-500 text-red-500" />
+            )}
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => setSettingsOpen((open) => !open)}
-          aria-expanded={settingsOpen}
+          onClick={() => openPanel("settings")}
+          aria-expanded={panel === "settings"}
           aria-label={t("settings")}
           title={t("settings")}
-          className={`${control} ${settingsOpen ? controlOn : controlOff}`}
+          className={`${control} ${panel === "settings" ? controlOn : controlOff}`}
         >
           <Settings aria-hidden className="size-5" />
         </button>
-        <button
-          type="button"
-          onClick={leave}
-          aria-label={t("leave")}
-          title={t("leave")}
-          className={`${control} bg-danger-fg text-white hover:opacity-90`}
-        >
-          <PhoneOff aria-hidden className="size-5" />
-        </button>
+        {isDoctor ? (
+          <button type="button" onClick={() => setConfirmEnd(true)} className={`${danger} rounded-full`}>
+            <PhoneOff aria-hidden className="size-5" />
+            {t("endCall")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={leave}
+            aria-label={t("leave")}
+            title={t("leave")}
+            className={`${control} bg-danger-fg text-white hover:opacity-90`}
+          >
+            <PhoneOff aria-hidden className="size-5" />
+          </button>
+        )}
         {call.record && clinicSlug && (
           <Link
             href={recordPath(clinicSlug, call.record)}
@@ -981,15 +1645,46 @@ export function CallRoom({
         )}
       </div>
 
-      {settingsOpen && (
+      {confirmEnd && (
+        <div role="alertdialog" aria-label={t("endConfirm")} className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-border bg-surface p-3 shadow-lg">
+          <b className="text-sm text-text">{t("endConfirm")}</b>
+          <button type="button" className={danger} onClick={() => void endForEveryone()}>
+            {t("endCall")}
+          </button>
+          <button type="button" className={secondary} onClick={() => setConfirmEnd(false)}>
+            {t("keepTalking")}
+          </button>
+        </div>
+      )}
+
+      {panel === "settings" && (
         <DeviceSettings
           devices={devices}
           chosen={chosen}
           showCamera={!call.audioOnly}
           canPickSpeaker={canPickSpeaker}
           onPick={(kind, id) => void pickDevice(kind, id)}
-          onClose={() => setSettingsOpen(false)}
-          panelRef={settingsPanel}
+          onClose={() => setPanel(null)}
+          panelRef={panelRef}
+        />
+      )}
+      {panel === "invite" && (
+        <InvitePanel
+          guests={guests}
+          inCall={connectedPeers.map((p) => p.id)}
+          onInvite={async (input) => {
+            const result = await inviteGuestAction(call.visit.id, input);
+            if (result.status === "ok") void refreshGuests();
+            return result;
+          }}
+          onRemove={async (g) => {
+            if (await removeGuestAction(call.visit.id, g.id)) {
+              drop(g.identity, false);
+              void refreshGuests();
+            }
+          }}
+          onClose={() => setPanel(null)}
+          panelRef={panelRef}
         />
       )}
     </div>

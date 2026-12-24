@@ -90,3 +90,8 @@ const RANK: Record<CallQuality, number> = { good: 0, fair: 1, poor: 2 };
 export function steadyQuality(recent: CallQuality[]): CallQuality {
   return recent.reduce<CallQuality>((worst, q) => (RANK[q] > RANK[worst] ? q : worst), "good");
 }
+
+/** The worst of several connections' ratings: how this side's line is doing overall. */
+export function worstQuality(qualities: CallQuality[]): CallQuality {
+  return steadyQuality(qualities);
+}

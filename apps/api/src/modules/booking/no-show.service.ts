@@ -2,7 +2,11 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { and, eq, lt, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
-import { appointments, practitionerClinic } from '../../common/database/schema';
+import {
+  appointments,
+  practitionerClinic,
+  videoCalls,
+} from '../../common/database/schema';
 import { inBatches } from '../../common/util/in-batches';
 import {
   AppointmentNoShowEvent,
@@ -85,6 +89,9 @@ export class NoShowService {
         and(
           eq(appointments.status, 'booked'),
           lt(appointments.scheduledEnd, now),
+          // A video or audio visit whose call connected took place, though
+          // nobody checked the patient in at a desk.
+          sql`not exists (select 1 from ${videoCalls} where ${videoCalls.appointmentId} = ${appointments.id} and ${videoCalls.connectedAt} is not null)`,
           sql`${appointments.scheduledEnd} + make_interval(mins => ${doctorDelay(now)}) < ${now.toISOString()}::timestamptz`,
         ),
       )

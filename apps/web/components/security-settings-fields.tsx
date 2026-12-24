@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Badge } from "@/components/ui/badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import type { SecuritySettings } from "@/lib/api/clinic";
 
@@ -31,8 +30,6 @@ export function SecuritySettingsFields({ initial }: { initial: SecuritySettings 
           <span className="min-w-0 flex-1">
             <b className="flex flex-wrap items-center gap-2 text-sm font-semibold text-text">
               {t(`${key}.label`)}
-              {/* No video consults yet: saved now, used once they exist. */}
-              {key === "recordingConsentPrompt" && <Badge tone="gray">{t("notLiveYet")}</Badge>}
             </b>
             <span className="block text-xs text-text-muted">{t(`${key}.description`)}</span>
           </span>
