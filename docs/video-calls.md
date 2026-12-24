@@ -60,6 +60,36 @@ that block direct connections won't connect. Two tabs, or devices on one
 network, always do. `SANDBOX_VIDEO_STUN` (comma-separated `stun:` URLs)
 helps between ordinary home networks.
 
+## In the call
+
+The consult room is `components/call/call-room.tsx`, with its pieces in
+`call-parts.tsx` and the connection rating in `lib/call-quality.ts`.
+
+- **Mic**: mute and unmute; a ring on the mic button moves with your
+  voice, so you can tell the mic works. The other side sees "muted".
+- **Camera**: off stops the camera (its light goes out), not just the
+  picture. Not on audio visits.
+- **Settings** (gear): pick the microphone, camera and, where the browser
+  allows (Chrome, Edge), the speaker. Changing them doesn't drop the call.
+- **Share screen**: sends the screen in place of the camera; the camera
+  comes back when sharing stops, also from the browser's own "Stop
+  sharing" bar. Works in audio visits too. Most phone browsers can't share
+  a screen, so the button isn't shown there.
+- **Audio only**: either side can turn it on for a video visit. It stops
+  your camera and the other side stops sending theirs, so a weak line
+  carries only sound; a shared screen still comes through. Audio visits
+  are always audio only.
+- **Connection**: signal bars rate the line Good, Fair or Weak from the
+  browser's own figures every 2 seconds (round trip over 300 ms or loss
+  over 3% is fair; over 600 ms, over 8% or nothing arriving is weak),
+  using the worse of the last two readings. Hover for the numbers. Each
+  side tells the other its rating ("…'s connection is weak"), and after
+  three weak readings in a row the room suggests audio only.
+
+Mute, camera, sharing, audio only and the rating go between the two
+browsers over a WebRTC data channel in the call itself, not through the
+API.
+
 ## Adding a real provider
 
 Implement `VideoProvider` (`apps/api/src/modules/video/video-provider.ts`):
