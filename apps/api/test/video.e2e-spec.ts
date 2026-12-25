@@ -667,6 +667,19 @@ describe('Video calls (e2e)', () => {
       expect.objectContaining({ kind: 'end', from: 'server' }),
     ]);
 
+    // The patient's appointments show the call ended (it moves to Past).
+    const callEndedAt = async () =>
+      (
+        (
+          await t
+            .http()
+            .get('/booking/appointments')
+            .auth(patient.token, { type: 'bearer' })
+            .expect(200)
+        ).body as { id: string; callEndedAt: string | null }[]
+      ).find((a) => a.id === id)?.callEndedAt;
+    expect(await callEndedAt()).not.toBeNull();
+
     // Only the doctor can open it again.
     expect((await join(id, patient).expect(409)).body).toMatchObject({
       code: 'call_ended',
@@ -676,6 +689,8 @@ describe('Video calls (e2e)', () => {
     ).toMatchObject({ code: 'call_ended' });
     await join(id, owner).expect(200);
     await join(id, patient).expect(200);
+    // Opened again: no longer ended.
+    expect(await callEndedAt()).toBeNull();
 
     // Ended (and past its end) without a desk check-in: still not a no-show.
     await startIn(id, -40 * MINUTE);
@@ -685,14 +700,5 @@ describe('Video calls (e2e)', () => {
       .from(appointments)
       .where(eq(appointments.id, id));
     expect(visit!.status).toBe('booked');
-
-    const mine = (
-      await t
-        .http()
-        .get('/booking/appointments')
-        .auth(patient.token, { type: 'bearer' })
-        .expect(200)
-    ).body as { id: string; callEndedAt: string | null }[];
-    expect(mine.find((a) => a.id === id)?.callEndedAt).not.toBeNull();
   });
 });
