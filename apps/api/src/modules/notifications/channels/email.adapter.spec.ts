@@ -110,3 +110,28 @@ it('says a lab report is ready, in their language', async () => {
     'Khan Skin Clinic se aap ki lab report tayyar hai',
   );
 });
+
+it('invites a caregiver to the call, in their language, with only the call link', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  await adapter.send(
+    { userId: 'g1', email: 'caregiver@example.com' },
+    'call_guest_invite',
+    {
+      inviterName: 'Bilal Ahmed',
+      personName: 'Bilal Ahmed',
+      practitionerName: 'Dr Ayesha Khan',
+      url: 'https://web.test/ur-Latn/c/abc',
+    },
+    'ur-Latn',
+  );
+  const mail = sendMail.mock.calls[0]![0];
+  expect(mail.subject).toBe(
+    'Bilal Ahmed ki video mulaqat mein abhi shamil hon',
+  );
+  expect(mail.text).toContain('https://web.test/ur-Latn/c/abc');
+  // No account to sign in to.
+  expect(mail.text).not.toContain('/login');
+});

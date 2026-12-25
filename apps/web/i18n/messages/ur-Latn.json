@@ -405,7 +405,10 @@
       "toAppointments": "Meri appointments"
     },
     "joinCall": "Call mein shamil hon",
-    "joinCallHint": "15 minute pehle khulti hai"
+    "joinCallHint": "15 minute pehle khulti hai",
+    "callEnded": "Call khatam ho gayi",
+    "visitSummaryLink": "Mulaqat ka khulasa",
+    "summaryPending": "Aap ke doctor mulaqat ka khulasa yahan bhejenge."
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -3440,25 +3443,25 @@
     "yourVisit": "Aap ki mulaqat",
     "addCaregiver": "Dekh bhaal karne wale ko shamil karein",
     "caregivers": "Dekh bhaal karne wale",
-    "caregiversHint": "Mareez ki dekh bhaal karne wale kisi fard ko link bhejein. Zyada se zyada {max}; woh sign in ke baghair shamil hote hain, aur aap unhein kisi bhi waqt hata sakte hain.",
+    "caregiversHint": "Mareez ki dekh bhaal karne wale ko link email karein. Zyada se zyada {max}; woh sign in ke baghair shamil hote hain, aur aap unhein kisi bhi waqt hata sakte hain.",
     "caregiverName": "Un ka naam",
-    "caregiverPhone": "Mobile number",
-    "sendLink": "Unhein link bhejein",
+    "caregiverEmail": "Email",
+    "sendLink": "Unhein link email karein",
     "sending": "Bheja ja raha hai…",
     "guestInCall": "Call mein maujood",
-    "guestTextSent": "Link bhej diya gaya",
-    "guestTextNotSent": "Paigham nahin gaya",
+    "guestTextSent": "Link email ho gaya",
+    "guestTextNotSent": "Email nahin gayi",
     "removeGuest": "{name} ko hatayein",
-    "sandboxLink": "Yahan SMS service nahin hai (demo). Yeh woh link hai jo unhein paigham mein milta:",
+    "sandboxLink": "Demo: yeh un ki email wala link hai, agar email na pahunche to copy karein:",
     "sandboxLinkLabel": "Dekh bhaal karne wale ka link",
     "copyLink": "Copy karein",
     "copied": "Copy ho gaya",
     "inviteErrors": {
       "name": "Un ka naam likhein.",
-      "phone": "Mobile number likhein, maslan 0300 1234567.",
+      "email": "Email address likhein, maslan name@example.com.",
       "too_many": "Do afraad pehle hi madu hain. Kisi aur ko bulane ke liye ek ko hatayein.",
       "closed": "Is waqt call mein koi naya shamil nahin ho sakta.",
-      "generic": "Link nahin bheja ja saka. Dobara koshish karein."
+      "generic": "Link email nahin ho saka. Dobara koshish karein."
     },
     "caregiverTag": "Dekh bhaal karne wale",
     "showBig": "{name} ko bara dikhayein",
@@ -3513,7 +3516,9 @@
       "summary": "Khulasa",
       "unavailable": "Mareez ka record yahan aap ke liye dastyab nahin.",
       "noteFirst": "Nuskha likhne ke liye note (Notes tab) shuru karein.",
-      "signFirst": "Mareez ko mulaqat ka khulasa bhejne ke liye note (Notes tab) par dastakhat karein."
+      "signFirst": "Mareez ko mulaqat ka khulasa bhejne ke liye note (Notes tab) par dastakhat karein.",
+      "labs": "Labs",
+      "labsAfterNote": "Yahan mareez ki lab reports dekhne ke liye note shuru karein (Notes tab)."
     }
   }
 }

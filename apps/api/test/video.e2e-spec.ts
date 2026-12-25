@@ -323,7 +323,7 @@ describe('Video calls (e2e)', () => {
       .http()
       .post(`/video/appointments/${id}/guests`)
       .auth(who.token, { type: 'bearer' })
-      .send({ fullName, phone: '0300 1234567' });
+      .send({ fullName, email: 'caregiver@example.com' });
   const linkOf = async (guestId: string) =>
     (
       await t.db
@@ -365,7 +365,7 @@ describe('Video calls (e2e)', () => {
         id: string;
         identity: string;
         fullName: string;
-        phone: string;
+        email: string;
         invitedByRole: string;
         delivery: { status: string };
         joinedAt: string | null;
@@ -378,8 +378,8 @@ describe('Video calls (e2e)', () => {
       invitedByRole: 'patient',
       joinedAt: null,
     });
-    // Masked, and no SMS service in the tests: the sandbox hands the link back.
-    expect(first.guest.phone).not.toContain('1234567');
+    // No email service in the tests: the sandbox hands the link back.
+    expect(first.guest.email).toBe('caregiver@example.com');
     expect(first.guest.delivery.status).toBe('failed');
     const token = await linkOf(first.guest.id);
     if (first.link) expect(first.link).toMatch(new RegExp(`/c/${token}$`));
@@ -393,7 +393,7 @@ describe('Video calls (e2e)', () => {
       .http()
       .post(`/video/appointments/${id}/guests`)
       .auth(patient.token, { type: 'bearer' })
-      .send({ fullName: 'Bad Number', phone: '12' })
+      .send({ fullName: 'Bad Email', email: 'not-an-email' })
       .expect(400);
 
     // The caregiver joins by the link: no sign-in.
@@ -667,6 +667,19 @@ describe('Video calls (e2e)', () => {
       expect.objectContaining({ kind: 'end', from: 'server' }),
     ]);
 
+    // The patient's appointments show the call ended (it moves to Past).
+    const callEndedAt = async () =>
+      (
+        (
+          await t
+            .http()
+            .get('/booking/appointments')
+            .auth(patient.token, { type: 'bearer' })
+            .expect(200)
+        ).body as { id: string; callEndedAt: string | null }[]
+      ).find((a) => a.id === id)?.callEndedAt;
+    expect(await callEndedAt()).not.toBeNull();
+
     // Only the doctor can open it again.
     expect((await join(id, patient).expect(409)).body).toMatchObject({
       code: 'call_ended',
@@ -676,6 +689,8 @@ describe('Video calls (e2e)', () => {
     ).toMatchObject({ code: 'call_ended' });
     await join(id, owner).expect(200);
     await join(id, patient).expect(200);
+    // Opened again: no longer ended.
+    expect(await callEndedAt()).toBeNull();
 
     // Ended (and past its end) without a desk check-in: still not a no-show.
     await startIn(id, -40 * MINUTE);

@@ -283,6 +283,7 @@ export class ClinicalService {
     }
     return {
       ...row.note,
+      familyMemberId: row.familyMemberId,
       prescribedByName: row.note.prescribedBy
         ? await this.staffName(clinicId, row.note.prescribedBy)
         : null,

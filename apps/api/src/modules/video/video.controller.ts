@@ -168,7 +168,7 @@ export class CallTokenController {
     private readonly recordings: CallRecordingsService,
   ) {}
 
-  /** A caregiver joining by the link they were texted. */
+  /** A caregiver joining by the link they were emailed. */
   @Post('guests/session')
   @HttpCode(200)
   guestSession(@Body() body: GuestCallSessionDto, @Req() req: Request) {

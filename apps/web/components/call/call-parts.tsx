@@ -155,7 +155,7 @@ const smallPrimary =
 
 /**
  * Caregivers: who's invited or in the call, and texting someone new a link.
- * In the sandbox (no SMS service) the link is shown to copy instead.
+ * In the sandbox (no email service) the link is shown to copy instead.
  */
 export function InvitePanel({
   guests,
@@ -168,7 +168,7 @@ export function InvitePanel({
   guests: CallGuest[];
   /** Identities of the people connected in the call now. */
   inCall: string[];
-  onInvite: (input: { fullName: string; phone: string }) => Promise<InviteResult>;
+  onInvite: (input: { fullName: string; email: string }) => Promise<InviteResult>;
   onRemove: (guest: CallGuest) => Promise<void>;
   onClose: () => void;
   panelRef: RefObject<HTMLDivElement | null>;
@@ -190,7 +190,7 @@ export function InvitePanel({
     setCopied(false);
     const result = await onInvite({
       fullName: String(data.get("fullName") ?? ""),
-      phone: String(data.get("phone") ?? ""),
+      email: String(data.get("email") ?? ""),
     });
     setBusy(false);
     if (result.status === "error") {
@@ -234,7 +234,7 @@ export function InvitePanel({
               <div className="min-w-0 flex-1">
                 <bdi className="block truncate text-sm font-semibold text-text">{g.fullName}</bdi>
                 <span className="text-xs text-text-muted">
-                  <bdi dir="ltr">{g.phone}</bdi> ·{" "}
+                  <bdi dir="ltr">{g.email}</bdi> ·{" "}
                   {inCall.includes(g.identity)
                     ? t("guestInCall")
                     : g.delivery?.status === "sent"
@@ -278,14 +278,14 @@ export function InvitePanel({
             <input name="fullName" required minLength={2} maxLength={80} autoComplete="off" className={input} />
           </label>
           <label className="flex flex-col gap-1.5 text-xs font-semibold text-text-label">
-            {t("caregiverPhone")}
+            {t("caregiverEmail")}
             <input
-              name="phone"
+              name="email"
               required
-              type="tel"
-              inputMode="tel"
+              type="email"
+              inputMode="email"
               dir="ltr"
-              placeholder="0300 1234567"
+              placeholder="name@example.com"
               autoComplete="off"
               className={input}
             />

@@ -98,6 +98,11 @@ const SUBJECTS: Partial<
     'ur-Latn': (p) =>
       `${p.practitionerName} taqreeban ${p.minutes} minute late hain`,
   },
+  call_guest_invite: {
+    en: (p) => `Join ${p.personName}'s video visit now`,
+    ur: (p) => `${p.personName} کی ویڈیو ملاقات میں ابھی شامل ہوں`,
+    'ur-Latn': (p) => `${p.personName} ki video mulaqat mein abhi shamil hon`,
+  },
 };
 
 const SIGN_IN_LINE: Record<NotificationLocale, string> = {
@@ -105,6 +110,11 @@ const SIGN_IN_LINE: Record<NotificationLocale, string> = {
   ur: 'یہاں سائن ان کریں:',
   'ur-Latn': 'Yahan sign in karein:',
 };
+
+/** Sent to someone without an account: its own link is the only one. */
+const NO_SIGN_IN: ReadonlySet<TemplateKey> = new Set<TemplateKey>([
+  'call_guest_invite',
+]);
 
 /**
  * Sends via plain SMTP (Gmail app password, Resend SMTP, etc. — see
@@ -162,7 +172,10 @@ export class EmailAdapter implements ChannelAdapter {
     // pushes the spam score up (see the iCloud junk-folder issue).
     // A message with its own link (it asks them to sign in if need be) gets no other.
     const text =
-      webOrigin && !payload.bookUrl && !payload.summaryUrl
+      webOrigin &&
+      !payload.bookUrl &&
+      !payload.summaryUrl &&
+      !NO_SIGN_IN.has(key)
         ? `${body}\n\n${SIGN_IN_LINE[locale]} ${webOrigin}/${locale}/login`
         : body;
 

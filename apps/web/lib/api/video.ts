@@ -48,8 +48,7 @@ export interface CallGuest {
   id: string;
   identity: string;
   fullName: string;
-  /** Masked. */
-  phone: string;
+  email: string;
   invitedByRole: "doctor" | "patient";
   delivery: { status: "sent" | "failed"; error?: string; at: string } | null;
   joinedAt: string | null;
@@ -92,7 +91,7 @@ export async function listCallGuests(appointmentId: string): Promise<CallGuest[]
 
 export async function inviteCallGuest(
   appointmentId: string,
-  input: { fullName: string; phone: string },
+  input: { fullName: string; email: string },
 ): Promise<{ guest: CallGuest; link: string | null }> {
   return parseJsonOrThrow(await authedFetch(call(appointmentId, "/guests"), post(input)), "Invite caregiver");
 }

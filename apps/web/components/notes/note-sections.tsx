@@ -39,6 +39,8 @@ import {
 import { recordingPlayUrlAction } from "@/app/[locale]/call-actions";
 import { unlessRefused } from "@/lib/api/audit";
 import { can } from "@/lib/staff-access";
+import { listLabReports } from "@/lib/api/labs";
+import { RecordLabs } from "@/components/record/record-labs";
 
 type StaffContext = NonNullable<Awaited<ReturnType<typeof resolveClinicStaffBySlug>>>;
 
@@ -55,6 +57,8 @@ export interface NoteSections {
   recordings: ReactNode;
   /** Whether the note is signed, so its summary can go. */
   signed: boolean;
+  /** The person's lab reports, read-only; null before there's a note (or the look was refused). */
+  labs: ReactNode;
 }
 
 /**
@@ -101,9 +105,13 @@ export async function loadNoteSections({
   if (!clinical) return null;
   const [note, allergies, prescriptionItems, vitals, templates, currentMedicines, preVisit] = clinical;
   // Null: there's no signed note to summarise, or the look was refused.
-  const [summary, recordings] = await Promise.all([
+  // Lab reports: whose they are comes from the note, so none before it.
+  const [summary, recordings, labReports] = await Promise.all([
     note?.signedAt ? unlessRefused(getSentVisitSummary(clinicId, appointmentId)) : null,
     unlessRefused(listCallRecordings(clinicId, appointmentId)),
+    note
+      ? unlessRefused(listLabReports(clinicId, note.patientId, note.familyMemberId ?? undefined))
+      : null,
   ]);
   const awaitingCosign = note?.prescriptionAwaitingCosign ?? false;
 
@@ -247,5 +255,6 @@ export async function loadNoteSections({
           play={recordingPlayUrlAction.bind(null, clinicId, appointmentId)}
         />
       ) : null,
+    labs: labReports && <RecordLabs locale={locale} reports={labReports} add={null} />,
   };
 }

@@ -1,7 +1,7 @@
 # Video and audio calls
 
 Video and audio visits are held as a call between the visit's patient and
-its doctor, with up to two caregivers invited by text. The API decides who may join and when, and hands out a
+its doctor, with up to two caregivers invited by email. The API decides who may join and when, and hands out a
 short-lived session token for the visit's room. A managed WebRTC provider
 carries the call. Until one is chosen, a sandbox stands in for it.
 
@@ -62,6 +62,9 @@ pass through the API:
 - Each person reads only what came after their own `hello`, never their
   own, and only messages for everyone or for them. Messages are kept in
   `video_signals` (migrations 0074, 0075) and cleared after two hours.
+- If a connection hasn't come back 10 seconds after dropping, the side that offers sends
+  a new offer, and keeps trying while it's offline. Polling and token renewal carry on
+  through a dropped network.
 
 Media never touches our servers. There's no TURN relay, so two networks
 that block direct connections won't connect. Two tabs, or devices on one
@@ -101,15 +104,15 @@ through the API.
 ## Caregivers
 
 The patient or the doctor can invite a caregiver from the call (the
-person-plus button): a name and a Pakistani mobile number. At most two
+person-plus button): a name and an email. At most two
 (409 `too_many_guests`).
 
-- `POST /video/appointments/:id/guests` `{ fullName, phone }`, `GET` to
+- `POST /video/appointments/:id/guests` `{ fullName, email }`, `GET` to
   list, `DELETE /video/appointments/:id/guests/:guestId` to remove. Only
   while the call is open.
-- The SMS (`call_guest_invite`) carries a link `/<locale>/c/<token>`.
+- The email (`call_guest_invite`) carries a link `/<locale>/c/<token>`.
   With the sandbox provider the answer also has the link, and the call
-  shows it with Copy, since nothing is texted locally.
+  shows it with Copy, so a demo works even when the email doesn't arrive.
 - The link needs no sign-in: `POST /video/guests/session` `{ token }`
   (public) gives a call token with the role `caregiver`. It works only
   while the call is open and not ended. Each join is audited.

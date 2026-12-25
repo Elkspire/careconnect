@@ -47,6 +47,8 @@ import {
   preVisitForms,
   scheduleBlocks,
   waitlistEntries,
+  videoCalls,
+  visitSummaries,
 } from '../../common/database/schema';
 import {
   AppointmentBookedEvent,
@@ -527,6 +529,10 @@ export class BookingService {
         prepaidAmount: prepaid<number>('amount').mapWith(Number),
         prepaidMethod: prepaid<string>('method'),
         prepaidRefund: prepaid<string>('refund_status'),
+        /** The doctor sent this visit's summary: /patient/visits/:id. */
+        summarySentAt: visitSummaries.sentAt,
+        /** A video or audio visit whose call the doctor ended. */
+        callEndedAt: videoCalls.endedAt,
       })
       .from(appointments)
       .innerJoin(
@@ -535,6 +541,11 @@ export class BookingService {
       )
       .innerJoin(clinics, eq(clinics.id, appointments.clinicId))
       .leftJoin(preVisitForms, eq(preVisitForms.appointmentId, appointments.id))
+      .leftJoin(
+        visitSummaries,
+        eq(visitSummaries.appointmentId, appointments.id),
+      )
+      .leftJoin(videoCalls, eq(videoCalls.appointmentId, appointments.id))
       .where(eq(appointments.patientId, callerId))
       .orderBy(desc(appointments.scheduledStart));
   }
