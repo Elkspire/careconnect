@@ -21,6 +21,7 @@ export interface ClinicalNote {
   id: string;
   appointmentId: string;
   patientId: string;
+  familyMemberId: string | null;
   practitionerId: string;
   notes: string;
   diagnosis: string | null;

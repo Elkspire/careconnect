@@ -405,7 +405,10 @@
       "toAppointments": "My appointments"
     },
     "joinCall": "Join call",
-    "joinCallHint": "Opens 15 minutes before"
+    "joinCallHint": "Opens 15 minutes before",
+    "callEnded": "Call ended",
+    "visitSummaryLink": "Visit summary",
+    "summaryPending": "Your doctor will send the visit summary here."
   },
   "clinic": {
     "todayHeading": "Today",
@@ -3440,25 +3443,25 @@
     "yourVisit": "Your visit",
     "addCaregiver": "Add caregiver",
     "caregivers": "Caregivers",
-    "caregiversHint": "Text a link to someone who looks after the patient. Up to {max}; they join without signing in, and you can remove them at any time.",
+    "caregiversHint": "Email a link to someone who looks after the patient. Up to {max}; they join without signing in, and you can remove them at any time.",
     "caregiverName": "Their name",
-    "caregiverPhone": "Mobile number",
-    "sendLink": "Text them a link",
+    "caregiverEmail": "Email",
+    "sendLink": "Email them a link",
     "sending": "Sending…",
     "guestInCall": "In the call",
-    "guestTextSent": "Link sent",
-    "guestTextNotSent": "Text not sent",
+    "guestTextSent": "Link emailed",
+    "guestTextNotSent": "Email not sent",
     "removeGuest": "Remove {name}",
-    "sandboxLink": "No SMS service here (demo). This is the link they would get by text:",
+    "sandboxLink": "Demo: this is the link in their email, to copy if it doesn't arrive:",
     "sandboxLinkLabel": "Link for the caregiver",
     "copyLink": "Copy",
     "copied": "Copied",
     "inviteErrors": {
       "name": "Enter their name.",
-      "phone": "Enter a mobile number, e.g. 0300 1234567.",
+      "email": "Enter an email address, e.g. name@example.com.",
       "too_many": "Two caregivers are already invited. Remove one to invite someone else.",
       "closed": "The call isn't taking anyone new right now.",
-      "generic": "The link couldn't be sent. Try again."
+      "generic": "The link couldn't be emailed. Try again."
     },
     "caregiverTag": "Caregiver",
     "showBig": "Show {name} big",
@@ -3513,7 +3516,9 @@
       "summary": "Summary",
       "unavailable": "The patient's record isn't available to you here.",
       "noteFirst": "Start the note (Notes tab) to write a prescription.",
-      "signFirst": "Sign the note (Notes tab) to send the patient their visit summary."
+      "signFirst": "Sign the note (Notes tab) to send the patient their visit summary.",
+      "labs": "Labs",
+      "labsAfterNote": "Start the note (Notes tab) to see this patient's lab reports here."
     }
   }
 }

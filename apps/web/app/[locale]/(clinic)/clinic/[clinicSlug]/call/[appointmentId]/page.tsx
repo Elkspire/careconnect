@@ -11,8 +11,9 @@ import { can } from "@/lib/staff-access";
 
 /**
  * The doctor's side of a video or audio visit. Only the visit's own doctor
- * gets a token (the API checks). Beside the call: the patient, the note,
- * the prescription and, once the call ends, the visit summary.
+ * gets a token (the API checks). Beside the call: the patient, the lab
+ * reports, the note, the prescription and, once the call ends, the visit
+ * summary.
  */
 export default async function DoctorCallPage(
   props: PageProps<"/[locale]/clinic/[clinicSlug]/call/[appointmentId]">,
@@ -56,6 +57,7 @@ export default async function DoctorCallPage(
                     {sections.vitals}
                   </div>
                 ),
+                labs: sections.labs ?? <Alert tone="info" title={t("panel.labsAfterNote")} />,
                 notes: sections.note,
                 prescription: (
                   <>
@@ -78,7 +80,13 @@ export default async function DoctorCallPage(
                   </div>
                 ),
               }
-            : { patient: unavailable, notes: unavailable, prescription: unavailable, summary: unavailable }
+            : {
+                patient: unavailable,
+                labs: unavailable,
+                notes: unavailable,
+                prescription: unavailable,
+                summary: unavailable,
+              }
         }
       />
     </div>

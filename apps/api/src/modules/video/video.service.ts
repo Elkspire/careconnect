@@ -35,7 +35,6 @@ import {
   videoCalls,
   videoSignals,
 } from '../../common/database/schema';
-import { maskPhone } from '../../common/util/mask';
 import type { RequestOrigin } from '../../common/util/request-origin';
 import { AuditLogService } from '../audit/audit.service';
 import { SecuritySettingsService } from '../clinic/security-settings.service';
@@ -96,7 +95,7 @@ export interface CallGuestView {
   id: string;
   identity: string;
   fullName: string;
-  phone: string;
+  email: string;
   invitedByRole: 'doctor' | 'patient';
   delivery: CallGuestDelivery | null;
   joinedAt: Date | null;
@@ -104,11 +103,11 @@ export interface CallGuestView {
 
 /**
  * Video and audio visits: who may join a visit's call and when, the
- * provider's short-lived token to do it, caregivers invited by SMS, and (in
+ * provider's short-lived token to do it, caregivers invited by email, and (in
  * the sandbox) passing the browsers' setup messages along.
  *
  * The visit's doctor and its patient (the account holder, for a family
- * member too) may join, and up to two caregivers either of them texted a
+ * member too) may join, and up to two caregivers either of them emailed a
  * link to: from 15 minutes before the visit until an hour after its
  * scheduled end, while it's booked or checked in. Once the doctor ends the
  * call, only the doctor can open it again. Each join is on the clinic's
@@ -344,7 +343,7 @@ export class VideoService {
       id: row.id,
       identity: guestIdentity(row.id),
       fullName: row.fullName,
-      phone: maskPhone(row.phone) ?? '',
+      email: row.email ?? '',
       invitedByRole: row.invitedByRole,
       delivery: row.delivery,
       joinedAt: row.joinedAt,
@@ -368,8 +367,8 @@ export class VideoService {
   }
 
   /**
-   * Texts a caregiver a link into the call. In the sandbox the link comes
-   * back too, so a demo works without an SMS service.
+   * Emails a caregiver a link into the call. In the sandbox the link comes
+   * back too, so a demo works without an email service.
    */
   async inviteGuest(
     userId: string,
@@ -408,7 +407,7 @@ export class VideoService {
         .values({
           appointmentId: visit.id,
           fullName: input.fullName,
-          phone: input.phone,
+          email: input.email,
           token,
           invitedBy: userId,
           invitedByRole: role,
@@ -429,7 +428,7 @@ export class VideoService {
         eventType: 'call.guest_invited',
         templateKey: 'call_guest_invite',
         // Not an account: the message is logged without one.
-        recipient: { userId: guest.id, phone: guest.phone },
+        recipient: { userId: guest.id, email: guest.email ?? undefined },
         payload: {
           inviterName:
             role === 'doctor'
@@ -443,7 +442,7 @@ export class VideoService {
         relatedAppointmentId: visit.id,
         clinicId: visit.clinicId,
         bypassQuietHours: true,
-        channels: ['sms'],
+        channels: ['email'],
       });
       delivery =
         result?.status === 'sent'
@@ -488,7 +487,7 @@ export class VideoService {
     return { ok: true };
   }
 
-  /** A caregiver joining by the link they were texted: no sign-in. */
+  /** A caregiver joining by the link they were emailed: no sign-in. */
   async guestSession(
     input: GuestCallSessionInput,
     origin: RequestOrigin,

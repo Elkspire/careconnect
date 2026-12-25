@@ -68,8 +68,12 @@ import {
 /** How often to look for messages: quickly while anyone is connecting. */
 const POLL_CONNECTING_MS = 1000;
 const POLL_CONNECTED_MS = 2500;
+/** A connection that hasn't come back by itself after this is started again. */
+const RECOVER_AFTER_MS = 10_000;
 /** Renew the call token this long before it runs out. */
 const RENEW_BEFORE_MS = 60_000;
+/** Offline when the token was due: try renewing again this soon. */
+const RENEW_RETRY_MS = 5_000;
 /** How often to read the connections' stats, and how many reads the bars smooth over. */
 const STATS_MS = 2000;
 const STEADY_READS = 2;
@@ -142,6 +146,8 @@ interface Conn extends Who {
   statsPrev: StatsSample | null;
   recent: CallQuality[];
   reading: QualityReading | null;
+  /** When it last stopped being connected (or was made). */
+  since: number;
 }
 
 /** What the page shows of someone. */
@@ -236,7 +242,7 @@ function pickFocus(peers: PeerView[], pinned: string | null, me: CallRole): Peer
 
 /**
  * The consult room: a video or audio visit's call, for its patient, its
- * doctor and any caregivers they texted a link to.
+ * doctor and any caregivers they emailed a link to.
  *
  * Joining asks the API for a short-lived token (the API decides who may
  * join, and when). With the sandbox provider each browser then connects to
@@ -275,7 +281,7 @@ export function CallRoom({
   endedLabel?: string;
   /** The doctor's clinic: for the "Open record" link. */
   clinicSlug?: string;
-  /** A caregiver, by a texted link. */
+  /** A caregiver, by an emailed link. */
   guest?: boolean;
   /** The doctor ended the call. */
   onEnded?: () => void;
@@ -779,6 +785,7 @@ export function CallRoom({
       stream: new MediaStream(),
       state: null,
       link: "connecting",
+      since: epochMs(),
       statsPrev: null,
       recent: [],
       reading: null,
@@ -815,11 +822,14 @@ export function CallRoom({
         }
       } else if (state === "disconnected") {
         conn.link = "reconnecting";
+        conn.since = epochMs();
       } else if (state === "failed") {
         conn.link = "reconnecting";
+        conn.since = epochMs();
         // The higher-ranked side starts again; the other waits for its offer.
+        // Offline, the offer can fail: poll() tries again after a while.
         const me = callRef.current;
-        if (me && outranks({ id: me.identity, role: me.role }, conn)) void offer(conn);
+        if (me && outranks({ id: me.identity, role: me.role }, conn)) void offer(conn).catch(() => undefined);
       }
       publish();
     };
@@ -966,7 +976,13 @@ export function CallRoom({
 
   const poll = async () => {
     if (stoppedRef.current) return;
-    const signals = await pollSignalsAction(tokenRef.current, cursorRef.current);
+    let signals: Awaited<ReturnType<typeof pollSignalsAction>>;
+    try {
+      signals = await pollSignalsAction(tokenRef.current, cursorRef.current);
+    } catch {
+      // This browser is offline for a moment: keep polling, and catch up after.
+      signals = [];
+    }
     if (stoppedRef.current) return;
     if (signals === "removed") {
       // Taken out before the "removed" message arrived: same ending.
@@ -990,22 +1006,50 @@ export function CallRoom({
       }
       if (stoppedRef.current) return;
     }
+    // A connection that hasn't come back by itself: whoever offers starts it
+    // again (also when the last offer was lost while offline).
+    const me = callRef.current;
+    if (me) {
+      for (const conn of [...conns.current.values()]) {
+        if (
+          conn.link !== "connected" &&
+          epochMs() - conn.since > RECOVER_AFTER_MS &&
+          outranks({ id: me.identity, role: me.role }, conn)
+        ) {
+          conn.since = epochMs();
+          try {
+            await offer(conn);
+          } catch {
+            // Still offline: the next poll tries again.
+          }
+          if (stoppedRef.current) return;
+        }
+      }
+    }
     const settling = [...conns.current.values()].some((c) => c.link !== "connected");
     pollTimer.current = setTimeout(() => void poll(), settling ? POLL_CONNECTING_MS : POLL_CONNECTED_MS);
   };
 
-  const scheduleRenew = (expiresAt: string) => {
+  const scheduleRenew = (expiresAt: string, wait = msUntilRenew(expiresAt)) => {
     clearTimeout(renewTimer.current);
     renewTimer.current = setTimeout(async () => {
       if (stoppedRef.current) return;
-      const result = await getSession(true);
-      if (result.status === "ok") {
+      let result: Awaited<ReturnType<typeof getSession>> | null = null;
+      try {
+        result = await getSession(true);
+      } catch {
+        // Offline right now: tried again below while the token still works.
+      }
+      if (stoppedRef.current) return;
+      if (result?.status === "ok") {
         tokenRef.current = result.call.token;
         scheduleRenew(result.call.expiresAt);
+      } else if (result === null && Date.parse(expiresAt) > epochMs()) {
+        scheduleRenew(expiresAt, RENEW_RETRY_MS);
       } else {
         setNotice(t("closedToNew"));
       }
-    }, msUntilRenew(expiresAt));
+    }, wait);
   };
 
   const join = async () => {

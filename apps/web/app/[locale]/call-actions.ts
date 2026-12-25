@@ -106,15 +106,15 @@ export async function listGuestsAction(appointmentId: string): Promise<CallGuest
 
 export type InviteResult =
   | { status: "ok"; guest: CallGuest; link: string | null }
-  | { status: "error"; reason: "name" | "phone" | "too_many" | "closed" | "generic" };
+  | { status: "error"; reason: "name" | "email" | "too_many" | "closed" | "generic" };
 
 export async function inviteGuestAction(
   appointmentId: string,
-  input: { fullName: string; phone: string },
+  input: { fullName: string; email: string },
 ): Promise<InviteResult> {
   const parsed = inviteCallGuestSchema.safeParse(input);
   if (!parsed.success) {
-    return { status: "error", reason: parsed.error.issues[0]?.path[0] === "fullName" ? "name" : "phone" };
+    return { status: "error", reason: parsed.error.issues[0]?.path[0] === "fullName" ? "name" : "email" };
   }
   try {
     return { status: "ok", ...(await inviteCallGuest(appointmentId, parsed.data)) };

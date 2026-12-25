@@ -1,16 +1,22 @@
 "use client";
 
-import { ClipboardList, FileText, NotebookPen, Pill } from "lucide-react";
+import { ClipboardList, FileText, FlaskConical, NotebookPen, Pill } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { CallSessionResult } from "@/app/[locale]/call-actions";
 import { CallRoom } from "./call-room";
 
-export type SideTab = "patient" | "notes" | "prescription" | "summary";
+export type SideTab = "patient" | "labs" | "notes" | "prescription" | "summary";
 
-const ICONS = { patient: ClipboardList, notes: NotebookPen, prescription: Pill, summary: FileText } as const;
-const ORDER: SideTab[] = ["patient", "notes", "prescription", "summary"];
+const ICONS = {
+  patient: ClipboardList,
+  labs: FlaskConical,
+  notes: NotebookPen,
+  prescription: Pill,
+  summary: FileText,
+} as const;
+const ORDER: SideTab[] = ["patient", "labs", "notes", "prescription", "summary"];
 
 /**
  * The doctor's side of a call: the call, and beside it the patient, the

@@ -4,7 +4,6 @@ import {
   CALL_RECORDING_MIME,
   VIDEO_CLIENT_SIGNAL_KIND,
 } from "@careconnect/shared-types";
-import { normalizePhone, phoneSchema } from "./auth";
 
 /** Room for an offer's SDP (a few kB) with plenty to spare. */
 const MAX_SIGNAL_BYTES = 32 * 1024;
@@ -37,10 +36,10 @@ export const videoSignalsQuerySchema = z.object({
   after: z.coerce.number().int().min(0),
 });
 
-/** Texting a caregiver a link into the call. */
+/** Emailing a caregiver a link into the call. */
 export const inviteCallGuestSchema = z.object({
   fullName: z.string().trim().min(2).max(80),
-  phone: z.string().transform(normalizePhone).pipe(phoneSchema),
+  email: z.string().trim().toLowerCase().email().max(254),
 });
 export type InviteCallGuestInput = z.infer<typeof inviteCallGuestSchema>;
 

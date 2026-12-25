@@ -2573,7 +2573,8 @@ export const callGuests = pgTable(
       .notNull()
       .references(() => appointments.id, { onDelete: 'cascade' }),
     fullName: text('full_name').notNull(),
-    phone: text('phone').notNull(),
+    phone: text('phone'),
+    email: text('email'),
     token: text('token').notNull().unique(),
     invitedBy: uuid('invited_by').references(() => authUsers.id, {
       onDelete: 'set null',

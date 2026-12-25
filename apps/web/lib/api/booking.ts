@@ -51,6 +51,10 @@ export interface MyAppointment extends Appointment {
   prepaidMethod: string | null;
   /** "due" or "refunded" once the payment goes back. */
   prepaidRefund: string | null;
+  /** The doctor sent its visit summary. */
+  summarySentAt: string | null;
+  /** A call the doctor ended. */
+  callEndedAt: string | null;
 }
 
 /** What the patient told the doctor before the visit. */

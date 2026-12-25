@@ -1,7 +1,7 @@
-import { CalendarCheck, CalendarClock, ClipboardList, Video, Wallet } from "lucide-react";
+import { CalendarCheck, CalendarClock, ClipboardList, FileText, Video, Wallet } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
-import { CALL_VISIT_TYPES } from "@careconnect/shared-types";
+import { CALL_CLOSES_AFTER_MS, CALL_VISIT_TYPES } from "@careconnect/shared-types";
 import { listMyAppointments, listMyWaitlist } from "@/lib/api/booking";
 import { listFamilyMembers } from "@/lib/api/patients";
 import { formatClinicDate, formatClinicDateTime, formatClinicTime } from "@/lib/format-time";
@@ -34,6 +34,24 @@ const TABS = ["upcoming", "past", "waitlist"] as const;
 const secondaryButtonClasses =
   "tap-target rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text transition hover:border-danger-fg hover:text-danger-fg";
 
+/**
+ * A video or audio visit is over once its doctor ends the call, or its
+ * call window closes. Nobody checks it in at a desk, so its status stays
+ * "booked". A plain helper, not a component, for the impure Date.now().
+ */
+function callOver(a: {
+  visitType: string;
+  status: string;
+  scheduledEnd: string;
+  callEndedAt: string | null;
+}): boolean {
+  return (
+    (CALL_VISIT_TYPES as readonly string[]).includes(a.visitType) &&
+    CALL_STATUSES.includes(a.status) &&
+    (a.callEndedAt !== null || Date.parse(a.scheduledEnd) + CALL_CLOSES_AFTER_MS < Date.now())
+  );
+}
+
 export default async function AppointmentsPage(
   props: PageProps<"/[locale]/patient/appointments">,
 ) {
@@ -54,8 +72,10 @@ export default async function AppointmentsPage(
   const cancelAction = cancelAppointmentAction.bind(null, locale);
   const leaveWaitlist = leaveWaitlistAction.bind(null, locale);
 
-  const upcoming = appointments.filter((a) => UPCOMING_STATUSES.includes(a.status));
-  const past = appointments.filter((a) => !UPCOMING_STATUSES.includes(a.status));
+  // Video and audio visits whose call is over: past, though still "booked".
+  const callsOver = new Set(appointments.filter(callOver).map((a) => a.id));
+  const upcoming = appointments.filter((a) => UPCOMING_STATUSES.includes(a.status) && !callsOver.has(a.id));
+  const past = appointments.filter((a) => !UPCOMING_STATUSES.includes(a.status) || callsOver.has(a.id));
   const activeWaitlistEntries = waitlistEntries.filter((e) =>
     ACTIVE_WAITLIST_STATUSES.includes(e.status),
   );
@@ -126,8 +146,12 @@ export default async function AppointmentsPage(
                     </b>
                     <StatusBadge
                       kind="appointment"
-                      status={appt.status}
-                      label={t(`status.${appt.status}` as "status.booked")}
+                      status={callsOver.has(appt.id) ? "completed" : appt.status}
+                      label={
+                        callsOver.has(appt.id)
+                          ? t("callEnded")
+                          : t(`status.${appt.status}` as "status.booked")
+                      }
                     />
                   </div>
                   <p className="text-sm text-text-muted">{appt.practitionerFullName}</p>
@@ -193,7 +217,8 @@ export default async function AppointmentsPage(
                   )}
 
                   {(CALL_VISIT_TYPES as readonly string[]).includes(appt.visitType) &&
-                    CALL_STATUSES.includes(appt.status) && (
+                    CALL_STATUSES.includes(appt.status) &&
+                    !callsOver.has(appt.id) && (
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <Link
                           href={`/patient/appointments/${appt.id}/call`}
@@ -216,7 +241,21 @@ export default async function AppointmentsPage(
                     </Link>
                   )}
 
-                  {REVIEWABLE_STATUSES.includes(appt.status) && (
+                  {appt.summarySentAt ? (
+                    <Link
+                      href={`/patient/visits/${appt.id}`}
+                      className="inline-flex w-fit items-center gap-1.5 text-sm font-semibold text-primary-700"
+                    >
+                      <FileText aria-hidden className="size-4" />
+                      {t("visitSummaryLink")}
+                    </Link>
+                  ) : (
+                    callsOver.has(appt.id) && (
+                      <p className="text-xs text-text-muted">{t("summaryPending")}</p>
+                    )
+                  )}
+
+                  {(REVIEWABLE_STATUSES.includes(appt.status) || callsOver.has(appt.id)) && (
                     <Link
                       href={`/practitioners/${appt.practitionerSlug}#review-form`}
                       className="tap-target mt-1 inline-flex w-fit items-center rounded-md border border-border px-3 py-1.5 text-sm font-medium text-text no-underline transition hover:border-primary-500 hover:text-primary-700"
@@ -242,7 +281,7 @@ export default async function AppointmentsPage(
                     </div>
                   )}
 
-                  {appt.status === "booked" && (
+                  {appt.status === "booked" && !callsOver.has(appt.id) && (
                     <div className="mt-auto flex flex-wrap items-start gap-3 border-t border-border pt-3">
                       <div>
                         <Modal
