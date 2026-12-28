@@ -41,6 +41,11 @@ export interface DispatchParams {
   relatedAppointmentId?: string;
   clinicId?: string;
   bypassQuietHours?: boolean;
+  /**
+   * Worthless after this (a reminder about a visit that has started). If
+   * quiet hours would hold it until then, it isn't sent or kept at all.
+   */
+  sendBy?: Date;
   /** Only these channels (e.g. the token slip: email only). Left out: all of them. */
   channels?: ChannelAdapter['channel'][];
 }
@@ -120,6 +125,9 @@ export class NotificationDispatcher {
     );
 
     const holdUntil = await this.quietHoursEnd(params, prefs);
+    if (holdUntil && params.sendBy && holdUntil >= params.sendBy) {
+      return [];
+    }
     if (holdUntil) {
       await this.db.insert(notificationLog).values(
         adapters.map((adapter) => ({

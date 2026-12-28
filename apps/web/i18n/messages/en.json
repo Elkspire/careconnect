@@ -1995,8 +1995,8 @@
       "medicineReminders": "Medicines running low",
       "labResults": "New lab reports",
       "hints": {
-        "appointmentReminders": "The day before, and 2 hours before.",
-        "medicineReminders": "For medicines you've counted.",
+        "appointmentReminders": "The day before, and 2 hours before. Also, until it's filled in, the pre-visit form.",
+        "medicineReminders": "For medicines you've counted: when they run low, and the day before they run out.",
         "labResults": "When a clinic adds one. Results are never in the message."
       },
       "always": "Bookings, changes and cancellations always reach you. Anything switched off is still listed on this page.",
@@ -2028,8 +2028,12 @@
       "medicine_refill_due": "Medicine running low",
       "lab_report_ready": "New lab report",
       "billing_bill_sent": "New bill",
-      "billing_payment_refunded": "Payment refunded"
-    }
+      "billing_payment_refunded": "Payment refunded",
+      "pre_visit_form_reminder_24h": "Pre-visit form",
+      "pre_visit_form_reminder_2h": "Pre-visit form",
+      "medicine_refill_last_day": "Medicine runs out tomorrow"
+    },
+    "openForm": "Fill in the form"
   },
   "vault": {
     "heading": "My records",

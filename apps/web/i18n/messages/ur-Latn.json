@@ -1995,8 +1995,8 @@
       "medicineReminders": "Dawa khatam hone ki yaad dehani",
       "labResults": "Nayi lab reports",
       "hints": {
-        "appointmentReminders": "Ek din pehle aur 2 ghante pehle.",
-        "medicineReminders": "Un dawaon ke liye jo aap ne gini hain.",
+        "appointmentReminders": "Ek din pehle aur 2 ghante pehle. Aur jab tak na bhara jaye, appointment se pehle ka form.",
+        "medicineReminders": "Un dawaon ke liye jo aap ne gini hain: jab kam hon, aur khatam hone se ek din pehle.",
         "labResults": "Jab clinic shamil kare. Natija kabhi paigham mein nahin hota."
       },
       "always": "Booking, tabdeeli aur mansookhi ke paigham hamesha aate hain. Jo band karein woh bhi is safhe par nazar aata hai.",
@@ -2028,8 +2028,12 @@
       "medicine_refill_due": "Dawa khatam hone wali hai",
       "lab_report_ready": "Nayi lab report",
       "billing_bill_sent": "Naya bill",
-      "billing_payment_refunded": "Adaigi wapas"
-    }
+      "billing_payment_refunded": "Adaigi wapas",
+      "pre_visit_form_reminder_24h": "Appointment se pehle ka form",
+      "pre_visit_form_reminder_2h": "Appointment se pehle ka form",
+      "medicine_refill_last_day": "Dawa kal khatam ho jayegi"
+    },
+    "openForm": "Form bharein"
   },
   "vault": {
     "heading": "Mere records",

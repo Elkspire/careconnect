@@ -9,6 +9,7 @@ import { NotificationDispatcher } from './notification-dispatcher.service';
 import { NotificationListenerService } from './notification-listener.service';
 import { NotificationsController } from './notifications.controller';
 import { ReminderService } from './reminder.service';
+import { PreVisitFormReminderService } from './pre-visit-form-reminder.service';
 import { NotificationQueueService } from './notification-queue.service';
 
 @Module({
@@ -23,8 +24,14 @@ import { NotificationQueueService } from './notification-queue.service';
     NotificationDispatcher,
     NotificationListenerService,
     ReminderService,
+    PreVisitFormReminderService,
     NotificationQueueService,
   ],
-  exports: [NotificationDispatcher, ReminderService, NotificationQueueService],
+  exports: [
+    NotificationDispatcher,
+    ReminderService,
+    PreVisitFormReminderService,
+    NotificationQueueService,
+  ],
 })
 export class NotificationsModule {}

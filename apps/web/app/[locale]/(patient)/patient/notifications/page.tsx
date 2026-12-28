@@ -23,10 +23,12 @@ function NotificationMessage({
 }: {
   message: string;
   bookAgain: string;
-  open: Record<"visits" | "labs" | "medicines", string>;
+  open: Record<"visits" | "labs" | "medicines" | "form", string>;
 }) {
   const own =
-    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(visits|labs|medicines)(?:\/[0-9a-f-]+)?)$/.exec(message);
+    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(?:(visits|labs|medicines)(?:\/[0-9a-f-]+)?|appointments\/[0-9a-f-]+\/(form)))$/.exec(
+      message,
+    );
   if (own) {
     return (
       <p className="mt-1 text-sm text-text-muted">
@@ -35,7 +37,7 @@ function NotificationMessage({
           href={own[2]!}
           className="inline-block py-2 font-semibold text-primary-700 underline hover:text-primary-800"
         >
-          {open[own[3] as keyof typeof open]}
+          {open[(own[3] ?? own[4]) as keyof typeof open]}
         </Link>
       </p>
     );
@@ -98,7 +100,7 @@ export default async function PatientNotificationsPage(
                   <NotificationMessage
                     message={n.message}
                     bookAgain={t("bookAgain")}
-                    open={{ visits: t("openSummary"), labs: t("openLab"), medicines: t("openMedicines") }}
+                    open={{ visits: t("openSummary"), labs: t("openLab"), medicines: t("openMedicines"), form: t("openForm") }}
                   />
                 )}
               </div>

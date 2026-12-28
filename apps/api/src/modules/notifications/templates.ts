@@ -12,6 +12,8 @@ export type TemplateKey =
   | 'appointment_cancelled_by_clinic'
   | 'appointment_reminder_24h'
   | 'appointment_reminder_2h'
+  | 'pre_visit_form_24h'
+  | 'pre_visit_form_2h'
   | 'patient_checked_in'
   | 'appointment_no_show'
   | 'appointment_delayed'
@@ -26,6 +28,7 @@ export type TemplateKey =
   | 'red_flag_reported'
   | 'visit_summary'
   | 'refill_due'
+  | 'refill_last_day'
   | 'lab_report_ready'
   | 'bill_sent'
   | 'payment_refunded'
@@ -189,6 +192,23 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
     'ur-Latn': (p) =>
       `Yaad dihani: ${p.practitionerName} ke saath aap ki appointment ${p.when} par hai, thori der mein shuru hogi.`,
   },
+  // `person`: a family member's name, or empty for the account holder's own visit.
+  pre_visit_form_24h: {
+    en: (p) =>
+      `Please fill in the pre-visit form for ${p.person ? `${p.person}'s` : 'your'} appointment with ${p.practitionerName} tomorrow at ${p.when}. It takes about 2 minutes and helps the doctor prepare.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `براہ کرم ${p.person ? `${p.person} کی` : 'اپنی'} کل ${p.when} پر ${p.practitionerName} کے ساتھ اپائنٹمنٹ سے پہلے کا فارم بھر دیں۔ اس میں تقریباً 2 منٹ لگتے ہیں اور ڈاکٹر کو تیاری میں مدد ملتی ہے۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `Barah-e-karam ${p.person ? `${p.person} ki` : 'apni'} kal ${p.when} par ${p.practitionerName} ke saath appointment se pehle ka form bhar dein. Is mein taqreeban 2 minute lagte hain aur doctor ko tayyari mein madad milti hai.${p.url ? `\n${p.url}` : ''}`,
+  },
+  pre_visit_form_2h: {
+    en: (p) =>
+      `${p.person ? `${p.person}'s` : 'Your'} appointment with ${p.practitionerName} is at ${p.when}. If you can, fill in the pre-visit form before you arrive.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.person ? `${p.person} کی` : 'آپ کی'} اپائنٹمنٹ ${p.when} پر ${p.practitionerName} کے ساتھ ہے۔ ہو سکے تو آنے سے پہلے فارم بھر دیں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.person ? `${p.person} ki` : 'Aap ki'} appointment ${p.when} par ${p.practitionerName} ke saath hai. Ho sake to aane se pehle form bhar dein.${p.url ? `\n${p.url}` : ''}`,
+  },
   patient_checked_in: {
     en: (p) => `${p.patientName} has checked in and is waiting.`,
     ur: (p) => `${p.patientName} چیک ان کر چکے ہیں اور انتظار میں ہیں۔`,
@@ -292,6 +312,15 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.count === '1' ? 'ایک دوا ختم ہونے والی ہے' : `${p.count} دوائیں ختم ہونے والی ہیں`}۔ CareConnect میں دیکھیں اور وقت پر دوبارہ لے لیں۔${p.url ? `\n${p.url}` : ''}`,
     'ur-Latn': (p) =>
       `${p.count === '1' ? 'Ek dawa khatam hone wali hai' : `${p.count} dawaiyan khatam hone wali hain`}. CareConnect mein dekhein aur waqt par dobara le lein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  // `count`: running out tomorrow; `low`: others running low, told in the same message.
+  refill_last_day: {
+    en: (p) =>
+      `${p.count === '1' ? 'A medicine runs' : `${p.count} medicines run`} out tomorrow. Refill today so you don't miss a dose.${p.low && p.low !== '0' ? ` ${p.low === '1' ? 'Another is' : `${p.low} more are`} running low.` : ''}${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.count === '1' ? 'ایک دوا کل ختم ہو جائے گی' : `${p.count} دوائیں کل ختم ہو جائیں گی`}۔ آج ہی دوبارہ لے لیں تاکہ کوئی خوراک نہ چھوٹے۔${p.low && p.low !== '0' ? ` ${p.low === '1' ? 'ایک اور دوا ختم ہونے والی ہے' : `${p.low} اور دوائیں ختم ہونے والی ہیں`}۔` : ''}${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.count === '1' ? 'Ek dawa kal khatam ho jayegi' : `${p.count} dawaiyan kal khatam ho jayengi`}. Aaj hi dobara le lein taake koi khurak na chhoote.${p.low && p.low !== '0' ? ` ${p.low === '1' ? 'Ek aur dawa khatam hone wali hai.' : `${p.low} aur dawaiyan khatam hone wali hain.`}` : ''}${p.url ? `\n${p.url}` : ''}`,
   },
   lab_report_ready: {
     en: (p) =>
