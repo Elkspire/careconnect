@@ -597,3 +597,28 @@ export const CALL_RECORDING_MIME = ["audio/webm", "audio/ogg", "audio/mp4"] as c
 export type CallRecordingMime = (typeof CALL_RECORDING_MIME)[number];
 /** Longest recording kept: well past any visit. */
 export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;
+
+/**
+ * Secure chat between a patient (or the account holder writing about a
+ * family member they look after) and a clinic. A patient's new conversation
+ * is a request until the clinic accepts it; either side's last word can be
+ * followed by the clinic closing it.
+ */
+export const CHAT_THREAD_STATUS = ["requested", "open", "declined", "closed"] as const;
+export type ChatThreadStatus = (typeof CHAT_THREAD_STATUS)[number];
+/** Conversations a patient can still write in. */
+export const CHAT_ACTIVE_STATUSES = ["requested", "open"] as const satisfies readonly ChatThreadStatus[];
+/** A line in a conversation: a message, or what the clinic did with it. */
+export const CHAT_MESSAGE_KIND = ["message", "accepted", "declined", "closed", "reopened"] as const;
+export type ChatMessageKind = (typeof CHAT_MESSAGE_KIND)[number];
+/** Longest message, in characters. */
+export const CHAT_MAX_BODY = 2000;
+/** What can be attached: documents and photos the browser can show. */
+export const CHAT_FILE_MIME = ["application/pdf", "image/jpeg", "image/png", "image/webp"] as const;
+export type ChatFileMime = (typeof CHAT_FILE_MIME)[number];
+/**
+ * Largest attachment, before encryption. Uploads and downloads pass through
+ * hosted functions whose request and response bodies stop at 4.5 MB, so it
+ * stays under that; the browser shrinks photos to fit before sending.
+ */
+export const CHAT_FILE_MAX_BYTES = 4 * 1024 * 1024;

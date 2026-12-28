@@ -26,6 +26,7 @@ import { SharesModule } from './modules/shares/shares.module';
 import { VaultModule } from './modules/vault/vault.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { VideoModule } from './modules/video/video.module';
+import { ChatModule } from './modules/chat/chat.module';
 
 @Module({
   imports: [
@@ -46,6 +47,7 @@ import { VideoModule } from './modules/video/video.module';
     ClinicalModule,
     VaultModule,
     VideoModule,
+    ChatModule,
     SharesModule,
     VerificationModule,
     NotificationsModule,

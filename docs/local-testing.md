@@ -290,6 +290,16 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Recording** (owner → Security → "Record video consults, with consent" on first): the doctor's red record button, once the patient is in. Everyone else is asked; one Don't allow and nothing records. When all allow, everyone sees REC; anyone can stop it. The doctor sees "The recording is saved with the visit", and Summary (and the clinical notes page) lists it with who agreed and a Play button. Switched off: no record button
 - **End call** (doctor): asks first, then ends it for everyone and opens Summary. The patient sees "Dr … ended the call" with Your visit; joining again is refused until the doctor opens the call again
 
+**Secure chat** (needs migration 0077; see docs/secure-chat.md)
+- As Bilal, Messages → New conversation: about yourself, to Khan Skin Clinic, write and Send request. It opens the conversation with "Waiting for the clinic"
+- In another browser as Dr. Ayesha: Messages has a badge, and the inbox shows the request. Open it, Accept, reply. Bilal's window shows the reply without reloading; after he scrolls to it, Dr. Ayesha's message shows "Read"
+- Attach a photo and a PDF from each side; Open shows them. A .txt renamed to .pdf is refused, and so is a PDF over 4 MB
+- A conversation about Ayaan (son): the inbox marks it Caregiver, and the side panel says who wrote it
+- Mark as closed, then Reopen. Bilal can't write while it's closed. Decline a new request: Bilal is notified (Notifications → Open the conversation)
+- As Usman Tariq (junior doctor), only assigned patients' conversations show. As Imran Ali (billing), there's no Messages
+- Owner → Audit trail lists opening conversations, messages, decisions and file downloads
+- Search the inbox by patient name, and try each filter
+
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 
 **UI kit:** /ui-kit has every shared component. Use Light / Dark at the top;

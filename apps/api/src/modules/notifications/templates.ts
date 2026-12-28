@@ -29,7 +29,10 @@ export type TemplateKey =
   | 'lab_report_ready'
   | 'bill_sent'
   | 'payment_refunded'
-  | 'call_guest_invite';
+  | 'call_guest_invite'
+  | 'chat_reply'
+  | 'chat_declined'
+  | 'chat_request';
 
 type TemplateFn = (payload: Record<string, string>) => string;
 
@@ -336,6 +339,31 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.inviterName} نے آپ کو CareConnect پر ${p.practitionerName} کے ساتھ ${p.personName} کی ویڈیو ملاقات میں شامل ہونے کی دعوت دی ہے۔ ابھی شامل ہونے کے لیے یہ لنک کھولیں:\n${p.url}`,
     'ur-Latn': (p) =>
       `${p.inviterName} ne aap ko CareConnect par ${p.practitionerName} ke saath ${p.personName} ki video mulaqat mein shamil hone ki dawat di hai. Abhi shamil hone ke liye yeh link kholein:\n${p.url}`,
+  },
+  // Secure chat: who wrote, never what (a lock screen is not private).
+  chat_reply: {
+    en: (p) =>
+      `${p.clinicName} has replied to your message on CareConnect. Open Messages to read it.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName} نے CareConnect پر آپ کے پیغام کا جواب دیا ہے۔ پڑھنے کے لیے پیغامات کھولیں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} ne CareConnect par aap ke paigham ka jawab diya hai. Parhne ke liye Messages kholein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  chat_declined: {
+    en: (p) =>
+      `${p.clinicName} can't answer this by chat. If you need to see a doctor, please book a visit.${p.url ? `\n${p.url}` : ''}`,
+    ur: (p) =>
+      `${p.clinicName} اس کا جواب چیٹ پر نہیں دے سکتا۔ اگر آپ کو ڈاکٹر سے ملنا ہے تو براہ کرم وقت لیں۔${p.url ? `\n${p.url}` : ''}`,
+    'ur-Latn': (p) =>
+      `${p.clinicName} is ka jawab chat par nahin de sakta. Agar aap ko doctor se milna hai to baraye meharbani waqt lein.${p.url ? `\n${p.url}` : ''}`,
+  },
+  chat_request: {
+    en: (p) =>
+      `A patient has written to ${p.clinicName} on CareConnect. Open Messages to accept or decline it.`,
+    ur: (p) =>
+      `ایک مریض نے CareConnect پر ${p.clinicName} کو لکھا ہے۔ قبول یا رد کرنے کے لیے پیغامات کھولیں۔`,
+    'ur-Latn': (p) =>
+      `Ek mareez ne CareConnect par ${p.clinicName} ko likha hai. Qabool ya radd karne ke liye Messages kholein.`,
   },
 };
 
