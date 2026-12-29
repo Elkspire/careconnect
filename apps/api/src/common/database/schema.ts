@@ -45,6 +45,8 @@ import type {
 } from '@careconnect/validation';
 import type {
   CallRecordingStatus,
+  ChatMessageKind,
+  ChatThreadStatus,
   LabAnalyte,
   PreVisitSymptom,
   VideoSignalKind,
@@ -1504,7 +1506,12 @@ export const medicationSupplies = pgTable(
     countedOn: date('counted_on').notNull(),
     /** That day's doses still to come when they counted. */
     dosesLeftThatDay: smallint('doses_left_that_day').notNull(),
+    /** "Running low" sent (5 days ahead). */
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
+    /** "Runs out tomorrow" sent (0078). */
+    lastDayRemindedAt: timestamp('last_day_reminded_at', {
+      withTimezone: true,
+    }),
   },
   (t) => [index('medication_supplies_account_idx').on(t.accountId)],
 );
@@ -2685,4 +2692,80 @@ export const callRecordingConsents = pgTable(
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.recordingId, t.identity] })],
+);
+
+// ---- secure chat (0077) ----
+
+/**
+ * A conversation between a patient and a clinic, about the account holder
+ * or a family member on their account. Text and files are encrypted by the
+ * API (modules/chat/chat-crypto.ts) before they're saved.
+ */
+export const chatThreads = pgTable(
+  'chat_threads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    patientId: uuid('patient_id')
+      .notNull()
+      .references(() => patients.id, { onDelete: 'cascade' }),
+    familyMemberId: uuid('family_member_id').references(
+      () => familyMembers.id,
+      { onDelete: 'set null' },
+    ),
+    practitionerId: uuid('practitioner_id').references(() => practitioners.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status')
+      .$type<ChatThreadStatus>()
+      .notNull()
+      .default('requested'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastMessageId: bigint('last_message_id', { mode: 'number' }),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    patientReadId: bigint('patient_read_id', { mode: 'number' })
+      .notNull()
+      .default(0),
+    clinicReadId: bigint('clinic_read_id', { mode: 'number' })
+      .notNull()
+      .default(0),
+  },
+  (t) => [
+    index('chat_threads_branch_idx').on(t.clinicId, t.lastMessageAt),
+    index('chat_threads_patient_idx').on(t.patientId, t.lastMessageAt),
+  ],
+);
+
+export const chatMessages = pgTable(
+  'chat_messages',
+  {
+    id: bigint('id', { mode: 'number' })
+      .primaryKey()
+      .generatedAlwaysAsIdentity(),
+    threadId: uuid('thread_id')
+      .notNull()
+      .references(() => chatThreads.id, { onDelete: 'cascade' }),
+    kind: text('kind').$type<ChatMessageKind>().notNull().default('message'),
+    senderRole: text('sender_role').$type<'patient' | 'staff'>().notNull(),
+    senderUserId: uuid('sender_user_id').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    senderName: text('sender_name').notNull(),
+    bodyEnc: text('body_enc'),
+    filePath: text('file_path'),
+    fileEnc: text('file_enc'),
+    fileNameEnc: text('file_name_enc'),
+    fileMime: text('file_mime'),
+    fileSize: integer('file_size'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('chat_messages_thread_idx').on(t.threadId, t.id)],
 );

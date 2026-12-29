@@ -95,6 +95,37 @@ describe('NotificationDispatcher during quiet hours', () => {
     );
   });
 
+  it('drops a message that quiet hours would hold past its use', async () => {
+    setClock(NIGHT);
+    const { dispatcher, queries, sent } = dispatcherWith(QUIET);
+
+    // The visit starts at 07:30, before the quiet hours end at 08:00.
+    await expect(
+      dispatcher.dispatch({
+        ...PARAMS,
+        sendBy: new Date(MORNING.getTime() - 30 * 60_000),
+      }),
+    ).resolves.toEqual([]);
+
+    expect(sent).toEqual([]);
+    expect(inserts(queries)).toEqual([]);
+  });
+
+  it('holds a message whose use outlasts the quiet hours', async () => {
+    setClock(NIGHT);
+    const { dispatcher, queries, sent } = dispatcherWith(QUIET);
+
+    await dispatcher.dispatch({
+      ...PARAMS,
+      sendBy: new Date(MORNING.getTime() + 60 * 60_000),
+    });
+
+    expect(sent).toEqual([]);
+    expect(
+      inserts(queries)[0]!.params.filter((p) => p === 'queued'),
+    ).toHaveLength(6);
+  });
+
   it('sends the 2h reminder straight away, without looking at quiet hours', async () => {
     setClock(NIGHT);
     const { dispatcher, queries, sent } = dispatcherWith(QUIET);

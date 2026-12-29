@@ -408,7 +408,8 @@
     "joinCallHint": "15 minute pehle khulti hai",
     "callEnded": "Call khatam ho gayi",
     "visitSummaryLink": "Mulaqat ka khulasa",
-    "summaryPending": "Aap ke doctor mulaqat ka khulasa yahan bhejenge."
+    "summaryPending": "Aap ke doctor mulaqat ka khulasa yahan bhejenge.",
+    "messagesHeading": "Paighamat"
   },
   "clinic": {
     "todayHeading": "Aaj",
@@ -560,7 +561,8 @@
       "alerts": "Alerts",
       "cosign": "Tauseeq",
       "tasks": "Kaam",
-      "scheduledEmails": "Scheduled emails"
+      "scheduledEmails": "Scheduled emails",
+      "messages": "Paighamat"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -860,7 +862,11 @@
         "lab_reports": "lab reports",
         "lab_report": "lab report",
         "video_call": "Video ya audio call",
-        "scheduled_email": "scheduled email"
+        "scheduled_email": "scheduled email",
+        "chat": "baat cheet",
+        "chat_message": "paigham",
+        "chat_attachment": "paigham ki file",
+        "call_recording": "call recording"
       },
       "patientRole": "Mareez"
     },
@@ -2091,8 +2097,8 @@
       "medicineReminders": "Dawa khatam hone ki yaad dehani",
       "labResults": "Nayi lab reports",
       "hints": {
-        "appointmentReminders": "Ek din pehle aur 2 ghante pehle.",
-        "medicineReminders": "Un dawaon ke liye jo aap ne gini hain.",
+        "appointmentReminders": "Ek din pehle aur 2 ghante pehle. Aur jab tak na bhara jaye, appointment se pehle ka form.",
+        "medicineReminders": "Un dawaon ke liye jo aap ne gini hain: jab kam hon, aur khatam hone se ek din pehle.",
         "labResults": "Jab clinic shamil kare. Natija kabhi paigham mein nahin hota."
       },
       "always": "Booking, tabdeeli aur mansookhi ke paigham hamesha aate hain. Jo band karein woh bhi is safhe par nazar aata hai.",
@@ -2125,8 +2131,13 @@
       "lab_report_ready": "Nayi lab report",
       "billing_bill_sent": "Naya bill",
       "billing_payment_refunded": "Adaigi wapas",
-      "clinic_email": "Aap ke clinic ka paigham"
-    }
+      "clinic_email": "Aap ke clinic ka paigham",
+      "pre_visit_form_reminder_24h": "Appointment se pehle ka form",
+      "pre_visit_form_reminder_2h": "Appointment se pehle ka form",
+      "medicine_refill_last_day": "Dawa kal khatam ho jayegi"
+    },
+    "openForm": "Form bharein",
+    "openMessages": "Baat cheet kholein"
   },
   "vault": {
     "heading": "Mere records",
@@ -3617,5 +3628,130 @@
       "labs": "Labs",
       "labsAfterNote": "Yahan mareez ki lab reports dekhne ke liye note shuru karein (Notes tab)."
     }
+  },
+  "chat": {
+    "heading": "Paighamat",
+    "patientIntro": "Jis clinic mein aap ne visit book kiya ho use apne ya apne ghar walon ke baare mein likhein. Clinic yahin jawab dega.",
+    "clinicIntro": "Clinic ko likhne wale mareez aur caregivers. Jawab dene ke liye request qabool karein.",
+    "newConversation": "Nayi baat cheet",
+    "newIntro": "Aap ka pehla paigham clinic ko request ke taur par jayega. Unke qabool karne ke baad aap baat jari rakh sakte hain.",
+    "noClinicsTitle": "Abhi kisi clinic ko paigham nahin bhej sakte",
+    "noClinicsBody": "Clinic mein visit book karne ke baad aap use paigham bhej sakte hain.",
+    "me": "{name} (aap)",
+    "toClinic": "{clinic}, {area}",
+    "toDoctor": "{doctor}, {clinic}",
+    "aboutLabel": "Yeh kis ke baare mein hai?",
+    "aboutHint": "Aap khud, ya aap ke account par ghar ka koi fard.",
+    "toLabel": "Kis ko bhejein",
+    "toHint": "Poora clinic, ya wahan ka koi doctor jise aap dikha chuke hain.",
+    "firstMessageLabel": "Aap ka paigham",
+    "firstMessageHint": "Emergency mein paigham na bhejein. 1122 par call karein ya qareebi emergency mein jayein.",
+    "sendRequest": "Request bhejein",
+    "startErrors": {
+      "body": "2,000 huroof tak ka paigham likhein.",
+      "clinic": "Aap sirf usi clinic ko paigham bhej sakte hain jahan aap ne visit book kiya ho.",
+      "generic": "Aap ka paigham nahin bheja ja saka. Dobara koshish karein."
+    },
+    "allConversations": "Tamam baat cheet",
+    "existingNotice": "Unke saath aap ki ek baat cheet pehle se khuli hai, is liye hum aap ko yahan le aaye hain.",
+    "aboutPerson": "{name} ({relationship}) ke baare mein",
+    "aboutYou": "Aap ke baare mein",
+    "aboutShort": "{name} ke baare mein",
+    "about": "{name} ({relationship}) ke baare mein",
+    "noConversations": "Abhi koi baat cheet nahin.",
+    "conversationLabel": "Baat cheet",
+    "encryptedNote": "Paighamat aur files encrypt kar ke mehfooz ki jati hain. Inhein sirf aap aur clinic ki team parh sakti hai.",
+    "showEarlier": "Purane paighamat dikhayein",
+    "today": "Aaj",
+    "you": "Aap",
+    "unreadable": "Yeh paigham nahin dikhaya ja sakta.",
+    "openFile": "Kholein",
+    "read": "Parh liya",
+    "markClosed": "Band karein",
+    "reopen": "Dobara kholein",
+    "requestPrompt": "Nayi request. Jawab dene ke liye qabool karein, ya radd karein.",
+    "accept": "Qabool karein",
+    "decline": "Radd karein",
+    "waitingForClinic": "Clinic ke aap ki request qabool karne ka intezar hai. Aap phir bhi paigham likh sakte hain.",
+    "removeFile": "{name} hatayein",
+    "attach": "File lagayein (PDF ya tasveer, 4 MB tak)",
+    "messageLabel": "Paigham",
+    "placeholder": "Paigham likhein…",
+    "send": "Bhejein",
+    "composerHint": "Bhejne ke liye Ctrl + Enter",
+    "declinedNote": {
+      "patient": "Clinic ne yeh baat cheet radd kar di. Kisi fori baat ke liye clinic ko call karein.",
+      "staff": "Yeh request radd kar di gayi."
+    },
+    "closedNote": {
+      "patient": "Yeh baat cheet band ho chuki hai. Zaroorat ho to nayi shuru karein.",
+      "staff": "Yeh baat cheet band hai. Dobara likhne ke liye ise kholein."
+    },
+    "events": {
+      "accepted": "{name} ne request qabool ki",
+      "declined": "{name} ne request radd ki",
+      "closed": "{name} ne baat cheet band ki",
+      "reopened": "{name} ne baat cheet dobara kholi"
+    },
+    "listEvents": {
+      "accepted": "Request qabool ho gayi",
+      "declined": "Request radd ho gayi",
+      "closed": "Baat cheet band ho gayi",
+      "reopened": "Baat cheet dobara khul gayi"
+    },
+    "errors": {
+      "empty": "Paigham likhein ya file lagayein.",
+      "too_long": "Paigham 2,000 huroof tak ho sakta hai.",
+      "file_type": "Sirf PDF, JPEG, PNG aur WebP files bheji ja sakti hain.",
+      "file_size": "File 4 MB tak ho sakti hai.",
+      "closed": "Yeh baat cheet band hai.",
+      "not_accepted": "Jawab dene se pehle request qabool karein.",
+      "generic": "Aap ka paigham nahin bheja ja saka. Dobara koshish karein.",
+      "decide_changed": "Kisi aur ne yeh baat cheet badal di hai. Safha ab iski maujooda halat dikha raha hai.",
+      "decide_already_open": "Is mareez ki yahan ek aur baat cheet pehle se khuli hai.",
+      "decide_generic": "Yeh kaam nahin hua. Dobara koshish karein."
+    },
+    "status": {
+      "requested": "Request",
+      "declined": "Radd",
+      "closed": "Band"
+    },
+    "filters": {
+      "all": "Sab",
+      "requests": "Requests",
+      "patients": "Mareez",
+      "caregivers": "Caregivers",
+      "closed": "Band"
+    },
+    "empty": {
+      "all": "Abhi koi baat cheet nahin.",
+      "requests": "Koi request intezar mein nahin.",
+      "patients": "Mareezon ke saath koi baat cheet nahin.",
+      "caregivers": "Caregivers ke saath koi baat cheet nahin.",
+      "closed": "Koi band baat cheet nahin."
+    },
+    "noMatches": "Aap ki talash se koi baat cheet nahin mili.",
+    "searchLabel": "Baat cheet talash karein",
+    "searchPlaceholder": "Mareez ka naam",
+    "filtersLabel": "Dikhayein",
+    "inboxLabel": "Baat cheet",
+    "caregiver": "Caregiver",
+    "patientChip": "Mareez",
+    "unreadCount": "{count, plural, one {# naya paigham} other {# naye paighamat}}",
+    "pickConversation": "Baat cheet chunein",
+    "pickConversationBody": "Parhne aur jawab dene ke liye ek baat cheet chunein.",
+    "caregiverFor": "{name} ({relationship}) ka caregiver",
+    "addressedTo": "banaam {name}",
+    "aboutPanel": "Mareez ke baare mein",
+    "age": "{age} saal",
+    "gender": {
+      "male": "Mard",
+      "female": "Aurat",
+      "other": "Deegar"
+    },
+    "writtenBy": "{name} ne likha, jo in ka account sambhalte hain",
+    "openRecord": "Record kholein",
+    "sharedFiles": "Bheji gayi files",
+    "noFiles": "Abhi koi file nahin bheji gayi."
   }
 }

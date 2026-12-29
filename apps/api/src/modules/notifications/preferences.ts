@@ -27,9 +27,15 @@ const PATIENT_TEMPLATES: Partial<Record<TemplateKey, Category | null>> = {
   // The clinic writing to them: can't be switched off, but goes only by
   // email if they kept email on (or have no mobile), and waits for quiet hours.
   clinic_email: null,
+  chat_reply: null,
+  chat_declined: null,
   appointment_reminder_24h: 'appointmentReminders',
   appointment_reminder_2h: 'appointmentReminders',
+  // A reminder about the visit too: off with the other appointment reminders.
+  pre_visit_form_24h: 'appointmentReminders',
+  pre_visit_form_2h: 'appointmentReminders',
   refill_due: 'medicineReminders',
+  refill_last_day: 'medicineReminders',
   lab_report_ready: 'labResults',
 };
 

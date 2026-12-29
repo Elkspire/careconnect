@@ -27,6 +27,7 @@ import { VaultModule } from './modules/vault/vault.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { VideoModule } from './modules/video/video.module';
 import { ScheduledEmailsModule } from './modules/scheduled-emails/scheduled-emails.module';
+import { ChatModule } from './modules/chat/chat.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { ScheduledEmailsModule } from './modules/scheduled-emails/scheduled-emai
     VaultModule,
     VideoModule,
     ScheduledEmailsModule,
+    ChatModule,
     SharesModule,
     VerificationModule,
     NotificationsModule,

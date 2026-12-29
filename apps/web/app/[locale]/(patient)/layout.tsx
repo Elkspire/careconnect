@@ -1,6 +1,8 @@
-import { Bell, CalendarCheck, FlaskConical, FolderHeart, House, Pill, Search, Users, Wallet } from "lucide-react";
+import { Bell, CalendarCheck, FlaskConical, FolderHeart, House, MessageSquare, Pill, Search, Users, Wallet } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
+import { myUnreadChats } from "@/lib/api/chat";
+import { ChatNavBadge } from "@/components/chat/chat-nav-badge";
 import { EmergencySheet } from "@/components/emergency-sheet";
 import { AppShell } from "@/components/shell/app-shell";
 
@@ -12,7 +14,13 @@ const icon = "size-[18px] shrink-0";
  * (as on the prototype's home screen). /patient is behind sign-in (proxy.ts).
  */
 export default async function PatientLayout(props: LayoutProps<"/[locale]">) {
-  const [t, format, me] = await Promise.all([getTranslations("patient"), getFormatter(), getMe()]);
+  const [t, format, me, unreadChats] = await Promise.all([
+    getTranslations("patient"),
+    getFormatter(),
+    getMe(),
+    // Clinic replies not yet seen; a failed count just leaves the badge off.
+    myUnreadChats().catch(() => 0),
+  ]);
   const name = me.patient?.fullName;
 
   return (
@@ -35,6 +43,12 @@ export default async function PatientLayout(props: LayoutProps<"/[locale]">) {
         { href: "/patient/bills", label: t("billsHeading"), icon: <Wallet aria-hidden className={icon} /> },
         { href: "/patient/medicines", label: t("medicinesHeading"), icon: <Pill aria-hidden className={icon} /> },
         { href: "/patient/labs", label: t("labsHeading"), icon: <FlaskConical aria-hidden className={icon} /> },
+        {
+          href: "/patient/messages",
+          label: t("messagesHeading"),
+          icon: <MessageSquare aria-hidden className={icon} />,
+          liveBadge: <ChatNavBadge initial={unreadChats} userId={me.id} />,
+        },
         { href: "/patient/family", label: t("familyMembersHeading"), icon: <Users aria-hidden className={icon} /> },
         { href: "/patient/vault", label: t("vaultHeading"), icon: <FolderHeart aria-hidden className={icon} /> },
         { href: "/patient/notifications", label: t("notificationsHeading"), icon: <Bell aria-hidden className={icon} /> },
