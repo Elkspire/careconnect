@@ -23,10 +23,10 @@ function NotificationMessage({
 }: {
   message: string;
   bookAgain: string;
-  open: Record<"visits" | "labs" | "medicines", string>;
+  open: Record<"visits" | "labs" | "medicines" | "messages", string>;
 }) {
   const own =
-    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(visits|labs|medicines)(?:\/[0-9a-f-]+)?)$/.exec(message);
+    /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(visits|labs|medicines|messages)(?:\/[0-9a-f-]+)?)$/.exec(message);
   if (own) {
     return (
       <p className="mt-1 text-sm text-text-muted">
@@ -98,7 +98,7 @@ export default async function PatientNotificationsPage(
                   <NotificationMessage
                     message={n.message}
                     bookAgain={t("bookAgain")}
-                    open={{ visits: t("openSummary"), labs: t("openLab"), medicines: t("openMedicines") }}
+                    open={{ visits: t("openSummary"), labs: t("openLab"), medicines: t("openMedicines"), messages: t("openMessages") }}
                   />
                 )}
               </div>

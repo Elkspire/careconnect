@@ -7,6 +7,7 @@ import {
   Clock,
   LayoutDashboard,
   ListTodo,
+  MessageSquare,
   LockKeyhole,
   ScrollText,
   MonitorCheck,
@@ -22,6 +23,8 @@ import {
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getMe } from "@/lib/api/me";
+import { clinicUnreadChats } from "@/lib/api/chat";
+import { ChatNavBadge } from "@/components/chat/chat-nav-badge";
 import { Link } from "@/i18n/navigation";
 import { AppShell } from "@/components/shell/app-shell";
 import { BranchSwitcher } from "@/components/shell/branch-switcher";
@@ -58,6 +61,10 @@ export default async function ClinicLayout(
   const base = `/clinic/${clinicSlug}`;
   // No membership here: show everything; each page says it has no access.
   const has = (p: StaffPermissionKey) => !staffCtx || can(staffCtx, p);
+  // Requests waiting plus conversations with unread patient messages. A
+  // failed count just leaves the badge off.
+  const unreadChats =
+    staffCtx && can(staffCtx, "messagePatients") ? await clinicUnreadChats(staffCtx.clinicId).catch(() => 0) : 0;
 
   // Pages someone can't use are left out rather than linking to an
   // "access denied" page — each page still enforces this itself.
@@ -77,6 +84,16 @@ export default async function ClinicLayout(
       : []),
     ...(has("viewRecords") || has("manageSchedule")
       ? [{ href: `${base}/patients`, label: t("nav.patients"), icon: <Users aria-hidden className={icon} /> }]
+      : []),
+    ...(has("messagePatients")
+      ? [
+          {
+            href: `${base}/messages`,
+            label: t("nav.messages"),
+            icon: <MessageSquare aria-hidden className={icon} />,
+            liveBadge: staffCtx ? <ChatNavBadge initial={unreadChats} clinicId={staffCtx.clinicId} /> : undefined,
+          },
+        ]
       : []),
     // High-acuity alerts are for the clinical staff who take vitals.
     ...(has("editRecords")

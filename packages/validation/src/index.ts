@@ -25,3 +25,4 @@ export * from "./tasks";
 export * from "./pre-visit";
 export * from "./labs";
 export * from "./video";
+export * from "./chat";

@@ -150,6 +150,7 @@ const VIEW = 'viewRecords';
 const EDIT = 'editRecords';
 const PATIENT_LOOKUP = 'viewRecords | manageSchedule';
 const BILLING = 'billingPayments';
+const CHAT = 'messagePatients';
 const ANY_STAFF = 'viewRecords | manageSchedule | billingPayments';
 
 const C = '/clinics/:clinicId';
@@ -333,6 +334,19 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/appointments/:appointmentId/recordings`]: VIEW,
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]: VIEW,
 
+  // Secure chat: the clinic's shared inbox.
+  [`GET ${C}/chats`]: CHAT,
+  [`GET ${C}/chats/unread`]: CHAT,
+  [`GET ${C}/chats/:id`]: CHAT,
+  [`GET ${C}/chats/:id/messages`]: CHAT,
+  [`POST ${C}/chats/:id/messages`]: CHAT,
+  [`GET ${C}/chats/:id/messages/:messageId/file`]: CHAT,
+  [`POST ${C}/chats/:id/accept`]: CHAT,
+  [`POST ${C}/chats/:id/decline`]: CHAT,
+  [`POST ${C}/chats/:id/close`]: CHAT,
+  [`POST ${C}/chats/:id/reopen`]: CHAT,
+  [`POST ${C}/chats/:id/read`]: CHAT,
+
   [`GET ${C}/quiet-hours`]: OWNER_ONLY,
   [`PUT ${C}/quiet-hours`]: OWNER_ONLY,
 };
@@ -416,6 +430,15 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${C}/appointments/:appointmentId/recordings`]: 'view call_recording',
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]:
     'view call_recording',
+  // Opening a conversation and changing it. What's new in one already open
+  // isn't (each message would add an entry); its files are recorded by hand
+  // before they're sent.
+  [`GET ${C}/chats/:id`]: 'view chat',
+  [`POST ${C}/chats/:id/messages`]: 'create chat_message',
+  [`POST ${C}/chats/:id/accept`]: 'update chat',
+  [`POST ${C}/chats/:id/decline`]: 'update chat',
+  [`POST ${C}/chats/:id/close`]: 'update chat',
+  [`POST ${C}/chats/:id/reopen`]: 'update chat',
 
   'POST /vault/records': 'create patient_record',
   'GET /vault/records/:id/signed-url': 'view patient_record',

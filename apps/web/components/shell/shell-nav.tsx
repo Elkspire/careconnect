@@ -10,6 +10,8 @@ export interface ShellNavItem {
   icon: ReactNode;
   /** Shown as an amber count, like the prototypes' "Onboarding 6". */
   badge?: number;
+  /** A badge that keeps itself up to date (a client component); shown instead of badge. */
+  liveBadge?: ReactNode;
   /** Also active on pages under href (default), or only on href itself. */
   exact?: boolean;
 }
@@ -64,20 +66,26 @@ export function ShellNav({
                 >
                   {item.label}
                 </span>
-                {item.badge !== undefined && item.badge > 0 && (
-                  <span
-                    className={`shrink-0 rounded-full bg-[#f79009] px-2 text-[11px] font-bold text-[#0f1b2d] tabular-nums ${
-                      variant === "rail" ? "absolute end-3 top-1.5" : "ms-auto"
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
+                {item.liveBadge ?? <NavBadge count={item.badge} variant={variant} />}
               </Link>
             </li>
           );
         })}
       </ul>
     </nav>
+  );
+}
+
+/** The amber count beside a nav link; nothing when there's nothing to count. */
+export function NavBadge({ count, variant = "sidebar" }: { count?: number; variant?: "sidebar" | "rail" }) {
+  if (!count || count <= 0) return null;
+  return (
+    <span
+      className={`shrink-0 rounded-full bg-[#f79009] px-2 text-[11px] font-bold text-[#0f1b2d] tabular-nums ${
+        variant === "rail" ? "absolute end-3 top-1.5" : "ms-auto"
+      }`}
+    >
+      {count}
+    </span>
   );
 }

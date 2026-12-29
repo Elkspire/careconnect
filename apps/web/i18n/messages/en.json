@@ -408,7 +408,8 @@
     "joinCallHint": "Opens 15 minutes before",
     "callEnded": "Call ended",
     "visitSummaryLink": "Visit summary",
-    "summaryPending": "Your doctor will send the visit summary here."
+    "summaryPending": "Your doctor will send the visit summary here.",
+    "messagesHeading": "Messages"
   },
   "clinic": {
     "todayHeading": "Today",
@@ -559,7 +560,8 @@
       "billing": "Billing",
       "alerts": "Alerts",
       "cosign": "Co-sign",
-      "tasks": "Tasks"
+      "tasks": "Tasks",
+      "messages": "Messages"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -858,7 +860,11 @@
         "pre_visit_form": "pre-visit form",
         "lab_reports": "lab reports",
         "lab_report": "lab report",
-        "video_call": "Video or audio call"
+        "video_call": "Video or audio call",
+        "chat": "conversation",
+        "chat_message": "message",
+        "chat_attachment": "message attachment",
+        "call_recording": "call recording"
       },
       "patientRole": "Patient"
     },
@@ -2029,7 +2035,8 @@
       "lab_report_ready": "New lab report",
       "billing_bill_sent": "New bill",
       "billing_payment_refunded": "Payment refunded"
-    }
+    },
+    "openMessages": "Open the conversation"
   },
   "vault": {
     "heading": "My records",
@@ -3520,5 +3527,130 @@
       "labs": "Labs",
       "labsAfterNote": "Start the note (Notes tab) to see this patient's lab reports here."
     }
+  },
+  "chat": {
+    "heading": "Messages",
+    "patientIntro": "Write to a clinic you've booked with, about yourself or someone in your family. The clinic replies here.",
+    "clinicIntro": "Patients and caregivers writing to the clinic. Accept a request to start replying.",
+    "newConversation": "New conversation",
+    "newIntro": "Your first message goes to the clinic as a request. You can keep writing once they accept it.",
+    "noClinicsTitle": "No clinics to message yet",
+    "noClinicsBody": "You can message a clinic once you've booked a visit there.",
+    "me": "{name} (you)",
+    "toClinic": "{clinic}, {area}",
+    "toDoctor": "{doctor} at {clinic}",
+    "aboutLabel": "Who is this about?",
+    "aboutHint": "Yourself, or a family member on your account.",
+    "toLabel": "Send to",
+    "toHint": "The whole clinic, or a doctor you've seen there.",
+    "firstMessageLabel": "Your message",
+    "firstMessageHint": "Don't use messages for emergencies. Call 1122 or go to the nearest emergency room.",
+    "sendRequest": "Send request",
+    "startErrors": {
+      "body": "Write a message of up to 2,000 characters.",
+      "clinic": "You can only message a clinic you've booked with.",
+      "generic": "Your message couldn't be sent. Please try again."
+    },
+    "allConversations": "All conversations",
+    "existingNotice": "You already have an open conversation with them, so we've brought you here.",
+    "aboutPerson": "About {name} ({relationship})",
+    "aboutYou": "About you",
+    "aboutShort": "about {name}",
+    "about": "about {name} ({relationship})",
+    "noConversations": "No conversations yet.",
+    "conversationLabel": "Conversation",
+    "encryptedNote": "Messages and files are stored encrypted. Only you and the clinic team can read them.",
+    "showEarlier": "Show earlier messages",
+    "today": "Today",
+    "you": "You",
+    "unreadable": "This message can't be shown.",
+    "openFile": "Open",
+    "read": "Read",
+    "markClosed": "Mark as closed",
+    "reopen": "Reopen",
+    "requestPrompt": "New request. Accept it to reply, or decline it.",
+    "accept": "Accept",
+    "decline": "Decline",
+    "waitingForClinic": "Waiting for the clinic to accept your request. You can still add messages.",
+    "removeFile": "Remove {name}",
+    "attach": "Attach a file (PDF or photo, up to 4 MB)",
+    "messageLabel": "Message",
+    "placeholder": "Write a message…",
+    "send": "Send",
+    "composerHint": "Ctrl + Enter to send",
+    "declinedNote": {
+      "patient": "The clinic declined this conversation. For anything urgent, call the clinic.",
+      "staff": "This request was declined."
+    },
+    "closedNote": {
+      "patient": "This conversation is closed. Start a new one if you need to.",
+      "staff": "This conversation is closed. Reopen it to write again."
+    },
+    "events": {
+      "accepted": "{name} accepted the request",
+      "declined": "{name} declined the request",
+      "closed": "{name} closed the conversation",
+      "reopened": "{name} reopened the conversation"
+    },
+    "listEvents": {
+      "accepted": "Request accepted",
+      "declined": "Request declined",
+      "closed": "Conversation closed",
+      "reopened": "Conversation reopened"
+    },
+    "errors": {
+      "empty": "Write a message or attach a file.",
+      "too_long": "Messages can be up to 2,000 characters.",
+      "file_type": "Only PDF, JPEG, PNG and WebP files can be sent.",
+      "file_size": "Files can be up to 4 MB.",
+      "closed": "This conversation is closed.",
+      "not_accepted": "Accept the request before replying.",
+      "generic": "Your message couldn't be sent. Please try again.",
+      "decide_changed": "Someone else changed this conversation. The page now shows where it stands.",
+      "decide_already_open": "This patient already has another open conversation here.",
+      "decide_generic": "That didn't work. Please try again."
+    },
+    "status": {
+      "requested": "Request",
+      "declined": "Declined",
+      "closed": "Closed"
+    },
+    "filters": {
+      "all": "All",
+      "requests": "Requests",
+      "patients": "Patients",
+      "caregivers": "Caregivers",
+      "closed": "Closed"
+    },
+    "empty": {
+      "all": "No conversations yet.",
+      "requests": "No requests waiting.",
+      "patients": "No conversations with patients.",
+      "caregivers": "No conversations with caregivers.",
+      "closed": "No closed conversations."
+    },
+    "noMatches": "No conversations match your search.",
+    "searchLabel": "Search conversations",
+    "searchPlaceholder": "Patient name",
+    "filtersLabel": "Show",
+    "inboxLabel": "Conversations",
+    "caregiver": "Caregiver",
+    "patientChip": "Patient",
+    "unreadCount": "{count, plural, one {# unread message} other {# unread messages}}",
+    "pickConversation": "Pick a conversation",
+    "pickConversationBody": "Choose a conversation on the left to read it and reply.",
+    "caregiverFor": "Caregiver for {name} ({relationship})",
+    "addressedTo": "to {name}",
+    "aboutPanel": "About the patient",
+    "age": "{age} years",
+    "gender": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other"
+    },
+    "writtenBy": "Written by {name}, who manages their account",
+    "openRecord": "Open record",
+    "sharedFiles": "Shared files",
+    "noFiles": "No files shared yet."
   }
 }
