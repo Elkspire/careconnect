@@ -135,3 +135,22 @@ it('invites a caregiver to the call, in their language, with only the call link'
   // No account to sign in to.
   expect(mail.text).not.toContain('/login');
 });
+
+it('names the clinic that replied in chat, in their language', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  await adapter.send(
+    { userId: 'u1', email: 'patient@example.com' },
+    'chat_reply',
+    {
+      clinicName: 'Khan Skin Clinic',
+      url: 'https://web.test/ur-Latn/patient/messages/t1',
+    },
+    'ur-Latn',
+  );
+  expect(sendMail.mock.calls[0]![0].subject).toBe(
+    'Khan Skin Clinic ne aap ke paigham ka jawab diya',
+  );
+});

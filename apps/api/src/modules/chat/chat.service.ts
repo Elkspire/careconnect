@@ -1180,6 +1180,8 @@ export class ChatService {
         },
         locale,
         clinicId: row.clinicId,
+        // Email, in-app and push only; no SMS or WhatsApp for chat.
+        channels: ['email', 'in_app', 'push'],
       });
     } catch (err) {
       // The message is saved and shows in the app; a notice that didn't go is logged.

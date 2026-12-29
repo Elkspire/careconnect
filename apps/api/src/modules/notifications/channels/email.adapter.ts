@@ -103,6 +103,16 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.personName} کی ویڈیو ملاقات میں ابھی شامل ہوں`,
     'ur-Latn': (p) => `${p.personName} ki video mulaqat mein abhi shamil hon`,
   },
+  chat_reply: {
+    en: (p) => `${p.clinicName} replied to your message`,
+    ur: (p) => `${p.clinicName} نے آپ کے پیغام کا جواب دیا`,
+    'ur-Latn': (p) => `${p.clinicName} ne aap ke paigham ka jawab diya`,
+  },
+  chat_declined: {
+    en: (p) => `${p.clinicName} can't answer this by chat`,
+    ur: (p) => `${p.clinicName} اس کا جواب چیٹ پر نہیں دے سکتا`,
+    'ur-Latn': (p) => `${p.clinicName} is ka jawab chat par nahin de sakta`,
+  },
 };
 
 const SIGN_IN_LINE: Record<NotificationLocale, string> = {
