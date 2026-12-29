@@ -73,13 +73,19 @@ describe('Pre-visit form and refill reminders (e2e)', () => {
     return row!.id;
   };
 
+  // The reminders link to the web app; CI sets no WEB_ORIGIN of its own.
+  const webOrigin = process.env.WEB_ORIGIN;
+
   beforeAll(async () => {
+    process.env.WEB_ORIGIN = 'https://web.test';
     t = await createTestApp();
     patient = await createPatient(t, 'Reminder Patient');
     ({ owner: doctor, clinicId } = await createClinicWithOwner(t));
   });
 
   afterAll(async () => {
+    if (webOrigin === undefined) delete process.env.WEB_ORIGIN;
+    else process.env.WEB_ORIGIN = webOrigin;
     // The held 2h reminder: not left for the release job to send later.
     await t.db
       .delete(notificationLog)
