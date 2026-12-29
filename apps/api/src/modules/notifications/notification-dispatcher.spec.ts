@@ -19,6 +19,7 @@ import {
   type DispatchParams,
   NotificationDispatcher,
 } from './notification-dispatcher.service';
+import { DEFAULT_NOTIFICATION_PREFERENCES } from '@careconnect/validation';
 
 const PARAMS: DispatchParams = {
   eventType: 'appointment.booked',
@@ -105,6 +106,51 @@ describe('sending on some channels only', () => {
 
     expect(sent).toEqual(['email']);
     expect(results).toEqual([{ channel: 'email', status: 'failed' }]);
+  });
+
+  it('still holds a chat notice for the patient’s own quiet hours', async () => {
+    const sent: string[] = [];
+    const channel = (name: string) => ({
+      channel: name,
+      send: () => {
+        sent.push(name);
+        return Promise.resolve({ status: 'sent' });
+      },
+    });
+    const db = drizzle(() => Promise.resolve({ rows: [] }));
+    const dispatcher = new NotificationDispatcher(
+      db as unknown as Database,
+      channel('sms') as unknown as SmsAdapter,
+      channel('whatsapp') as unknown as WhatsAppAdapter,
+      channel('push') as unknown as PushAdapter,
+      channel('push') as unknown as ExpoPushAdapter,
+      channel('in_app') as unknown as InAppAdapter,
+      channel('email') as unknown as EmailAdapter,
+    );
+    jest.spyOn(dispatcher, 'preferencesOf').mockResolvedValue({
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      // Quiet all day, so it's held whenever the test runs.
+      quietStart: '00:00',
+      quietEnd: '23:59',
+    });
+
+    const results = await dispatcher.dispatch({
+      eventType: 'chat.reply',
+      templateKey: 'chat_reply',
+      recipient: { userId: 'user-1', email: 'a@b.com' },
+      payload: { clinicName: 'Clinic', url: '' },
+      locale: 'en',
+      channels: ['email', 'in_app', 'push'],
+    });
+
+    expect(sent).toEqual([]);
+    expect(results.map((r) => r.channel).sort()).toEqual([
+      'email',
+      'in_app',
+      'push',
+      'push',
+    ]);
+    expect(results.every((r) => r.status === 'queued')).toBe(true);
   });
 });
 
