@@ -9,7 +9,7 @@ instead. The routes it calls are listed in
 | Job | Route | What it does |
 | --- | --- | --- |
 | `no-shows-5m` | `/internal/cron/no-shows` | A visit left `booked` past its end becomes a no-show within 5 minutes, day or night. |
-| `reminders-2h-5m` | `/internal/cron/reminders-2h` | The 2h reminder lands 2h–1h55m before the visit. It ignores quiet hours. The pre-visit form reminder goes in the same run and waits for quiet hours (dropped if they'd hold it past the visit). |
+| `reminders-2h-5m` | `/internal/cron/reminders-2h` | The 2h reminder lands 2h–1h55m before the visit. It ignores quiet hours. The pre-visit form reminder goes in the same run and waits for quiet hours (dropped if they'd hold it past the visit). From 18:30 to midnight Pakistan time it also sends tomorrow's day-before reminders (and pre-visit form reminders) to visits booked after the 6 PM run; those already reminded are skipped. |
 | `notifications-5m` | `/internal/cron/notifications` | Sends notifications held for a clinic's quiet hours once they end. |
 | `missed-doses-daily` | `/internal/cron/missed-doses` | Once a day at 8 AM in Pakistan: raises an alert for medicines not checked off for as many days as the practice's rule says. Practices without that rule are skipped. |
 | `refill-reminders-daily` | `/internal/cron/refill-reminders` | Once a day at 9 AM in Pakistan: tells patients whose counted medicine will run out within 5 days, and again the day before it runs out. One message per count each time. |

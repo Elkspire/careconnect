@@ -2079,6 +2079,8 @@ export const notificationLog = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** Why it failed: 'not_configured', the provider's answer (0080). */
+    error: text('error'),
   },
   (t) => [index('notification_log_recipient_idx').on(t.recipientUserId)],
 );
@@ -2106,6 +2108,7 @@ export const scheduledEmails = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    alsoSms: boolean('also_sms').notNull().default(false),
   },
   (t) => [index('scheduled_emails_branch_idx').on(t.clinicId, t.sendAt)],
 );

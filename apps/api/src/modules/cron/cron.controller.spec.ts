@@ -156,13 +156,30 @@ describe('CronController', () => {
   });
 
   it('runs only the 2h reminders, with the pre-visit form ones', async () => {
-    await call(ROUTES[2]!, `Bearer ${SECRET}`)
-      .expect(200)
-      .expect({ reminders: 4, formReminders: 9 });
+    jest.spyOn(ReminderService, 'inLateWindow').mockReturnValueOnce(false);
+    await call(ROUTES[2]!, `Bearer ${SECRET}`).expect(200).expect({
+      reminders: 4,
+      formReminders: 9,
+      lateReminders: 0,
+      lateFormReminders: 0,
+    });
     expect(sendTwoHourReminders).toHaveBeenCalledTimes(1);
     expect(sendTwoHoursBefore).toHaveBeenCalledTimes(1);
     expect(sendDayBefore).not.toHaveBeenCalled();
     expect(sendReminders).not.toHaveBeenCalled();
+    expect(markNoShows).not.toHaveBeenCalled();
+  });
+
+  it("in the evening, also sends tomorrow's reminders to visits booked late", async () => {
+    jest.spyOn(ReminderService, 'inLateWindow').mockReturnValueOnce(true);
+    await call(ROUTES[2]!, `Bearer ${SECRET}`).expect(200).expect({
+      reminders: 4,
+      formReminders: 9,
+      lateReminders: 3,
+      lateFormReminders: 8,
+    });
+    expect(sendReminders).toHaveBeenCalledTimes(1);
+    expect(sendDayBefore).toHaveBeenCalledTimes(1);
     expect(markNoShows).not.toHaveBeenCalled();
   });
 

@@ -210,6 +210,7 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${C}/tv-link`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/status`]: SCHEDULE,
   [`POST ${C}/doctors/:practitionerId/notify-delay`]: 'messagePatients',
+  [`GET ${C}/delivery-problems`]: 'messagePatients',
   [`GET ${C}/scheduled-emails`]: 'messagePatients',
   [`GET ${C}/scheduled-emails/recipients`]: 'messagePatients',
   [`GET ${C}/scheduled-emails/:id`]: 'messagePatients',

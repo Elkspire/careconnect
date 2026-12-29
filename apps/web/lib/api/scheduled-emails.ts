@@ -26,6 +26,8 @@ export interface ScheduledEmailSummary {
   failed: number;
   emails: number;
   status: ScheduledEmailStatus;
+  sms: number;
+  smsFailed: number;
 }
 
 export interface ScheduledEmailRecipient {
@@ -37,6 +39,9 @@ export interface ScheduledEmailRecipient {
   inApp: boolean;
   /** When a waiting copy goes, later than sendAt during quiet hours. */
   sendAfter: string | null;
+  smsStatus: "queued" | "sent" | "delivered" | "failed" | "cancelled" | null;
+  emailError?: string | null;
+  smsError?: string | null;
 }
 
 export interface ScheduledEmailDetail extends Omit<ScheduledEmailSummary, "firstName"> {

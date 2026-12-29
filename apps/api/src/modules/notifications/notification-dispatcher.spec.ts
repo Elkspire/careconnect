@@ -68,7 +68,13 @@ describe('NotificationDispatcher', () => {
     await dispatcher.dispatch(PARAMS);
 
     expect(finished.sort()).toEqual(['email', 'in_app', 'push', 'push', 'sms']);
-    expect(logRows).toHaveLength(5);
+    // The channel that threw still leaves a row: failed, with why.
+    expect(logRows).toHaveLength(6);
+    expect(
+      logRows.filter(
+        (row) => row.includes('failed') && row.includes('it broke'),
+      ),
+    ).toHaveLength(1);
     expect(logged).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledWith(
       'appointment.booked via whatsapp failed: it broke',

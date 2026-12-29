@@ -46,12 +46,19 @@ export class CronController {
   async twoHourReminders(): Promise<{
     reminders: number;
     formReminders: number;
+    lateReminders: number;
+    lateFormReminders: number;
   }> {
     const reminders = await this.reminderService.sendTwoHourReminders();
-    return {
-      reminders,
-      formReminders: await this.formReminders.sendTwoHoursBefore(),
-    };
+    const formReminders = await this.formReminders.sendTwoHoursBefore();
+    // Booked for tomorrow after the evening run: their day-before reminders,
+    // until midnight. Those already reminded are skipped, so none go twice.
+    const late = ReminderService.inLateWindow();
+    const lateReminders = late ? await this.reminderService.sendReminders() : 0;
+    const lateFormReminders = late
+      ? await this.formReminders.sendDayBefore()
+      : 0;
+    return { reminders, formReminders, lateReminders, lateFormReminders };
   }
 
   @Get('notifications')

@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { Modal } from "@/components/ui/overlay";
 import type { ScheduledEmailDetail, ScheduledEmailRecipient } from "@/lib/api/scheduled-emails";
 import type { FormResult } from "@/lib/form-result";
+import { deliveryReason } from "@/lib/delivery-reason";
 import { formatClinicDateTime } from "@/lib/format-time";
 import { EmailPreviewCard } from "./email-preview-card";
 
@@ -34,6 +35,7 @@ export function ScheduledEmailActions({
   cancelAction: () => Promise<FormResult>;
 }) {
   const t = useTranslations("clinic.scheduledEmails");
+  const tWhy = useTranslations("clinic.deliveryProblems.why");
   const locale = useLocale();
   const [detail, setDetail] = useState<ScheduledEmailDetail | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -96,13 +98,30 @@ export function ScheduledEmailActions({
                         {r.email ?? t("noEmail")}
                         {r.inApp && ` · ${t("alsoInApp")}`}
                       </span>
+                      {r.status === "failed" && (
+                        <span className="block text-xs text-danger-fg" title={r.emailError ?? undefined}>
+                          {tWhy(deliveryReason(r.emailError))}
+                        </span>
+                      )}
+                      {r.smsStatus === "failed" && (
+                        <span className="block text-xs text-danger-fg" title={r.smsError ?? undefined}>
+                          {t("smsFailed", { why: tWhy(deliveryReason(r.smsError)) })}
+                        </span>
+                      )}
                       {r.sendAfter && new Date(r.sendAfter) > new Date(detail.sendAt) && (
                         <span className="block text-xs text-warning-fg">
                           {t("heldUntil", { when: formatClinicDateTime(r.sendAfter, locale) })}
                         </span>
                       )}
                     </span>
-                    <Badge tone={RECIPIENT_TONE[r.status]}>{t(`recipientStatus.${r.status}`)}</Badge>
+                    <span className="flex flex-wrap gap-1.5">
+                      <Badge tone={RECIPIENT_TONE[r.status]}>{t(`recipientStatus.${r.status}`)}</Badge>
+                      {r.smsStatus && (
+                        <Badge tone={RECIPIENT_TONE[r.smsStatus]}>
+                          {t("smsStatus", { status: t(`recipientStatus.${r.smsStatus}`) })}
+                        </Badge>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>

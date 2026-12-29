@@ -88,7 +88,7 @@ export default async function ScheduledEmailsPage(props: PageProps<"/[locale]/cl
                     <div className="flex items-start justify-between gap-3">
                       <b className="min-w-0 break-words font-semibold text-text">{e.subject}</b>
                       <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
-                        <Badge tone="teal">{t("channelEmail")}</Badge>
+                        <Badge tone="teal">{t(e.sms > 0 ? "channelEmailSms" : "channelEmail")}</Badge>
                         <Badge tone={STATUS_TONE[e.status]} dot>
                           {t(`status.${e.status}`)}
                         </Badge>

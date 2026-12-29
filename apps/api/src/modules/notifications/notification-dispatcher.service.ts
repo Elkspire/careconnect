@@ -31,6 +31,7 @@ import {
 } from './preferences';
 import { quietUntil } from '../booking/availability';
 import { eq, sql } from 'drizzle-orm';
+import { DeliveryResult } from './channels/channel-adapter.interface';
 
 export interface DispatchParams {
   eventType: string;
@@ -154,12 +155,25 @@ export class NotificationDispatcher {
     // while the others are still sending.
     const results = await Promise.allSettled(
       adapters.map(async (adapter) => {
-        const result = await adapter.send(
-          params.recipient,
-          params.templateKey,
-          params.payload,
-          params.locale,
-        );
+        let result: DeliveryResult;
+        try {
+          result = await adapter.send(
+            params.recipient,
+            params.templateKey,
+            params.payload,
+            params.locale,
+          );
+        } catch (e) {
+          const error = e as Error;
+          this.logger.error(
+            `${params.eventType} via ${adapter.channel} failed: ${error.message}`,
+            error.stack,
+          );
+          result = {
+            status: 'failed',
+            error: error.message || 'unknown_error',
+          };
+        }
         await this.db.insert(notificationLog).values({
           eventType: params.eventType,
           channel: adapter.channel,
@@ -167,6 +181,7 @@ export class NotificationDispatcher {
           relatedAppointmentId: params.relatedAppointmentId,
           status: result.status,
           providerMessageId: result.providerMessageId,
+          error: result.error,
           message,
         });
         return result;
@@ -239,25 +254,31 @@ export class NotificationDispatcher {
         row.payload,
         toNotificationLocale(row.locale ?? undefined),
       );
-      await this.markRow(row.id, result.status, result.providerMessageId);
+      await this.markRow(
+        row.id,
+        result.status,
+        result.providerMessageId,
+        result.error,
+      );
     } catch (e) {
       const error = e as Error;
       this.logger.error(
         `held ${row.eventType} via ${row.channel} failed: ${error.message}`,
         error.stack,
       );
-      await this.markRow(row.id, 'failed');
+      await this.markRow(row.id, 'failed', undefined, error.message);
     }
   }
 
   async markRow(
     id: string,
-    status: 'sent' | 'failed',
+    status: 'sent' | 'failed' | 'cancelled',
     providerMessageId?: string,
+    error?: string,
   ) {
     await this.db
       .update(notificationLog)
-      .set({ status, providerMessageId, sendAfter: null })
+      .set({ status, providerMessageId, sendAfter: null, error: error ?? null })
       .where(eq(notificationLog.id, id));
   }
 }
