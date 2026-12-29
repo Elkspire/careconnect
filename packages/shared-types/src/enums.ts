@@ -598,6 +598,16 @@ export type CallRecordingMime = (typeof CALL_RECORDING_MIME)[number];
 /** Longest recording kept: well past any visit. */
 export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;
 
+/** A call's live transcript (0080): asked, agreed by everyone, then live until someone stops it. */
+export const CALL_TRANSCRIPT_STATUS = ["asking", "declined", "cancelled", "live", "ended"] as const;
+export type CallTranscriptStatus = (typeof CALL_TRANSCRIPT_STATUS)[number];
+/** What each person can speak for the captions: Urdu or English. */
+export const TRANSCRIPT_LANGUAGE = ["ur", "en"] as const;
+export type TranscriptLanguage = (typeof TRANSCRIPT_LANGUAGE)[number];
+/** One spoken line, and how many a browser sends at once. */
+export const TRANSCRIPT_MAX_LINE = 1000;
+export const TRANSCRIPT_MAX_BATCH = 20;
+
 /**
  * Secure chat between a patient (or the account holder writing about a
  * family member they look after) and a clinic. A patient's new conversation

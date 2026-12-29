@@ -2,6 +2,9 @@ import { z } from "zod";
 import {
   CALL_RECORDING_MAX_SECONDS,
   CALL_RECORDING_MIME,
+  TRANSCRIPT_LANGUAGE,
+  TRANSCRIPT_MAX_BATCH,
+  TRANSCRIPT_MAX_LINE,
   VIDEO_CLIENT_SIGNAL_KIND,
 } from "@careconnect/shared-types";
 
@@ -69,3 +72,30 @@ export const finishRecordingSchema = z.object({
   durationSeconds: z.number().int().min(0).max(CALL_RECORDING_MAX_SECONDS),
 });
 export type FinishRecordingInput = z.infer<typeof finishRecordingSchema>;
+
+/** The doctor asking to transcribe the call: who is in it besides them, to be asked. */
+export const askTranscriptSchema = askRecordingSchema;
+export type AskTranscriptInput = z.infer<typeof askTranscriptSchema>;
+
+/** The patient's or a caregiver's answer. */
+export const transcriptConsentSchema = recordingConsentSchema;
+export type TranscriptConsentInput = z.infer<typeof transcriptConsentSchema>;
+
+/**
+ * Lines someone's browser heard them say, to keep with the visit. `id` is
+ * the browser's own, so a line sent twice (a retry) is kept once.
+ */
+export const transcriptLinesSchema = z.object({
+  lines: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        lang: z.enum(TRANSCRIPT_LANGUAGE),
+        text: z.string().trim().min(1).max(TRANSCRIPT_MAX_LINE),
+        spokenAt: z.string().datetime({ offset: true }),
+      }),
+    )
+    .min(1)
+    .max(TRANSCRIPT_MAX_BATCH),
+});
+export type TranscriptLinesInput = z.infer<typeof transcriptLinesSchema>;

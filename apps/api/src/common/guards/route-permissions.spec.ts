@@ -137,6 +137,9 @@ const PUBLIC_ROUTES = [
   // token is the permission, as for the signalling.
   'POST /video/call/recordings/:recordingId/consent',
   'POST /video/call/recordings/:recordingId/withdraw',
+  'POST /video/call/transcripts/:transcriptId/consent',
+  'POST /video/call/transcripts/:transcriptId/lines',
+  'POST /video/call/transcripts/:transcriptId/stop',
   // The link texted to a caregiver is the permission to join the call.
   'POST /video/guests/session',
   'POST /video/sandbox/signals',
@@ -333,6 +336,7 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`POST ${NOTE}/summary`]: EDIT,
   [`GET ${C}/appointments/:appointmentId/recordings`]: VIEW,
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]: VIEW,
+  [`GET ${C}/appointments/:appointmentId/transcripts`]: VIEW,
 
   // Secure chat: the clinic's shared inbox.
   [`GET ${C}/chats`]: CHAT,
@@ -428,6 +432,7 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`GET ${NOTE}/summary`]: 'view visit_summary',
   [`POST ${NOTE}/summary`]: 'update visit_summary',
   [`GET ${C}/appointments/:appointmentId/recordings`]: 'view call_recording',
+  [`GET ${C}/appointments/:appointmentId/transcripts`]: 'view call_transcript',
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]:
     'view call_recording',
   // Opening a conversation and changing it. What's new in one already open

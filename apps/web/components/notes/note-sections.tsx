@@ -13,6 +13,7 @@ import {
 } from "@/lib/api/clinical";
 import { getVitals } from "@/lib/api/clinic";
 import { listCallRecordings } from "@/lib/api/video";
+import { listCallTranscripts } from "@/lib/api/call-transcripts";
 import type { resolveClinicStaffBySlug } from "@/lib/api/me";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ import { PreVisitCard } from "@/components/pre-visit/pre-visit-card";
 import { VisitSummaryCard } from "@/components/notes/visit-summary-card";
 import { PrescriptionEditor } from "@/components/notes/prescription-editor";
 import { CallRecordings } from "@/components/call/call-recordings";
+import { CallTranscripts } from "@/components/call/call-transcripts";
 import { clinicTodayIso, formatClinicDateTime } from "@/lib/format-time";
 import {
   decidePrescriptionAction,
@@ -55,6 +57,7 @@ export interface NoteSections {
   summary: ReactNode;
   /** Null when there are none (or the look was refused). */
   recordings: ReactNode;
+  transcripts: ReactNode;
   /** Whether the note is signed, so its summary can go. */
   signed: boolean;
   /** The person's lab reports, read-only; null before there's a note (or the look was refused). */
@@ -106,9 +109,10 @@ export async function loadNoteSections({
   const [note, allergies, prescriptionItems, vitals, templates, currentMedicines, preVisit] = clinical;
   // Null: there's no signed note to summarise, or the look was refused.
   // Lab reports: whose they are comes from the note, so none before it.
-  const [summary, recordings, labReports] = await Promise.all([
+  const [summary, recordings, transcripts, labReports] = await Promise.all([
     note?.signedAt ? unlessRefused(getSentVisitSummary(clinicId, appointmentId)) : null,
     unlessRefused(listCallRecordings(clinicId, appointmentId)),
+    unlessRefused(listCallTranscripts(clinicId, appointmentId)),
     note
       ? unlessRefused(listLabReports(clinicId, note.patientId, note.familyMemberId ?? undefined))
       : null,
@@ -255,6 +259,7 @@ export async function loadNoteSections({
           play={recordingPlayUrlAction.bind(null, clinicId, appointmentId)}
         />
       ) : null,
+    transcripts: transcripts && transcripts.length > 0 ? <CallTranscripts transcripts={transcripts} /> : null,
     labs: labReports && <RecordLabs locale={locale} reports={labReports} add={null} />,
   };
 }

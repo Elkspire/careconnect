@@ -3,8 +3,11 @@
 import type { CallRecordingMime, CallRole } from "@careconnect/shared-types";
 import {
   AudioLines,
+  Captions,
+  CaptionsOff,
   Circle,
   ExternalLink,
+  Languages,
   Loader2,
   Mic,
   MicOff,
@@ -64,6 +67,8 @@ import {
   type DeviceLists,
   type PeerState,
 } from "./call-parts";
+import { CaptionOverlay, TranscriptCard, TranscriptPrompt } from "./call-transcript";
+import { useCallTranscript, type TxMessage } from "./use-call-transcript";
 
 /** How often to look for messages: quickly while anyone is connecting. */
 const POLL_CONNECTING_MS = 1000;
@@ -165,7 +170,8 @@ type DcMessage =
   | { type: "rec-answer"; id: string; allow: boolean }
   | { type: "rec-on"; id: string }
   | { type: "rec-off"; id: string }
-  | { type: "rec-stop"; id: string };
+  | { type: "rec-stop"; id: string }
+  | TxMessage;
 
 /** Where a recording is, from this browser's side. */
 type Rec =
@@ -396,6 +402,28 @@ export function CallRoom({
     if (conn.dc.readyState === "open") conn.dc.send(JSON.stringify(message));
   };
   const tellAll = (message: DcMessage) => conns.current.forEach((c) => tell(c, message));
+
+  // The live transcript (captions), only with everyone's agreement.
+  const transcript = useCallTranscript({
+    me: call ? { id: call.identity, name: call.name, role: call.role } : null,
+    locale,
+    micOn,
+    appointmentId: call?.visit.id ?? null,
+    token: () => tokenRef.current,
+    peers: () =>
+      [...conns.current.values()].map((c) => ({ id: c.id, name: c.name, role: c.role, connected: c.link === "connected" })),
+    tell: (peerId, message) => {
+      const conn = conns.current.get(peerId);
+      if (conn) tell(conn, message);
+    },
+    tellAll,
+  });
+  const askToTranscribe = async () => {
+    setInfo(null);
+    setNotice(null);
+    const failed = await transcript.ask();
+    if (failed) setNotice(t(`transcript.errors.${failed}`));
+  };
 
   /** This side's state, for everyone else. */
   const myState = (): PeerState => ({
@@ -686,12 +714,20 @@ export function CallRoom({
   /** Someone new is in the call: they haven't agreed to anything. */
   const someoneJoined = (name: string) => {
     if (!isDoctorNow()) return;
+    const txWas = transcript.someoneJoined();
+    if (txWas) setInfo(t(txWas === "stopped" ? "transcript.stoppedJoined" : "transcript.cancelledJoined", { name }));
     const r = recRef.current;
     if (r.phase === "asking") void stopAsking(t("recordCancelledJoined", { name }));
     else if (r.phase === "on") void saveRecording(r.id, t("recordStoppedJoined", { name }));
   };
 
   const onMessage = (conn: Conn, message: DcMessage) => {
+    if (message.type.startsWith("tx-")) {
+      const outcome = transcript.onMessage(conn, message as TxMessage);
+      if (outcome?.kind === "declined") setInfo(t("transcript.declined", { name: outcome.name }));
+      if (outcome?.kind === "stopped") setInfo(t("transcript.stoppedBy", { name: outcome.name }));
+      return;
+    }
     const r = recRef.current;
     switch (message.type) {
       case "state":
@@ -762,6 +798,7 @@ export function CallRoom({
       const r = recRef.current;
       // They can't answer now.
       if (r.phase === "asking" && r.waiting.includes(id)) void stopAsking(t("recordCancelledLeft", { name: conn.name }));
+      if (transcript.someoneLeft(id)) setInfo(t("transcript.cancelledLeft", { name: conn.name }));
     }
   };
 
@@ -795,7 +832,10 @@ export function CallRoom({
       conn.videoSender = pc.addTransceiver("video", { direction: "sendrecv" }).sender;
       void applyVideo(conn);
     }
-    dc.onopen = () => tell(conn, { type: "state", state: myState() });
+    dc.onopen = () => {
+      tell(conn, { type: "state", state: myState() });
+      transcript.greet(conn.id);
+    };
     dc.onmessage = (e) => {
       try {
         onMessage(conn, JSON.parse(String(e.data)) as DcMessage);
@@ -940,6 +980,7 @@ export function CallRoom({
   /** Stops everything this page started (media, connections, timers). */
   const stop = () => {
     stoppedRef.current = true;
+    transcript.close();
     clearTimeout(pollTimer.current);
     clearTimeout(renewTimer.current);
     clearInterval(statsTimer.current);
@@ -1165,6 +1206,8 @@ export function CallRoom({
     const r = recRef.current;
     if (r.phase === "on") await saveRecording(r.id);
     else if (r.phase === "asking") await stopAsking();
+    // The last lines are kept before the call (and with it the transcript) ends.
+    await transcript.stop();
     await endCallAction(call.visit.id);
     const minutes = firstConnected.current ? minutesSince(firstConnected.current) : 0;
     stop();
@@ -1469,6 +1512,8 @@ export function CallRoom({
           </div>
         )}
 
+        <CaptionOverlay caption={transcript.caption} />
+
         <video
           ref={localVideo}
           autoPlay
@@ -1495,6 +1540,13 @@ export function CallRoom({
       {/* Recording: the question, and where it stands. */}
       {rec.phase === "asked" && <RecordingPrompt by={rec.by} busy={rec.busy} onAnswer={(allow) => void answer(allow)} />}
       {rec.phase === "agreed" && <Alert tone="info" title={t("recordWaiting")} />}
+      {transcript.tx.phase === "asked" && (
+        <TranscriptPrompt
+          by={transcript.tx.by}
+          busy={transcript.tx.busy}
+          onAnswer={(allow) => void transcript.answer(allow)}
+        />
+      )}
       {rec.phase === "asking" && (
         <div role="status" className="flex flex-wrap items-center justify-center gap-3 text-sm text-text" data-record-asking>
           <Loader2 aria-hidden className="size-4 animate-spin text-primary-700 motion-reduce:animate-none" />
@@ -1651,6 +1703,32 @@ export function CallRoom({
             )}
           </button>
         )}
+        {transcript.tx.phase === "live" && (
+          <button
+            type="button"
+            onClick={() => transcript.setCaptionsOn(!transcript.captionsOn)}
+            aria-pressed={transcript.captionsOn}
+            aria-label={transcript.captionsOn ? t("transcript.captionsOff") : t("transcript.captionsOn")}
+            title={transcript.captionsOn ? t("transcript.captionsOff") : t("transcript.captionsOn")}
+            data-captions-button
+            className={`${control} ${transcript.captionsOn ? controlOn : controlOff}`}
+          >
+            {transcript.captionsOn ? <Captions aria-hidden className="size-5" /> : <CaptionsOff aria-hidden className="size-5" />}
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => transcript.setMyLang(transcript.lang === "ur" ? "en" : "ur")}
+          aria-label={t("transcript.switchLanguage", { language: t(`transcript.languages.${transcript.lang}`) })}
+          title={t("transcript.switchLanguage", { language: t(`transcript.languages.${transcript.lang}`) })}
+          data-language-button={transcript.lang}
+          className={`${control} ${controlOff}`}
+        >
+          <Languages aria-hidden className="size-5" />
+          <span className="absolute -bottom-1 -end-1 rounded-full bg-primary-700 px-1 text-[10px] font-bold uppercase text-text-on-primary">
+            {transcript.lang}
+          </span>
+        </button>
         <button
           type="button"
           onClick={() => openPanel("settings")}
@@ -1700,6 +1778,23 @@ export function CallRoom({
           </button>
         </div>
       )}
+
+      <TranscriptCard
+        tx={transcript.tx}
+        entries={transcript.entries}
+        myInterim={transcript.myInterim}
+        lang={transcript.lang}
+        onLang={transcript.setMyLang}
+        speakers={connectedPeers.map((p) => ({ id: p.id, name: p.name, lang: transcript.langs[p.id] ?? null }))}
+        supported={transcript.supported}
+        listening={transcript.listening}
+        micOn={micOn}
+        micBlocked={transcript.micBlocked}
+        canStart={patientHere}
+        isDoctor={isDoctor}
+        onStart={() => void askToTranscribe()}
+        onStop={() => void transcript.stop()}
+      />
 
       {panel === "settings" && (
         <DeviceSettings
