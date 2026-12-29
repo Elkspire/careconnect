@@ -561,6 +561,7 @@
       "alerts": "Alerts",
       "cosign": "Co-sign",
       "tasks": "Tasks",
+      "scheduledEmails": "Scheduled emails",
       "messages": "Messages"
     },
     "workingHours": {
@@ -861,6 +862,7 @@
         "lab_reports": "lab reports",
         "lab_report": "lab report",
         "video_call": "Video or audio call",
+        "scheduled_email": "scheduled email",
         "chat": "conversation",
         "chat_message": "message",
         "chat_attachment": "message attachment",
@@ -1984,6 +1986,100 @@
         "invalid": "Something in the form isn't right. Check it and try again.",
         "gone": "This report has been deleted. Reload the page."
       }
+    },
+    "scheduledEmails": {
+      "heading": "Scheduled emails",
+      "prompt": "Email your patients now or at a set time. Each patient gets their own copy with their name in, and you can cancel it before it goes.",
+      "compose": "Schedule an email",
+      "to": "To",
+      "toHint": "Patients who have visited this branch, up to {max} at a time. Those who can sign in also see it in the app.",
+      "searchPlaceholder": "Add a patient: name, MRN or phone",
+      "searching": "Searching…",
+      "noMatches": "No patients of this branch match",
+      "noEmail": "no email",
+      "remove": "Remove {name}",
+      "template": "Template",
+      "templateBlank": "Write your own",
+      "sendOn": "Send on",
+      "sendOnHint": "Pakistan time. Used by Schedule; Send now ignores it.",
+      "subject": "Subject",
+      "body": "Message",
+      "bodyHint": "{name} becomes each patient's name. Your name and the clinic's are added at the end.",
+      "subjectPlaceholder": "Your subject",
+      "bodyPlaceholder": "Your message",
+      "namePlaceholder": "[Name]",
+      "previewBar": "CareConnect · {clinic}",
+      "preview": "Preview",
+      "sendNow": "Send now",
+      "schedule": "Schedule",
+      "sentNow": "{count, plural, one {Sent to # patient.} other {Sent to # patients.}}",
+      "scheduledFor": "{count, plural, one {Scheduled for # patient on {when}.} other {Scheduled for # patients on {when}.}}",
+      "cancelDone": "Cancelled. Nothing more will be sent.",
+      "cancelTitle": "Cancel this email?",
+      "cancelPrompt": "Copies that haven't gone yet won't be sent.",
+      "cancelSend": "Cancel send",
+      "cancelNote": "Patients who already got it keep it. This can't be undone.",
+      "detailLine": "By {name} · {when}",
+      "counts": "{sent} sent · {waiting} waiting · {failed} failed",
+      "recipientsHeading": "Recipients ({count})",
+      "alsoInApp": "also in the app",
+      "heldUntil": "Held until {when} (quiet hours)",
+      "recipientStatus": {
+        "queued": "Waiting",
+        "sent": "Sent",
+        "delivered": "Delivered",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "in_app_only": "App only"
+      },
+      "staffFallback": "Clinic staff",
+      "listHeading": "Scheduled",
+      "empty": "Nothing scheduled yet",
+      "toMany": "{name} and {count} more",
+      "channelEmail": "Email",
+      "status": {
+        "scheduled": "Scheduled",
+        "sending": "Sending",
+        "sent": "Sent",
+        "cancelled": "Cancelled"
+      },
+      "failedCount": "{count, plural, one {# email could not be sent} other {# emails could not be sent}}",
+      "errors": {
+        "invalid": "Check the patients, subject, message and time, then try again.",
+        "send_at_past": "That time has passed. Pick a later one, or send it now.",
+        "send_at_too_far": "Emails can be scheduled up to 90 days ahead.",
+        "nobody_to_email": "None of these patients can get an email: no address, or they turned email off.",
+        "not_your_patient": "Emails can only go to patients who have visited this branch.",
+        "forbidden": "You can't message patients at this branch.",
+        "already_sent": "It has already gone out, so it can't be cancelled.",
+        "already_cancelled": "It was already cancelled.",
+        "noRecipients": "Add at least one patient.",
+        "noMessage": "Write a subject and a message.",
+        "noTime": "Pick when to send it.",
+        "notFound": "This email couldn't be found."
+      },
+      "templates": {
+        "bpHome": {
+          "label": "Monitor BP at home",
+          "subject": "Monitoring blood pressure at home",
+          "body": "Assalam-o-Alaikum {name},\n\nChecking your BP at home helps us adjust your treatment safely.\n• Sit quietly for 5 minutes before measuring\n• Take 2 readings, morning and evening\n• Record them in the CareConnect app, where we see them straight away"
+        },
+        "fasting": {
+          "label": "Fasting before blood test",
+          "subject": "Fasting before your blood test",
+          "body": "Assalam-o-Alaikum {name},\n\nPlease don't eat for 10 to 12 hours before your blood test. Water is fine, and keep taking your usual medicines unless your doctor told you otherwise."
+        },
+        "dengue": {
+          "label": "Dengue season precautions",
+          "subject": "Staying safe this dengue season",
+          "body": "Assalam-o-Alaikum {name},\n\nDengue cases rise at this time of year.\n• Use mosquito repellent and nets\n• Empty standing water around your home\n• Come in straight away if you have a high fever, body aches or a rash"
+        },
+        "flu": {
+          "label": "Flu vaccines available",
+          "subject": "Flu vaccines are now available",
+          "body": "Assalam-o-Alaikum {name},\n\nFlu vaccines are now available at our clinic. Book a visit in the CareConnect app or call us to get yours."
+        }
+      }
     }
   },
   "notifications": {
@@ -2035,6 +2131,7 @@
       "lab_report_ready": "New lab report",
       "billing_bill_sent": "New bill",
       "billing_payment_refunded": "Payment refunded",
+      "clinic_email": "Message from your clinic",
       "pre_visit_form_reminder_24h": "Pre-visit form",
       "pre_visit_form_reminder_2h": "Pre-visit form",
       "medicine_refill_last_day": "Medicine runs out tomorrow"

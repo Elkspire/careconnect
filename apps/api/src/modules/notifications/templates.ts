@@ -33,6 +33,7 @@ export type TemplateKey =
   | 'bill_sent'
   | 'payment_refunded'
   | 'call_guest_invite'
+  | 'clinic_email'
   | 'chat_reply'
   | 'chat_declined'
   | 'chat_request';
@@ -368,6 +369,13 @@ const templates: Record<TemplateKey, Record<NotificationLocale, TemplateFn>> = {
       `${p.inviterName} نے آپ کو CareConnect پر ${p.practitionerName} کے ساتھ ${p.personName} کی ویڈیو ملاقات میں شامل ہونے کی دعوت دی ہے۔ ابھی شامل ہونے کے لیے یہ لنک کھولیں:\n${p.url}`,
     'ur-Latn': (p) =>
       `${p.inviterName} ne aap ko CareConnect par ${p.practitionerName} ke saath ${p.personName} ki video mulaqat mein shamil hone ki dawat di hai. Abhi shamil hone ke liye yeh link kholein:\n${p.url}`,
+  },
+  // Written by the clinic (ScheduledEmailsService), name and signature in,
+  // in whatever language they wrote it.
+  clinic_email: {
+    en: (p) => p.text ?? '',
+    ur: (p) => p.text ?? '',
+    'ur-Latn': (p) => p.text ?? '',
   },
   // Secure chat: who wrote, never what (a lock screen is not private).
   chat_reply: {

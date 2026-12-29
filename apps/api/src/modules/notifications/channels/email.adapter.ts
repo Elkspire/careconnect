@@ -122,6 +122,11 @@ const SUBJECTS: Partial<
     'ur-Latn': (p) =>
       `${p.practitionerName} taqreeban ${p.minutes} minute late hain`,
   },
+  clinic_email: {
+    en: (p) => p.subject ?? 'CareConnect',
+    ur: (p) => p.subject ?? 'CareConnect',
+    'ur-Latn': (p) => p.subject ?? 'CareConnect',
+  },
   call_guest_invite: {
     en: (p) => `Join ${p.personName}'s video visit now`,
     ur: (p) => `${p.personName} کی ویڈیو ملاقات میں ابھی شامل ہوں`,

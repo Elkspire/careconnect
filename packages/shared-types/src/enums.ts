@@ -598,6 +598,16 @@ export type CallRecordingMime = (typeof CALL_RECORDING_MIME)[number];
 /** Longest recording kept: well past any visit. */
 export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;
 
+/** A clinic's email to its patients (0079): most people in one, and how long it can be. */
+export const SCHEDULED_EMAIL_MAX_RECIPIENTS = 100;
+export const SCHEDULED_EMAIL_MAX_SUBJECT = 120;
+export const SCHEDULED_EMAIL_MAX_BODY = 3000;
+/** Furthest ahead one can be scheduled. */
+export const SCHEDULED_EMAIL_MAX_DAYS_AHEAD = 90;
+/** Where one stands: waiting, going out now, all gone, or called off. */
+export const SCHEDULED_EMAIL_STATUS = ["scheduled", "sending", "sent", "cancelled"] as const;
+export type ScheduledEmailStatus = (typeof SCHEDULED_EMAIL_STATUS)[number];
+
 /**
  * Secure chat between a patient (or the account holder writing about a
  * family member they look after) and a clinic. A patient's new conversation
