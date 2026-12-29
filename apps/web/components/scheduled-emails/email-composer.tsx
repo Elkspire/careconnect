@@ -3,7 +3,12 @@
 import { Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { SCHEDULED_EMAIL_MAX_BODY, SCHEDULED_EMAIL_MAX_RECIPIENTS, SCHEDULED_EMAIL_MAX_SUBJECT } from "@careconnect/shared-types";
+import {
+  SCHEDULED_EMAIL_MAX_BODY,
+  SCHEDULED_EMAIL_MAX_RECIPIENTS,
+  SCHEDULED_EMAIL_MAX_SUBJECT,
+  SCHEDULED_SMS_MAX_BODY,
+} from "@careconnect/shared-types";
 import { Alert } from "@/components/ui/alert";
 import { Card } from "@/components/ui/card";
 import type { EmailRecipientOption } from "@/lib/api/scheduled-emails";
@@ -17,7 +22,7 @@ export interface EmailTemplate {
   body: string;
 }
 
-type SendInput = { subject: string; body: string; patientIds: string[]; sendAt?: string };
+type SendInput = { subject: string; body: string; patientIds: string[]; sendAt?: string; alsoSms?: boolean };
 
 /** "YYYY-MM-DDTHH:mm" in Pakistan time (UTC+5, no daylight saving), `offsetMs` from now. */
 function karachiLocal(offsetMs: number): string {
@@ -60,6 +65,7 @@ export function EmailComposer({
   const [body, setBody] = useState("");
   const [sendOn, setSendOn] = useState(tomorrowMorning);
   const [result, setResult] = useState<FormResult | null>(null);
+  const [alsoSms, setAlsoSms] = useState(false);
   const [pending, startTransition] = useTransition();
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -99,10 +105,14 @@ export function EmailComposer({
     }
   };
 
+  // An SMS costs by length: a letter that also goes by SMS stays short.
+  const tooLongForSms = alsoSms && body.trim().length > SCHEDULED_SMS_MAX_BODY;
+
   const problem = (later: boolean): string | null => {
     if (recipients.length === 0) return t("errors.noRecipients");
     if (!subject.trim() || !body.trim()) return t("errors.noMessage");
     if (later && !sendOn) return t("errors.noTime");
+    if (tooLongForSms) return t("errors.tooLongForSms", { max: SCHEDULED_SMS_MAX_BODY });
     return null;
   };
 
@@ -119,6 +129,7 @@ export function EmailComposer({
         body: body.trim(),
         patientIds: recipients.map((r) => r.patientId),
         ...(later && { sendAt: `${sendOn}:00+05:00` }),
+        alsoSms,
       });
       setResult(outcome);
       if (outcome.status !== "error") {
@@ -127,6 +138,7 @@ export function EmailComposer({
         setSubject("");
         setBody("");
         setSendOn(tomorrowMorning());
+        setAlsoSms(false);
       }
     });
   };
@@ -258,6 +270,11 @@ export function EmailComposer({
             className={input}
           />
           <span className="text-xs font-normal text-text-muted">{t("bodyHint", { name: "{name}" })}</span>
+          {alsoSms && (
+            <span className={`text-xs font-normal ${tooLongForSms ? "text-danger-fg" : "text-text-muted"}`} aria-live="polite">
+              {t("smsLength", { count: body.trim().length, max: SCHEDULED_SMS_MAX_BODY })}
+            </span>
+          )}
         </label>
 
         <EmailPreviewCard
@@ -268,10 +285,19 @@ export function EmailComposer({
 
         {result && <Alert tone={result.status === "error" ? "danger" : result.status} title={result.message} />}
 
-        <div className="flex flex-wrap justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <label className="me-auto flex items-center gap-2 text-sm text-text">
+            <input
+              type="checkbox"
+              checked={alsoSms}
+              onChange={(e) => setAlsoSms(e.target.checked)}
+              className="size-4 rounded border-border-strong"
+            />
+            {t("alsoSms")}
+          </label>
           <button
             type="button"
-            disabled={pending}
+            disabled={pending || tooLongForSms}
             onClick={() => submit(false)}
             className={`${button} border border-border-strong bg-surface text-text hover:bg-surface-muted`}
           >
@@ -279,7 +305,7 @@ export function EmailComposer({
           </button>
           <button
             type="button"
-            disabled={pending}
+            disabled={pending || tooLongForSms}
             onClick={() => submit(true)}
             className={`${button} bg-primary-700 text-text-on-primary hover:bg-primary-800`}
           >

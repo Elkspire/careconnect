@@ -39,6 +39,8 @@ interface Recipient {
   status: string;
   inApp: boolean;
   sendAfter: string | null;
+  smsStatus: string | null;
+  smsError: string | null;
 }
 interface Detail {
   id: string;
@@ -48,6 +50,7 @@ interface Detail {
   sent: number;
   failed: number;
   emails: number;
+  sms: number;
   recipientCount: number;
   preview: string;
   recipients: Recipient[];
@@ -80,6 +83,7 @@ describe('Scheduled emails (e2e)', () => {
         sendAfter: notificationLog.sendAfter,
         recipientUserId: notificationLog.recipientUserId,
         message: notificationLog.message,
+        error: notificationLog.error,
       })
       .from(notificationLog)
       .where(eq(notificationLog.scheduledEmailId, id));
@@ -148,6 +152,8 @@ describe('Scheduled emails (e2e)', () => {
     if (previousSecret === undefined) delete process.env.CRON_SECRET;
     else process.env.CRON_SECRET = previousSecret;
   });
+  const setPhone = (user: TestUser, phone: string | null) =>
+    t.db.update(patients).set({ phone }).where(eq(patients.id, user.id));
   afterEach(() =>
     t.db
       .delete(notificationPreferences)
@@ -349,5 +355,107 @@ describe('Scheduled emails (e2e)', () => {
           )
       ).length,
     ).toBe(1);
+  });
+
+  describe('also by SMS', () => {
+    beforeEach(async () => {
+      await setPhone(ayesha, null);
+      await setPhone(bilal, '+923001234567');
+    });
+    afterEach(() => setPhone(bilal, null));
+
+    it('texts those with a number, and cancel stops the texts too', async () => {
+      const sendAt = new Date(Date.now() + 2 * DAY).toISOString();
+      const created = (
+        await schedule({
+          patientIds: [ayesha.id, bilal.id],
+          sendAt,
+          alsoSms: true,
+        }).expect(201)
+      ).body as Detail;
+      expect(created).toMatchObject({ sms: 1, emails: 2, waiting: 3 });
+      const byId = (id: string) =>
+        created.recipients.find((r) => r.patientId === id)!;
+      expect(byId(bilal.id).smsStatus).toBe('queued');
+      expect(byId(ayesha.id).smsStatus).toBeNull();
+      // The text leads with the subject: there is no subject line in an SMS.
+      const sms = (await copies(created.id)).find((r) => r.channel === 'sms')!;
+      expect(sms.recipientUserId).toBe(bilal.id);
+
+      const cancelled = await as('post', `/${created.id}/cancel`).expect(200);
+      expect((cancelled.body as { cancelled: number }).cancelled).toBe(5);
+      expect(
+        (await copies(created.id)).every((r) => r.status === 'cancelled'),
+      ).toBe(true);
+    });
+
+    it('keeps why a text failed, and the clinic sees it', async () => {
+      // No SMS provider in e2e: it is never tried, and says so.
+      const created = (
+        await schedule({ patientIds: [bilal.id], alsoSms: true }).expect(201)
+      ).body as Detail;
+      const sms = (await copies(created.id)).find((r) => r.channel === 'sms')!;
+      expect(sms).toMatchObject({ status: 'failed', error: 'not_configured' });
+      const detail = (await as('get', `/${created.id}`).expect(200))
+        .body as Detail;
+      expect(detail.recipients[0]).toMatchObject({
+        smsStatus: 'failed',
+        smsError: 'not_configured',
+      });
+
+      // A provider's refusal is listed; a channel that isn't set up is counted.
+      await t.db.insert(notificationLog).values({
+        eventType: 'clinic.email',
+        channel: 'sms',
+        status: 'failed',
+        error: 'twilio_http_500',
+        scheduledEmailId: created.id,
+        recipientUserId: bilal.id,
+        recipient: { userId: bilal.id, phone: '+923001234567' },
+      });
+      const problems = (
+        await t
+          .http()
+          .get(`/clinics/${SEED.clinicId}/delivery-problems`)
+          .auth(tokens.doctor(), { type: 'bearer' })
+          .expect(200)
+      ).body as {
+        failed: Array<{ channel: string; error: string; patientName: string }>;
+        notAttempted: number;
+      };
+      expect(problems.failed).toContainEqual(
+        expect.objectContaining({
+          channel: 'sms',
+          error: 'twilio_http_500',
+          patientName: `Bilal Sched ${tag}`,
+        }),
+      );
+      expect(problems.failed.some((f) => f.error === 'not_configured')).toBe(
+        false,
+      );
+      expect(problems.notAttempted).toBeGreaterThanOrEqual(1);
+    });
+
+    it('refuses a letter too long to text', async () => {
+      await schedule({
+        patientIds: [bilal.id],
+        body: 'x'.repeat(601),
+        alsoSms: true,
+      }).expect(400);
+    });
+
+    it('shows delivery problems only to staff who may message patients', async () => {
+      const path = `/clinics/${SEED.clinicId}/delivery-problems`;
+      await t
+        .http()
+        .get(path)
+        .auth(billing.token, { type: 'bearer' })
+        .expect(403);
+      await t
+        .http()
+        .get(path)
+        .auth(tokens.patient(), { type: 'bearer' })
+        .expect(403);
+    });
   });
 });

@@ -204,9 +204,14 @@ export class ScheduledEmailsService {
       const byEmail =
         !!person.email &&
         wantsChannel(prefs, 'clinic_email', 'email', !!person.phone);
+      const bySms =
+        input.alsoSms &&
+        !!person.phone &&
+        wantsChannel(prefs, 'clinic_email', 'sms', true);
       const channels = [
         ...(byEmail ? (['email'] as const) : []),
         ...(person.hasAccount ? (['in_app'] as const) : []),
+        ...(bySms ? (['sms'] as const) : []),
       ];
       const sendAfter = later(
         sendAt,
@@ -222,22 +227,27 @@ export class ScheduledEmailsService {
         message: text,
         sendAfter,
         templateKey: 'clinic_email',
-        payload: { subject: input.subject, text, name: person.name },
+        payload: {
+          subject: input.subject,
+          text: channel === 'sms' ? `${input.subject}\n\n${text}` : text,
+          name: person.name,
+        },
         locale: toNotificationLocale(person.locale),
         recipient: {
           userId: person.id,
           ...(byEmail && { email: person.email! }),
+          ...(bySms && { phone: person.phone! }),
         },
         // Listed in the app by when it went, not when it was written.
         createdAt: sendAfter,
       }));
     });
-    if (!copies.some((c) => c.channel === 'email')) {
+    if (!copies.some((c) => c.channel === 'email' || c.channel === 'sms')) {
       throw new BadRequestException({
         statusCode: 400,
         code: 'nobody_to_email',
         message:
-          'None of these patients can get an email: no address, or email is off in their settings.',
+          'None of these patients can be reached by email or SMS: no address or number, or it is off in their settings.',
       });
     }
 
@@ -252,6 +262,7 @@ export class ScheduledEmailsService {
           body: input.body,
           sendAt,
           recipientCount: people.length,
+          alsoSms: input.alsoSms,
         })
         .returning({ id: scheduledEmails.id });
       await tx
@@ -346,10 +357,12 @@ export class ScheduledEmailsService {
         message: notificationLog.message,
         payload: notificationLog.payload,
         recipient: notificationLog.recipient,
+        error: notificationLog.error,
       })
       .from(notificationLog)
       .where(eq(notificationLog.scheduledEmailId, id));
-    // One line per patient: their email copy if they get one, else the app's.
+    // One line per patient: their email copy if they get one, else the app's,
+    // with their SMS copy beside it.
     const byPatient = new Map<
       string,
       {
@@ -359,6 +372,9 @@ export class ScheduledEmailsService {
         status: string;
         inApp: boolean;
         sendAfter: Date | null;
+        smsStatus: string | null;
+        emailError: string | null;
+        smsError: string | null;
       }
     >();
     for (const c of copies) {
@@ -371,11 +387,19 @@ export class ScheduledEmailsService {
         status: 'in_app_only',
         inApp: false,
         sendAfter: c.sendAfter,
+        smsStatus: null,
+        emailError: null,
+        smsError: null,
       };
       if (c.channel === 'email') {
         line.email = c.recipient?.email ?? null;
         line.status = c.status;
         line.sendAfter = c.sendAfter;
+        line.emailError = c.error;
+      } else if (c.channel === 'sms') {
+        line.smsStatus = c.status;
+        line.smsError = c.error;
+        if (line.status === 'in_app_only') line.sendAfter = c.sendAfter;
       } else {
         line.inApp = true;
       }
@@ -385,7 +409,10 @@ export class ScheduledEmailsService {
       .map((r) => ({
         ...r,
         // A copy being sent right now carries its lease, not its time.
-        sendAfter: r.status === 'queued' ? r.sendAfter : null,
+        sendAfter:
+          r.status === 'queued' || r.smsStatus === 'queued'
+            ? r.sendAfter
+            : null,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
     const sample = copies.find((c) => c.channel === 'email') ?? copies[0];
@@ -445,15 +472,17 @@ export class ScheduledEmailsService {
     });
   }
 
-  /** Per email channel copy, how many wait, went or failed. */
+  /** Per email and SMS copy (not the app's), how many wait, went or failed. */
   private counts() {
-    const email = (status: string) =>
-      sql<number>`count(*) filter (where ${notificationLog.channel} = 'email' and ${notificationLog.status} = ${status})::int`;
+    const sent = (status: string) =>
+      sql<number>`count(*) filter (where ${notificationLog.channel} in ('email', 'sms') and ${notificationLog.status} = ${status})::int`;
     return {
-      waiting: email('queued'),
-      sent: sql<number>`count(*) filter (where ${notificationLog.channel} = 'email' and ${notificationLog.status} in ('sent', 'delivered'))::int`,
-      failed: email('failed'),
+      waiting: sent('queued'),
+      sent: sql<number>`count(*) filter (where ${notificationLog.channel} in ('email', 'sms') and ${notificationLog.status} in ('sent', 'delivered'))::int`,
+      failed: sent('failed'),
       emails: sql<number>`count(*) filter (where ${notificationLog.channel} = 'email')::int`,
+      sms: sql<number>`count(*) filter (where ${notificationLog.channel} = 'sms')::int`,
+      smsFailed: sql<number>`count(*) filter (where ${notificationLog.channel} = 'sms' and ${notificationLog.status} = 'failed')::int`,
     };
   }
 

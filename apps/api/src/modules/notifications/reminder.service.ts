@@ -41,6 +41,12 @@ export class ReminderService {
     );
   }
 
+  /** 18:30 to midnight in Pakistan: after the evening run, before "tomorrow" moves on. */
+  static inLateWindow(now = new Date()): boolean {
+    const minutes = ((now.getUTCHours() + 5) % 24) * 60 + now.getUTCMinutes();
+    return minutes >= 18 * 60 + 30;
+  }
+
   async sendTwoHourReminders(): Promise<number> {
     const now = new Date();
     return this.remindWindow('2h', now, new Date(now.getTime() + TWO_HOURS_MS));

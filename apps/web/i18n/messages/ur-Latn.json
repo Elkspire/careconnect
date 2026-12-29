@@ -562,7 +562,8 @@
       "cosign": "Tauseeq",
       "tasks": "Kaam",
       "scheduledEmails": "Scheduled emails",
-      "messages": "Paighamat"
+      "messages": "Paighamat",
+      "deliveryProblems": "Tarseel ke masail"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -2043,12 +2044,12 @@
         "sent": "Bhej di",
         "cancelled": "Cancel"
       },
-      "failedCount": "{count, plural, one {# email nahi bheji ja saki} other {# emails nahi bheji ja sakin}}",
+      "failedCount": "{count, plural, one {# paigham nahin bheja ja saka} other {# paighamat nahin bheje ja sake}}",
       "errors": {
         "invalid": "Mareez, mauzoo, paigham aur waqt dekh kar dobara koshish karein.",
         "send_at_past": "Yeh waqt guzar chuka hai. Baad ka waqt chunein ya abhi bhejein.",
         "send_at_too_far": "Emails zyada se zyada 90 din aage tak schedule ho sakti hain.",
-        "nobody_to_email": "In mein se kisi mareez ko email nahi ja sakti: pata nahi, ya unhon ne email band ki hai.",
+        "nobody_to_email": "In mein se kisi mareez tak email ya SMS nahin pohanch sakta: pata ya number nahin, ya unhon ne ise band kiya hai.",
         "not_your_patient": "Email sirf un mareezon ko ja sakti hai jo is branch mein aa chuke hain.",
         "forbidden": "Aap is branch mein mareezon ko paigham nahi bhej sakte.",
         "already_sent": "Yeh ja chuki hai, is liye cancel nahi ho sakti.",
@@ -2056,7 +2057,8 @@
         "noRecipients": "Kam az kam aik mareez shamil karein.",
         "noMessage": "Mauzoo aur paigham likhein.",
         "noTime": "Bhejne ka waqt chunein.",
-        "notFound": "Yeh email nahi mili."
+        "notFound": "Yeh email nahi mili.",
+        "tooLongForSms": "SMS bhi bhejne ke liye paigham {max} huroof se kam rakhein."
       },
       "templates": {
         "bpHome": {
@@ -2079,6 +2081,39 @@
           "subject": "Flu vaccine ab dastiyab hai",
           "body": "Assalam-o-Alaikum {name},\n\nHamare clinic mein flu vaccine ab dastiyab hai. CareConnect app mein visit book karein ya humein call karein."
         }
+      },
+      "alsoSms": "SMS bhi bhejein",
+      "smsLength": "SMS ke liye {max} mein se {count} huroof",
+      "channelEmailSms": "Email + SMS",
+      "smsStatus": "SMS: {status}",
+      "smsFailed": "SMS nahin gaya: {why}"
+    },
+    "deliveryProblems": {
+      "heading": "Tarseel ke masail",
+      "prompt": "Pichhle 14 dinon mein jo paighamat aap ke mareezon tak nahin pohanche, aur kyun.",
+      "when": "Kab",
+      "patient": "Mareez",
+      "what": "Kya",
+      "channel": "Zariya",
+      "empty": "Sab kuch pohanch gaya.",
+      "notAttempted": "{count, plural, one {# mazeed ki koshish nahin ki gayi} other {# mazeed ki koshish nahin ki gayi}}: phone par app nahin, number ya pata nahin, ya zariya set nahin.",
+      "channels": {
+        "sms": "SMS",
+        "whatsapp": "WhatsApp",
+        "push": "Phone notification",
+        "in_app": "App mein",
+        "email": "Email"
+      },
+      "why": {
+        "heading": "Kyun",
+        "not_configured": "Yeh zariya set nahin",
+        "no_phone": "Mobile number darj nahin",
+        "no_email": "Email darj nahin",
+        "no_subscription": "Un ke phone par app nahin",
+        "not_pakistani_number": "Pakistani mobile number nahin",
+        "timeout": "Provider ne waqt par jawab nahin diya",
+        "refused": "Provider ne inkaar kiya",
+        "other": "Na-maloom"
       }
     }
   },

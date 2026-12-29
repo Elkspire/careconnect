@@ -291,7 +291,7 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Recording** (owner → Security → "Record video consults, with consent" on first): the doctor's red record button, once the patient is in. Everyone else is asked; one Don't allow and nothing records. When all allow, everyone sees REC; anyone can stop it. The doctor sees "The recording is saved with the visit", and Summary (and the clinical notes page) lists it with who agreed and a Play button. Switched off: no record button
 - **End call** (doctor): asks first, then ends it for everyone and opens Summary. The patient sees "Dr … ended the call" with Your visit; joining again is refused until the doctor opens the call again
 
-**Scheduled emails** (needs migration 0079)
+**Scheduled emails** (needs migrations 0079 and 0080)
 - Sign in as Dr. Ayesha → Scheduled emails (anyone with "Message patients"; billing staff don't see it). Search "Bilal" under To and add him; only patients who have visited this branch come up
 - Pick a template, or write your own: {name} becomes each patient's name, and the preview shows exactly what goes, signed with your name and the clinic's
 - Schedule (Pakistan time, up to 90 days ahead): it's listed as Scheduled. Preview shows the copy and each recipient (Waiting, Sent, Failed, App only, or held until their quiet hours end). Cancel send stops every copy not yet gone; one already sent can't be cancelled
@@ -299,6 +299,12 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - A patient who turned email off (and has a mobile) gets it only in the app; if nobody can get the email, it's refused
 - Locally no email goes out: `pnpm dev:local` blanks SMTP, so email copies show as Failed ("could not be sent"). Scheduled ones go out from the release job, which local timers don't run: call `GET /internal/cron/notifications` with `Authorization: Bearer <CRON_SECRET>` (start with e.g. `CRON_SECRET=local pnpm dev:local`)
 - Owner → Audit trail: each email written and each cancel
+- Also send as SMS (needs migration 0080): patients with a mobile number get a text too, subject first, up to 600 characters. The list says Email + SMS and Preview shows each SMS. SMS stays off until `SMS_PROVIDER=pk` and the three `PK_SMS_*` keys are set (or the `TWILIO_*` keys), so locally each text shows "SMS not sent: This channel isn't set up"
+
+**Delivery problems** (needs migration 0080)
+- Dr. Ayesha → Delivery problems: what didn't reach this branch's patients in the last 14 days, with the patient, the message, the channel and why (hover for the provider's own code)
+- Messages never tried (no app on the phone, no number or address, a channel not set up) are only counted under the table
+- A held reminder for a visit that was cancelled meanwhile is marked cancelled, not failed, and isn't listed. Billing staff don't see the page
 
 **Secure chat** (needs migration 0077; see docs/secure-chat.md)
 - As Bilal, Messages → New conversation: about yourself, to Khan Skin Clinic, write and Send request. It opens the conversation with "Waiting for the clinic"

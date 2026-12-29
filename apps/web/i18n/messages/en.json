@@ -562,7 +562,8 @@
       "cosign": "Co-sign",
       "tasks": "Tasks",
       "scheduledEmails": "Scheduled emails",
-      "messages": "Messages"
+      "messages": "Messages",
+      "deliveryProblems": "Delivery problems"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -2043,12 +2044,12 @@
         "sent": "Sent",
         "cancelled": "Cancelled"
       },
-      "failedCount": "{count, plural, one {# email could not be sent} other {# emails could not be sent}}",
+      "failedCount": "{count, plural, one {# message could not be sent} other {# messages could not be sent}}",
       "errors": {
         "invalid": "Check the patients, subject, message and time, then try again.",
         "send_at_past": "That time has passed. Pick a later one, or send it now.",
         "send_at_too_far": "Emails can be scheduled up to 90 days ahead.",
-        "nobody_to_email": "None of these patients can get an email: no address, or they turned email off.",
+        "nobody_to_email": "None of these patients can be reached by email or SMS: no address or number, or they turned it off.",
         "not_your_patient": "Emails can only go to patients who have visited this branch.",
         "forbidden": "You can't message patients at this branch.",
         "already_sent": "It has already gone out, so it can't be cancelled.",
@@ -2056,7 +2057,8 @@
         "noRecipients": "Add at least one patient.",
         "noMessage": "Write a subject and a message.",
         "noTime": "Pick when to send it.",
-        "notFound": "This email couldn't be found."
+        "notFound": "This email couldn't be found.",
+        "tooLongForSms": "To send it as SMS too, keep the message under {max} characters."
       },
       "templates": {
         "bpHome": {
@@ -2079,6 +2081,39 @@
           "subject": "Flu vaccines are now available",
           "body": "Assalam-o-Alaikum {name},\n\nFlu vaccines are now available at our clinic. Book a visit in the CareConnect app or call us to get yours."
         }
+      },
+      "alsoSms": "Also send as SMS",
+      "smsLength": "{count} of {max} characters for SMS",
+      "channelEmailSms": "Email + SMS",
+      "smsStatus": "SMS: {status}",
+      "smsFailed": "SMS not sent: {why}"
+    },
+    "deliveryProblems": {
+      "heading": "Delivery problems",
+      "prompt": "Messages that didn't reach your patients in the last 14 days, and why.",
+      "when": "When",
+      "patient": "Patient",
+      "what": "What",
+      "channel": "Channel",
+      "empty": "Everything went through.",
+      "notAttempted": "{count, plural, one {# more wasn't tried} other {# more weren't tried}}: no app on their phone, no number or address, or a channel that isn't set up.",
+      "channels": {
+        "sms": "SMS",
+        "whatsapp": "WhatsApp",
+        "push": "Phone notification",
+        "in_app": "In the app",
+        "email": "Email"
+      },
+      "why": {
+        "heading": "Why",
+        "not_configured": "This channel isn't set up",
+        "no_phone": "No mobile number on file",
+        "no_email": "No email on file",
+        "no_subscription": "No app on their phone",
+        "not_pakistani_number": "Not a Pakistani mobile number",
+        "timeout": "The provider didn't answer in time",
+        "refused": "The provider refused it",
+        "other": "Unknown"
       }
     }
   },

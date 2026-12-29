@@ -11,9 +11,10 @@ import { NotificationsController } from './notifications.controller';
 import { ReminderService } from './reminder.service';
 import { PreVisitFormReminderService } from './pre-visit-form-reminder.service';
 import { NotificationQueueService } from './notification-queue.service';
+import { DeliveryProblemsController } from './delivery-problems.controller';
 
 @Module({
-  controllers: [NotificationsController],
+  controllers: [NotificationsController, DeliveryProblemsController],
   providers: [
     SmsAdapter,
     WhatsAppAdapter,

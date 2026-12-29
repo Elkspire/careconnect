@@ -48,7 +48,7 @@ export async function sendScheduledEmailAction(
   locale: string,
   clinicSlug: string,
   clinicId: string,
-  input: { subject: string; body: string; patientIds: string[]; sendAt?: string },
+  input: { subject: string; body: string; patientIds: string[]; sendAt?: string; alsoSms?: boolean },
 ): Promise<FormResult> {
   const t = await getTranslations("clinic.scheduledEmails");
   const parsed = scheduledEmailSchema.safeParse(input);

@@ -602,6 +602,8 @@ export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;
 export const SCHEDULED_EMAIL_MAX_RECIPIENTS = 100;
 export const SCHEDULED_EMAIL_MAX_SUBJECT = 120;
 export const SCHEDULED_EMAIL_MAX_BODY = 3000;
+/** When it also goes by SMS: about 4 texts' worth, so one letter doesn't cost a dozen. */
+export const SCHEDULED_SMS_MAX_BODY = 600;
 /** Furthest ahead one can be scheduled. */
 export const SCHEDULED_EMAIL_MAX_DAYS_AHEAD = 90;
 /** Where one stands: waiting, going out now, all gone, or called off. */

@@ -183,6 +183,7 @@ const held = (
   locale: 'ur',
   recipient: PARAMS.recipient,
   scheduledEmailId: null,
+  error: null,
   createdAt: NIGHT,
 });
 
@@ -319,9 +320,14 @@ describe('NotificationQueueService.flushDue', () => {
       'no-show-undone',
       'reminder-cancelled',
     ]);
+    // Called off, not failed: not listed as a delivery problem.
     expect(dispatcher.markRow).toHaveBeenCalledWith(
       'reminder-cancelled',
-      'failed',
+      'cancelled',
+    );
+    expect(dispatcher.markRow).toHaveBeenCalledWith(
+      'no-show-undone',
+      'cancelled',
     );
     expect(ids(dispatcher.deliverQueued.mock.calls)).toEqual([
       'booked',
