@@ -51,7 +51,7 @@ import {
 } from './events';
 import { NotificationDispatcher } from './notification-dispatcher.service';
 
-function formatWhen(date: Date): string {
+export function formatWhen(date: Date): string {
   return date.toLocaleString('en-GB', {
     timeZone: 'Asia/Karachi',
     dateStyle: 'medium',
@@ -60,7 +60,7 @@ function formatWhen(date: Date): string {
 }
 
 /** "4:20 PM": the day goes without saying in a same-day message. */
-function formatTime(date: Date): string {
+export function formatTime(date: Date): string {
   return date.toLocaleTimeString('en-GB', {
     timeZone: 'Asia/Karachi',
     hour: 'numeric',
