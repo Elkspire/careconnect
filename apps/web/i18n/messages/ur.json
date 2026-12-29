@@ -2001,8 +2001,8 @@
       "medicineReminders": "دوا ختم ہونے کی یاد دہانی",
       "labResults": "نئی لیب رپورٹس",
       "hints": {
-        "appointmentReminders": "ایک دن پہلے اور 2 گھنٹے پہلے۔",
-        "medicineReminders": "ان دواؤں کے لیے جو آپ نے گنی ہیں۔",
+        "appointmentReminders": "ایک دن پہلے اور 2 گھنٹے پہلے۔ اور جب تک نہ بھرا جائے، اپائنٹمنٹ سے پہلے کا فارم۔",
+        "medicineReminders": "ان دواؤں کے لیے جو آپ نے گنی ہیں: جب کم ہوں، اور ختم ہونے سے ایک دن پہلے۔",
         "labResults": "جب کلینک شامل کرے۔ نتیجہ کبھی پیغام میں نہیں ہوتا۔"
       },
       "always": "بکنگ، تبدیلی اور منسوخی کے پیغام ہمیشہ آتے ہیں۔ جو بند کریں وہ بھی اس صفحے پر نظر آتا ہے۔",
@@ -2034,8 +2034,12 @@
       "medicine_refill_due": "دوا ختم ہونے والی ہے",
       "lab_report_ready": "نئی لیب رپورٹ",
       "billing_bill_sent": "نیا بل",
-      "billing_payment_refunded": "ادائیگی واپس"
+      "billing_payment_refunded": "ادائیگی واپس",
+      "pre_visit_form_reminder_24h": "اپائنٹمنٹ سے پہلے کا فارم",
+      "pre_visit_form_reminder_2h": "اپائنٹمنٹ سے پہلے کا فارم",
+      "medicine_refill_last_day": "دوا کل ختم ہو جائے گی"
     },
+    "openForm": "فارم بھریں",
     "openMessages": "بات چیت کھولیں"
   },
   "vault": {

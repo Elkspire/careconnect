@@ -11,6 +11,7 @@ import { AlertRulesService } from '../clinic/alert-rules.service';
 import { NoShowService } from '../booking/no-show.service';
 import { RefillReminderService } from '../medications/refill-reminder.service';
 import { ReminderService } from '../notifications/reminder.service';
+import { PreVisitFormReminderService } from '../notifications/pre-visit-form-reminder.service';
 import { CronController } from './cron.controller';
 import { NotificationQueueService } from '../notifications/notification-queue.service';
 
@@ -32,6 +33,8 @@ describe('CronController', () => {
   const flushDue = jest.fn(() => Promise.resolve(5));
   const raiseMissedDoses = jest.fn(() => Promise.resolve(6));
   const sendDue = jest.fn(() => Promise.resolve(7));
+  const sendDayBefore = jest.fn(() => Promise.resolve(8));
+  const sendTwoHoursBefore = jest.fn(() => Promise.resolve(9));
   let secret: string | undefined;
   let app: INestApplication<App>;
 
@@ -52,6 +55,10 @@ describe('CronController', () => {
         { provide: NotificationQueueService, useValue: { flushDue } },
         { provide: AlertRulesService, useValue: { raiseMissedDoses } },
         { provide: RefillReminderService, useValue: { sendDue } },
+        {
+          provide: PreVisitFormReminderService,
+          useValue: { sendDayBefore, sendTwoHoursBefore },
+        },
       ],
     }).compile();
     app = module.createNestApplication();
@@ -80,6 +87,8 @@ describe('CronController', () => {
     expect(flushDue).not.toHaveBeenCalled();
     expect(raiseMissedDoses).not.toHaveBeenCalled();
     expect(sendDue).not.toHaveBeenCalled();
+    expect(sendDayBefore).not.toHaveBeenCalled();
+    expect(sendTwoHoursBefore).not.toHaveBeenCalled();
   };
 
   describe.each(ROUTES)('%s', (path) => {
@@ -120,11 +129,13 @@ describe('CronController', () => {
     });
   });
 
-  it('runs only the reminders', async () => {
+  it('runs only the reminders, with the pre-visit form ones', async () => {
     await call(ROUTES[0]!, `Bearer ${SECRET}`)
       .expect(200)
-      .expect({ reminders: 3 });
+      .expect({ reminders: 3, formReminders: 8 });
     expect(sendReminders).toHaveBeenCalledTimes(1);
+    expect(sendDayBefore).toHaveBeenCalledTimes(1);
+    expect(sendTwoHoursBefore).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
   });
 
@@ -144,11 +155,13 @@ describe('CronController', () => {
     expect(sendReminders).not.toHaveBeenCalled();
   });
 
-  it('runs only the 2h reminders', async () => {
+  it('runs only the 2h reminders, with the pre-visit form ones', async () => {
     await call(ROUTES[2]!, `Bearer ${SECRET}`)
       .expect(200)
-      .expect({ reminders: 4 });
+      .expect({ reminders: 4, formReminders: 9 });
     expect(sendTwoHourReminders).toHaveBeenCalledTimes(1);
+    expect(sendTwoHoursBefore).toHaveBeenCalledTimes(1);
+    expect(sendDayBefore).not.toHaveBeenCalled();
     expect(sendReminders).not.toHaveBeenCalled();
     expect(markNoShows).not.toHaveBeenCalled();
   });

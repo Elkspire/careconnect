@@ -28,7 +28,11 @@ const PATIENT_TEMPLATES: Partial<Record<TemplateKey, Category | null>> = {
   chat_declined: null,
   appointment_reminder_24h: 'appointmentReminders',
   appointment_reminder_2h: 'appointmentReminders',
+  // A reminder about the visit too: off with the other appointment reminders.
+  pre_visit_form_24h: 'appointmentReminders',
+  pre_visit_form_2h: 'appointmentReminders',
   refill_due: 'medicineReminders',
+  refill_last_day: 'medicineReminders',
   lab_report_ready: 'labResults',
 };
 

@@ -439,7 +439,9 @@ export class MedicationsService {
       unitsPerDose,
       countedOn: day,
       dosesLeftThatDay: due - taken,
+      // A new count: both reminders can come again.
       remindedAt: null,
+      lastDayRemindedAt: null,
     };
     await this.db
       .insert(medicationSupplies)

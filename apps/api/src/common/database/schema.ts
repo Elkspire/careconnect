@@ -1504,7 +1504,12 @@ export const medicationSupplies = pgTable(
     countedOn: date('counted_on').notNull(),
     /** That day's doses still to come when they counted. */
     dosesLeftThatDay: smallint('doses_left_that_day').notNull(),
+    /** "Running low" sent (5 days ahead). */
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
+    /** "Runs out tomorrow" sent (0078). */
+    lastDayRemindedAt: timestamp('last_day_reminded_at', {
+      withTimezone: true,
+    }),
   },
   (t) => [index('medication_supplies_account_idx').on(t.accountId)],
 );
