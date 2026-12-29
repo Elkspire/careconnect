@@ -46,7 +46,7 @@ export interface DispatchParams {
    * quiet hours would hold it until then, it isn't sent or kept at all.
    */
   sendBy?: Date;
-  /** Only these channels (e.g. the token slip: email only). Left out: all of them. */
+  /** Only these channels (e.g. the token slip: email only), still within the patient's own choices. Left out: all of them. */
   channels?: ChannelAdapter['channel'][];
 }
 
@@ -108,20 +108,20 @@ export class NotificationDispatcher {
       params.payload,
     );
 
-    // The patient's own choices; not for channels someone picked by hand.
-    const prefs =
-      !params.channels && followsPreferences(params.templateKey)
-        ? await this.preferencesOf(params.recipient.userId)
-        : null;
-    const adapters = this.adapters.filter((a) =>
-      prefs
-        ? wantsChannel(
+    // The patient's own choices, within any channels the sender limited it to.
+    const prefs = followsPreferences(params.templateKey)
+      ? await this.preferencesOf(params.recipient.userId)
+      : null;
+    const adapters = this.adapters.filter(
+      (a) =>
+        (params.channels?.includes(a.channel) ?? true) &&
+        (!prefs ||
+          wantsChannel(
             prefs,
             params.templateKey,
             a.channel,
             !!params.recipient.phone,
-          )
-        : (params.channels?.includes(a.channel) ?? true),
+          )),
     );
 
     const holdUntil = await this.quietHoursEnd(params, prefs);
