@@ -5,6 +5,7 @@ import { AlertRulesService } from '../clinic/alert-rules.service';
 import { NoShowService } from '../booking/no-show.service';
 import { RefillReminderService } from '../medications/refill-reminder.service';
 import { ReminderService } from '../notifications/reminder.service';
+import { PreVisitFormReminderService } from '../notifications/pre-visit-form-reminder.service';
 import { NotificationQueueService } from '../notifications/notification-queue.service';
 
 /**
@@ -22,11 +23,18 @@ export class CronController {
     private readonly notificationQueue: NotificationQueueService,
     private readonly alertRules: AlertRulesService,
     private readonly refills: RefillReminderService,
+    private readonly formReminders: PreVisitFormReminderService,
   ) {}
 
+  /** Tomorrow's appointment reminders, and the pre-visit form for those without one. */
   @Get('reminders')
-  async reminders(): Promise<{ reminders: number }> {
-    return { reminders: await this.reminderService.sendReminders() };
+  async reminders(): Promise<{ reminders: number; formReminders: number }> {
+    // One after the other: a form reminder is kept behind its visit's reminder.
+    const reminders = await this.reminderService.sendReminders();
+    return {
+      reminders,
+      formReminders: await this.formReminders.sendDayBefore(),
+    };
   }
 
   @Get('no-shows')
@@ -35,8 +43,22 @@ export class CronController {
   }
 
   @Get('reminders-2h')
-  async twoHourReminders(): Promise<{ reminders: number }> {
-    return { reminders: await this.reminderService.sendTwoHourReminders() };
+  async twoHourReminders(): Promise<{
+    reminders: number;
+    formReminders: number;
+    lateReminders: number;
+    lateFormReminders: number;
+  }> {
+    const reminders = await this.reminderService.sendTwoHourReminders();
+    const formReminders = await this.formReminders.sendTwoHoursBefore();
+    // Booked for tomorrow after the evening run: their day-before reminders,
+    // until midnight. Those already reminded are skipped, so none go twice.
+    const late = ReminderService.inLateWindow();
+    const lateReminders = late ? await this.reminderService.sendReminders() : 0;
+    const lateFormReminders = late
+      ? await this.formReminders.sendDayBefore()
+      : 0;
+    return { reminders, formReminders, lateReminders, lateFormReminders };
   }
 
   @Get('notifications')

@@ -76,7 +76,7 @@ export class NotificationQueueService {
 
     await inBatches(due, 10, (row) =>
       stale(row)
-        ? this.dispatcher.markRow(row.id, 'failed')
+        ? this.dispatcher.markRow(row.id, 'cancelled')
         : this.dispatcher.deliverQueued(row),
     );
     this.logger.log(`Released ${due.length} held notification(s)`);

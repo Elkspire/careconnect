@@ -33,6 +33,25 @@ describe('notification preferences', () => {
     ).toEqual(['in_app']);
   });
 
+  it('treat the pre-visit form and last-day refill like their kind', () => {
+    for (const template of [
+      'pre_visit_form_24h',
+      'pre_visit_form_2h',
+    ] as const) {
+      expect(on(template, { appointmentReminders: false })).toEqual(['in_app']);
+      expect(on(template, { sms: false, whatsapp: false })).toEqual([
+        'push',
+        'in_app',
+        'email',
+      ]);
+      expect(heldByOwnQuietHours(template)).toBe(true);
+    }
+    expect(on('refill_last_day', { medicineReminders: false })).toEqual([
+      'in_app',
+    ]);
+    expect(heldByOwnQuietHours('refill_last_day')).toBe(true);
+  });
+
   it('never switch off a cancellation, but use the channels they kept', () => {
     expect(
       on('appointment_cancelled_by_clinic', {

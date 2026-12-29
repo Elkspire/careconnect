@@ -217,6 +217,8 @@ export const notificationStatusEnum = pgEnum('notification_status', [
   'sent',
   'delivered',
   'failed',
+  // A scheduled email called off before it went (0079).
+  'cancelled',
 ]);
 
 // ---- identity ----
@@ -1507,7 +1509,12 @@ export const medicationSupplies = pgTable(
     countedOn: date('counted_on').notNull(),
     /** That day's doses still to come when they counted. */
     dosesLeftThatDay: smallint('doses_left_that_day').notNull(),
+    /** "Running low" sent (5 days ahead). */
     remindedAt: timestamp('reminded_at', { withTimezone: true }),
+    /** "Runs out tomorrow" sent (0078). */
+    lastDayRemindedAt: timestamp('last_day_reminded_at', {
+      withTimezone: true,
+    }),
   },
   (t) => [index('medication_supplies_account_idx').on(t.accountId)],
 );
@@ -2067,11 +2074,46 @@ export const notificationLog = pgTable(
       phone?: string;
       email?: string;
     }>(),
+    /** One recipient's copy of a clinic's scheduled email (0079). */
+    scheduledEmailId: uuid('scheduled_email_id').references(
+      () => scheduledEmails.id,
+      { onDelete: 'cascade' },
+    ),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    /** Why it failed: 'not_configured', the provider's answer (0080). */
+    error: text('error'),
   },
   (t) => [index('notification_log_recipient_idx').on(t.recipientUserId)],
+);
+
+/** An email a clinic writes to its patients, now or later (0079). */
+export const scheduledEmails = pgTable(
+  'scheduled_emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    senderName: text('sender_name').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
+    recipientCount: integer('recipient_count').notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledBy: uuid('cancelled_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    alsoSms: boolean('also_sms').notNull().default(false),
+  },
+  (t) => [index('scheduled_emails_branch_idx').on(t.clinicId, t.sendAt)],
 );
 
 // Added in 0005_push_subscriptions.sql.
@@ -2658,7 +2700,7 @@ export const callRecordingConsents = pgTable(
   (t) => [primaryKey({ columns: [t.recordingId, t.identity] })],
 );
 
-/** A call's live transcript, only once everyone in it agreed (0080). */
+/** A call's live transcript, only once everyone in it agreed (0081). */
 export const callTranscripts = pgTable(
   'call_transcripts',
   {
@@ -2687,7 +2729,7 @@ export const callTranscripts = pgTable(
   (t) => [index('call_transcripts_appointment_idx').on(t.appointmentId)],
 );
 
-/** Each person's answer to a transcript request (0080). */
+/** Each person's answer to a transcript request (0081). */
 export const callTranscriptConsents = pgTable(
   'call_transcript_consents',
   {
@@ -2704,7 +2746,7 @@ export const callTranscriptConsents = pgTable(
   (t) => [primaryKey({ columns: [t.transcriptId, t.identity] })],
 );
 
-/** One spoken line, encrypted (0080). */
+/** One spoken line, encrypted (0081). */
 export const callTranscriptLines = pgTable(
   'call_transcript_lines',
   {

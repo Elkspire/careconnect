@@ -71,6 +71,30 @@ const SUBJECTS: Partial<
         ? 'Ek dawa khatam hone wali hai'
         : `${p.count} dawaein khatam hone wali hain`,
   },
+  refill_last_day: {
+    en: (p) =>
+      p.count === '1'
+        ? 'A medicine runs out tomorrow'
+        : `${p.count} medicines run out tomorrow`,
+    ur: (p) =>
+      p.count === '1'
+        ? 'ایک دوا کل ختم ہو جائے گی'
+        : `${p.count} دوائیں کل ختم ہو جائیں گی`,
+    'ur-Latn': (p) =>
+      p.count === '1'
+        ? 'Ek dawa kal khatam ho jayegi'
+        : `${p.count} dawaiyan kal khatam ho jayengi`,
+  },
+  pre_visit_form_24h: {
+    en: () => 'Please fill in your pre-visit form',
+    ur: () => 'اپائنٹمنٹ سے پہلے کا فارم بھر دیں',
+    'ur-Latn': () => 'Appointment se pehle ka form bhar dein',
+  },
+  pre_visit_form_2h: {
+    en: () => 'Please fill in your pre-visit form',
+    ur: () => 'اپائنٹمنٹ سے پہلے کا فارم بھر دیں',
+    'ur-Latn': () => 'Appointment se pehle ka form bhar dein',
+  },
   payment_refunded: {
     en: (p) => `${p.from} has refunded your payment`,
     ur: (p) => `${p.from} نے آپ کی ادائیگی واپس کر دی`,
@@ -97,6 +121,11 @@ const SUBJECTS: Partial<
     ur: (p) => `${p.practitionerName} تقریباً ${p.minutes} منٹ تاخیر سے ہیں`,
     'ur-Latn': (p) =>
       `${p.practitionerName} taqreeban ${p.minutes} minute late hain`,
+  },
+  clinic_email: {
+    en: (p) => p.subject ?? 'CareConnect',
+    ur: (p) => p.subject ?? 'CareConnect',
+    'ur-Latn': (p) => p.subject ?? 'CareConnect',
   },
   call_guest_invite: {
     en: (p) => `Join ${p.personName}'s video visit now`,

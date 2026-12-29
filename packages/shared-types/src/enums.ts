@@ -598,7 +598,7 @@ export type CallRecordingMime = (typeof CALL_RECORDING_MIME)[number];
 /** Longest recording kept: well past any visit. */
 export const CALL_RECORDING_MAX_SECONDS = 3 * 60 * 60;
 
-/** A call's live transcript (0080): asked, agreed by everyone, then live until someone stops it. */
+/** A call's live transcript (0081): asked, agreed by everyone, then live until someone stops it. */
 export const CALL_TRANSCRIPT_STATUS = ["asking", "declined", "cancelled", "live", "ended"] as const;
 export type CallTranscriptStatus = (typeof CALL_TRANSCRIPT_STATUS)[number];
 /** What each person can speak for the captions: Urdu or English. */
@@ -607,6 +607,18 @@ export type TranscriptLanguage = (typeof TRANSCRIPT_LANGUAGE)[number];
 /** One spoken line, and how many a browser sends at once. */
 export const TRANSCRIPT_MAX_LINE = 1000;
 export const TRANSCRIPT_MAX_BATCH = 20;
+
+/** A clinic's email to its patients (0079): most people in one, and how long it can be. */
+export const SCHEDULED_EMAIL_MAX_RECIPIENTS = 100;
+export const SCHEDULED_EMAIL_MAX_SUBJECT = 120;
+export const SCHEDULED_EMAIL_MAX_BODY = 3000;
+/** When it also goes by SMS: about 4 texts' worth, so one letter doesn't cost a dozen. */
+export const SCHEDULED_SMS_MAX_BODY = 600;
+/** Furthest ahead one can be scheduled. */
+export const SCHEDULED_EMAIL_MAX_DAYS_AHEAD = 90;
+/** Where one stands: waiting, going out now, all gone, or called off. */
+export const SCHEDULED_EMAIL_STATUS = ["scheduled", "sending", "sent", "cancelled"] as const;
+export type ScheduledEmailStatus = (typeof SCHEDULED_EMAIL_STATUS)[number];
 
 /**
  * Secure chat between a patient (or the account holder writing about a

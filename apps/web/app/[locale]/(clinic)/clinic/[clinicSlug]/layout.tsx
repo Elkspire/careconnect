@@ -9,11 +9,13 @@ import {
   ListTodo,
   MessageSquare,
   LockKeyhole,
+  Mail,
   ScrollText,
   MonitorCheck,
   PenLine,
   ShieldCheck,
   Star,
+  TriangleAlert,
   UserCog,
   UserX,
   Users,
@@ -98,6 +100,16 @@ export default async function ClinicLayout(
     // High-acuity alerts are for the clinical staff who take vitals.
     ...(has("editRecords")
       ? [{ href: `${base}/alerts`, label: t("nav.alerts"), icon: <BellRing aria-hidden className={icon} /> }]
+      : []),
+    ...(has("messagePatients")
+      ? [
+          { href: `${base}/scheduled-emails`, label: t("nav.scheduledEmails"), icon: <Mail aria-hidden className={icon} /> },
+          {
+            href: `${base}/delivery-problems`,
+            label: t("nav.deliveryProblems"),
+            icon: <TriangleAlert aria-hidden className={icon} />,
+          },
+        ]
       : []),
     // The owner co-signs; whoever needs it sees what's waiting or came back.
     ...(!role || role === "owner" || (has("writePrescriptions") && !has("signWithoutCosign"))

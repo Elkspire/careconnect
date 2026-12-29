@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   authUsers,
@@ -15,8 +15,14 @@ import { MedicationsService } from './medications.service';
 
 const BATCH_SIZE = 10;
 export const EVENT_REFILL_DUE = 'medicine.refill_due';
+export const EVENT_REFILL_LAST_DAY = 'medicine.refill_last_day';
 
-/** Once a day (CronController): tells people whose medicine is about to run out. */
+/**
+ * Once a day (CronController, 9 AM in Pakistan): tells people whose medicine
+ * is about to run out. Twice per count: "running low" from 5 days ahead,
+ * then "runs out tomorrow" the day before, with today to get to a pharmacy.
+ * Counting what's left again starts both over.
+ */
 @Injectable()
 export class RefillReminderService {
   private readonly logger = new Logger(RefillReminderService.name);
@@ -39,7 +45,10 @@ export class RefillReminderService {
       )
       .where(
         and(
-          isNull(medicationSupplies.remindedAt),
+          or(
+            isNull(medicationSupplies.remindedAt),
+            isNull(medicationSupplies.lastDayRemindedAt),
+          ),
           isNull(medications.stoppedAt),
         ),
       );
@@ -61,26 +70,57 @@ export class RefillReminderService {
 
   private async remind(accountId: string): Promise<boolean> {
     // The same list they see, so a medicine no longer theirs isn't in it.
-    const low = (await this.medicationsService.todayFor(accountId)).filter(
-      (m) => m.supply?.status === 'low' || m.supply?.status === 'out',
+    const list = await this.medicationsService.todayFor(accountId);
+    const lastDay = list.filter((m) => m.supply?.daysLeft === 1);
+    const low = list.filter(
+      (m) =>
+        (m.supply?.status === 'low' || m.supply?.status === 'out') &&
+        m.supply.daysLeft !== 1,
     );
-    if (low.length === 0) return false;
-    // Claimed first: two runs at once must not both send.
-    const claimed = await this.db
-      .update(medicationSupplies)
-      .set({ remindedAt: new Date() })
-      .where(
-        and(
-          inArray(
-            medicationSupplies.medicationId,
-            low.map((m) => m.id),
-          ),
-          eq(medicationSupplies.accountId, accountId),
-          isNull(medicationSupplies.remindedAt),
-        ),
-      )
-      .returning({ id: medicationSupplies.medicationId });
-    if (claimed.length === 0) return false;
+    if (lastDay.length === 0 && low.length === 0) return false;
+
+    // Claimed first: two runs at once must not both send. Running out
+    // tomorrow also counts as told it's running low, so a medicine counted
+    // late gets the one message, not both.
+    const now = new Date();
+    const claimedLastDay =
+      lastDay.length === 0
+        ? []
+        : await this.db
+            .update(medicationSupplies)
+            .set({
+              lastDayRemindedAt: now,
+              remindedAt: sql`coalesce(${medicationSupplies.remindedAt}, ${now.toISOString()}::timestamptz)`,
+            })
+            .where(
+              and(
+                inArray(
+                  medicationSupplies.medicationId,
+                  lastDay.map((m) => m.id),
+                ),
+                eq(medicationSupplies.accountId, accountId),
+                isNull(medicationSupplies.lastDayRemindedAt),
+              ),
+            )
+            .returning({ id: medicationSupplies.medicationId });
+    const claimedLow =
+      low.length === 0
+        ? []
+        : await this.db
+            .update(medicationSupplies)
+            .set({ remindedAt: now })
+            .where(
+              and(
+                inArray(
+                  medicationSupplies.medicationId,
+                  low.map((m) => m.id),
+                ),
+                eq(medicationSupplies.accountId, accountId),
+                isNull(medicationSupplies.remindedAt),
+              ),
+            )
+            .returning({ id: medicationSupplies.medicationId });
+    if (claimedLastDay.length === 0 && claimedLow.length === 0) return false;
 
     const [person] = await this.db
       .select({
@@ -97,20 +137,35 @@ export class RefillReminderService {
     if (!person) return false;
     const locale = toNotificationLocale(person.locale);
     const origin = this.config.get<string>('WEB_ORIGIN');
-    await this.notifications.dispatch({
-      eventType: EVENT_REFILL_DUE,
-      templateKey: 'refill_due',
-      recipient: {
-        userId: accountId,
-        phone: person.phone ?? undefined,
-        email: person.email ?? undefined,
-      },
-      payload: {
-        count: String(claimed.length),
-        url: origin ? `${origin}/${locale}/patient/medicines` : '',
-      },
-      locale,
-    });
+    const recipient = {
+      userId: accountId,
+      phone: person.phone ?? undefined,
+      email: person.email ?? undefined,
+    };
+    const url = origin ? `${origin}/${locale}/patient/medicines` : '';
+    // One message: the medicines running out tomorrow, and any others
+    // newly running low in the same breath.
+    await this.notifications.dispatch(
+      claimedLastDay.length > 0
+        ? {
+            eventType: EVENT_REFILL_LAST_DAY,
+            templateKey: 'refill_last_day',
+            recipient,
+            payload: {
+              count: String(claimedLastDay.length),
+              low: String(claimedLow.length),
+              url,
+            },
+            locale,
+          }
+        : {
+            eventType: EVENT_REFILL_DUE,
+            templateKey: 'refill_due',
+            recipient,
+            payload: { count: String(claimedLow.length), url },
+            locale,
+          },
+    );
     return true;
   }
 }

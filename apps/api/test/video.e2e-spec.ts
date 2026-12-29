@@ -704,7 +704,7 @@ describe('Video calls (e2e)', () => {
       .where(eq(appointments.id, id));
     expect(visit!.status).toBe('booked');
   });
-  // ---- live transcript (0080) ----
+  // ---- live transcript (0081) ----
 
   it('transcribes only once everyone agreed, keeps each line as its speaker’s, encrypted', async () => {
     const { id, guest, g, p, d } = await callWithCaregiver('14:30');

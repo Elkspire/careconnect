@@ -50,6 +50,7 @@ const TRIGGER = {
   secondary: `${BUTTON} border border-border-strong bg-surface text-text hover:bg-surface-muted`,
   danger: `${BUTTON} border border-border-strong bg-surface text-text hover:border-danger-fg hover:text-danger-fg`,
   link: "tap-target inline-flex w-fit items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-800",
+  "link-danger": "tap-target inline-flex w-fit items-center gap-1 text-sm font-semibold text-danger-fg hover:underline",
 } as const;
 const SUBMIT = {
   primary: `${BUTTON} bg-primary-700 text-text-on-primary hover:bg-primary-800`,
