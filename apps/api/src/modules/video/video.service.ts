@@ -27,6 +27,7 @@ import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
   callGuests,
+  callTranscripts,
   type CallGuestDelivery,
   clinics,
   familyMembers,
@@ -332,6 +333,25 @@ export class VideoService {
         target: videoCalls.appointmentId,
         set: { endedAt, endedBy: userId },
       });
+    // Its transcript ends with it; one still being asked about is dropped.
+    await this.db
+      .update(callTranscripts)
+      .set({ status: 'ended', stoppedAt: endedAt, stoppedBy: userId })
+      .where(
+        and(
+          eq(callTranscripts.appointmentId, visit.id),
+          eq(callTranscripts.status, 'live'),
+        ),
+      );
+    await this.db
+      .update(callTranscripts)
+      .set({ status: 'cancelled' })
+      .where(
+        and(
+          eq(callTranscripts.appointmentId, visit.id),
+          eq(callTranscripts.status, 'asking'),
+        ),
+      );
     await this.signal(callRoom(visit.id), SERVER_SENDER, 'end', null);
     return { endedAt: endedAt.toISOString() };
   }

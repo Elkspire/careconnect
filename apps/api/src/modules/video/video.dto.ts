@@ -1,11 +1,14 @@
 import {
   askRecordingSchema,
+  askTranscriptSchema,
   callSessionSchema,
   finishRecordingSchema,
   guestCallSessionSchema,
   inviteCallGuestSchema,
   recordingConsentSchema,
   recordingUploadSchema,
+  transcriptConsentSchema,
+  transcriptLinesSchema,
   videoSignalSchema,
   videoSignalsQuerySchema,
 } from '@careconnect/validation';
@@ -22,3 +25,8 @@ export class AskRecordingDto extends createZodDto(askRecordingSchema) {}
 export class RecordingConsentDto extends createZodDto(recordingConsentSchema) {}
 export class RecordingUploadDto extends createZodDto(recordingUploadSchema) {}
 export class FinishRecordingDto extends createZodDto(finishRecordingSchema) {}
+export class AskTranscriptDto extends createZodDto(askTranscriptSchema) {}
+export class TranscriptConsentDto extends createZodDto(
+  transcriptConsentSchema,
+) {}
+export class TranscriptLinesDto extends createZodDto(transcriptLinesSchema) {}

@@ -867,7 +867,8 @@
         "chat": "conversation",
         "chat_message": "message",
         "chat_attachment": "message attachment",
-        "call_recording": "call recording"
+        "call_recording": "call recording",
+        "call_transcript": "call transcript"
       },
       "patientRole": "Patient"
     },
@@ -3662,6 +3663,52 @@
       "signFirst": "Sign the note (Notes tab) to send the patient their visit summary.",
       "labs": "Labs",
       "labsAfterNote": "Start the note (Notes tab) to see this patient's lab reports here."
+    },
+    "transcript": {
+      "heading": "Live transcript",
+      "statusListening": "Listening",
+      "statusStarting": "Starting…",
+      "statusMuted": "Paused while you're muted",
+      "statusMicBlocked": "Microphone blocked for captions",
+      "statusUnsupported": "Your browser can't caption you",
+      "statusAsking": "Asking…",
+      "statusWaiting": "Waiting for the others",
+      "youSpeak": "You speak",
+      "languages": {
+        "ur": "Urdu",
+        "en": "English"
+      },
+      "speaks": "{name}: {language}",
+      "start": "Start transcript",
+      "stop": "Stop transcript",
+      "cancelAsking": "Cancel",
+      "needPatient": "The patient has to be in the call",
+      "idleDoctor": "Captions what everyone says, in Urdu or English, and saves the transcript with the visit. Everyone in the call is asked first.",
+      "idleOthers": "The doctor can ask to transcribe this call. You'll be asked first.",
+      "unsupported": "Your browser can't turn your speech into text, so your words won't be captioned. Chrome or Edge can. You still see the others' captions.",
+      "promptTitle": "{name} wants to transcribe this call",
+      "promptBody": "What everyone says is shown as captions and saved with the visit. Your browser sends your speech to its speech service to do this (Google's, in Chrome). Anyone can stop it at any time.",
+      "allow": "Allow",
+      "decline": "Don't allow",
+      "captionsOn": "Show captions",
+      "captionsOff": "Hide captions",
+      "switchLanguage": "You speak {language}: switch",
+      "declined": "{name} didn't allow the transcript.",
+      "stoppedBy": "{name} stopped the transcript. What was said until then is saved with the visit.",
+      "stoppedJoined": "The transcript stopped: {name} joined and hasn't agreed to it.",
+      "cancelledJoined": "Stopped asking: {name} joined.",
+      "cancelledLeft": "Stopped asking: {name} left.",
+      "errors": {
+        "patient_not_here": "The patient has to be in the call to be asked.",
+        "already_live": "This call is already being transcribed.",
+        "transcript_off": "Transcripts aren't set up yet.",
+        "generic": "The transcript couldn't be started. Try again."
+      },
+      "savedHeading": "Call transcripts",
+      "savedLines": "{count, plural, one {# line} other {# lines}}",
+      "savedAgreed": "agreed: {names}",
+      "savedEmpty": "Nothing was said while it was on.",
+      "savedUnreadable": "(this line can't be read)"
     }
   },
   "chat": {

@@ -45,6 +45,9 @@ import type {
 } from '@careconnect/validation';
 import type {
   CallRecordingStatus,
+  CallRole,
+  CallTranscriptStatus,
+  TranscriptLanguage,
   ChatMessageKind,
   ChatThreadStatus,
   LabAnalyte,
@@ -2695,6 +2698,82 @@ export const callRecordingConsents = pgTable(
     withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   },
   (t) => [primaryKey({ columns: [t.recordingId, t.identity] })],
+);
+
+/** A call's live transcript, only once everyone in it agreed (0081). */
+export const callTranscripts = pgTable(
+  'call_transcripts',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    appointmentId: uuid('appointment_id')
+      .notNull()
+      .references(() => appointments.id, { onDelete: 'cascade' }),
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    askedBy: uuid('asked_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    status: text('status')
+      .$type<CallTranscriptStatus>()
+      .notNull()
+      .default('asking'),
+    askedAt: timestamp('asked_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    startedAt: timestamp('started_at', { withTimezone: true }),
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    /** A user id, or guest:<call_guests.id>. */
+    stoppedBy: text('stopped_by'),
+  },
+  (t) => [index('call_transcripts_appointment_idx').on(t.appointmentId)],
+);
+
+/** Each person's answer to a transcript request (0081). */
+export const callTranscriptConsents = pgTable(
+  'call_transcript_consents',
+  {
+    transcriptId: uuid('transcript_id')
+      .notNull()
+      .references(() => callTranscripts.id, { onDelete: 'cascade' }),
+    /** The patient's user id, or guest:<call_guests.id>. */
+    identity: text('identity').notNull(),
+    personName: text('person_name').notNull(),
+    role: text('role').$type<'patient' | 'caregiver'>().notNull(),
+    allowed: boolean('allowed'),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+  },
+  (t) => [primaryKey({ columns: [t.transcriptId, t.identity] })],
+);
+
+/** One spoken line, encrypted (0081). */
+export const callTranscriptLines = pgTable(
+  'call_transcript_lines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    transcriptId: uuid('transcript_id')
+      .notNull()
+      .references(() => callTranscripts.id, { onDelete: 'cascade' }),
+    clientId: uuid('client_id').notNull(),
+    speakerIdentity: text('speaker_identity').notNull(),
+    speakerName: text('speaker_name').notNull(),
+    speakerRole: text('speaker_role').$type<CallRole>().notNull(),
+    lang: text('lang').$type<TranscriptLanguage>().notNull(),
+    textSealed: text('text_sealed').notNull(),
+    translationSealed: text('translation_sealed'),
+    translationLang: text('translation_lang').$type<TranscriptLanguage>(),
+    spokenAt: timestamp('spoken_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    index('call_transcript_lines_transcript_idx').on(
+      t.transcriptId,
+      t.spokenAt,
+    ),
+    unique().on(t.transcriptId, t.speakerIdentity, t.clientId),
+  ],
 );
 
 // ---- secure chat (0077) ----

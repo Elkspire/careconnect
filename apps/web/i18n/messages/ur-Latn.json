@@ -867,7 +867,8 @@
         "chat": "baat cheet",
         "chat_message": "paigham",
         "chat_attachment": "paigham ki file",
-        "call_recording": "call recording"
+        "call_recording": "call recording",
+        "call_transcript": "call transcript"
       },
       "patientRole": "Mareez"
     },
@@ -3662,6 +3663,52 @@
       "signFirst": "Mareez ko mulaqat ka khulasa bhejne ke liye note (Notes tab) par dastakhat karein.",
       "labs": "Labs",
       "labsAfterNote": "Yahan mareez ki lab reports dekhne ke liye note shuru karein (Notes tab)."
+    },
+    "transcript": {
+      "heading": "Live transcript",
+      "statusListening": "Sun raha hai",
+      "statusStarting": "Shuru ho raha hai…",
+      "statusMuted": "Aap mute hain, is liye ruka hua hai",
+      "statusMicBlocked": "Captions ke liye microphone band hai",
+      "statusUnsupported": "Aap ka browser caption nahi bana sakta",
+      "statusAsking": "Poocha ja raha hai…",
+      "statusWaiting": "Doosron ka intezar",
+      "youSpeak": "Aap ki zubaan",
+      "languages": {
+        "ur": "Urdu",
+        "en": "English"
+      },
+      "speaks": "{name}: {language}",
+      "start": "Transcript shuru karein",
+      "stop": "Transcript band karein",
+      "cancelAsking": "Cancel",
+      "needPatient": "Mareez ka call mein hona zaroori hai",
+      "idleDoctor": "Sab ki baat Urdu ya English mein caption ki soorat dikhata hai aur transcript visit ke saath mehfooz karta hai. Call mein mojood har shakhs se pehle poocha jata hai.",
+      "idleOthers": "Doctor is call ka transcript banane ki ijazat maang sakte hain. Aap se pehle poocha jayega.",
+      "unsupported": "Aap ka browser aap ki awaaz ko tehreer mein nahi badal sakta, is liye aap ki baat ke captions nahi banenge. Chrome ya Edge mein yeh ho sakta hai. Doosron ke captions aap ko phir bhi nazar aayenge.",
+      "promptTitle": "{name} is call ka transcript banana chahte hain",
+      "promptBody": "Sab ki baat caption ki soorat mein dikhayi jayegi aur visit ke saath mehfooz hogi. Is ke liye aap ka browser aap ki awaaz apni speech service ko bhejta hai (Chrome mein Google ki). Koi bhi kisi bhi waqt ise band kar sakta hai.",
+      "allow": "Ijazat dein",
+      "decline": "Ijazat na dein",
+      "captionsOn": "Captions dikhayein",
+      "captionsOff": "Captions chhupayein",
+      "switchLanguage": "Aap ki zubaan {language} hai: badlein",
+      "declined": "{name} ne transcript ki ijazat nahi di.",
+      "stoppedBy": "{name} ne transcript band kar diya. Ab tak ki baat visit ke saath mehfooz hai.",
+      "stoppedJoined": "Transcript ruk gaya: {name} shamil hue hain aur unhon ne ijazat nahi di.",
+      "cancelledJoined": "Poochna rok diya: {name} shamil hue.",
+      "cancelledLeft": "Poochna rok diya: {name} chale gaye.",
+      "errors": {
+        "patient_not_here": "Poochne ke liye mareez ka call mein hona zaroori hai.",
+        "already_live": "Is call ka transcript pehle hi ban raha hai.",
+        "transcript_off": "Transcript abhi set up nahi hua.",
+        "generic": "Transcript shuru nahi ho saka. Dobara koshish karein."
+      },
+      "savedHeading": "Call transcripts",
+      "savedLines": "{count, plural, one {# line} other {# lines}}",
+      "savedAgreed": "ijazat: {names}",
+      "savedEmpty": "Is dauran kuch nahi kaha gaya.",
+      "savedUnreadable": "(yeh line parhi nahi ja sakti)"
     }
   },
   "chat": {

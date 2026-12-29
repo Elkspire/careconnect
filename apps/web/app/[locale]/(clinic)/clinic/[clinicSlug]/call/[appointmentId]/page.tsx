@@ -77,6 +77,7 @@ export default async function DoctorCallPage(
                   <div className="flex flex-col gap-4">
                     {sections.signed ? sections.summary : <Alert tone="info" title={t("panel.signFirst")} />}
                     {sections.recordings}
+                    {sections.transcripts}
                   </div>
                 ),
               }

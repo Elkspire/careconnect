@@ -79,6 +79,7 @@ export default async function ClinicalNotePage(
       {sections.prescription}
       {sections.summary}
       {sections.recordings}
+      {sections.transcripts}
     </div>
   );
 }

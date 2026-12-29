@@ -1,9 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { CALL_TOKEN_TTL_SECONDS } from '@careconnect/shared-types';
 import {
   appointments,
   auditLog,
   callGuests,
+  callTranscriptLines,
+  callTranscripts,
 } from '../src/common/database/schema';
 import { NoShowService } from '../src/modules/booking/no-show.service';
 import {
@@ -700,5 +703,171 @@ describe('Video calls (e2e)', () => {
       .from(appointments)
       .where(eq(appointments.id, id));
     expect(visit!.status).toBe('booked');
+  });
+  // ---- live transcript (0081) ----
+
+  it('transcribes only once everyone agreed, keeps each line as its speaker’s, encrypted', async () => {
+    const { id, guest, g, p, d } = await callWithCaregiver('14:30');
+    const ask = (participants: string[], who = owner) =>
+      t
+        .http()
+        .post(`/video/appointments/${id}/transcripts`)
+        .auth(who.token, { type: 'bearer' })
+        .send({ participants });
+    const answer = (token: string, transcriptId: string, allow: boolean) =>
+      t
+        .http()
+        .post(`/video/call/transcripts/${transcriptId}/consent`)
+        .set('authorization', `Bearer ${token}`)
+        .send({ allow });
+    const start = (transcriptId: string, who = owner) =>
+      t
+        .http()
+        .post(`/video/transcripts/${transcriptId}/start`)
+        .auth(who.token, { type: 'bearer' });
+    const say = (token: string, transcriptId: string, lines: object[]) =>
+      t
+        .http()
+        .post(`/video/call/transcripts/${transcriptId}/lines`)
+        .set('authorization', `Bearer ${token}`)
+        .send({ lines });
+    const line = (text: string, lang = 'en', lineId = randomUUID()) => ({
+      id: lineId,
+      lang,
+      text,
+      spokenAt: new Date().toISOString(),
+    });
+
+    await ask([patient.id], patient).expect(404);
+    expect((await ask([guest.identity]).expect(409)).body).toMatchObject({
+      code: 'patient_not_here',
+    });
+
+    // A no ends it, and nothing can be said into it.
+    const first = (await ask([patient.id, guest.identity]).expect(201))
+      .body as { id: string };
+    await answer(p.token, first.id, true).expect(200);
+    expect((await start(first.id).expect(409)).body).toMatchObject({
+      code: 'no_consent',
+    });
+    await answer(g.token, first.id, false).expect(200);
+    await start(first.id).expect(409);
+    expect(
+      (await say(p.token, first.id, [line('Hello')]).expect(409)).body,
+    ).toMatchObject({ code: 'not_live' });
+
+    // Everyone agrees: live, and each line is its speaker's.
+    const second = (await ask([patient.id, guest.identity]).expect(201))
+      .body as { id: string };
+    await answer(p.token, second.id, true).expect(200);
+    await answer(g.token, second.id, true).expect(200);
+    await start(second.id, patient).expect(404);
+    await start(second.id).expect(200);
+    expect((await ask([patient.id]).expect(409)).body).toMatchObject({
+      code: 'already_live',
+    });
+
+    const repeated = line('How have your headaches been this week?');
+    const said = (await say(d.token, second.id, [repeated]).expect(200))
+      .body as { lines: { id: string; translation: string | null }[] };
+    // No translation service yet: kept as spoken.
+    expect(said.lines).toEqual([
+      { id: repeated.id, translation: null, translationLang: null },
+    ]);
+    // A retry is kept once.
+    await say(d.token, second.id, [repeated]).expect(200);
+    await say(p.token, second.id, [
+      line('تقریباً ہر صبح، سر کے پچھلے حصے میں۔', 'ur'),
+    ]).expect(200);
+    await say(g.token, second.id, [line('He forgets after dinner.')]).expect(
+      200,
+    );
+    await say(p.token, second.id, [{ ...line('x'), lang: 'fr' }]).expect(400);
+    await say('not-a-token', second.id, [line('x')]).expect(401);
+
+    // Stored sealed, never as text.
+    const stored = await t.db
+      .select({ sealed: callTranscriptLines.textSealed })
+      .from(callTranscriptLines)
+      .where(eq(callTranscriptLines.transcriptId, second.id));
+    expect(stored).toHaveLength(3);
+    expect(stored.some((s) => s.sealed.includes('headaches'))).toBe(false);
+
+    // Anyone stops it, for everyone.
+    await t
+      .http()
+      .post(`/video/call/transcripts/${second.id}/stop`)
+      .set('authorization', `Bearer ${g.token}`)
+      .expect(200);
+    await say(d.token, second.id, [line('Still there?')]).expect(409);
+
+    // The clinic reads it, in order, with who said what (on the audit trail).
+    const listed = (
+      await t
+        .http()
+        .get(`/clinics/${clinicId}/appointments/${id}/transcripts`)
+        .auth(owner.token, { type: 'bearer' })
+        .expect(200)
+    ).body as {
+      transcripts: {
+        id: string;
+        status: string;
+        consents: { personName: string }[];
+        lines: {
+          speakerName: string;
+          speakerRole: string;
+          lang: string;
+          text: string;
+        }[];
+      }[];
+    };
+    expect(listed.transcripts).toHaveLength(1);
+    expect(listed.transcripts[0]).toMatchObject({
+      id: second.id,
+      status: 'ended',
+    });
+    expect(
+      listed.transcripts[0]!.lines.map((l) => [l.speakerRole, l.lang, l.text]),
+    ).toEqual([
+      ['doctor', 'en', 'How have your headaches been this week?'],
+      ['patient', 'ur', 'تقریباً ہر صبح، سر کے پچھلے حصے میں۔'],
+      ['caregiver', 'en', 'He forgets after dinner.'],
+    ]);
+    expect(listed.transcripts[0]!.lines[2]!.speakerName).toBe('Shazia Imran');
+    expect(
+      listed.transcripts[0]!.consents.map((c) => c.personName).sort(),
+    ).toEqual(['Call Patient', 'Shazia Imran']);
+    const reads = await t.db
+      .select()
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.resourceType, 'call_transcript'),
+          eq(auditLog.resourceId, id),
+        ),
+      );
+    expect(reads).toHaveLength(1);
+    await t
+      .http()
+      .get(`/clinics/${clinicId}/appointments/${id}/transcripts`)
+      .auth(otherDoctor.token, { type: 'bearer' })
+      .expect(403);
+
+    // Ending the call ends a live transcript.
+    const third = (await ask([patient.id, guest.identity]).expect(201))
+      .body as { id: string };
+    await answer(p.token, third.id, true).expect(200);
+    await answer(g.token, third.id, true).expect(200);
+    await start(third.id).expect(200);
+    await t
+      .http()
+      .post(`/video/appointments/${id}/end`)
+      .auth(owner.token, { type: 'bearer' })
+      .expect(200);
+    const [ended] = await t.db
+      .select({ status: callTranscripts.status })
+      .from(callTranscripts)
+      .where(eq(callTranscripts.id, third.id));
+    expect(ended!.status).toBe('ended');
   });
 });
