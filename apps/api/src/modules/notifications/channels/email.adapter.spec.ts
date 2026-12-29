@@ -135,3 +135,20 @@ it('invites a caregiver to the call, in their language, with only the call link'
   // No account to sign in to.
   expect(mail.text).not.toContain('/login');
 });
+
+it('sends a clinic’s own email with its subject and letter, in any language', async () => {
+  sendMail.mockClear();
+  const adapter = new EmailAdapter({
+    get: (key: string) => env[key],
+  } as unknown as ConfigService);
+  const text = 'Dear Ayesha, flu shots are in.\n\n— Dr Bilal, City Clinic';
+  await adapter.send(
+    { userId: 'u1', email: 'patient@example.com' },
+    'clinic_email',
+    { subject: 'Flu shots are in', text },
+    'ur',
+  );
+  const mail = sendMail.mock.calls[0]![0];
+  expect(mail.subject).toBe('Flu shots are in');
+  expect(mail.text.startsWith(text)).toBe(true);
+});

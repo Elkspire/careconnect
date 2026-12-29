@@ -559,7 +559,8 @@
       "billing": "Billing",
       "alerts": "Alerts",
       "cosign": "Tauseeq",
-      "tasks": "Kaam"
+      "tasks": "Kaam",
+      "scheduledEmails": "Scheduled emails"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -858,7 +859,8 @@
         "pre_visit_form": "visit se pehle ka form",
         "lab_reports": "lab reports",
         "lab_report": "lab report",
-        "video_call": "Video ya audio call"
+        "video_call": "Video ya audio call",
+        "scheduled_email": "scheduled email"
       },
       "patientRole": "Mareez"
     },
@@ -1978,6 +1980,100 @@
         "invalid": "Form mein kuch durust nahin. Dekh kar dobara koshish karein.",
         "gone": "Yeh report delete ho chuki hai. Safha dobara kholein."
       }
+    },
+    "scheduledEmails": {
+      "heading": "Scheduled emails",
+      "prompt": "Apne mareezon ko abhi ya kisi muqarrara waqt par email karein. Har mareez ko us ke naam ke saath alag copy milti hai, aur jaane se pehle aap use cancel kar sakte hain.",
+      "compose": "Email schedule karein",
+      "to": "Banaam",
+      "toHint": "Is branch mein aa chuke mareez, aik waqt mein {max} tak. Jo sign in kar sakte hain woh ise app mein bhi dekhenge.",
+      "searchPlaceholder": "Mareez shamil karein: naam, MRN ya phone",
+      "searching": "Talaash jaari hai…",
+      "noMatches": "Is branch ka koi mareez nahi mila",
+      "noEmail": "email nahi",
+      "remove": "{name} ko hatayein",
+      "template": "Template",
+      "templateBlank": "Khud likhein",
+      "sendOn": "Bhejne ka waqt",
+      "sendOnHint": "Pakistan ka waqt. Schedule ke liye; Abhi bhejein par is ka asar nahi.",
+      "subject": "Mauzoo",
+      "body": "Paigham",
+      "bodyHint": "{name} ki jagah har mareez ka naam aayega. Aakhir mein aap ka aur clinic ka naam lag jayega.",
+      "subjectPlaceholder": "Aap ka mauzoo",
+      "bodyPlaceholder": "Aap ka paigham",
+      "namePlaceholder": "[Naam]",
+      "previewBar": "CareConnect · {clinic}",
+      "preview": "Preview",
+      "sendNow": "Abhi bhejein",
+      "schedule": "Schedule karein",
+      "sentNow": "{count, plural, one {# mareez ko bhej di gayi.} other {# mareezon ko bhej di gayi.}}",
+      "scheduledFor": "{count, plural, one {# mareez ke liye {when} ko schedule ho gayi.} other {# mareezon ke liye {when} ko schedule ho gayi.}}",
+      "cancelDone": "Cancel ho gayi. Ab mazeed kuch nahi bheja jayega.",
+      "cancelTitle": "Yeh email cancel karein?",
+      "cancelPrompt": "Jo copies abhi nahi gayin woh nahi bheji jayengi.",
+      "cancelSend": "Bhejna cancel karein",
+      "cancelNote": "Jinhein mil chuki hai un ke paas rahegi. Yeh wapas nahi ho sakta.",
+      "detailLine": "Az {name} · {when}",
+      "counts": "{sent} bheji gayin · {waiting} muntazir · {failed} nakaam",
+      "recipientsHeading": "Wusool kunindagan ({count})",
+      "alsoInApp": "app mein bhi",
+      "heldUntil": "{when} tak roki gayi (quiet hours)",
+      "recipientStatus": {
+        "queued": "Muntazir",
+        "sent": "Bhej di",
+        "delivered": "Pohanch gayi",
+        "failed": "Nakaam",
+        "cancelled": "Cancel",
+        "in_app_only": "Sirf app"
+      },
+      "staffFallback": "Clinic staff",
+      "listHeading": "Scheduled",
+      "empty": "Abhi kuch schedule nahi",
+      "toMany": "{name} aur {count} mazeed",
+      "channelEmail": "Email",
+      "status": {
+        "scheduled": "Scheduled",
+        "sending": "Bheji ja rahi hai",
+        "sent": "Bhej di",
+        "cancelled": "Cancel"
+      },
+      "failedCount": "{count, plural, one {# email nahi bheji ja saki} other {# emails nahi bheji ja sakin}}",
+      "errors": {
+        "invalid": "Mareez, mauzoo, paigham aur waqt dekh kar dobara koshish karein.",
+        "send_at_past": "Yeh waqt guzar chuka hai. Baad ka waqt chunein ya abhi bhejein.",
+        "send_at_too_far": "Emails zyada se zyada 90 din aage tak schedule ho sakti hain.",
+        "nobody_to_email": "In mein se kisi mareez ko email nahi ja sakti: pata nahi, ya unhon ne email band ki hai.",
+        "not_your_patient": "Email sirf un mareezon ko ja sakti hai jo is branch mein aa chuke hain.",
+        "forbidden": "Aap is branch mein mareezon ko paigham nahi bhej sakte.",
+        "already_sent": "Yeh ja chuki hai, is liye cancel nahi ho sakti.",
+        "already_cancelled": "Yeh pehle hi cancel ho chuki hai.",
+        "noRecipients": "Kam az kam aik mareez shamil karein.",
+        "noMessage": "Mauzoo aur paigham likhein.",
+        "noTime": "Bhejne ka waqt chunein.",
+        "notFound": "Yeh email nahi mili."
+      },
+      "templates": {
+        "bpHome": {
+          "label": "Ghar par BP check karein",
+          "subject": "Ghar par blood pressure ki nigrani",
+          "body": "Assalam-o-Alaikum {name},\n\nGhar par BP check karne se hum aap ka ilaaj mehfooz tareeqe se behtar kar sakte hain.\n• Check karne se pehle 5 minute aaram se baithein\n• Subah aur shaam 2 readings lein\n• Unhein CareConnect app mein darj karein, hum foran dekh lete hain"
+        },
+        "fasting": {
+          "label": "Blood test se pehle faaqa",
+          "subject": "Blood test se pehle faaqa",
+          "body": "Assalam-o-Alaikum {name},\n\nBlood test se 10 se 12 ghante pehle kuch na khayein. Paani pee sakte hain, aur apni maamool ki dawaiyan lete rahein jab tak doctor ne mana na kiya ho."
+        },
+        "dengue": {
+          "label": "Dengue ke mausam mein ehtiyaat",
+          "subject": "Dengue ke mausam mein mehfooz rahein",
+          "body": "Assalam-o-Alaikum {name},\n\nIs mausam mein dengue ke cases barh jaate hain.\n• Machhar bhagane wala lotion aur machhar daani istemal karein\n• Ghar ke aas paas khara paani khaali karein\n• Tez bukhaar, jism dard ya daane hon to foran aayein"
+        },
+        "flu": {
+          "label": "Flu vaccine dastiyab",
+          "subject": "Flu vaccine ab dastiyab hai",
+          "body": "Assalam-o-Alaikum {name},\n\nHamare clinic mein flu vaccine ab dastiyab hai. CareConnect app mein visit book karein ya humein call karein."
+        }
+      }
     }
   },
   "notifications": {
@@ -2028,7 +2124,8 @@
       "medicine_refill_due": "Dawa khatam hone wali hai",
       "lab_report_ready": "Nayi lab report",
       "billing_bill_sent": "Naya bill",
-      "billing_payment_refunded": "Adaigi wapas"
+      "billing_payment_refunded": "Adaigi wapas",
+      "clinic_email": "Aap ke clinic ka paigham"
     }
   },
   "vault": {

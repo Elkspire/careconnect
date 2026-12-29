@@ -8,7 +8,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   expoPushTokens,
@@ -37,7 +37,11 @@ export class NotificationsController {
     private readonly dispatcher: NotificationDispatcher,
   ) {}
 
-  /** The in-app feed: this caller's own in_app-channel notification_log rows. */
+  /**
+   * The in-app feed: this caller's own in_app-channel notification_log rows.
+   * A clinic's scheduled email shows once it has gone, not while it waits
+   * (it may still be cancelled) or after it was cancelled.
+   */
   @Get('mine')
   listMine(@CurrentUser() user: AuthenticatedUser) {
     return this.db
@@ -47,6 +51,10 @@ export class NotificationsController {
         and(
           eq(notificationLog.recipientUserId, user.id),
           eq(notificationLog.channel, 'in_app'),
+          or(
+            isNull(notificationLog.scheduledEmailId),
+            inArray(notificationLog.status, ['sent', 'delivered', 'failed']),
+          ),
         ),
       )
       .orderBy(desc(notificationLog.createdAt))

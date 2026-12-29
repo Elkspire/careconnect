@@ -151,6 +151,7 @@ const held = (
   payload: PARAMS.payload,
   locale: 'ur',
   recipient: PARAMS.recipient,
+  scheduledEmailId: null,
   createdAt: NIGHT,
 });
 

@@ -29,7 +29,7 @@ function NotificationMessage({
     /^([^]*?)\s*https?:\/\/[^/\s]+(?:\/(?:en|ur-Latn|ur))?(\/patient\/(visits|labs|medicines)(?:\/[0-9a-f-]+)?)$/.exec(message);
   if (own) {
     return (
-      <p className="mt-1 text-sm text-text-muted">
+      <p className="mt-1 whitespace-pre-line text-sm text-text-muted">
         {own[1]}{" "}
         <Link
           href={own[2]!}
@@ -45,7 +45,7 @@ function NotificationMessage({
       message,
     );
   return (
-    <p className="mt-1 text-sm text-text-muted">
+    <p className="mt-1 whitespace-pre-line text-sm text-text-muted">
       {match ? match[1]!.trimEnd() : message}
       {match && (
         <>

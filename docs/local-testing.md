@@ -290,6 +290,15 @@ Any made-up address works, e.g. `new.nurse@example.com`.
 - **Recording** (owner → Security → "Record video consults, with consent" on first): the doctor's red record button, once the patient is in. Everyone else is asked; one Don't allow and nothing records. When all allow, everyone sees REC; anyone can stop it. The doctor sees "The recording is saved with the visit", and Summary (and the clinical notes page) lists it with who agreed and a Play button. Switched off: no record button
 - **End call** (doctor): asks first, then ends it for everyone and opens Summary. The patient sees "Dr … ended the call" with Your visit; joining again is refused until the doctor opens the call again
 
+**Scheduled emails** (needs migration 0079)
+- Sign in as Dr. Ayesha → Scheduled emails (anyone with "Message patients"; billing staff don't see it). Search "Bilal" under To and add him; only patients who have visited this branch come up
+- Pick a template, or write your own: {name} becomes each patient's name, and the preview shows exactly what goes, signed with your name and the clinic's
+- Schedule (Pakistan time, up to 90 days ahead): it's listed as Scheduled. Preview shows the copy and each recipient (Waiting, Sent, Failed, App only, or held until their quiet hours end). Cancel send stops every copy not yet gone; one already sent can't be cancelled
+- Send now: listed as Sent, and Bilal's Notifications shows "Message from your clinic". A waiting or cancelled one never shows there
+- A patient who turned email off (and has a mobile) gets it only in the app; if nobody can get the email, it's refused
+- Locally no email goes out: `pnpm dev:local` blanks SMTP, so email copies show as Failed ("could not be sent"). Scheduled ones go out from the release job, which local timers don't run: call `GET /internal/cron/notifications` with `Authorization: Bearer <CRON_SECRET>` (start with e.g. `CRON_SECRET=local pnpm dev:local`)
+- Owner → Audit trail: each email written and each cancel
+
 **Partner portal:** /partner shows the frame and an overview. There are no partner accounts yet.
 
 **UI kit:** /ui-kit has every shared component. Use Light / Dark at the top;

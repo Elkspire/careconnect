@@ -212,6 +212,8 @@ export const notificationStatusEnum = pgEnum('notification_status', [
   'sent',
   'delivered',
   'failed',
+  // A scheduled email called off before it went (0079).
+  'cancelled',
 ]);
 
 // ---- identity ----
@@ -2062,11 +2064,43 @@ export const notificationLog = pgTable(
       phone?: string;
       email?: string;
     }>(),
+    /** One recipient's copy of a clinic's scheduled email (0079). */
+    scheduledEmailId: uuid('scheduled_email_id').references(
+      () => scheduledEmails.id,
+      { onDelete: 'cascade' },
+    ),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [index('notification_log_recipient_idx').on(t.recipientUserId)],
+);
+
+/** An email a clinic writes to its patients, now or later (0079). */
+export const scheduledEmails = pgTable(
+  'scheduled_emails',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    createdBy: uuid('created_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    senderName: text('sender_name').notNull(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    sendAt: timestamp('send_at', { withTimezone: true }).notNull(),
+    recipientCount: integer('recipient_count').notNull(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    cancelledBy: uuid('cancelled_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('scheduled_emails_branch_idx').on(t.clinicId, t.sendAt)],
 );
 
 // Added in 0005_push_subscriptions.sql.

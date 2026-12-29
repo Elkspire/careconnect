@@ -24,6 +24,9 @@ const PATIENT_TEMPLATES: Partial<Record<TemplateKey, Category | null>> = {
   waitlist_slot_available: null,
   bill_sent: null,
   payment_refunded: null,
+  // The clinic writing to them: can't be switched off, but goes only by
+  // email if they kept email on (or have no mobile), and waits for quiet hours.
+  clinic_email: null,
   appointment_reminder_24h: 'appointmentReminders',
   appointment_reminder_2h: 'appointmentReminders',
   refill_due: 'medicineReminders',
