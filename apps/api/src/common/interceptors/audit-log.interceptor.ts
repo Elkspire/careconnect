@@ -115,7 +115,9 @@ export class AuditLogInterceptor implements NestInterceptor {
         } catch (err) {
           const error = err as Error;
           this.logger.error(
-            `Audit entry not saved: ${JSON.stringify(entry)}: ${error.message}`,
+            // The entry, so it isn't lost: its ids, without metadata (which
+            // can carry details). No patient data in the logs.
+            `Audit entry not saved: ${JSON.stringify({ ...entry, metadata: undefined })}: ${error.message}`,
             error.stack,
           );
           throw meta.action === 'view'

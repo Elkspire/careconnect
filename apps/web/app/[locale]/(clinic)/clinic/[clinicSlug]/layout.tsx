@@ -20,6 +20,7 @@ import {
   UserX,
   Users,
   MoonStar,
+  Sparkles,
   Receipt,
 } from "lucide-react";
 import { redirect } from "next/navigation";
@@ -125,6 +126,7 @@ export default async function ClinicLayout(
         { href: `${base}/security`, label: t("nav.security"), icon: <LockKeyhole aria-hidden className={icon} /> },
         {
           href: `${base}/quiet-hours`, label: t("nav.quietHours"), icon: <MoonStar aria-hidden className={icon} />},
+          { href: `${base}/ai-notes`, label: t("nav.aiNotes"), icon: <Sparkles aria-hidden className={icon} /> },
           { href: `${base}/audit`, label: t("nav.audit"), icon: <ScrollText aria-hidden className={icon} /> },
         ]
       : []),

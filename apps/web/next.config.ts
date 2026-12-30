@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   // Workspace packages ship raw TS (no build step of their own) — Next
   // needs to transpile them itself rather than treating them as pre-built.
   transpilePackages: ["@careconnect/shared-types", "@careconnect/validation"],
+  // In development Next prints each Server Function call with its
+  // arguments: notes, messages, patient details. No patient data in logs,
+  // even a dev terminal (apps/*/.env can point at the hosted database).
+  logging: { serverFunctions: false },
   async headers() {
     return [
       {

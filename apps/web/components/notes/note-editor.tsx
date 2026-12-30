@@ -12,6 +12,7 @@ import { useRouter } from "@/i18n/navigation";
 import type { NoteTemplate } from "@/lib/api/clinical";
 import type { FormResult } from "@/lib/form-result";
 import { HistoryChips } from "./history-chips";
+import { useNoteBridge, type NoteAddition } from "./note-bridge";
 import { Icd10Picker, type SearchCodes } from "./icd10-picker";
 import { NoteTemplates, type NoteContent, type TemplateContent } from "./note-templates";
 import { PainMap } from "./pain-map";
@@ -169,6 +170,25 @@ const unsure = useRef<NoteContent | null>(null);
         timing: [...new Set([...content.history.timing, ...template.history.timing])],
       },
     });
+
+  // A drafted note accepted in the panel beside the call comes in here, as if typed.
+  const addRef = useRef<(addition: NoteAddition) => void>(() => {});
+  useEffect(() => {
+    addRef.current = (addition) => {
+      const now = latest.current;
+      change({
+        ...now,
+        notes: [now.notes.trimEnd(), addition.notes].filter(Boolean).join("\n\n").slice(0, NOTES_MAX),
+        diagnosis: now.diagnosis.trim() ? now.diagnosis : addition.diagnosis.slice(0, 2000),
+      });
+    };
+  });
+  const register = useNoteBridge()?.register;
+  useEffect(() => {
+    if (!register) return;
+    register((addition) => addRef.current(addition));
+    return () => register(null);
+  }, [register]);
 
   const sign = async (): Promise<FormResult> => {
     if (isEmptyNote(latest.current)) return { status: "error", message: t("errors.empty") };
