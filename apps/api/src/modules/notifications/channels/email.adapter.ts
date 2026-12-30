@@ -228,7 +228,8 @@ export class EmailAdapter implements ChannelAdapter {
       return { status: 'sent', providerMessageId: info.messageId };
     } catch (err) {
       this.logger.warn(
-        `Email to ${recipient.email} failed: ${err instanceof Error ? err.message : String(err)}`,
+        // Never the address: no patient data in the logs.
+        `Email (${key}) failed: ${err instanceof Error ? err.message : String(err)}`,
       );
       return {
         status: 'failed',

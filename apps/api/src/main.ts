@@ -1,11 +1,16 @@
 import { NestFactory } from '@nestjs/core';
 import { ZodValidationPipe } from 'nestjs-zod';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { RedactingLogger } from './common/logging/redacting-logger';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   // rawBody: payment webhooks are checked against the exact bytes signed.
-  const app = await NestFactory.create(AppModule, { rawBody: true });
+  // The logger keeps patient data out of the logs (see redactForLog).
+  const app = await NestFactory.create(AppModule, {
+    rawBody: true,
+    logger: new RedactingLogger(),
+  });
   // Validates every DTO built with createZodDto() against the same Zod
   // schema packages/validation exports — apps/web validates client-side
   // against the identical schema, so there is one source of truth per

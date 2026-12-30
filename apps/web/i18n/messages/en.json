@@ -563,7 +563,8 @@
       "tasks": "Tasks",
       "scheduledEmails": "Scheduled emails",
       "messages": "Messages",
-      "deliveryProblems": "Delivery problems"
+      "deliveryProblems": "Delivery problems",
+      "aiNotes": "AI notes"
     },
     "workingHours": {
       "heading": "Working hours",
@@ -3838,7 +3839,7 @@
     "noFiles": "No files shared yet."
   },
   "soapDraft": {
-    "off": "Note drafting isn't set up for this clinic yet.",
+    "off": "AI notes are off at this branch.",
     "intro": "Draft this visit's note from its saved transcript and the patient's pre-visit answers. You check and change it before it goes in the note.",
     "lines": "{count, plural, =0 {No transcript saved yet. Turn on the transcript during the call first.} one {# transcript line saved.} other {# transcript lines saved.}}",
     "draft": "Draft note",
@@ -3866,14 +3867,47 @@
     "viewOnly": "Only staff who can write notes can draft one.",
     "unreadable": "This draft can't be read any more. Draft it again.",
     "errors": {
-      "soap_off": "Note drafting isn't set up for this clinic yet.",
+      "soap_off": "Automatic drafting isn't set up. Write it yourself instead.",
       "no_transcript": "There's no saved transcript of this visit yet. Turn on the transcript during the call first.",
       "note_signed": "The note is signed, so a draft can't be added to it.",
-      "draft_failed": "The note couldn't be drafted. Try again.",
+      "draft_failed": "The note couldn't be drafted. Write it yourself, or try again.",
       "already_accepted": "This draft is already in the note.",
       "draft_replaced": "Someone drafted the note again since you opened it. Check the new draft.",
       "empty": "The draft has nothing in it.",
-      "generic": "Something went wrong. Try again."
-    }
+      "generic": "Something went wrong. Try again.",
+      "ai_notes_off": "AI notes are off at this branch.",
+      "draft_timed_out": "Drafting took too long. Write it yourself, or try again."
+    },
+    "offBody": "The branch owner can turn them on under AI notes.",
+    "introManual": "Automatic drafting isn't set up. You can still write this visit's note in SOAP form here and add it to the record.",
+    "writeIt": "Write it yourself",
+    "chipManual": "Written by you"
+  },
+  "aiNotesSettings": {
+    "heading": "AI notes",
+    "prompt": "Draft each video visit's note from its saved transcript, for the doctor to check, change and accept. Off until you turn it on.",
+    "saved": "Saved.",
+    "notReady": "Drafts can't be kept yet: the service's encryption keys aren't set up. Ask whoever runs CareConnect for you.",
+    "enabled": "Turn on AI notes at this branch",
+    "drafter": "Drafted by",
+    "drafterLocal": "Built-in outline (no AI model; nothing leaves CareConnect)",
+    "drafterNone": "Nothing set up: doctors write the note themselves in SOAP form",
+    "timeout": "Time limit per draft",
+    "seconds": "{seconds} s",
+    "hint": "If a draft fails or takes longer than the time limit, the doctor is offered to write the note themselves. Every draft is on the audit trail.",
+    "hintManual": "With nothing set up to draft, doctors still get the four SOAP sections to write in and add to the record.",
+    "save": "Save",
+    "usageHeading": "Usage",
+    "usageHint": "Counts only, in Pakistan time. Characters are what went to the drafter and what came back; no text is kept for this.",
+    "month": "Month",
+    "thisMonth": "This month",
+    "lastMonth": "Last month",
+    "attempts": "Attempts",
+    "drafted": "Drafted",
+    "manual": "Written by hand",
+    "failed": "Failed",
+    "timedOut": "Took too long",
+    "averageTime": "Average time",
+    "characters": "Characters in / out"
   }
 }

@@ -346,6 +346,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/appointments/:appointmentId/soap-draft`]: VIEW,
   [`POST ${C}/appointments/:appointmentId/soap-draft`]: EDIT,
   [`POST ${C}/appointments/:appointmentId/soap-draft/accept`]: EDIT,
+  // Turning AI notes on at a branch, and their usage, are the owner's.
+  [`GET ${C}/ai-notes`]: OWNER_ONLY,
+  [`PUT ${C}/ai-notes`]: OWNER_ONLY,
 
   // Secure chat: the clinic's shared inbox.
   [`GET ${C}/chats`]: CHAT,
@@ -448,6 +451,7 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`POST ${C}/appointments/:appointmentId/soap-draft`]: 'create soap_draft',
   [`POST ${C}/appointments/:appointmentId/soap-draft/accept`]:
     'update soap_draft_acceptance',
+  [`PUT ${C}/ai-notes`]: 'update ai_notes_setting',
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]:
     'view call_recording',
   // Opening a conversation and changing it. What's new in one already open

@@ -52,6 +52,7 @@ import type {
   ChatThreadStatus,
   LabAnalyte,
   PreVisitSymptom,
+  SoapDraftOutcome,
   VideoSignalKind,
 } from '@careconnect/shared-types';
 
@@ -779,6 +780,8 @@ export const clinics = pgTable(
     phone: text('phone'),
     quietStart: time('quiet_start'),
     quietEnd: time('quiet_end'),
+    /** AI notes beside the call: off until the owner turns them on (0083). */
+    aiNotesEnabled: boolean('ai_notes_enabled').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -2798,6 +2801,32 @@ export const soapDrafts = pgTable('soap_drafts', {
   }),
   acceptedAt: timestamp('accepted_at', { withTimezone: true }),
 });
+
+/** Each attempt at an AI note, counted for the branch: never the text (0083). */
+export const soapDraftUsage = pgTable(
+  'soap_draft_usage',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    branchId: uuid('branch_id')
+      .notNull()
+      .references(() => clinics.id, { onDelete: 'cascade' }),
+    appointmentId: uuid('appointment_id').references(() => appointments.id, {
+      onDelete: 'set null',
+    }),
+    requestedBy: uuid('requested_by').references(() => authUsers.id, {
+      onDelete: 'set null',
+    }),
+    drafter: text('drafter').notNull(),
+    outcome: text('outcome').$type<SoapDraftOutcome>().notNull(),
+    durationMs: integer('duration_ms').notNull(),
+    inputChars: integer('input_chars').notNull(),
+    outputChars: integer('output_chars').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index('soap_draft_usage_branch_idx').on(t.branchId, t.createdAt)],
+);
 
 // ---- secure chat (0077) ----
 

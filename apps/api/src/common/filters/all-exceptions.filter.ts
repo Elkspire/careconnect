@@ -48,8 +48,11 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? `
   caused by: ${exception.cause.message}`
           : '';
+      // The path without its query (a search can be a patient's name or
+      // number); the logger takes values out of the rest (redactForLog).
+      const path = (request.url ?? '').split('?')[0];
       this.logger.error(
-        `${request.method ?? ''} ${request.url ?? ''} -> ${status}: ${message}${cause}`,
+        `${request.method ?? ''} ${path} -> ${status}: ${message}${cause}`,
       );
     }
 

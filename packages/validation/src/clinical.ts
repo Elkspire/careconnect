@@ -102,6 +102,18 @@ export const soapSectionsSchema = z.object({
 });
 export type SoapSectionsInput = z.infer<typeof soapSectionsSchema>;
 
+/**
+ * Drafting a note: "auto" by the drafter set up for the API; "manual" is
+ * four empty sections (with the visit's vitals) for the doctor to write,
+ * when drafting failed, ran out of time or isn't set up.
+ */
+export const draftSoapSchema = z.object({ mode: z.enum(["auto", "manual"]).default("auto") });
+export type DraftSoapInput = z.infer<typeof draftSoapSchema>;
+
+/** The owner's switch for AI notes at their branch. */
+export const aiNotesSettingsSchema = z.object({ enabled: z.boolean() });
+export type AiNotesSettingsInput = z.infer<typeof aiNotesSettingsSchema>;
+
 /** Accepting the draft the doctor was looking at, with their changes, into the note. */
 export const acceptSoapDraftSchema = z.object({
   draftId: z.string().uuid(),

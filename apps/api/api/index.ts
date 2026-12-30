@@ -12,6 +12,8 @@ import { ZodValidationPipe } from 'nestjs-zod';
 import { AppModule } from '../dist/app.module';
 // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
 import { AllExceptionsFilter } from '../dist/common/filters/all-exceptions.filter';
+// eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+import { RedactingLogger } from '../dist/common/logging/redacting-logger';
 
 const server = express();
 let ready: Promise<void> | null = null;
@@ -20,10 +22,12 @@ function bootstrap(): Promise<void> {
   if (!ready) {
     ready = (async () => {
       // rawBody: payment webhooks are checked against the exact bytes signed.
+      // The logger keeps patient data out of the logs (see redactForLog).
       const app = await NestFactory.create(
         AppModule,
         new ExpressAdapter(server),
-        { rawBody: true },
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
+        { rawBody: true, logger: new RedactingLogger() },
       );
       app.useGlobalPipes(new ZodValidationPipe());
       app.useGlobalFilters(new AllExceptionsFilter());

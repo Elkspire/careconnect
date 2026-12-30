@@ -2,33 +2,61 @@ import { randomUUID } from 'node:crypto';
 import {
   BadGatewayException,
   ConflictException,
+  ForbiddenException,
+  GatewayTimeoutException,
   Inject,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { AcceptSoapDraftInput } from '@careconnect/validation';
-import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
+import { ConfigService } from '@nestjs/config';
+import type { SoapDraftOutcome } from '@careconnect/shared-types';
+import type {
+  AcceptSoapDraftInput,
+  AiNotesSettingsInput,
+  DraftSoapInput,
+} from '@careconnect/validation';
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNull,
+  lt,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { DRIZZLE, type Database } from '../../common/database/database.module';
 import {
   appointments,
   callTranscriptLines,
   callTranscripts,
   clinicalNotes,
+  clinics,
   preVisitForms,
   soapDrafts,
+  soapDraftUsage,
   vitals,
 } from '../../common/database/schema';
 import { CHAT_CRYPTO, type ChatCrypto } from '../chat/chat-crypto';
 import { ClinicalService } from '../clinical/clinical.service';
 import {
   clip,
+  drafterTimeoutMs,
+  runDrafter,
   SOAP_DRAFTER,
   type SoapDrafter,
   type SoapDraftInput,
   type SoapSections,
 } from './soap-drafter';
+
+const soapOff = () =>
+  new ServiceUnavailableException({
+    code: 'soap_off',
+    message: 'Drafting notes is not set up yet',
+  });
 
 const noteSigned = () =>
   new ConflictException({
@@ -41,18 +69,23 @@ const noteSigned = () =>
  * the patient's pre-visit answers, for the doctor to change and accept.
  * Accepting records what they accepted; their note editor then adds it to
  * the note, which they still sign themselves. Only staff who may see the
- * patient's records, at the visit's own clinic.
+ * patient's records, at the visit's own clinic, once the branch's owner
+ * has turned AI notes on. Nothing a patient said goes in the logs.
  */
 @Injectable()
 export class SoapDraftsService {
   private readonly logger = new Logger(SoapDraftsService.name);
+  private readonly timeoutMs: number;
 
   constructor(
     @Inject(DRIZZLE) private readonly db: Database,
     @Inject(CHAT_CRYPTO) private readonly crypto: ChatCrypto | null,
     @Inject(SOAP_DRAFTER) private readonly drafter: SoapDrafter | null,
     private readonly clinical: ClinicalService,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.timeoutMs = drafterTimeoutMs(config);
+  }
 
   /** The visit at this clinic, if the caller may see its patient's records. */
   private async clinicVisit(
@@ -183,12 +216,49 @@ export class SoapDraftsService {
     };
   }
 
-  /** Whether drafting is on, how much transcript there is, and the draft if there is one. */
+  /** Whether AI notes are on at this branch (the owner's switch). */
+  private async enabledAt(clinicId: string): Promise<boolean> {
+    const [branch] = await this.db
+      .select({ on: clinics.aiNotesEnabled })
+      .from(clinics)
+      .where(eq(clinics.id, clinicId))
+      .limit(1);
+    return branch?.on ?? false;
+  }
+
+  /** One attempt, counted for the branch: what wrote it and how it went, never the text. */
+  private async meter(
+    clinicId: string,
+    appointmentId: string,
+    requestedBy: string,
+    usage: {
+      drafter: string;
+      outcome: SoapDraftOutcome;
+      durationMs: number;
+      inputChars: number;
+      outputChars: number;
+    },
+  ) {
+    await this.db.insert(soapDraftUsage).values({
+      branchId: clinicId,
+      appointmentId,
+      requestedBy,
+      ...usage,
+    });
+  }
+
+  /**
+   * Whether AI notes are on here, what drafts automatically (null: nothing
+   * set up, so only writing it by hand), how much transcript there is, and
+   * the draft if there is one.
+   */
   async get(callerId: string, clinicId: string, appointmentId: string) {
     const visit = await this.clinicVisit(callerId, clinicId, appointmentId);
     const crypto = this.crypto;
-    const available = !!this.drafter && !!crypto;
-    if (!crypto) return { available, lineCount: 0, draft: null };
+    const enabled = !!crypto && (await this.enabledAt(clinicId));
+    if (!crypto || !enabled) {
+      return { enabled, drafter: null, lineCount: 0, draft: null };
+    }
     const [lines, [row]] = await Promise.all([
       this.transcript(visit.id, crypto),
       this.db
@@ -198,76 +268,127 @@ export class SoapDraftsService {
         .limit(1),
     ]);
     return {
-      available,
+      enabled,
+      drafter: this.drafter?.name ?? null,
       lineCount: lines.length,
       draft: row ? this.open(row, crypto) : null,
     };
   }
 
-  /** Drafts it (again): replaces any earlier draft, accepted or not. */
-  async generate(callerId: string, clinicId: string, appointmentId: string) {
-    const { drafter, crypto } = this;
-    if (!drafter || !crypto) {
-      throw new ServiceUnavailableException({
-        code: 'soap_off',
-        message: 'Drafting notes is not set up yet',
+  /**
+   * Drafts it (again), replacing any earlier draft, accepted or not.
+   * "manual" is the fallback when drafting failed, ran out of time or isn't
+   * set up: four empty sections (the visit's vitals in Objective) for the
+   * doctor to write. Every attempt is counted for the branch.
+   */
+  async generate(
+    callerId: string,
+    clinicId: string,
+    appointmentId: string,
+    { mode }: DraftSoapInput,
+  ) {
+    const crypto = this.crypto;
+    if (!crypto) throw soapOff();
+    if (!(await this.enabledAt(clinicId))) {
+      throw new ForbiddenException({
+        code: 'ai_notes_off',
+        message: 'AI notes are off at this branch',
       });
     }
+    const drafter = mode === 'auto' ? this.drafter : null;
+    if (mode === 'auto' && !drafter) throw soapOff();
     const visit = await this.clinicVisit(callerId, clinicId, appointmentId);
     const [note, transcript, [form], vitalsLine] = await Promise.all([
       this.note(visit.id),
-      this.transcript(visit.id, crypto),
-      this.db
-        .select()
-        .from(preVisitForms)
-        .where(eq(preVisitForms.appointmentId, visit.id))
-        .limit(1),
+      drafter ? this.transcript(visit.id, crypto) : [],
+      drafter
+        ? this.db
+            .select()
+            .from(preVisitForms)
+            .where(eq(preVisitForms.appointmentId, visit.id))
+            .limit(1)
+        : [],
       this.vitalsLine(visit.id),
     ]);
     if (note?.signedAt) throw noteSigned();
-    if (!transcript.length) {
-      throw new ConflictException({
-        code: 'no_transcript',
-        message: 'There is no saved transcript of this visit to draft from',
+
+    let sections: SoapSections;
+    if (!drafter) {
+      sections = {
+        subjective: '',
+        objective: vitalsLine ?? '',
+        assessment: '',
+        plan: '',
+      };
+      await this.meter(clinicId, visit.id, callerId, {
+        drafter: 'manual',
+        outcome: 'manual',
+        durationMs: 0,
+        inputChars: 0,
+        outputChars: 0,
       });
-    }
-    const input: SoapDraftInput = {
-      transcript,
-      preVisit: form
-        ? {
-            symptoms: form.symptoms,
-            otherSymptoms: form.otherSymptoms,
-            seenBefore: form.seenBefore,
-            discuss: form.discuss,
-            longTermConditions: form.longTermConditions,
-            medicines: form.medicines,
-            allergies: form.allergies,
-          }
-        : null,
-      history: note?.history ?? null,
-    };
-    let drafted: SoapSections;
-    try {
-      drafted = await drafter.draft(input);
-    } catch (err) {
-      this.logger.error(`${drafter.name} could not draft: ${String(err)}`);
-      throw new BadGatewayException({
-        code: 'draft_failed',
-        message: 'The note could not be drafted. Try again.',
+    } else {
+      if (!transcript.length) {
+        throw new ConflictException({
+          code: 'no_transcript',
+          message: 'There is no saved transcript of this visit to draft from',
+        });
+      }
+      const input: SoapDraftInput = {
+        transcript,
+        preVisit: form
+          ? {
+              symptoms: form.symptoms,
+              otherSymptoms: form.otherSymptoms,
+              seenBefore: form.seenBefore,
+              discuss: form.discuss,
+              longTermConditions: form.longTermConditions,
+              medicines: form.medicines,
+              allergies: form.allergies,
+            }
+          : null,
+        history: note?.history ?? null,
+      };
+      const attempt = await runDrafter(drafter, input, this.timeoutMs);
+      const drafted = attempt.outcome === 'drafted' ? attempt.sections : null;
+      await this.meter(clinicId, visit.id, callerId, {
+        drafter: drafter.name,
+        outcome: attempt.outcome,
+        durationMs: attempt.ms,
+        inputChars: JSON.stringify(input).length,
+        outputChars: drafted ? Object.values(drafted).join('').length : 0,
       });
+      if (attempt.outcome !== 'drafted') {
+        // How it went, never what was sent or said back.
+        this.logger.warn(
+          `${drafter.name} ${attempt.outcome} after ${attempt.ms} ms (${attempt.reason})`,
+        );
+        throw attempt.outcome === 'timed_out'
+          ? new GatewayTimeoutException({
+              code: 'draft_timed_out',
+              message:
+                'Drafting took too long. Write it yourself, or try again.',
+            })
+          : new BadGatewayException({
+              code: 'draft_failed',
+              message:
+                'The note could not be drafted. Write it yourself, or try again.',
+            });
+      }
+      sections = {
+        subjective: clip(drafted!.subjective.trim()),
+        objective: clip(
+          [vitalsLine, drafted!.objective.trim()].filter(Boolean).join('\n'),
+        ),
+        assessment: clip(drafted!.assessment.trim()),
+        plan: clip(drafted!.plan.trim()),
+      };
     }
-    const sections: SoapSections = {
-      subjective: clip(drafted.subjective.trim()),
-      objective: clip(
-        [vitalsLine, drafted.objective.trim()].filter(Boolean).join('\n'),
-      ),
-      assessment: clip(drafted.assessment.trim()),
-      plan: clip(drafted.plan.trim()),
-    };
+
     const id = randomUUID();
     const values = {
       id,
-      drafter: drafter.name,
+      drafter: drafter?.name ?? 'manual',
       sectionsSealed: crypto.seal(JSON.stringify(sections), id),
       lineCount: transcript.length,
       generatedBy: callerId,
@@ -283,6 +404,63 @@ export class SoapDraftsService {
     return this.open(row!, crypto);
   }
 
+  // ---- the owner's side ----
+
+  /** The branch's switch, what's set up, and this and last month's counts (Pakistan time). */
+  async settings(clinicId: string) {
+    const [branch] = await this.db
+      .select({ enabled: clinics.aiNotesEnabled })
+      .from(clinics)
+      .where(eq(clinics.id, clinicId))
+      .limit(1);
+    if (!branch) throw new NotFoundException('Clinic not found');
+    const month = (back: number) =>
+      sql`(date_trunc('month', now() at time zone 'Asia/Karachi') - ${`${back} month`}::interval) at time zone 'Asia/Karachi'`;
+    const summary = async (from: SQL, to: SQL | null) => {
+      const [row] = await this.db
+        .select({
+          attempts: sql<number>`count(*)::int`,
+          drafted: sql<number>`count(*) filter (where ${soapDraftUsage.outcome} = 'drafted')::int`,
+          failed: sql<number>`count(*) filter (where ${soapDraftUsage.outcome} = 'failed')::int`,
+          timedOut: sql<number>`count(*) filter (where ${soapDraftUsage.outcome} = 'timed_out')::int`,
+          manual: sql<number>`count(*) filter (where ${soapDraftUsage.outcome} = 'manual')::int`,
+          inputChars: sql<number>`coalesce(sum(${soapDraftUsage.inputChars}), 0)::int`,
+          outputChars: sql<number>`coalesce(sum(${soapDraftUsage.outputChars}), 0)::int`,
+          averageMs: sql<
+            number | null
+          >`(avg(${soapDraftUsage.durationMs}) filter (where ${soapDraftUsage.outcome} = 'drafted'))::int`,
+        })
+        .from(soapDraftUsage)
+        .where(
+          and(
+            eq(soapDraftUsage.branchId, clinicId),
+            gte(soapDraftUsage.createdAt, from),
+            to ? lt(soapDraftUsage.createdAt, to) : undefined,
+          ),
+        );
+      return row!;
+    };
+    const [thisMonth, lastMonth] = await Promise.all([
+      summary(month(0), null),
+      summary(month(1), month(0)),
+    ]);
+    return {
+      enabled: branch.enabled,
+      ready: !!this.crypto,
+      drafter: this.drafter?.name ?? null,
+      timeoutMs: this.timeoutMs,
+      usage: { thisMonth, lastMonth },
+    };
+  }
+
+  async setEnabled(clinicId: string, { enabled }: AiNotesSettingsInput) {
+    await this.db
+      .update(clinics)
+      .set({ aiNotesEnabled: enabled })
+      .where(eq(clinics.id, clinicId));
+    return this.settings(clinicId);
+  }
+
   /**
    * Accepts the draft the doctor was looking at, as they changed it. Once:
    * drafting again gives a new draft to accept.
@@ -294,12 +472,7 @@ export class SoapDraftsService {
     { draftId, sections }: AcceptSoapDraftInput,
   ) {
     const crypto = this.crypto;
-    if (!crypto) {
-      throw new ServiceUnavailableException({
-        code: 'soap_off',
-        message: 'Drafting notes is not set up yet',
-      });
-    }
+    if (!crypto) throw soapOff();
     const visit = await this.clinicVisit(callerId, clinicId, appointmentId);
     if ((await this.note(visit.id))?.signedAt) throw noteSigned();
     const [row] = await this.db

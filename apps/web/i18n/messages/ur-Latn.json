@@ -563,7 +563,8 @@
       "tasks": "Kaam",
       "scheduledEmails": "Scheduled emails",
       "messages": "Paighamat",
-      "deliveryProblems": "Tarseel ke masail"
+      "deliveryProblems": "Tarseel ke masail",
+      "aiNotes": "AI notes"
     },
     "workingHours": {
       "heading": "Kaam ke auqaat",
@@ -3838,7 +3839,7 @@
     "noFiles": "Abhi koi file nahin bheji gayi."
   },
   "soapDraft": {
-    "off": "Is clinic ke liye note ka musawwada banana abhi set up nahin hua.",
+    "off": "Is branch mein AI notes band hain.",
     "intro": "Is visit ka note mehfooz transcript aur mareez ke visit se pehle ke jawabat se tayyar karein. Note mein jane se pehle aap ise dekh kar badal sakte hain.",
     "lines": "{count, plural, =0 {Abhi koi transcript mehfooz nahin. Pehle call ke dauran transcript on karein.} one {Transcript ki # line mehfooz hai.} other {Transcript ki # lines mehfooz hain.}}",
     "draft": "Note ka musawwada banayein",
@@ -3866,14 +3867,47 @@
     "viewOnly": "Sirf woh amla musawwada bana sakta hai jo note likh sakta hai.",
     "unreadable": "Yeh musawwada ab parha nahin ja sakta. Dobara banayein.",
     "errors": {
-      "soap_off": "Is clinic ke liye note ka musawwada banana abhi set up nahin hua.",
+      "soap_off": "Khudkar musawwada set up nahin hai. Is ki bajaye khud likhein.",
       "no_transcript": "Is visit ka abhi koi transcript mehfooz nahin. Pehle call ke dauran transcript on karein.",
       "note_signed": "Note par dastakhat ho chuke hain, is liye musawwada is mein shamil nahin ho sakta.",
-      "draft_failed": "Note ka musawwada nahin ban saka. Dobara koshish karein.",
+      "draft_failed": "Note ka musawwada nahin ban saka. Khud likhein, ya dobara koshish karein.",
       "already_accepted": "Yeh musawwada pehle hi note mein shamil hai.",
       "draft_replaced": "Aap ke kholne ke baad kisi ne dobara musawwada banaya. Naya musawwada dekhein.",
       "empty": "Musawwade mein kuch nahin hai.",
-      "generic": "Kuch ghalat ho gaya. Dobara koshish karein."
-    }
+      "generic": "Kuch ghalat ho gaya. Dobara koshish karein.",
+      "ai_notes_off": "Is branch mein AI notes band hain.",
+      "draft_timed_out": "Musawwada banne mein bohat der lagi. Khud likhein, ya dobara koshish karein."
+    },
+    "offBody": "Branch ke maalik AI notes mein ja kar inhein on kar sakte hain.",
+    "introManual": "Khudkar musawwada set up nahin hai. Aap phir bhi is visit ka note yahan SOAP andaaz mein likh kar record mein shamil kar sakte hain.",
+    "writeIt": "Khud likhein",
+    "chipManual": "Aap ka likha hua"
+  },
+  "aiNotesSettings": {
+    "heading": "AI notes",
+    "prompt": "Har video visit ka note us ke mehfooz transcript se tayyar karein, taake doctor ise dekh kar badlein aur qubool karein. Jab tak aap on na karein, band rahe ga.",
+    "saved": "Mehfooz ho gaya.",
+    "notReady": "Musawwade abhi mehfooz nahin ho sakte: service ki encryption keys set up nahin huin. Jo aap ke liye CareConnect chalata hai us se kahein.",
+    "enabled": "Is branch mein AI notes on karein",
+    "drafter": "Musawwada banane wala",
+    "drafterLocal": "Built-in khaka (koi AI model nahin; kuch bhi CareConnect se bahar nahin jata)",
+    "drafterNone": "Kuch set up nahin: doctor note khud SOAP andaaz mein likhte hain",
+    "timeout": "Har musawwade ka waqt",
+    "seconds": "{seconds} second",
+    "hint": "Agar musawwada na bane ya waqt se zyada le to doctor ko note khud likhne ka kaha jata hai. Har musawwada audit trail mein darj hota hai.",
+    "hintManual": "Musawwada banane ko kuch set up na ho tab bhi doctoron ko likhne ke liye SOAP ke charon hisse milte hain jo record mein shamil ho sakte hain.",
+    "save": "Mehfooz karein",
+    "usageHeading": "Istemal",
+    "usageHint": "Sirf ginti, Pakistan ke waqt ke mutabiq. Huroof woh hain jo musawwada banane wale ko gaye aur wapas aaye; is ke liye koi matn mehfooz nahin hota.",
+    "month": "Mahina",
+    "thisMonth": "Is mahine",
+    "lastMonth": "Pichhle mahine",
+    "attempts": "Koshishein",
+    "drafted": "Musawwade bane",
+    "manual": "Haath se likhe",
+    "failed": "Nakaam",
+    "timedOut": "Bohat der lagi",
+    "averageTime": "Ausat waqt",
+    "characters": "Huroof andar / bahar"
   }
 }

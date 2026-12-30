@@ -53,20 +53,14 @@ export class VaultController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: ListVaultRecordsQueryDto,
   ) {
-    // Reproducibly failing with zero detail even through
-    // AllExceptionsFilter — logging here directly to pin down whether this
-    // throws inside listRecords() at all, or the failure is happening
-    // somewhere outside code this try/catch can even see (response
-    // serialization, an interceptor, etc).
+    // Logged here as well as by AllExceptionsFilter, to tell a failure in
+    // listRecords() from one after it (serialization, an interceptor). Never
+    // the query: no patient data in the logs.
     try {
-      const result = await this.vaultService.listRecords(user.id, query);
-      this.logger.log(
-        `listRecords ok for user=${user.id} query=${JSON.stringify(query)} count=${Array.isArray(result) ? result.length : 'n/a'}`,
-      );
-      return result;
+      return await this.vaultService.listRecords(user.id, query);
     } catch (err) {
       this.logger.error(
-        `listRecords FAILED for user=${user.id} query=${JSON.stringify(query)}: ${err instanceof Error ? err.stack : String(err)}`,
+        `listRecords failed for user=${user.id}: ${err instanceof Error ? err.stack : String(err)}`,
       );
       throw err;
     }

@@ -615,6 +615,12 @@ export const TRANSCRIPT_MAX_BATCH = 20;
 export const SOAP_SECTIONS = ["subjective", "objective", "assessment", "plan"] as const;
 export type SoapSection = (typeof SOAP_SECTIONS)[number];
 export const SOAP_SECTION_MAX = 2400;
+/**
+ * How an attempt at a draft went (0083): written by the drafter, failed,
+ * out of time, or four empty sections for the doctor to write themselves.
+ */
+export const SOAP_DRAFT_OUTCOMES = ["drafted", "failed", "timed_out", "manual"] as const;
+export type SoapDraftOutcome = (typeof SOAP_DRAFT_OUTCOMES)[number];
 
 /** A clinic's email to its patients (0079): most people in one, and how long it can be. */
 export const SCHEDULED_EMAIL_MAX_RECIPIENTS = 100;

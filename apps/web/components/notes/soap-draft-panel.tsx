@@ -1,8 +1,8 @@
 "use client";
 
 import { SOAP_SECTION_MAX, SOAP_SECTIONS, type SoapSection } from "@careconnect/shared-types";
-import type { SoapSectionsInput } from "@careconnect/validation";
-import { LoaderCircle, Sparkles } from "lucide-react";
+import type { DraftSoapInput, SoapSectionsInput } from "@careconnect/validation";
+import { LoaderCircle, PenLine, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import type { AcceptSoapResult, DraftSoapResult } from "@/app/[locale]/(clinic)/soap-draft-actions";
@@ -21,6 +21,9 @@ const LINK =
  * form, from its saved transcript and the patient's pre-visit answers. The
  * doctor changes it, then accepts it; it goes into their note below what's
  * there, and they still sign the note themselves.
+ *
+ * When drafting fails, runs out of time or isn't set up, the doctor can
+ * write it themselves in the same four sections instead.
  */
 export function SoapDraftPanel({
   initial,
@@ -32,7 +35,7 @@ export function SoapDraftPanel({
   initial: SoapDraftState;
   canEdit: boolean;
   signed: boolean;
-  draftAction: () => Promise<DraftSoapResult>;
+  draftAction: (mode: DraftSoapInput["mode"]) => Promise<DraftSoapResult>;
   acceptAction: (draftId: string, sections: SoapSectionsInput) => Promise<AcceptSoapResult>;
 }) {
   const t = useTranslations("soapDraft");
@@ -41,10 +44,13 @@ export function SoapDraftPanel({
   const [sections, setSections] = useState<SoapSectionsInput | null>(initial.draft?.sections ?? null);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Drafting didn't work: writing it by hand is offered first. */
+  const [fallback, setFallback] = useState(false);
   const [drafting, startDrafting] = useTransition();
   const [accepting, startAccepting] = useTransition();
 
-  if (!initial.available) return <Alert tone="info" title={t("off")} />;
+  if (!initial.enabled) return <Alert tone="info" title={t("off")} description={t("offBody")} />;
+  const automatic = initial.drafter !== null;
 
   const show = (next: SoapDraft) => {
     setDraft(next);
@@ -52,16 +58,27 @@ export function SoapDraftPanel({
     setDirty(false);
   };
 
-  const redraft = () =>
+  const redraft = (mode: DraftSoapInput["mode"] = "auto") =>
     new Promise<void>((done) =>
       startDrafting(async () => {
         setError(null);
-        const result = await draftAction();
-        if (result.status === "ok") show(result.draft);
-        else setError(t(`errors.${result.reason}`));
+        const result = await draftAction(mode);
+        if (result.status === "ok") {
+          show(result.draft);
+          setFallback(false);
+        } else {
+          setError(t(`errors.${result.reason}`));
+          setFallback(["draft_failed", "draft_timed_out", "soap_off"].includes(result.reason));
+        }
         done();
       }),
     );
+  const writeIt = (className: string) => (
+    <button type="button" onClick={() => void redraft("manual")} disabled={drafting} className={className}>
+      <PenLine aria-hidden className="size-4" />
+      {t("writeIt")}
+    </button>
+  );
 
   const accept = () =>
     startAccepting(async () => {
@@ -84,26 +101,34 @@ export function SoapDraftPanel({
 
   const editable = canEdit && !signed && !!draft && !draft.acceptedAt;
   const errorAlert = error && (
-    <div role="alert">
+    <div role="alert" className="flex flex-col gap-2">
       <Alert tone="danger" title={error} />
+      {fallback && canEdit && !signed && writeIt(BUTTON)}
     </div>
   );
 
   if (!draft) {
     return (
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-text-muted">{t("intro")}</p>
-        <p className="text-sm text-text">{t("lines", { count: initial.lineCount })}</p>
+        <p className="text-sm text-text-muted">{t(automatic ? "intro" : "introManual")}</p>
+        {automatic && <p className="text-sm text-text">{t("lines", { count: initial.lineCount })}</p>}
         {errorAlert}
         {signed ? (
           <Alert tone="info" title={t("signed")} />
-        ) : canEdit ? (
-          <button type="button" onClick={() => void redraft()} disabled={drafting} className={BUTTON}>
-            {drafting ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Sparkles aria-hidden className="size-4" />}
-            {drafting ? t("drafting") : t("draft")}
-          </button>
-        ) : (
+        ) : !canEdit ? (
           <Alert tone="info" title={t("viewOnly")} />
+        ) : automatic ? (
+          <>
+            {!fallback && (
+              <button type="button" onClick={() => void redraft()} disabled={drafting} className={BUTTON}>
+                {drafting ? <LoaderCircle aria-hidden className="size-4 animate-spin" /> : <Sparkles aria-hidden className="size-4" />}
+                {drafting ? t("drafting") : t("draft")}
+              </button>
+            )}
+            {!fallback && writeIt(LINK)}
+          </>
+        ) : (
+          writeIt(BUTTON)
         )}
       </div>
     );
@@ -113,10 +138,10 @@ export function SoapDraftPanel({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-800">
-          <Sparkles aria-hidden className="size-3.5" />
-          {draft.drafter === "local" ? t("chipOutline") : t("chipAi")}
+          {draft.drafter === "manual" ? <PenLine aria-hidden className="size-3.5" /> : <Sparkles aria-hidden className="size-3.5" />}
+          {draft.drafter === "manual" ? t("chipManual") : draft.drafter === "local" ? t("chipOutline") : t("chipAi")}
         </span>
-        {canEdit && !signed &&
+        {canEdit && !signed && automatic &&
           (dirty ? (
             <Modal
               trigger={t("regenerate")}
@@ -124,7 +149,7 @@ export function SoapDraftPanel({
               title={t("regenerateTitle")}
               description={t("regenerateBody")}
               submitLabel={t("regenerateConfirm")}
-              formAction={redraft}
+              formAction={() => redraft()}
             >
               <></>
             </Modal>
