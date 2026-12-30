@@ -343,6 +343,9 @@ const CLINIC_ROUTES: Record<string, string> = {
   [`GET ${C}/appointments/:appointmentId/recordings`]: VIEW,
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]: VIEW,
   [`GET ${C}/appointments/:appointmentId/transcripts`]: VIEW,
+  [`GET ${C}/appointments/:appointmentId/soap-draft`]: VIEW,
+  [`POST ${C}/appointments/:appointmentId/soap-draft`]: EDIT,
+  [`POST ${C}/appointments/:appointmentId/soap-draft/accept`]: EDIT,
 
   // Secure chat: the clinic's shared inbox.
   [`GET ${C}/chats`]: CHAT,
@@ -441,6 +444,10 @@ const AUDITED_ROUTES: Record<string, string> = {
   [`POST ${NOTE}/summary`]: 'update visit_summary',
   [`GET ${C}/appointments/:appointmentId/recordings`]: 'view call_recording',
   [`GET ${C}/appointments/:appointmentId/transcripts`]: 'view call_transcript',
+  [`GET ${C}/appointments/:appointmentId/soap-draft`]: 'view soap_draft',
+  [`POST ${C}/appointments/:appointmentId/soap-draft`]: 'create soap_draft',
+  [`POST ${C}/appointments/:appointmentId/soap-draft/accept`]:
+    'update soap_draft_acceptance',
   [`GET ${C}/appointments/:appointmentId/recordings/:recordingId/url`]:
     'view call_recording',
   // Opening a conversation and changing it. What's new in one already open

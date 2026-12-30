@@ -3662,7 +3662,8 @@
       "noteFirst": "Start the note (Notes tab) to write a prescription.",
       "signFirst": "Sign the note (Notes tab) to send the patient their visit summary.",
       "labs": "Labs",
-      "labsAfterNote": "Start the note (Notes tab) to see this patient's lab reports here."
+      "labsAfterNote": "Start the note (Notes tab) to see this patient's lab reports here.",
+      "aiNotes": "AI notes"
     },
     "transcript": {
       "heading": "Live transcript",
@@ -3835,5 +3836,44 @@
     "openRecord": "Open record",
     "sharedFiles": "Shared files",
     "noFiles": "No files shared yet."
+  },
+  "soapDraft": {
+    "off": "Note drafting isn't set up for this clinic yet.",
+    "intro": "Draft this visit's note from its saved transcript and the patient's pre-visit answers. You check and change it before it goes in the note.",
+    "lines": "{count, plural, =0 {No transcript saved yet. Turn on the transcript during the call first.} one {# transcript line saved.} other {# transcript lines saved.}}",
+    "draft": "Draft note",
+    "drafting": "Drafting…",
+    "chipAi": "AI draft · from transcript",
+    "chipOutline": "Outline · from transcript",
+    "regenerate": "Regenerate",
+    "regenerateTitle": "Draft it again?",
+    "regenerateBody": "Your changes to this draft will be replaced by a new draft.",
+    "regenerateConfirm": "Draft again",
+    "sections": {
+      "subjective": "Subjective",
+      "objective": "Objective",
+      "assessment": "Assessment",
+      "plan": "Plan"
+    },
+    "empty": "Nothing yet. Add your own.",
+    "responsible": "Review before saving. You are responsible for the final note.",
+    "accept": "Accept & add to record",
+    "accepting": "Adding…",
+    "accepted": "Added to the note",
+    "acceptedBody": "Check it in the Notes tab, then sign the note.",
+    "signed": "The note is signed, so a draft can't be added to it.",
+    "noEditor": "Open this visit's note to add the draft to it.",
+    "viewOnly": "Only staff who can write notes can draft one.",
+    "unreadable": "This draft can't be read any more. Draft it again.",
+    "errors": {
+      "soap_off": "Note drafting isn't set up for this clinic yet.",
+      "no_transcript": "There's no saved transcript of this visit yet. Turn on the transcript during the call first.",
+      "note_signed": "The note is signed, so a draft can't be added to it.",
+      "draft_failed": "The note couldn't be drafted. Try again.",
+      "already_accepted": "This draft is already in the note.",
+      "draft_replaced": "Someone drafted the note again since you opened it. Check the new draft.",
+      "empty": "The draft has nothing in it.",
+      "generic": "Something went wrong. Try again."
+    }
   }
 }

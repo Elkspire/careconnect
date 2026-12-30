@@ -2776,6 +2776,29 @@ export const callTranscriptLines = pgTable(
   ],
 );
 
+/** A drafted visit note in SOAP form, for the doctor to change and accept (0082). */
+export const soapDrafts = pgTable('soap_drafts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  appointmentId: uuid('appointment_id')
+    .notNull()
+    .unique()
+    .references(() => appointments.id, { onDelete: 'cascade' }),
+  drafter: text('drafter').notNull(),
+  /** The four sections as JSON, encrypted (the draft's id as associated data). */
+  sectionsSealed: text('sections_sealed').notNull(),
+  lineCount: integer('line_count').notNull(),
+  generatedBy: uuid('generated_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  generatedAt: timestamp('generated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  acceptedBy: uuid('accepted_by').references(() => authUsers.id, {
+    onDelete: 'set null',
+  }),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+});
+
 // ---- secure chat (0077) ----
 
 /**
