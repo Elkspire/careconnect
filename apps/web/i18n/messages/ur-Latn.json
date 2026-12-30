@@ -3662,7 +3662,8 @@
       "noteFirst": "Nuskha likhne ke liye note (Notes tab) shuru karein.",
       "signFirst": "Mareez ko mulaqat ka khulasa bhejne ke liye note (Notes tab) par dastakhat karein.",
       "labs": "Labs",
-      "labsAfterNote": "Yahan mareez ki lab reports dekhne ke liye note shuru karein (Notes tab)."
+      "labsAfterNote": "Yahan mareez ki lab reports dekhne ke liye note shuru karein (Notes tab).",
+      "aiNotes": "AI notes"
     },
     "transcript": {
       "heading": "Live transcript",
@@ -3835,5 +3836,44 @@
     "openRecord": "Record kholein",
     "sharedFiles": "Bheji gayi files",
     "noFiles": "Abhi koi file nahin bheji gayi."
+  },
+  "soapDraft": {
+    "off": "Is clinic ke liye note ka musawwada banana abhi set up nahin hua.",
+    "intro": "Is visit ka note mehfooz transcript aur mareez ke visit se pehle ke jawabat se tayyar karein. Note mein jane se pehle aap ise dekh kar badal sakte hain.",
+    "lines": "{count, plural, =0 {Abhi koi transcript mehfooz nahin. Pehle call ke dauran transcript on karein.} one {Transcript ki # line mehfooz hai.} other {Transcript ki # lines mehfooz hain.}}",
+    "draft": "Note ka musawwada banayein",
+    "drafting": "Musawwada ban raha hai…",
+    "chipAi": "AI musawwada · transcript se",
+    "chipOutline": "Khaka · transcript se",
+    "regenerate": "Dobara banayein",
+    "regenerateTitle": "Dobara musawwada banayein?",
+    "regenerateBody": "Is musawwade mein aap ki tabdeeliyon ki jagah naya musawwada aa jaye ga.",
+    "regenerateConfirm": "Dobara banayein",
+    "sections": {
+      "subjective": "Mareez ka bayan (Subjective)",
+      "objective": "Muaina (Objective)",
+      "assessment": "Tashkhees (Assessment)",
+      "plan": "Ilaaj ka mansooba (Plan)"
+    },
+    "empty": "Abhi kuch nahin. Khud likhein.",
+    "responsible": "Mehfooz karne se pehle dekh lein. Hatmi note ki zimmedari aap ki hai.",
+    "accept": "Qubool karein aur record mein shamil karein",
+    "accepting": "Shamil ho raha hai…",
+    "accepted": "Note mein shamil ho gaya",
+    "acceptedBody": "Notes tab mein dekhein, phir note par dastakhat karein.",
+    "signed": "Note par dastakhat ho chuke hain, is liye musawwada is mein shamil nahin ho sakta.",
+    "noEditor": "Musawwada shamil karne ke liye is visit ka note kholein.",
+    "viewOnly": "Sirf woh amla musawwada bana sakta hai jo note likh sakta hai.",
+    "unreadable": "Yeh musawwada ab parha nahin ja sakta. Dobara banayein.",
+    "errors": {
+      "soap_off": "Is clinic ke liye note ka musawwada banana abhi set up nahin hua.",
+      "no_transcript": "Is visit ka abhi koi transcript mehfooz nahin. Pehle call ke dauran transcript on karein.",
+      "note_signed": "Note par dastakhat ho chuke hain, is liye musawwada is mein shamil nahin ho sakta.",
+      "draft_failed": "Note ka musawwada nahin ban saka. Dobara koshish karein.",
+      "already_accepted": "Yeh musawwada pehle hi note mein shamil hai.",
+      "draft_replaced": "Aap ke kholne ke baad kisi ne dobara musawwada banaya. Naya musawwada dekhein.",
+      "empty": "Musawwade mein kuch nahin hai.",
+      "generic": "Kuch ghalat ho gaya. Dobara koshish karein."
+    }
   }
 }

@@ -6,13 +6,18 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Alert } from "@/components/ui/alert";
 import { DoctorCall } from "@/components/call/doctor-call";
 import { loadNoteSections } from "@/components/notes/note-sections";
+import { SoapDraftPanel } from "@/components/notes/soap-draft-panel";
+import { acceptSoapAction, draftSoapAction } from "@/app/[locale]/(clinic)/soap-draft-actions";
+import { getSoapDraft } from "@/lib/api/soap-drafts";
+import { unlessRefused } from "@/lib/api/audit";
 import { callSessionAction } from "@/app/[locale]/call-actions";
 import { can } from "@/lib/staff-access";
 
 /**
  * The doctor's side of a video or audio visit. Only the visit's own doctor
  * gets a token (the API checks). Beside the call: the patient, the lab
- * reports, the note, the prescription and, once the call ends, the visit
+ * reports, a drafted note (from the call's transcript) to accept into the
+ * note, the note, the prescription and, once the call ends, the visit
  * summary.
  */
 export default async function DoctorCallPage(
@@ -28,15 +33,19 @@ export default async function DoctorCallPage(
   ]);
   if (!staffCtx) notFound();
 
-  const sections = can(staffCtx, "viewRecords")
-    ? await loadNoteSections({
-        locale,
-        clinicSlug,
-        staffCtx,
-        appointmentId,
-        path: `/clinic/${clinicSlug}/call/${appointmentId}`,
-      })
-    : null;
+  const viewRecords = can(staffCtx, "viewRecords");
+  const [sections, soapDraft] = await Promise.all([
+    viewRecords
+      ? loadNoteSections({
+          locale,
+          clinicSlug,
+          staffCtx,
+          appointmentId,
+          path: `/clinic/${clinicSlug}/call/${appointmentId}`,
+        })
+      : null,
+    viewRecords ? unlessRefused(getSoapDraft(staffCtx.clinicId, appointmentId)) : null,
+  ]);
   const unavailable = <Alert tone="warning" title={t("panel.unavailable")} />;
 
   return (
@@ -58,6 +67,17 @@ export default async function DoctorCallPage(
                   </div>
                 ),
                 labs: sections.labs ?? <Alert tone="info" title={t("panel.labsAfterNote")} />,
+                aiNotes: soapDraft ? (
+                  <SoapDraftPanel
+                    initial={soapDraft}
+                    canEdit={can(staffCtx, "editRecords")}
+                    signed={sections.signed}
+                    draftAction={draftSoapAction.bind(null, staffCtx.clinicId, appointmentId)}
+                    acceptAction={acceptSoapAction.bind(null, staffCtx.clinicId, appointmentId)}
+                  />
+                ) : (
+                  unavailable
+                ),
                 notes: sections.note,
                 prescription: (
                   <>
@@ -84,6 +104,7 @@ export default async function DoctorCallPage(
             : {
                 patient: unavailable,
                 labs: unavailable,
+                aiNotes: unavailable,
                 notes: unavailable,
                 prescription: unavailable,
                 summary: unavailable,

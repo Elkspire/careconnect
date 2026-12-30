@@ -1,4 +1,11 @@
-import { PAIN_SITE, PAIN_TYPE, SYMPTOM_ONSET, SYMPTOM_TIMING, VISIT_SYMPTOM } from "@careconnect/shared-types";
+import {
+  PAIN_SITE,
+  PAIN_TYPE,
+  SOAP_SECTION_MAX,
+  SYMPTOM_ONSET,
+  SYMPTOM_TIMING,
+  VISIT_SYMPTOM,
+} from "@careconnect/shared-types";
 import { z } from "zod";
 
 /** "History of present illness" chips: any number of symptoms and timings, one onset. */
@@ -84,6 +91,25 @@ export const updateClinicalNoteSchema = createClinicalNoteSchema
   // The revision being changed: refused if someone else has saved since.
   .extend({ revision: z.number().int().positive().optional() });
 export type UpdateClinicalNoteInput = z.infer<typeof updateClinicalNoteSchema>;
+
+/** A drafted note's four sections, as the doctor left them (0082). */
+const soapText = z.string().trim().max(SOAP_SECTION_MAX);
+export const soapSectionsSchema = z.object({
+  subjective: soapText,
+  objective: soapText,
+  assessment: soapText,
+  plan: soapText,
+});
+export type SoapSectionsInput = z.infer<typeof soapSectionsSchema>;
+
+/** Accepting the draft the doctor was looking at, with their changes, into the note. */
+export const acceptSoapDraftSchema = z.object({
+  draftId: z.string().uuid(),
+  sections: soapSectionsSchema.refine((s) => Object.values(s).some((v) => v.length > 0), {
+    message: "The note has nothing in it",
+  }),
+});
+export type AcceptSoapDraftInput = z.infer<typeof acceptSoapDraftSchema>;
 
 /** Signs the note exactly as the doctor saw it. */
 export const signClinicalNoteSchema = z.object({ revision: z.number().int().positive() });
